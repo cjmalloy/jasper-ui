@@ -1,0 +1,119 @@
+import * as Handlebars from 'handlebars/dist/cjs/handlebars';
+import { beforeAll, describe, expect, it } from 'vitest';
+import { sheetPlugin } from './sheet';
+
+function render(comment: string) {
+  const el = document.createElement('div');
+  el.innerHTML = Handlebars.compile(sheetPlugin.config!.ui!)({ ref: { comment } });
+  return el.querySelector('.sheet-music') as HTMLElement;
+}
+
+function toAbc(text: string): string {
+  return Handlebars.compile('{{{toAbc text}}}')({ text });
+}
+
+function body(abc: string) {
+  return abc.split('\n').filter(l => l && !/^(?![Vw]:)[A-Za-z]:|^%%/.test(l));
+}
+
+describe('sheet music', () => {
+  beforeAll(() => {
+    const script = sheetPlugin.config!.snippet!.match(/<script>([\s\S]*)<\/script>/i)![1];
+    new Function('Handlebars', script)(Handlebars);
+  });
+
+  it('should pass ABC notation through', () => {
+    const abc = 'X:1\nT:Test\nM:3/4\nK:G\nGAB|c2d|]';
+    expect(toAbc(abc)).toBe(abc + '\n');
+    expect(toAbc('M:6/8\nK:D\nDFA dAF|')).toBe('M:6/8\nK:D\nDFA dAF|\n');
+  });
+
+  it('should convert LilyPond with relative octaves, headers and lyrics', () => {
+    const abc = toAbc([
+      '\\header { title = "Twinkle" composer = "Trad." }',
+      "\\relative c' {",
+      '  \\clef bass \\time 3/4 \\key g \\major',
+      "  g4 g d' | e e d | c, b' a \\bar \"|.\"",
+      '}',
+      '\\addlyrics { Twin -- kle twin -- kle lit -- tle star }',
+    ].join('\n'));
+    expect(abc).toContain('T:Twinkle\nC:Trad.\nM:3/4\nL:1/8\nK:G clef=bass\n');
+    expect(body(abc)).toEqual([
+      'G,2 G,2 D2 | E2 E2 D2 | C,2 B,2 A,2 |]',
+      'w:Twin-kle twin-kle lit-tle star',
+    ]);
+  });
+
+  it('should convert LilyPond durations, accidentals, chords, rests and ties', () => {
+    const abc = toAbc("\\relative c'' { \\key d \\minor \\time 3/4 d8. e16 f4 a | <d, f a>2. ~ <d f a>4 r2 | bes'4( a g) | cis,2 r4 }");
+    expect(abc).toContain('K:Dm\n');
+    expect(body(abc)).toEqual(['d3/2e/ f2 a2 | [dfa]6- | [dfa]2 z4 | (b2 a2 g2) | ^c4 z2 |]']);
+  });
+
+  it('should repeat accidentals after a bar line and cancel them in the bar', () => {
+    expect(body(toAbc("{ fis'4 f' fis' fis' | fis'1 }"))).toEqual(['^F2 =F2 ^F2 F2 | ^F8 |]']);
+  });
+
+  it('should hold lyrics over tied and slurred notes', () => {
+    const abc = toAbc("\\relative c' { c4( d) e~ e | f2 g }\n\\addlyrics { Ah __ oh la }");
+    expect(body(abc)).toEqual(['(C2 D2) E2- E2 | F4 G4 |]', 'w:Ah _ oh _ la']);
+  });
+
+  it('should convert a piano staff with variables', () => {
+    const abc = toAbc([
+      "upper = \\relative c'' { \\clef treble \\key g \\major \\time 3/4 d4 g,8 a b c | d4 g, g }",
+      "lower = \\relative c' { \\clef bass \\key g \\major \\time 3/4 <g b d>2 a4 | b2. }",
+      '\\score { \\new PianoStaff << \\new Staff \\upper \\new Staff \\lower >> \\layout { } }',
+    ].join('\n'));
+    expect(abc).toContain('M:3/4\nL:1/8\n%%staves {1 2}\nK:G\n');
+    expect(body(abc)).toEqual([
+      'V:1 clef=treble',
+      'd2 GA Bc | d2 G2 G2 |]',
+      'V:2 clef=bass',
+      '[G,B,D]4 A,2 | B,6 |]',
+    ]);
+  });
+
+  it('should convert LilyPond pickups, tuplets and repeats', () => {
+    expect(body(toAbc("\\relative c' { \\time 3/4 \\partial 4 d4 | g2 a4 | \\repeat volta 2 { b2. } }")))
+      .toEqual(['D2 | G4 A2 |: B6 :|']);
+    expect(body(toAbc("\\relative c' { \\time 2/4 \\tuplet 3/2 { c8 d e } f4 }")))
+      .toEqual(['(3:2:3CDE F2 |]']);
+  });
+
+  it('should convert Jianpu', () => {
+    const abc = toAbc('Ode to Joy\n1=D 3/4\n3 3 4 | 5 5 4 | 3. 2_ 1 | 0 1\' 7 | #4 - - | - 5_ 6_ 0 |');
+    expect(abc).toContain('T:Ode to Joy\nM:3/4\nL:1/8\nK:D\n');
+    expect(body(abc)).toEqual(['F2 F2 G2 | A2 A2 G2 | F3 E D2 | z2 d2 c2 | ^G6- | ^G2 AB z2 |]']);
+  });
+
+  it('should add headers to plain notes', () => {
+    expect(toAbc('C D E F | G A B c |]')).toBe('X:1\nM:4/4\nL:1/8\nK:C\nC D E F | G A B c |]\n');
+    expect(toAbc('T:Scale\nCDEF GABc|]')).toBe('X:1\nT:Scale\nM:4/4\nL:1/8\nK:C\nCDEF GABc|]\n');
+  });
+
+  it('should not convert text', () => {
+    expect(toAbc('Just some notes about the concert.')).toBe('');
+  });
+
+  it('should keep the text as a fallback until the score renders', () => {
+    const el = render('C D E F |\n\nG A B c |]');
+    expect(el.dataset['format']).toBe('notes');
+    expect(el.dataset['abc']).toBe('X:1\nM:4/4\nL:1/8\nK:C\nC D E F |\nG A B c |]\n');
+    expect(el.querySelector('.sheet-score')!.id).toBe(el.id + '-score');
+    expect(el.querySelector('.sheet-play')).toBeTruthy();
+    expect(el.querySelector('.sheet-text')!.textContent).toBe('C D E F |\n\nG A B c |]');
+  });
+
+  it('should only show text when the format is not recognized', () => {
+    const el = render('<b>Not music</b>');
+    expect(el.dataset['abc']).toBeUndefined();
+    expect(el.querySelector('.sheet-score')).toBeNull();
+    expect(el.querySelector('.sheet-text')!.textContent).toBe('<b>Not music</b>');
+  });
+
+  it('should render on a single line so Markdown keeps one HTML block', () => {
+    const html = Handlebars.compile(sheetPlugin.config!.ui!)({ ref: { comment: "\\relative c' {\n  c4 d e f\n\n  g1\n}" } });
+    expect(html).not.toContain('\n');
+  });
+});
