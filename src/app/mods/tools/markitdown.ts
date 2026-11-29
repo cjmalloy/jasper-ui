@@ -7,7 +7,7 @@ export const markitdownPlugin: Plugin = {
   name: $localize`⬇️ MarkItDown Query`,
   config: {
     mod: $localize`⬇️ MarkItDown`,
-    version: 2,
+    version: 3,
     type: 'tool',
     default: false,
     add: true,
@@ -42,6 +42,7 @@ Resources are fetched through the Jasper proxy API.`,
     timeoutMs: 600_000,
     requirements: `
       markitdown[all]
+      lxml<6.2
       pytesseract
       requests
     `,
