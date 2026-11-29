@@ -619,13 +619,10 @@ const provider = providers[config.provider ||= DEFAULT_PROVIDER];
 provider.init(config);
 const apiKeyTag = config.apiKeyTag ||= ('+plugin/secret/' + config.provider);
 if (!/^[_+][a-z0-9]+([./][a-z0-9]+)*$/.test(apiKeyTag)) throw new Error('API key tag must be protected or private: ' + apiKeyTag);
-if (apiKeyTag.startsWith('_')) {
+if (apiKeyTag.startsWith('_') && !followup) {
   // Throws if the author cannot read the private tag (404 means no Ext, but the tag is readable)
   await axios.head(process.env.JASPER_API + '/api/v1/ext', {
-    headers: {
-      'Local-Origin': origin || 'default',
-      'User-Tag': authors[0] || '',
-    },
+    headers: readHeaders,
     params: { tag: apiKeyTag + origin },
     validateStatus: status => status < 400 || status === 404,
   }).catch(e => {
@@ -1106,7 +1103,7 @@ export const llmPlugin: Plugin = {
   name: $localize`✨️ LLM Config`,
   config: {
     mod: $localize`✨️ AI Generation`,
-    version: 5,
+    version: 4,
     type: 'tool',
     default: false,
     inherit: true,
