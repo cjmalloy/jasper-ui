@@ -86,6 +86,13 @@ describe('sheet music', () => {
       .toEqual(['C2 D2 E2 F2 | G8 | C2 D2 E2 F2 | G8 | C2 D2 E2 F2 | A8 |]']);
   });
 
+  it('should start every repeated copy with the written duration', () => {
+    expect(body(toAbc("\\relative c' { \\repeat unfold 2 { c d8 e f g a b } }")))
+      .toEqual(['C2 DE FG AB | C2 DE FG AB |]']);
+    expect(body(toAbc("\\relative c' { \\time 2/4 \\repeat volta 3 { c4 d } \\alternative { { e8 f g4 } { a } } }")))
+      .toEqual(['C2 D2 | EF G2 | C2 D2 | EF G2 | C2 D2 | A2 |]']);
+  });
+
   it('should convert rest only LilyPond', () => {
     expect(body(toAbc("\\relative c' { r1 R1 }"))).toEqual(['z8 | Z |]']);
   });

@@ -989,23 +989,23 @@ Then write the notes, such as C D E F | G2 A2 |].
                       for (let a = end + 2; a < close - 1; a = this.skipExpr(a)) alts.push(a);
                       end = close;
                     }
-                    // Relative pitches follow the music as written, so every copy starts from the same note
-                    const rel = ctx.rel;
-                    const altRel = [];
+                    // Relative pitches and durations follow the music as written, so every copy starts the same way
+                    const entry = { rel: ctx.rel, dur: ctx.dur };
+                    const altEntry = [];
                     for (let r = 0; r < count; r++) {
                       this.i = start;
-                      if (rel) ctx.rel = rel;
+                      ctx.rel = entry.rel;
+                      ctx.dur = entry.dur;
                       this.expr(ctx);
                       if (alts.length) {
                         // Extra repeats use the first alternative
                         const a = Math.max(0, r - (count - alts.length));
-                        if (rel) {
-                          altRel[0] = altRel[0] || ctx.rel;
-                          ctx.rel = altRel[a];
-                        }
+                        altEntry[0] = altEntry[0] || { rel: ctx.rel, dur: ctx.dur };
+                        ctx.rel = altEntry[a].rel;
+                        ctx.dur = altEntry[a].dur;
                         this.i = alts[a];
                         this.expr(ctx);
-                        if (rel && !altRel[a + 1]) altRel[a + 1] = ctx.rel;
+                        altEntry[a + 1] = altEntry[a + 1] || { rel: ctx.rel, dur: ctx.dur };
                       }
                     }
                     this.i = Math.max(this.i, end);
