@@ -144,14 +144,17 @@ describe('LensComponent', () => {
       expect(fixture.nativeElement.querySelectorAll('.ui').length).toBe(1);
     });
 
-    it('fetches refs by url, sources and responses', async () => {
-      refs.page.mockReturnValue(of(Page.of<Ref>([])));
-      expect(await actions!.get('https://example.com/missing')).toBeNull();
-      expect(refs.page).toHaveBeenCalledWith(expect.objectContaining({ url: 'https://example.com/missing', size: 1 }));
-      await actions!.sources('https://example.com', 5);
-      expect(refs.page).toHaveBeenCalledWith(expect.objectContaining({ sources: 'https://example.com', size: 5 }));
-      await actions!.responses('https://example.com', 3);
-      expect(refs.page).toHaveBeenCalledWith(expect.objectContaining({ responses: 'https://example.com', query: '!internal', size: 3 }));
+    it('fetches graph nodes with response urls', async () => {
+      const parent = 'https://example.com/parent';
+      refs.page.mockImplementation((args: any) => of(Page.of<Ref>(
+        args.url === parent ? [{ url: parent, metadata: { responses: 2 } }]
+        : args.responses === parent ? [{ url: 'comment:a' }, { url: 'comment:a' }, { url: parent }]
+        : [])));
+      expect(await actions!.graph([parent, 'https://example.com/missing'])).toEqual([
+        { url: parent, metadata: { responses: 2 }, responses: ['comment:a'] },
+        null,
+      ]);
+      expect(refs.page).toHaveBeenCalledWith(expect.objectContaining({ responses: parent, query: '!internal', size: 2 }));
     });
 
     it('fetches more pages of the same query', async () => {

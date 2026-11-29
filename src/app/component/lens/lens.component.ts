@@ -14,11 +14,12 @@ import {
 } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
+import { uniq } from 'lodash-es';
 import { catchError, firstValueFrom, of } from 'rxjs';
 import { HasChanges } from '../../guard/pending-changes.guard';
 import { Ext } from '../../model/ext';
 import { Page } from '../../model/page';
-import { Ref, RefPageArgs, RefSort } from '../../model/ref';
+import { Ref, RefNode, RefPageArgs, RefSort } from '../../model/ref';
 import { active, hydrate, sortOrder } from '../../model/tag';
 import { getTemplateScope, LensUiApi, LensUiMount, Template } from '../../model/template';
 import { AccountService } from '../../service/account.service';
@@ -181,9 +182,7 @@ export class LensComponent implements HasChanges {
         page: pageNumber,
         size: size ?? args.size ?? page?.page.size ?? params.size,
       }))),
-      get: url => firstValueFrom(this.refs.page({ url, size: 1 })).then(p => p.content[0] ?? null),
-      sources: (url, size) => firstValueFrom(this.refs.page({ sources: url, size })).then(p => p.content),
-      responses: (url, size) => firstValueFrom(this.refs.page({ responses: url, query: '!internal', size })).then(p => p.content),
+      graph: urls => Promise.all(urls.map(url => this.graphNode(url))),
       embed: (el, ref) => mount(el, createEmbed(this.vc, ref)),
       ref: (el, ref) => mount(el, createRef(this.vc, ref, true)),
       list: (el, refs, emptyMessage) => {
@@ -215,6 +214,15 @@ export class LensComponent implements HasChanges {
       params,
     }))).join('');
     return { text, cleanup };
+  }
+
+  private async graphNode(url: string): Promise<RefNode | null> {
+    const ref = (await firstValueFrom(this.refs.page({ url, size: 1 }))).content[0];
+    if (!ref) return null;
+    const size = ref.metadata?.responses;
+    if (!size) return ref;
+    const responses = await firstValueFrom(this.refs.page({ responses: url, query: '!internal', size }));
+    return { ...ref, responses: uniq(responses.content.map(r => r.url).filter(r => r !== url)) };
   }
 
   isTemplate(template: string) {

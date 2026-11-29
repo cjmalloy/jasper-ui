@@ -98,9 +98,11 @@ test.describe.serial('Graph Plugin', () => {
     await page.goto(`/tag/${tag}?debug=USER`, { waitUntil: 'networkidle' });
     await page.locator('.tabs a', { hasText: 'graph' }).first().click();
     const circles = page.locator('.force-directed-graph circle');
-    await expect(circles).toHaveCount(1);
-    await circles.first().click({ button: 'right' });
+    await expect(circles).toHaveCount(2);
+    await expect(page.locator('.force-directed-graph circle.unloaded')).toHaveCount(1);
+    await circles.and(page.locator(':not(.unloaded)')).click({ button: 'right' });
     await page.locator('.graph-context-menu [role=menuitem]', { hasText: 'Load responses' }).click();
+    await expect(page.locator('.force-directed-graph circle.unloaded')).toHaveCount(0);
     await expect(circles).toHaveCount(2);
     await page.locator('figure').click({ button: 'right', position: { x: 5, y: 5 } });
     await page.getByText('Select all').click();

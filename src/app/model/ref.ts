@@ -66,6 +66,10 @@ export interface RefUpdates extends Cursor {
   created?: DateTime;
 }
 
+export interface RefNode extends Ref {
+  responses?: string[]
+}
+
 export interface Metadata {
   modified?: string;
   newResponse?: string;
