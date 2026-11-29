@@ -46,3 +46,34 @@ test.describe.serial('Editor preview', () => {
     await expect(preview.locator('a[href*="icon-1024x1024"]')).toHaveCount(0);
   });
 });
+
+test.describe.serial('Editor plugin UI preview', () => {
+  test('enable mods', async ({ page }) => {
+    await mod(page, '#mod-todolist', '#mod-guitartab');
+  });
+
+  test.beforeEach(async ({ page }) => {
+    await page.goto('/?debug=ADMIN', { waitUntil: 'networkidle' });
+    await page.evaluate(() => localStorage.setItem('showPreview', 'true'));
+  });
+
+  test('previews a plugin ui instead of markdown', async ({ page }) => {
+    await page.goto('/submit/text?tag=plugin/tab&debug=ADMIN', { waitUntil: 'networkidle' });
+    const editor = page.locator('.editor textarea:not(.measurer)');
+    await editor.fill('[Verse]\n  Am\nG|-0---2---|\nD|-0---2---|');
+    const preview = page.locator('.editor > .preview');
+    await expect(preview.locator('.guitar-tab .tab-bar')).toHaveCount(1);
+    await expect(preview.locator('.guitar-tab .tab-bar')).toContainText('Am');
+    await expect(page.locator('.editor > .md')).toHaveCount(0);
+  });
+
+  test('edits the text from a built in plugin preview', async ({ page }) => {
+    await page.goto('/submit/text?tag=plugin/todo&debug=ADMIN', { waitUntil: 'networkidle' });
+    const editor = page.locator('.editor textarea:not(.measurer)');
+    await editor.fill('- [ ] buy milk');
+    const preview = page.locator('.editor > .preview');
+    await expect(preview.locator('.todo-list')).toContainText('buy milk');
+    await preview.locator('.todo-list input[type=checkbox]').check();
+    await expect(editor).toHaveValue('- [X] buy milk');
+  });
+});

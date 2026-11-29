@@ -27,6 +27,7 @@ import { catchError, filter, finalize, last, map, Observable, of, Subscription, 
 import { v4 as uuid } from 'uuid';
 import { LoadingComponent } from '../../component/loading/loading.component';
 import { MdComponent } from '../../component/md/md.component';
+import { ViewerComponent } from '../../component/viewer/viewer.component';
 import { AutofocusDirective } from '../../directive/autofocus.directive';
 import { Ref } from '../../model/ref';
 import { EditorButton, sortOrder } from '../../model/tag';
@@ -68,6 +69,7 @@ export interface EditorUpload {
   },
   imports: [
     forwardRef(() => MdComponent),
+    forwardRef(() => ViewerComponent),
     LoadingComponent,
     ReactiveFormsModule,
     AutofocusDirective,
@@ -314,6 +316,7 @@ export class EditorComponent {
     return this._text() || this.control()?.value || '';
   });
 
+  readonly uiPreview = computed(() => this.admin.hasPluginUi(this.allTags()));
   readonly showPreview = computed(() => this.preview() && (this.fullscreen() || !!this.currentText()));
 
   updateTags(tags: string[]) {

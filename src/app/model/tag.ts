@@ -110,6 +110,8 @@ export interface Config extends Tag {
     reply?: string[],
     /**
      * Optional handlebars template to use as a UI.
+     * Plugins with a UI are previewed in the editor with this UI instead of
+     * Markdown. The scope contains `preview`, which is true in the editor preview.
      */
     ui?: string,
     /**

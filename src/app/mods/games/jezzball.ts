@@ -55,9 +55,8 @@ export const jezzballPlugin: Plugin = {
   name: $localize`🟣️ JezzBall`,
   config: {
     mod: $localize`🟣️ JezzBall`,
-    version: 1,
+    version: 2,
     type: 'plugin',
-    editingViewer: true,
     experimental: true,
     submitText: true,
     add: true,

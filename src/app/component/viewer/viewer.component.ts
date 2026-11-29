@@ -17,7 +17,7 @@ import {
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { FormControl } from '@angular/forms';
 import Hls from 'hls.js';
-import { isEqual, some, without } from 'lodash-es';
+import { isEqual, without } from 'lodash-es';
 import { BehaviorSubject, catchError, firstValueFrom, of, startWith, Subject, switchMap } from 'rxjs';
 import { ImageDirective } from '../../directive/image.directive';
 import { ResizeHandleDirective } from '../../directive/resize-handle.directive';
@@ -128,6 +128,8 @@ export class ViewerComponent {
   readonly text = linkedSignal(() => this.textInput() || '');
   readonly origin = input<string | undefined>('');
   readonly disableResize = input(false);
+  /** Rendered as the editor preview instead of viewing a saved Ref. */
+  readonly preview = input(false);
   readonly fullscreenInput = input(false, { alias: 'fullscreen' });
   readonly fullscreen = linkedSignal(() => this.fullscreenInput());
   readonly comment = output<string>();
@@ -208,7 +210,7 @@ export class ViewerComponent {
         this.prevTags = tags;
         this.prevText = text;
         if (!changesRef && !changesTags && !changesText) return;
-        if (this.editingViewer() && !newRef) return;
+        if (this.hasUi() && !newRef) return;
         this.init();
       });
     });
@@ -465,9 +467,7 @@ export class ViewerComponent {
     return !html || html.startsWith('<iframe');
   });
 
-  readonly editingViewer = computed(() => {
-    return some(this.admin.editingViewer(), t => hasTag(t.tag, this.currentTags()));
-  });
+  readonly hasUi = computed(() => this.admin.hasPluginUi(this.currentTags()));
 
   readonly editingRef = computed<Ref | undefined>(() => {
     if (!hasTag('plugin/editing', this.currentTags())) return undefined;
@@ -481,7 +481,7 @@ export class ViewerComponent {
   readonly hideComment = computed(() => {
     if (this.ref()?.tags?.includes('plugin/alt') || this.tags()?.includes('plugin/alt')) return true;
     if (this.admin.getPlugin('plugin/table') && hasTag('plugin/table', this.currentTags())) return false;
-    return this.editingViewer() || (this.pdf() && !this.ref()?.plugins?.['plugin/pdf']?.showAbstract);
+    return this.hasUi() || (this.pdf() && !this.ref()?.plugins?.['plugin/pdf']?.showAbstract);
   });
 
   readonly currentOrigin = computed(() => {
@@ -737,7 +737,7 @@ export class ViewerComponent {
       const plugin = this.admin.getPlugin(ui.tag)!;
       return {
         tag: ui.tag,
-        text: hydrate(plugin.config, 'ui', getPluginScope(plugin, ref, this.el.nativeElement, actions)),
+        text: hydrate(plugin.config, 'ui', getPluginScope(plugin, ref, this.el.nativeElement, actions, this.preview())),
       };
     });
   });

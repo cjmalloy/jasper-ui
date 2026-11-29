@@ -140,9 +140,16 @@
     <div class="floating-toggles">
     </div>
   </div>
-  @if (showPreview()) {
+  @if (showPreview() && uiPreview()) {
+    <app-viewer class="preview expand"
+                [preview]="true"
+                [origin]="store.account.origin()"
+                [text]="currentText()"
+                [tags]="allTags()"
+                (comment)="syncText($event)" />
+  } @else if (showPreview()) {
     <app-md #md
-            class="expand"
+            class="preview expand"
             [origin]="store.account.origin()"
             [text]="currentText()"
             [plugins]="allTags()"
