@@ -17,7 +17,7 @@ import {
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { FormControl } from '@angular/forms';
 import Hls from 'hls.js';
-import { isEqual, some, without } from 'lodash-es';
+import { isEqual, pickBy, some, uniq, without } from 'lodash-es';
 import { BehaviorSubject, catchError, firstValueFrom, of, startWith, Subject, switchMap } from 'rxjs';
 import { ImageDirective } from '../../directive/image.directive';
 import { ResizeHandleDirective } from '../../directive/resize-handle.directive';
@@ -41,10 +41,10 @@ import { Store } from '../../store/store';
 import { CLIPBOARD_COPY_EVENT, copyImage } from '../../util/clipboard';
 import { embedUrl, setIframeSrc } from '../../util/embed';
 import { hasComment, templates } from '../../util/format';
-import { getExtension } from '../../util/http';
+import { getExtension, writeObj } from '../../util/http';
 import { handleMediaKeydown } from '../../util/keyboard';
 import { copyText } from '../../util/markdown';
-import { hasPrefix, hasTag, pluginResponses } from '../../util/tag';
+import { expandedTagsInclude, hasPrefix, hasTag, pluginResponses } from '../../util/tag';
 import { BackgammonComponent } from '../backgammon/backgammon.component';
 import { ChessComponent } from '../chess/chess.component';
 import { LensComponent } from '../lens/lens.component';
@@ -128,9 +128,14 @@ export class ViewerComponent {
   readonly text = linkedSignal(() => this.textInput() || '');
   readonly origin = input<string | undefined>('');
   readonly disableResize = input(false);
+  /** Rendered as the editor preview instead of viewing a saved Ref. */
+  readonly preview = input(false);
+  /** Plugin form values to preview. */
+  readonly previewPluginsInput = input<Record<string, any> | undefined>(undefined, { alias: 'plugins' });
   readonly fullscreenInput = input(false, { alias: 'fullscreen' });
   readonly fullscreen = linkedSignal(() => this.fullscreenInput());
   readonly comment = output<string>();
+  readonly tagsChange = output<string[]>();
   readonly copied = output<string>();
   readonly playing = output<string>();
   readonly pausing = output<string>();
@@ -166,7 +171,7 @@ export class ViewerComponent {
   readonly todo = computed(() => !!this.admin.getPlugin('plugin/todo') && hasTag('plugin/todo', this.currentTags()));
   readonly backgammon = computed(() => !!this.admin.getPlugin('plugin/backgammon') && hasTag('plugin/backgammon', this.currentTags()));
   readonly chess = computed(() => !!this.admin.getPlugin('plugin/chess') && hasTag('plugin/chess', this.currentTags()));
-  readonly chessWhite = computed(() => !!this.ref()?.tags?.includes(this.store.account.localTag()));
+  readonly chessWhite = computed(() => this.preview() || !!this.ref()?.tags?.includes(this.store.account.localTag()));
   readonly uis = computed(() => this.admin.getPluginUi(this.currentTags()));
   readonly embedReady = signal(false);
   readonly map = computed(() => !!this.admin.getPlugin('plugin/geo') && !!this.ref() && hasTag('plugin/geo', this.currentTags()));
@@ -208,7 +213,7 @@ export class ViewerComponent {
         this.prevTags = tags;
         this.prevText = text;
         if (!changesRef && !changesTags && !changesText) return;
-        if (this.editingViewer() && !newRef) return;
+        if (this.hasUi() && !newRef) return;
         this.init();
       });
     });
@@ -465,9 +470,7 @@ export class ViewerComponent {
     return !html || html.startsWith('<iframe');
   });
 
-  readonly editingViewer = computed(() => {
-    return some(this.admin.editingViewer(), t => hasTag(t.tag, this.currentTags()));
-  });
+  readonly hasUi = computed(() => this.admin.hasPluginUi(this.currentTags()));
 
   readonly editingRef = computed<Ref | undefined>(() => {
     if (!hasTag('plugin/editing', this.currentTags())) return undefined;
@@ -481,7 +484,7 @@ export class ViewerComponent {
   readonly hideComment = computed(() => {
     if (this.ref()?.tags?.includes('plugin/alt') || this.tags()?.includes('plugin/alt')) return true;
     if (this.admin.getPlugin('plugin/table') && hasTag('plugin/table', this.currentTags())) return false;
-    return this.editingViewer() || (this.pdf() && !this.ref()?.plugins?.['plugin/pdf']?.showAbstract);
+    return this.hasUi() || (this.pdf() && !this.ref()?.plugins?.['plugin/pdf']?.showAbstract);
   });
 
   readonly currentOrigin = computed(() => {
@@ -540,7 +543,8 @@ export class ViewerComponent {
 
   readonly audioUrl = computed(() => {
     if (!hasTag('plugin/audio', this.currentTags())) return '';
-    const url = this.ref()?.plugins?.['plugin/audio']?.url || this.ref()?.url;
+    const url = this.refOrDefault().plugins?.['plugin/audio']?.url || this.refOrDefault().url;
+    if (!url) return '';
     if (url.startsWith('cache:') || this.admin.getPlugin('plugin/audio')?.config?.proxy) {
       return this.proxy.getFetch(url, this.currentOrigin(), this.getFilename($localize`Untitled Audio`));
     }
@@ -549,7 +553,8 @@ export class ViewerComponent {
 
   readonly videoUrl = computed(() => {
     if (!hasTag('plugin/video', this.currentTags())) return '';
-    const url = this.ref()?.plugins?.['plugin/video']?.url || this.ref()?.url;
+    const url = this.refOrDefault().plugins?.['plugin/video']?.url || this.refOrDefault().url;
+    if (!url) return '';
     if (url.startsWith('cache:') || this.admin.getPlugin('plugin/video')?.config?.proxy) {
       return this.proxy.getFetch(url, this.currentOrigin(), this.getFilename($localize`Untitled Video`));
     }
@@ -654,7 +659,74 @@ export class ViewerComponent {
     return pdfEmbedUrl(this.admin.getPlugin('plugin/pdf'), this.ref(), this.repost());
   });
 
+  /** Local plugin data and responses for plugin UIs in the editor preview. */
+  private readonly previewPlugins = linkedSignal(() => {
+    const plugins = this.previewPluginsInput() || {};
+    const result: Record<string, any> = {};
+    for (const tag in plugins) result[tag] = writeObj(plugins[tag]) || {};
+    return result;
+  });
+  private readonly previewResponses = signal<string[]>([]);
+
+  /** Plugin UI API for the editor preview. Edits go to the editor and never to the server. */
+  private readonly previewActions = computed<PluginApi>(() => {
+    const setTags = (tags: string[]) => {
+      this.tags.set(tags);
+      this.tagsChange.emit(tags);
+    };
+    const setComment = (comment: string) => {
+      this.text.set(comment);
+      this.comment.emit(comment);
+    };
+    return {
+      comment: setComment,
+      event: () => {},
+      emit: () => {},
+      download: (a: DownloadAction) => this.actions.download(a, this.refOrDefault()),
+      tag: (tag: string) => {
+        const tags = this.tags() || [];
+        setTags(hasTag(tag, tags) ? tags.filter(t => !expandedTagsInclude(t, tag)) : [...tags, tag]);
+      },
+      respond: (response: string, clear?: string[]) => {
+        this.previewResponses.update(rs => rs.includes(response)
+          ? without(rs, response)
+          : [...rs.filter(r => !some(clear, c => expandedTagsInclude(r, c))), response]);
+      },
+      patch: (patch: Partial<Ref>) => {
+        if (patch.plugins) {
+          this.previewPlugins.update(plugins => ({ ...plugins, ...patch.plugins }));
+        }
+        const tags = uniq([...(patch.tags || this.tags() || []), ...Object.keys(patch.plugins || {})]);
+        if (!isEqual(tags, this.tags() || [])) setTags(tags);
+        if (patch.comment !== undefined) setComment(patch.comment);
+      },
+      watch: () => {
+        const subject$ = new BehaviorSubject<RefUpdates>({ comment: this.text() } as RefUpdates);
+        return {
+          ref$: subject$,
+          comment$: (comment: string) => {
+            setComment(comment);
+            subject$.next({ comment } as RefUpdates);
+            return of();
+          },
+        };
+      },
+      append: () => {
+        const subject$ = new Subject<string>();
+        return {
+          updates$: subject$,
+          append$: (value: string) => {
+            setComment(this.text() + value);
+            subject$.next(value);
+            return of();
+          },
+        };
+      },
+    };
+  });
+
   readonly uiActions = computed<PluginApi>(() => {
+    if (this.preview()) return this.previewActions();
     const actions = this.actions.wrap(this.ref());
     const api: PluginApi = {
       comment: (comment: string) => {
@@ -737,7 +809,7 @@ export class ViewerComponent {
       const plugin = this.admin.getPlugin(ui.tag)!;
       return {
         tag: ui.tag,
-        text: hydrate(plugin.config, 'ui', getPluginScope(plugin, ref, this.el.nativeElement, actions)),
+        text: hydrate(plugin.config, 'ui', getPluginScope(plugin, ref, this.el.nativeElement, actions, this.preview())),
       };
     });
   });
@@ -747,7 +819,15 @@ export class ViewerComponent {
   }
 
   readonly refOrDefault = computed(() => {
-    return this.ref() || { url: '', comment: this.text(), tags: this.tags() };
+    if (this.ref()) return this.ref()!;
+    if (!this.preview()) return { url: '', comment: this.text(), tags: this.tags() };
+    return {
+      url: '',
+      comment: this.text(),
+      tags: this.tags(),
+      plugins: pickBy(this.previewPlugins(), (_, tag) => hasTag(tag, this.tags())),
+      metadata: { userUrls: this.previewResponses() },
+    } as Ref;
   });
 
   private removeAudioListener() {

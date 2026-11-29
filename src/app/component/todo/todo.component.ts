@@ -116,8 +116,13 @@ export class TodoComponent {
     this.addText.set(this.addText().trim());
     if (!this.addText()) return;
     const text = this.addText();
-    this.pushText.update(lines => [...lines, `- [ ] ${text}`]);
     this.addText.set('');
+    if (!this.ref()) {
+      this.lines.update(lines => [...lines, `- [ ] ${text}`]);
+      this.save$(this.lines().join('\n'));
+      return;
+    }
+    this.pushText.update(lines => [...lines, `- [ ] ${text}`]);
     if (!this.pushing) this.pushing = this.push$().subscribe();
   }
 

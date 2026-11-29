@@ -153,6 +153,11 @@ export class RefFormComponent {
     return this.group().get('tags') as UntypedFormArray;
   });
 
+  readonly plugins = computed(() => {
+    this.rootControlState();
+    return this.group().get('plugins') || undefined;
+  });
+
   readonly sources = computed(() => {
     this.rootControlState();
     return this.group().get('sources') as UntypedFormArray;

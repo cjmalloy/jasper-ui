@@ -74,7 +74,7 @@ body.dark-theme {
   &,
   .embed::backdrop,
   figure::backdrop,
-  .editor.fullscreen app-md {
+  .editor.fullscreen > .preview {
     background-color: var(--bg);
     background-image: url("../assets/bg-dark.png");
     background-blend-mode: soft-light;

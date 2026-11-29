@@ -46,3 +46,58 @@ test.describe.serial('Editor preview', () => {
     await expect(preview.locator('a[href*="icon-1024x1024"]')).toHaveCount(0);
   });
 });
+
+test.describe.serial('Editor plugin UI preview', () => {
+  test('enable mods', async ({ page }) => {
+    await mod(page, '#mod-todolist', '#mod-guitartab', '#mod-chess');
+  });
+
+  test.beforeEach(async ({ page }) => {
+    await page.goto('/?debug=ADMIN', { waitUntil: 'networkidle' });
+    await page.evaluate(() => localStorage.setItem('showPreview', 'true'));
+  });
+
+  test('previews a plugin ui instead of markdown', async ({ page }) => {
+    await page.goto('/submit/text?tag=plugin/tab&debug=ADMIN', { waitUntil: 'networkidle' });
+    const editor = page.locator('.editor textarea:not(.measurer)');
+    await editor.fill('[Verse]\n  Am\nG|-0---2---|\nD|-0---2---|');
+    const preview = page.locator('.editor > .preview');
+    await expect(preview.locator('.guitar-tab .tab-bar')).toHaveCount(1);
+    await expect(preview.locator('.guitar-tab .tab-bar')).toContainText('Am');
+    await expect(page.locator('.editor > .md')).toHaveCount(0);
+  });
+
+  test('edits the text from a built in plugin preview', async ({ page }) => {
+    await page.goto('/submit/text?tag=plugin/todo&debug=ADMIN', { waitUntil: 'networkidle' });
+    const editor = page.locator('.editor textarea:not(.measurer)');
+    await editor.fill('- [ ] buy milk');
+    const preview = page.locator('.editor > .preview');
+    await expect(preview.locator('.todo-list')).toContainText('buy milk');
+    await preview.locator('.todo-list input[type=checkbox]').check();
+    await expect(editor).toHaveValue('- [X] buy milk');
+  });
+
+  test('adds items from an empty todo preview', async ({ page }) => {
+    await page.goto('/submit/text?tag=plugin/todo&debug=ADMIN', { waitUntil: 'networkidle' });
+    const editor = page.locator('.editor textarea:not(.measurer)');
+    const add = page.locator('.editor > .preview .todo-list input[type=text]');
+    await add.fill('milk');
+    await add.press('Enter');
+    await expect(editor).toHaveValue('- [ ] milk');
+    await add.fill('eggs');
+    await add.press('Enter');
+    await expect(editor).toHaveValue('- [ ] milk\n- [ ] eggs');
+    await expect(page.locator('.editor > .preview .todo-list')).toContainText('eggs');
+  });
+
+  test('plays a move from the chess preview', async ({ page }) => {
+    await page.goto('/submit/text?tag=plugin/chess&debug=ADMIN', { waitUntil: 'networkidle' });
+    const editor = page.locator('.editor textarea:not(.measurer)');
+    await editor.fill('e4');
+    const tiles = page.locator('.editor > .preview .tile');
+    await expect(tiles).toHaveCount(64);
+    await tiles.nth(12).click();
+    await tiles.nth(28).click();
+    await expect(editor).toHaveValue('e4  \ne5');
+  });
+});

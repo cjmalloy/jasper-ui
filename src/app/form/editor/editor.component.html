@@ -22,7 +22,7 @@
                 i18n-title title="Stacked or side by side layout toggle"
                 i18n>/</button>
       }
-      @if (fullscreen() || currentText()) {
+      @if (fullscreen() || currentText() || uiPreview()) {
         <button type="button"
                 (click)="togglePreview()"
                 i18n-title title="Show preview"
@@ -140,9 +140,18 @@
     <div class="floating-toggles">
     </div>
   </div>
-  @if (showPreview()) {
+  @if (showPreview() && uiPreview()) {
+    <app-viewer class="preview expand"
+                [preview]="true"
+                [origin]="store.account.origin()"
+                [text]="currentText()"
+                [tags]="allTags()"
+                [plugins]="pluginsValue()"
+                (comment)="syncText($event)"
+                (tagsChange)="updateTags($event)" />
+  } @else if (showPreview()) {
     <app-md #md
-            class="expand"
+            class="preview expand"
             [origin]="store.account.origin()"
             [text]="currentText()"
             [plugins]="allTags()"

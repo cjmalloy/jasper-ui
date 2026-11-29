@@ -62,7 +62,7 @@
          [appResize]="!disableResize()"
          (appResizeClick)="copyImage(imageEl)"></div>
   }
-  @if (videoUrl()) {
+  @for (url of videoUrl() ? [videoUrl()] : []; track url) {
     <video #video
            class="video-expand"
            [autoplay]="autoplay()"
@@ -75,7 +75,7 @@
       <source [src]="videoUrl()">
     </video>
   }
-  @if (audioUrl()) {
+  @for (url of audioUrl() ? [audioUrl()] : []; track url) {
     <audio #audio
            class="no-resize audio-expand"
            [autoplay]="autoplay()"
@@ -115,6 +115,7 @@
   @if (backgammon()) {
     <app-backgammon class="no-resize"
                     [ref]="ref()"
+                    [config]="refOrDefault().plugins?.['plugin/backgammon']"
                     [text]="text()"
                     (comment)="comment.emit($event)"
                     (copied)="copied.emit($event)" />

@@ -185,6 +185,22 @@ docker compose -f e2e/docker-compose.yaml down -v
 
 Files that the container writes to `e2e/reports` and `test-results` may be owned by root.
 
+### Hosts without IPv6 or the Compose plugin
+
+- `docker: unknown command: docker compose`: the Compose v2 plugin is missing. Install it to `/usr/local/lib/docker/cli-plugins/docker-compose` from the `docker/compose` GitHub releases (`docker-compose-linux-x86_64`), then `chmod +x` it.
+- `client`, `repl-client` and `proxy-client` exit with `socket() [::]:80 failed (97: Address family not supported by protocol)`: the host has no IPv6, and `docker/default.conf` listens on `[::]:80`. **Do not edit `docker/default.conf`** (or any other tracked file), not even temporarily. Use an untracked override that strips the IPv6 listen when the container starts:
+
+```bash
+printf '#!/bin/sh\nsed -i "/\\[::\\]/d" /etc/nginx/conf.d/default.conf\n' > /tmp/no-ipv6.sh && chmod +x /tmp/no-ipv6.sh
+cat > /tmp/no-ipv6.yaml <<'EOF'
+services:
+  client: { volumes: ['/tmp/no-ipv6.sh:/docker-entrypoint.d/05-no-ipv6.sh:ro'] }
+  repl-client: { volumes: ['/tmp/no-ipv6.sh:/docker-entrypoint.d/05-no-ipv6.sh:ro'] }
+  proxy-client: { volumes: ['/tmp/no-ipv6.sh:/docker-entrypoint.d/05-no-ipv6.sh:ro'] }
+EOF
+docker compose -f e2e/docker-compose.yaml -f /tmp/no-ipv6.yaml up --build -d
+```
+
 ### Writing E2E tests
 
 - **Update the E2E tests whenever you change user interactions** (buttons, overlays, dialogs, forms).
@@ -364,6 +380,8 @@ Angular i18n with XLIFF. The base file is `src/locale/messages.xlf`. Translation
 | `npx playwright test` never returns after a failure | The local html reporter is serving the report | Add `--reporter=list`, or set `CI=true` |
 | UI stuck on the "Jasper" splash, `body.init-theme` | No API, a CSP `connect-src` violation, or CORS 403 | Start the backend (`--profile server`). Check the console for CSP/CORS errors and fix `CSP_*` / `JASPER_CORS_ALLOWED_ORIGINS`. |
 | Screenshot shows only the splash | Captured before init finished (Vite + `networkidle`) | Wait for `body:not(.init-theme)` |
+| Client containers exit: `socket() [::]:80 failed (97: Address family not supported...)` | Host has no IPv6 | Use the `/tmp/no-ipv6.yaml` compose override (see E2E section). Never edit `docker/default.conf`. |
+| `docker: unknown command: docker compose` | Compose v2 plugin missing | Install it to `/usr/local/lib/docker/cli-plugins/` (see E2E section) |
 | `port is already allocated` (8081/8082) | Root and E2E stacks are both up | `docker compose down -v` the other stack |
 | E2E test passes locally but behaves like old code | The client image wasn't rebuilt | `docker compose up --build -d` |
 | Unit tests "hang" | They take ~3.5 min | Use a timeout of at least 300s |
