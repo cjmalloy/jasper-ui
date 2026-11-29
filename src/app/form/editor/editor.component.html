@@ -146,7 +146,8 @@
                 [origin]="store.account.origin()"
                 [text]="currentText()"
                 [tags]="allTags()"
-                (comment)="syncText($event)" />
+                (comment)="syncText($event)"
+                (tagsChange)="updateTags($event)" />
   } @else if (showPreview()) {
     <app-md #md
             class="preview expand"

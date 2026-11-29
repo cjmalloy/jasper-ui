@@ -17,7 +17,7 @@ import {
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { FormControl } from '@angular/forms';
 import Hls from 'hls.js';
-import { isEqual, without } from 'lodash-es';
+import { isEqual, some, uniq, without } from 'lodash-es';
 import { BehaviorSubject, catchError, firstValueFrom, of, startWith, Subject, switchMap } from 'rxjs';
 import { ImageDirective } from '../../directive/image.directive';
 import { ResizeHandleDirective } from '../../directive/resize-handle.directive';
@@ -44,7 +44,7 @@ import { hasComment, templates } from '../../util/format';
 import { getExtension } from '../../util/http';
 import { handleMediaKeydown } from '../../util/keyboard';
 import { copyText } from '../../util/markdown';
-import { hasPrefix, hasTag, pluginResponses } from '../../util/tag';
+import { expandedTagsInclude, hasPrefix, hasTag, pluginResponses } from '../../util/tag';
 import { BackgammonComponent } from '../backgammon/backgammon.component';
 import { ChessComponent } from '../chess/chess.component';
 import { LensComponent } from '../lens/lens.component';
@@ -133,6 +133,7 @@ export class ViewerComponent {
   readonly fullscreenInput = input(false, { alias: 'fullscreen' });
   readonly fullscreen = linkedSignal(() => this.fullscreenInput());
   readonly comment = output<string>();
+  readonly tagsChange = output<string[]>();
   readonly copied = output<string>();
   readonly playing = output<string>();
   readonly pausing = output<string>();
@@ -654,7 +655,70 @@ export class ViewerComponent {
     return pdfEmbedUrl(this.admin.getPlugin('plugin/pdf'), this.ref(), this.repost());
   });
 
+  /** Local plugin data and responses for plugin UIs in the editor preview. */
+  private readonly previewPlugins = signal<Record<string, any>>({});
+  private readonly previewResponses = signal<string[]>([]);
+
+  /** Plugin UI API for the editor preview. Edits go to the editor and never to the server. */
+  private readonly previewActions = computed<PluginApi>(() => {
+    const local = this.actions.wrap(undefined);
+    const setTags = (tags: string[]) => {
+      this.tags.set(tags);
+      this.tagsChange.emit(tags);
+    };
+    const setComment = (comment: string) => {
+      this.text.set(comment);
+      this.comment.emit(comment);
+    };
+    return {
+      comment: setComment,
+      event: () => {},
+      emit: () => {},
+      download: (a: DownloadAction) => local.download(a),
+      tag: (tag: string) => {
+        const tags = this.tags() || [];
+        setTags(hasTag(tag, tags) ? tags.filter(t => !expandedTagsInclude(t, tag)) : [...tags, tag]);
+      },
+      respond: (response: string, clear?: string[]) => {
+        this.previewResponses.update(rs => rs.includes(response)
+          ? without(rs, response)
+          : [...rs.filter(r => !some(clear, c => expandedTagsInclude(r, c))), response]);
+      },
+      patch: (patch: Partial<Ref>) => {
+        if (patch.plugins) {
+          this.previewPlugins.update(plugins => ({ ...plugins, ...patch.plugins }));
+        }
+        const tags = uniq([...(patch.tags || this.tags() || []), ...Object.keys(patch.plugins || {})]);
+        if (!isEqual(tags, this.tags() || [])) setTags(tags);
+        if (patch.comment !== undefined) setComment(patch.comment);
+      },
+      watch: () => {
+        const subject$ = new BehaviorSubject<RefUpdates>({ comment: this.text() } as RefUpdates);
+        return {
+          ref$: subject$,
+          comment$: (comment: string) => {
+            setComment(comment);
+            subject$.next({ comment } as RefUpdates);
+            return of();
+          },
+        };
+      },
+      append: () => {
+        const subject$ = new Subject<string>();
+        return {
+          updates$: subject$,
+          append$: (value: string) => {
+            setComment(this.text() + value);
+            subject$.next(value);
+            return of();
+          },
+        };
+      },
+    };
+  });
+
   readonly uiActions = computed<PluginApi>(() => {
+    if (this.preview()) return this.previewActions();
     const actions = this.actions.wrap(this.ref());
     const api: PluginApi = {
       comment: (comment: string) => {
@@ -747,7 +811,15 @@ export class ViewerComponent {
   }
 
   readonly refOrDefault = computed(() => {
-    return this.ref() || { url: '', comment: this.text(), tags: this.tags() };
+    if (this.ref()) return this.ref()!;
+    if (!this.preview()) return { url: '', comment: this.text(), tags: this.tags() };
+    return {
+      url: '',
+      comment: this.text(),
+      tags: this.tags(),
+      plugins: this.previewPlugins(),
+      metadata: { userUrls: this.previewResponses() },
+    } as Ref;
   });
 
   private removeAudioListener() {
