@@ -150,7 +150,7 @@ Then write the notes, such as C D E F | G2 A2 |].
           // 1=D and 3/4
           const JIANPU_HEADER = /(^|\\s)(1\\s*=\\s*[A-Ga-g][#b]?|\\d+\\/\\d+)(?=\\s|$)/g;
           const ABC_FIELD = /^[A-Za-z]:/;
-          const ABC_TOKEN = /^(?:"[^"]*"|[()<>-]|[|:]+\\]?[0-9]?|\\[[0-9]|\\[[_^=A-Ga-g,'0-9/]*\\][0-9/]*|[_^=]*[A-Ga-g][,']*[0-9]*\\/*[0-9]*|[zxZ][0-9]*\\/*[0-9]*)+$/;
+          const ABC_TOKEN = /^(?:"[^"]*"|[()<>-]|[|:]\\]?[0-9]?|\\[[0-9]|\\[[_^=A-Ga-g,'0-9/]*\\][0-9/]*|[_^=]*[A-Ga-g][,']*[0-9]*\\/*[0-9]*|[zxZ][0-9]*\\/*[0-9]*)+$/;
           const NOTE = /^([a-zA-Z]+?)([',]*)[!?]?(?:=[',]*)?((?:\\d+\\.*)?(?:\\*\\d+(?:\\/\\d+)?)?)$/;
           const PITCH = /^[a-g][a-z-]*[',]*$/;
 
@@ -1108,7 +1108,7 @@ Then write the notes, such as C D E F | G2 A2 |].
             }
             const music = body.join(' ');
             // Without a header, a single digit is more likely text than music
-            if ((music.match(/[1-7]/g) || []).length < (header ? 1 : 2)) return '';
+            if (header ? !/[0-7]/.test(music) : (music.match(/[1-7]/g) || []).length < 2) return '';
             const items = [];
             const re = /([#b]?)([0-7])([',_.]*)|(-)|(\\|\\||\\|:|:\\||\\|)/g;
             let m;
@@ -1156,7 +1156,7 @@ Then write the notes, such as C D E F | G2 A2 |].
                 }
               }
             }
-            if (!voice.events.length) return '';
+            if (!voice.events.length && !voice.started) return '';
             const head = ['X:1'];
             if (title) head.push('T:' + title);
             head.push('M:' + (meter || '4/4'), 'L:1/8', 'K:' + key.name);
@@ -1258,12 +1258,12 @@ Then write the notes, such as C D E F | G2 A2 |].
             playing = state;
             btn.textContent = '⏹️';
             btn.title = btn.dataset.stop;
-            el.classList.add('sheet-playing');
             try {
               await synth.init({ visualObj: tune, audioContext });
               const primed = await synth.prime();
               if (playing !== state) return;
               synth.start();
+              el.classList.add('sheet-playing');
               state.timer = setTimeout(() => playing === state && stop(), (primed?.duration || 0) * 1000 + 250);
               watchPlaying(state);
             } catch (e) {

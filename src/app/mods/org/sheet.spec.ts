@@ -111,9 +111,11 @@ describe('sheet music', () => {
     expect(toAbc("a = { c' d' e' f' }\nb = { \\a \\a \\a \\a \\a \\a \\a \\a }\nc = { \\b \\b \\b \\b \\b \\b \\b \\b }\nd = { \\c \\c \\c \\c \\c \\c \\c \\c }\ne = { \\d \\d \\d \\d \\d \\d \\d \\d }\n{ \\e \\e }")).toBe('');
   });
 
-  it('should convert a single Jianpu note with a header', () => {
+  it('should convert a single Jianpu note or rest with a header', () => {
     expect(body(toAbc('1=C 4/4\n1 - - - |'))).toEqual(['C8 |]']);
+    expect(body(toAbc('1=C 4/4\n0 - - - |'))).toEqual(['z8 |]']);
     expect(toAbc('1')).toBe('');
+    expect(toAbc('0 0')).toBe('');
   });
 
   it('should convert Jianpu', () => {
@@ -129,6 +131,7 @@ describe('sheet music', () => {
 
   it('should not convert text', () => {
     expect(toAbc('Just some notes about the concert.')).toBe('');
+    expect(toAbc('C ' + '|'.repeat(50) + '!')).toBe('');
   });
 
   it('should keep the text as a fallback until the score renders', () => {
