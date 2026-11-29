@@ -41,7 +41,7 @@ import { Store } from '../../store/store';
 import { CLIPBOARD_COPY_EVENT, copyImage } from '../../util/clipboard';
 import { embedUrl, setIframeSrc } from '../../util/embed';
 import { hasComment, templates } from '../../util/format';
-import { getExtension } from '../../util/http';
+import { getExtension, writeObj } from '../../util/http';
 import { handleMediaKeydown } from '../../util/keyboard';
 import { copyText } from '../../util/markdown';
 import { expandedTagsInclude, hasPrefix, hasTag, pluginResponses } from '../../util/tag';
@@ -130,6 +130,8 @@ export class ViewerComponent {
   readonly disableResize = input(false);
   /** Rendered as the editor preview instead of viewing a saved Ref. */
   readonly preview = input(false);
+  /** Plugin form values to preview. */
+  readonly previewPluginsInput = input<Record<string, any> | undefined>(undefined, { alias: 'plugins' });
   readonly fullscreenInput = input(false, { alias: 'fullscreen' });
   readonly fullscreen = linkedSignal(() => this.fullscreenInput());
   readonly comment = output<string>();
@@ -169,7 +171,7 @@ export class ViewerComponent {
   readonly todo = computed(() => !!this.admin.getPlugin('plugin/todo') && hasTag('plugin/todo', this.currentTags()));
   readonly backgammon = computed(() => !!this.admin.getPlugin('plugin/backgammon') && hasTag('plugin/backgammon', this.currentTags()));
   readonly chess = computed(() => !!this.admin.getPlugin('plugin/chess') && hasTag('plugin/chess', this.currentTags()));
-  readonly chessWhite = computed(() => !!this.ref()?.tags?.includes(this.store.account.localTag()));
+  readonly chessWhite = computed(() => this.preview() || !!this.ref()?.tags?.includes(this.store.account.localTag()));
   readonly uis = computed(() => this.admin.getPluginUi(this.currentTags()));
   readonly embedReady = signal(false);
   readonly map = computed(() => !!this.admin.getPlugin('plugin/geo') && !!this.ref() && hasTag('plugin/geo', this.currentTags()));
@@ -656,12 +658,18 @@ export class ViewerComponent {
   });
 
   /** Local plugin data and responses for plugin UIs in the editor preview. */
-  private readonly previewPlugins = signal<Record<string, any>>({});
+  private readonly previewPlugins = linkedSignal(() => {
+    const plugins = this.previewPluginsInput() || {};
+    const result: Record<string, any> = {};
+    for (const tag in plugins) {
+      if (hasTag(tag, this.tags())) result[tag] = writeObj(plugins[tag]) || {};
+    }
+    return result;
+  });
   private readonly previewResponses = signal<string[]>([]);
 
   /** Plugin UI API for the editor preview. Edits go to the editor and never to the server. */
   private readonly previewActions = computed<PluginApi>(() => {
-    const local = this.actions.wrap(undefined);
     const setTags = (tags: string[]) => {
       this.tags.set(tags);
       this.tagsChange.emit(tags);
@@ -674,7 +682,7 @@ export class ViewerComponent {
       comment: setComment,
       event: () => {},
       emit: () => {},
-      download: (a: DownloadAction) => local.download(a),
+      download: (a: DownloadAction) => this.actions.download(a, this.refOrDefault()),
       tag: (tag: string) => {
         const tags = this.tags() || [];
         setTags(hasTag(tag, tags) ? tags.filter(t => !expandedTagsInclude(t, tag)) : [...tags, tag]);

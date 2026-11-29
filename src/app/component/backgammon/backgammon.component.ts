@@ -593,6 +593,8 @@ export class BackgammonComponent {
   private watch?: Subscription;
   private append$!: (value: string) => Observable<string>;
   private reset$!: (value: string[]) => Observable<string>;
+  /** Comment emitted without a Ref (editor preview), so the echoed text does not restart the game. */
+  private localComment?: string;
   private seeking = false;
   private animationHandler = 0;
   readonly errored = signal(false);
@@ -612,11 +614,12 @@ export class BackgammonComponent {
       untracked(() => {
         const refChanged = first || ref !== prevRef;
         const newRef = first || refChanged && (prevRef?.url !== ref?.url || prevRef?.origin !== ref?.origin);
-        if (!ref || newRef) {
+        const echo = !ref && !first && text === this.localComment;
+        if (!echo && (!ref || newRef)) {
           this.watch?.unsubscribe();
           this.watch = undefined;
           if (ref || text != null) this.init();
-        } else if (refChanged) {
+        } else if (ref && refChanged) {
           // Check if end game tags were added
           const prevEnded = !!(prevRef && (
             hasTag('plugin/backgammon/draw', prevRef) ||
@@ -645,7 +648,16 @@ export class BackgammonComponent {
     this.el.nativeElement.style.setProperty('--red-name', '"🔴️ ' + (this.bgConf()?.redName || $localize`Red`) + '"');
     this.el.nativeElement.style.setProperty('--black-name', '"⚫️ ' + (this.bgConf()?.blackName || $localize`Black`) + '"');
     const ref = this.ref();
-    if (!this.watch && ref) {
+    if (!ref) {
+      this.localComment = this.text() || '';
+      const emit = (comment: string) => {
+        this.localComment = comment;
+        this.comment.emit(comment);
+        return of(comment);
+      };
+      this.append$ = value => emit(this.localComment ? `${this.localComment}  \n${value}` : value);
+      this.reset$ = lines => emit(lines.join('  \n'));
+    } else if (!this.watch) {
       const watch = this.actions.append(ref);
       this.append$ = watch.append$;
       this.reset$ = watch.reset$;

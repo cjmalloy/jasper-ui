@@ -49,7 +49,7 @@ test.describe.serial('Editor preview', () => {
 
 test.describe.serial('Editor plugin UI preview', () => {
   test('enable mods', async ({ page }) => {
-    await mod(page, '#mod-todolist', '#mod-guitartab');
+    await mod(page, '#mod-todolist', '#mod-guitartab', '#mod-chess');
   });
 
   test.beforeEach(async ({ page }) => {
@@ -75,5 +75,16 @@ test.describe.serial('Editor plugin UI preview', () => {
     await expect(preview.locator('.todo-list')).toContainText('buy milk');
     await preview.locator('.todo-list input[type=checkbox]').check();
     await expect(editor).toHaveValue('- [X] buy milk');
+  });
+
+  test('plays a move from the chess preview', async ({ page }) => {
+    await page.goto('/submit/text?tag=plugin/chess&debug=ADMIN', { waitUntil: 'networkidle' });
+    const editor = page.locator('.editor textarea:not(.measurer)');
+    await editor.fill('e4');
+    const tiles = page.locator('.editor > .preview .tile');
+    await expect(tiles).toHaveCount(64);
+    await tiles.nth(12).click();
+    await tiles.nth(28).click();
+    await expect(editor).toHaveValue('e4  \ne5');
   });
 });

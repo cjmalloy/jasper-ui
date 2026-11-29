@@ -146,6 +146,7 @@
                 [origin]="store.account.origin()"
                 [text]="currentText()"
                 [tags]="allTags()"
+                [plugins]="pluginsValue()"
                 (comment)="syncText($event)"
                 (tagsChange)="updateTags($event)" />
   } @else if (showPreview()) {

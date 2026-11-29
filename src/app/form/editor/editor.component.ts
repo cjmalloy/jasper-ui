@@ -19,7 +19,7 @@ import {
   ViewContainerRef
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { FormBuilder, ReactiveFormsModule, UntypedFormArray, UntypedFormControl } from '@angular/forms';
+import { AbstractControl, FormBuilder, ReactiveFormsModule, UntypedFormArray, UntypedFormControl } from '@angular/forms';
 import { NavigationEnd, Router } from '@angular/router';
 import Europa from 'europa';
 import { debounce, defer, delay, intersection, sortedLastIndex, uniq, without } from 'lodash-es';
@@ -111,6 +111,8 @@ export class EditorComponent {
   readonly hasTags = input(true);
   readonly selectResponseType = input(false);
   readonly tags = input<UntypedFormArray>();
+  /** Plugin form group, previewed by plugin UIs. */
+  readonly plugins = input<AbstractControl>();
   readonly createdTagsInput = input<string[]>([], { alias: 'createdTags' });
   readonly createdTags = linkedSignal(() => this.createdTagsInput());
   readonly control = input.required<UntypedFormControl>();
@@ -147,6 +149,7 @@ export class EditorComponent {
   });
 
   private readonly tagsValue = controlValue<string[]>(() => this.tags());
+  readonly pluginsValue = controlValue<Record<string, any>>(() => this.plugins());
   private readonly _text = signal('');
   readonly editing = signal(false);
   private readonly basePadding = 8;
