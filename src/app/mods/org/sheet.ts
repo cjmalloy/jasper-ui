@@ -77,7 +77,10 @@ Then write the notes, such as C D E F | G2 A2 |].
         &.sheet-audio .sheet-play {
           display: inline-block;
         }
-        &.sheet-loading .sheet-text, &.sheet-ready .sheet-text {
+        &.sheet-loading .sheet-text {
+          visibility: hidden;
+        }
+        &.sheet-ready .sheet-text {
           display: none;
         }
         &:not(.sheet-ready) .sheet-score {
@@ -136,6 +139,9 @@ Then write the notes, such as C D E F | G2 A2 |].
           // L:1/8
           const UNIT = WHOLE / 8;
           const EPS = 1e-6;
+          // Limit the work for expanded variables and repeats so a short comment cannot freeze the page
+          const MAX_TOKENS = 20000;
+          const MAX_STEPS = 200000;
           const ABC_HEADER = /^\\s*X:/m;
           const ABC_METER = /^\\s*M:/m;
           const ABC_KEY = /^\\s*K:/m;
@@ -444,7 +450,10 @@ Then write the notes, such as C D E F | G2 A2 |].
               this.src = src;
               this.tokens = tokenize(src);
               this.i = 0;
+              this.steps = 0;
               this.vars = {};
+              // Staff for each named context, for \\lyricsto
+              this.named = {};
               this.header = {};
               this.staves = [];
               this.group = '';
@@ -458,7 +467,12 @@ Then write the notes, such as C D E F | G2 A2 |].
             }
 
             next() {
+              this.step();
               return this.tokens[this.i++]?.t;
+            }
+
+            step() {
+              if (++this.steps > MAX_STEPS) throw new Error('Too long');
             }
 
             /**
@@ -470,6 +484,7 @@ Then write the notes, such as C D E F | G2 A2 |].
                 const close = t === '{' ? '}' : t === '<<' ? '>>' : '>';
                 let depth = 0;
                 for (; i < this.tokens.length; i++) {
+                  this.step();
                   const u = this.tokens[i].t;
                   if (u === t) depth++;
                   else if (u === close && --depth === 0) return i + 1;
@@ -513,12 +528,20 @@ Then write the notes, such as C D E F | G2 A2 |].
                 tokens.push(...this.tokens.slice(i, end));
                 i = end;
               }
-              const expand = (list, depth) => list.flatMap(tok => {
-                const name = tok.t[0] === '\\\\' && tok.t.substring(1);
-                if (name && this.vars[name] && depth < 10) return expand(this.vars[name], depth + 1);
-                return [tok];
-              });
-              this.tokens = expand(tokens, 0);
+              const out = [];
+              const expand = (list, depth) => {
+                for (const tok of list) {
+                  const name = tok.t[0] === '\\\\' && tok.t.substring(1);
+                  if (name && this.vars[name] && depth < 10) {
+                    expand(this.vars[name], depth + 1);
+                  } else {
+                    if (out.length >= MAX_TOKENS) throw new Error('Too long');
+                    out.push(tok);
+                  }
+                }
+              };
+              expand(tokens, 0);
+              this.tokens = out;
               this.i = 0;
             }
 
@@ -668,6 +691,7 @@ Then write the notes, such as C D E F | G2 A2 |].
             expr(ctx) {
               const t = this.peek();
               if (t === undefined) return;
+              this.step();
               if (t === '{' || t === '<<') return this.block(ctx);
               if (t[0] === '\\\\' && t !== '\\\\\\\\') return this.command(ctx);
               if (t === '<') return this.chord(ctx);
@@ -786,9 +810,10 @@ Then write the notes, such as C D E F | G2 A2 |].
                 case 'new':
                 case 'context': {
                   const type = this.next() || '';
+                  let id = '';
                   if (this.peek() === '=') {
                     this.next();
-                    this.next();
+                    id = this.string();
                   }
                   if (this.peek() === '\\\\with') {
                     this.next();
@@ -796,6 +821,7 @@ Then write the notes, such as C D E F | G2 A2 |].
                   }
                   if (/^(Staff|RhythmicStaff)$/.test(type)) {
                     const sub = { ...ctx, staff: this.newStaff() };
+                    if (id) this.named[id] = sub.staff;
                     this.expr(sub);
                     ctx.last = sub.staff;
                     ctx.dur = sub.dur;
@@ -807,13 +833,15 @@ Then write the notes, such as C D E F | G2 A2 |].
                     this.expr(ctx);
                   } else if (type === 'Voice') {
                     this.expr(ctx);
+                    if (id && (ctx.staff || ctx.last)) this.named[id] = ctx.staff || ctx.last;
                   } else if (type === 'Lyrics') {
                     if (this.peek() === '\\\\lyricmode') this.next();
+                    let staff = this.lastStaff(ctx);
                     if (this.peek() === '\\\\lyricsto') {
                       this.next();
-                      this.next();
+                      staff = this.named[this.string()] || staff;
                     }
-                    this.lyrics(this.lastStaff(ctx));
+                    this.lyrics(staff);
                   } else {
                     this.i = this.skipExpr();
                   }
@@ -821,11 +849,13 @@ Then write the notes, such as C D E F | G2 A2 |].
                 }
                 case 'addlyrics':
                 case 'lyricmode':
-                case 'lyricsto':
-                  if (name === 'lyricsto') this.next();
+                case 'lyricsto': {
+                  let staff = this.lastStaff(ctx);
+                  if (name === 'lyricsto') staff = this.named[this.string()] || staff;
                   if (this.peek() === '\\\\lyricmode') this.next();
-                  this.lyrics(this.lastStaff(ctx));
+                  this.lyrics(staff);
                   return;
+                }
                 case 'relative': {
                   let ref = this.absolute(this.peek());
                   if (ref !== null) this.next();
@@ -949,12 +979,36 @@ Then write the notes, such as C D E F | G2 A2 |].
                   const count = Math.min(32, +(this.peek() || 0) || 2);
                   if (/^\\d+$/.test(this.peek() || '')) this.next();
                   const voice = this.voiceOf(ctx);
-                  if (type !== 'volta') {
+                  if (type !== 'volta' || count !== 2) {
+                    // ABC repeat signs play twice, so write out other counts
                     const start = this.i;
+                    const alts = [];
+                    let end = this.skipExpr(start);
+                    if (this.tokens[end]?.t === '\\\\alternative' && this.tokens[end + 1]?.t === '{') {
+                      const close = this.skipExpr(end + 1);
+                      for (let a = end + 2; a < close - 1; a = this.skipExpr(a)) alts.push(a);
+                      end = close;
+                    }
+                    // Relative pitches follow the music as written, so every copy starts from the same note
+                    const rel = ctx.rel;
+                    const altRel = [];
                     for (let r = 0; r < count; r++) {
                       this.i = start;
+                      if (rel) ctx.rel = rel;
                       this.expr(ctx);
+                      if (alts.length) {
+                        // Extra repeats use the first alternative
+                        const a = Math.max(0, r - (count - alts.length));
+                        if (rel) {
+                          altRel[0] = altRel[0] || ctx.rel;
+                          ctx.rel = altRel[a];
+                        }
+                        this.i = alts[a];
+                        this.expr(ctx);
+                        if (rel && !altRel[a + 1]) altRel[a + 1] = ctx.rel;
+                      }
                     }
+                    this.i = Math.max(this.i, end);
                     return;
                   }
                   voice.bar('|:');
@@ -990,7 +1044,7 @@ Then write the notes, such as C D E F | G2 A2 |].
           function lilyToAbc(text) {
             const lily = new Lily(text);
             const staves = lily.parse();
-            if (!staves.some(s => s.voice.events.length)) return '';
+            if (!staves.length) return '';
             const first = staves[0].voice;
             const meter = first.fields.M || lily.defaults.meter;
             const key = first.fields.K || lily.defaults.key.name;
@@ -1029,9 +1083,11 @@ Then write the notes, such as C D E F | G2 A2 |].
             let key = makeKey(0, 0, 'major');
             let tonic = 4 * 7;
             let meter = '';
+            let header = false;
             const body = [];
             for (let line of text.split('\\n')) {
               line = line.replace(JIANPU_HEADER, (all, space, h) => {
+                header = true;
                 if (h.includes('=')) {
                   const m = h.replace(/\\s/g, '').match(/^1=([A-Ga-g])([#b]?)$/);
                   const step = STEPS.indexOf(m[1].toUpperCase());
@@ -1052,7 +1108,8 @@ Then write the notes, such as C D E F | G2 A2 |].
               body.push(line);
             }
             const music = body.join(' ');
-            if ((music.match(/[1-7]/g) || []).length < 2) return '';
+            // Without a header, a single digit is more likely text than music
+            if ((music.match(/[1-7]/g) || []).length < (header ? 1 : 2)) return '';
             const items = [];
             const re = /([#b]?)([0-7])([',_.]*)|(-)|(\\|\\||\\|:|:\\||\\|)/g;
             let m;

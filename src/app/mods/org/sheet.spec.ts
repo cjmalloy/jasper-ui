@@ -81,6 +81,34 @@ describe('sheet music', () => {
       .toEqual(['(3:2:3CDE F2 |]']);
   });
 
+  it('should write out volta repeats that do not play twice', () => {
+    expect(body(toAbc("\\relative c' { \\repeat volta 3 { c4 d e f } \\alternative { { g1 } { a1 } } }")))
+      .toEqual(['C2 D2 E2 F2 | G8 | C2 D2 E2 F2 | G8 | C2 D2 E2 F2 | A8 |]']);
+  });
+
+  it('should convert rest only LilyPond', () => {
+    expect(body(toAbc("\\relative c' { r1 R1 }"))).toEqual(['z8 | Z |]']);
+  });
+
+  it('should attach lyrics to a named voice', () => {
+    const abc = toAbc([
+      "\\new PianoStaff << \\new Staff { \\new Voice = \"upper\" \\relative c'' { c2 d } }",
+      "\\new Staff { \\clef bass \\new Voice = \"lower\" \\relative c { c1 } } >>",
+      '\\new Lyrics \\lyricsto "upper" { la li }',
+    ].join('\n'));
+    expect(body(abc)).toEqual(['V:1', 'c4 d4 |]', 'w:la li', 'V:2 clef=bass', 'C,8 |]']);
+  });
+
+  it('should fall back to text when repeats expand too far', () => {
+    expect(toAbc("\\relative c' { \\repeat unfold 32 { \\repeat unfold 32 { \\repeat unfold 32 { \\repeat unfold 32 { c d } } } } }")).toBe('');
+    expect(toAbc("a = { c' d' e' f' }\nb = { \\a \\a \\a \\a \\a \\a \\a \\a }\nc = { \\b \\b \\b \\b \\b \\b \\b \\b }\nd = { \\c \\c \\c \\c \\c \\c \\c \\c }\ne = { \\d \\d \\d \\d \\d \\d \\d \\d }\n{ \\e \\e }")).toBe('');
+  });
+
+  it('should convert a single Jianpu note with a header', () => {
+    expect(body(toAbc('1=C 4/4\n1 - - - |'))).toEqual(['C8 |]']);
+    expect(toAbc('1')).toBe('');
+  });
+
   it('should convert Jianpu', () => {
     const abc = toAbc('Ode to Joy\n1=D 3/4\n3 3 4 | 5 5 4 | 3. 2_ 1 | 0 1\' 7 | #4 - - | - 5_ 6_ 0 |');
     expect(abc).toContain('T:Ode to Joy\nM:3/4\nL:1/8\nK:D\n');
