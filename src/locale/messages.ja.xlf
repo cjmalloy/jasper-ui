@@ -9311,6 +9311,29 @@ Each response contains the converted Markdown from a specific source format.</so
         <source>🎸️ Guitar Tab</source>
         <target>🎸️ ギタータブ譜</target>
       </trans-unit>
+      <trans-unit id="1883062167365758562" datatype="html">
+        <source>Display LilyPond, ABC or Jianpu (numbered) sheet music as a score that fits the screen, and play it back.</source>
+        <target>LilyPond、ABC、または数字譜（簡譜）の楽譜を画面に合わせた譜面として表示し、再生します。</target>
+      </trans-unit>
+      <trans-unit id="2742217042607743446" datatype="html">
+        <source>🎼️ Sheet Music</source>
+        <target>🎼️ 楽譜</target>
+      </trans-unit>
+      <trans-unit id="3133539296286953705" datatype="html">
+        <source>Stop</source>
+        <target>停止</target>
+      </trans-unit>
+      <trans-unit id="4874058388059529038" datatype="html">
+        <source>🎼️</source>
+      </trans-unit>
+      <trans-unit id="5869483851169657577" datatype="html">
+        <source>🎼️ sheet music</source>
+        <target>🎼️ 楽譜</target>
+      </trans-unit>
+      <trans-unit id="6766778118707858486" datatype="html">
+        <source>Sheet Music</source>
+        <target>楽譜</target>
+      </trans-unit>
     </body>
   </file>
 </xliff>

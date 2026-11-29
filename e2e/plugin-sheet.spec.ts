@@ -1,0 +1,114 @@
+import { type APIRequestContext, expect } from '@playwright/test';
+import { adminHeaders, localOrigin, mod, test } from './setup';
+
+test.describe.serial('Sheet Music Plugin', () => {
+  const lilyUrl = 'comment:sheet-lily' + Date.now();
+  const jianpuUrl = 'comment:sheet-jianpu' + Date.now();
+  const textUrl = 'comment:sheet-text' + Date.now();
+  const api = (process.env.MAIN_API || 'http://localhost:8081') + '/api/v1';
+  const lily = [
+    '\\header { title = "Twinkle" composer = "Traditional" }',
+    '\\new PianoStaff <<',
+    "  \\new Staff { \\relative c' { \\time 4/4 \\key c \\major c4 c g' g | a a g2 | f4 f e e | d d c2 \\bar \"|.\" } }",
+    '  \\new Staff { \\clef bass \\relative c { c1 | f2 c | d c | g c } }',
+    '>>',
+  ].join('\n');
+  const jianpu = '1=C 4/4\n1 1 5 5 | 6 6 5 - | 4 4 3 3 | 2 2 1 - |';
+  const text = 'Hum along with the chorus.';
+
+  // Silent stand-in for the abcjs soundfont notes, so playback doesn't depend on the soundfont host
+  const silence = (() => {
+    const samples = 800;
+    const wav = Buffer.alloc(44 + samples * 2);
+    wav.write('RIFF', 0);
+    wav.writeUInt32LE(36 + samples * 2, 4);
+    wav.write('WAVEfmt ', 8);
+    wav.writeUInt32LE(16, 16);
+    wav.writeUInt16LE(1, 20);
+    wav.writeUInt16LE(1, 22);
+    wav.writeUInt32LE(8000, 24);
+    wav.writeUInt32LE(16000, 28);
+    wav.writeUInt16LE(2, 32);
+    wav.writeUInt16LE(16, 34);
+    wav.write('data', 36);
+    wav.writeUInt32LE(samples * 2, 40);
+    return wav;
+  })();
+
+  test.beforeEach(async ({ context }) => {
+    await context.route('https://paulrosen.github.io/midi-js-soundfonts/**', route => route.fulfill({
+      body: silence, contentType: 'audio/wav', headers: { 'Access-Control-Allow-Origin': '*' },
+    }));
+  });
+
+  async function headers(request: APIRequestContext) {
+    await request.get(`${api}/plugin/page`);
+    const { cookies } = await request.storageState();
+    const xsrf = cookies.find(c => c.name === 'XSRF-TOKEN')?.value || '';
+    return { Authorization: 'Bearer ' + adminHeaders.jwt, 'X-XSRF-TOKEN': xsrf };
+  }
+
+  test('enable mods', async ({ page }) => {
+    await mod(page, '#mod-sheetmusic');
+  });
+
+  test('create sheets', async ({ request }) => {
+    for (const [url, title, comment] of [[lilyUrl, 'Twinkle', lily], [jianpuUrl, 'Jianpu', jianpu], [textUrl, 'Text', text]]) {
+      const res = await request.post(`${api}/ref`, {
+        headers: await headers(request),
+        data: { url, title, comment, tags: ['public', 'plugin/sheet'], origin: localOrigin() },
+      });
+      expect(res.ok(), await res.text()).toBeTruthy();
+    }
+  });
+
+  test('renders LilyPond as a grand staff score', async ({ page }) => {
+    await page.goto(`/ref/e/${encodeURIComponent(lilyUrl)}?debug=USER`, { waitUntil: 'networkidle' });
+    const sheet = page.locator('.sheet-music');
+    await expect(sheet).toHaveAttribute('data-format', 'lilypond');
+    await expect(sheet).toHaveClass(/sheet-ready/);
+    await expect(sheet.locator('.sheet-score svg')).toBeVisible();
+    await expect(sheet.locator('.sheet-score svg')).toContainText('Twinkle');
+    await expect(sheet.locator('.sheet-score svg .abcjs-staff')).toHaveCount(2);
+    await expect(sheet.locator('.sheet-text')).toBeHidden();
+    await expect(sheet.locator('.sheet-play')).toBeVisible();
+  });
+
+  test('fits the score to a narrow screen', async ({ page }) => {
+    await page.setViewportSize({ width: 400, height: 720 });
+    await page.goto(`/ref/e/${encodeURIComponent(lilyUrl)}?debug=USER`, { waitUntil: 'networkidle' });
+    const sheet = page.locator('.sheet-music');
+    const svg = sheet.locator('.sheet-score svg');
+    await expect(svg).toBeVisible();
+    const box = (await sheet.boundingBox())!;
+    const svgBox = (await svg.boundingBox())!;
+    expect(svgBox.x + svgBox.width).toBeLessThanOrEqual(box.x + box.width + 0.5);
+  });
+
+  test('toggles playback', async ({ page }) => {
+    await page.goto(`/ref/e/${encodeURIComponent(lilyUrl)}?debug=USER`, { waitUntil: 'networkidle' });
+    const sheet = page.locator('.sheet-music');
+    const play = sheet.locator('.sheet-play');
+    await play.click();
+    await expect(sheet).toHaveClass(/sheet-playing/);
+    await expect(play).toHaveAttribute('title', 'Stop');
+    await play.click();
+    await expect(sheet).not.toHaveClass(/sheet-playing/);
+    await expect(play).toHaveAttribute('title', 'Play');
+  });
+
+  test('renders Jianpu', async ({ page }) => {
+    await page.goto(`/ref/e/${encodeURIComponent(jianpuUrl)}?debug=USER`, { waitUntil: 'networkidle' });
+    const sheet = page.locator('.sheet-music');
+    await expect(sheet).toHaveAttribute('data-format', 'jianpu');
+    await expect(sheet.locator('.sheet-score svg .abcjs-note')).toHaveCount(14);
+  });
+
+  test('shows text that is not music', async ({ page }) => {
+    await page.goto(`/ref/e/${encodeURIComponent(textUrl)}?debug=USER`, { waitUntil: 'networkidle' });
+    const sheet = page.locator('.sheet-music');
+    await expect(sheet.locator('.sheet-text')).toHaveText(text);
+    await expect(sheet.locator('.sheet-score')).toHaveCount(0);
+    await expect(sheet.locator('.sheet-play')).toHaveCount(0);
+  });
+});

@@ -309,6 +309,10 @@
           <context context-type="sourcefile">src/app/component/backgammon/backgammon.component.html</context>
           <context context-type="linenumber">197</context>
         </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mods/org/sheet.ts</context>
+          <context context-type="linenumber">1293</context>
+        </context-group>
       </trans-unit>
       <trans-unit id="9042260521669277115" datatype="html">
         <source>Pause</source>
@@ -2327,7 +2331,7 @@ Please Reload.</source>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mods/tools/markitdown.ts</context>
-          <context context-type="linenumber">318</context>
+          <context context-type="linenumber">319</context>
         </context-group>
       </trans-unit>
       <trans-unit id="7187397620187440559" datatype="html">
@@ -2462,6 +2466,10 @@ Please Reload.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mods/org/read.ts</context>
           <context context-type="linenumber">15</context>
+        </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mods/org/sheet.ts</context>
+          <context context-type="linenumber">57</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mods/org/tab.ts</context>
@@ -8019,6 +8027,10 @@ Private tags start with an underscore.
           <context context-type="linenumber">10</context>
         </context-group>
         <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mods/org/sheet.ts</context>
+          <context context-type="linenumber">14</context>
+        </context-group>
+        <context-group purpose="location">
           <context context-type="sourcefile">src/app/mods/org/tab.ts</context>
           <context context-type="linenumber">14</context>
         </context-group>
@@ -8276,7 +8288,7 @@ Private tags start with an underscore.
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mods/tools/markitdown.ts</context>
-          <context context-type="linenumber">313</context>
+          <context context-type="linenumber">314</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mods/tools/ninga-triangle.ts</context>
@@ -8402,7 +8414,7 @@ Private tags start with an underscore.
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mods/tools/markitdown.ts</context>
-          <context context-type="linenumber">54</context>
+          <context context-type="linenumber">55</context>
         </context-group>
       </trans-unit>
       <trans-unit id="5576505306158210930" datatype="html">
@@ -8847,6 +8859,10 @@ Private tags start with an underscore.
           <context context-type="linenumber">22</context>
         </context-group>
         <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mods/org/sheet.ts</context>
+          <context context-type="linenumber">20</context>
+        </context-group>
+        <context-group purpose="location">
           <context context-type="sourcefile">src/app/mods/org/tab.ts</context>
           <context context-type="linenumber">20</context>
         </context-group>
@@ -8888,7 +8904,7 @@ Private tags start with an underscore.
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mods/tools/markitdown.ts</context>
-          <context context-type="linenumber">61</context>
+          <context context-type="linenumber">62</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mods/tools/ninga-triangle.ts</context>
@@ -14215,6 +14231,52 @@ F: Fullscreen toggle
           <context context-type="linenumber">17</context>
         </context-group>
       </trans-unit>
+      <trans-unit id="2742217042607743446" datatype="html">
+        <source>🎼️ Sheet Music</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mods/org/sheet.ts</context>
+          <context context-type="linenumber">7</context>
+        </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mods/org/sheet.ts</context>
+          <context context-type="linenumber">9</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="1883062167365758562" datatype="html">
+        <source>Display LilyPond, ABC or Jianpu (numbered) sheet music as a score that fits the screen, and play it back.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mods/org/sheet.ts</context>
+          <context context-type="linenumber">15</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="4874058388059529038" datatype="html">
+        <source>🎼️</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mods/org/sheet.ts</context>
+          <context context-type="linenumber">55</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="5869483851169657577" datatype="html">
+        <source>🎼️ sheet music</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mods/org/sheet.ts</context>
+          <context context-type="linenumber">57</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="6766778118707858486" datatype="html">
+        <source>Sheet Music</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mods/org/sheet.ts</context>
+          <context context-type="linenumber">57</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="3133539296286953705" datatype="html">
+        <source>Stop</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mods/org/sheet.ts</context>
+          <context context-type="linenumber">1293</context>
+        </context-group>
+      </trans-unit>
       <trans-unit id="8295130249077377961" datatype="html">
         <source>🎸️ Guitar Tab</source>
         <context-group purpose="location">
@@ -17717,7 +17779,7 @@ Are you sure you want to purge deleted files from storage?</source>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mods/tools/markitdown.ts</context>
-          <context context-type="linenumber">316</context>
+          <context context-type="linenumber">317</context>
         </context-group>
       </trans-unit>
       <trans-unit id="7466307034110439603" datatype="html">
@@ -17742,7 +17804,7 @@ Are you sure you want to purge deleted files from storage?</source>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mods/tools/markitdown.ts</context>
-          <context context-type="linenumber">309</context>
+          <context context-type="linenumber">310</context>
         </context-group>
       </trans-unit>
       <trans-unit id="4482966957981976743" datatype="html">
@@ -17800,7 +17862,7 @@ Creates one response per supported format found.</source>
         <source>⬇️ MarkItDown Result</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mods/tools/markitdown.ts</context>
-          <context context-type="linenumber">307</context>
+          <context context-type="linenumber">308</context>
         </context-group>
       </trans-unit>
       <trans-unit id="137212084026101929" datatype="html">
@@ -17808,43 +17870,43 @@ Creates one response per supported format found.</source>
 Each response contains the converted Markdown from a specific source format.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mods/tools/markitdown.ts</context>
-          <context context-type="linenumber">314,315</context>
+          <context context-type="linenumber">315,316</context>
         </context-group>
       </trans-unit>
       <trans-unit id="3516699313538888395" datatype="html">
         <source>⬇️ markdown</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mods/tools/markitdown.ts</context>
-          <context context-type="linenumber">318</context>
+          <context context-type="linenumber">319</context>
         </context-group>
       </trans-unit>
       <trans-unit id="7451719878296732001" datatype="html">
         <source>Converted to Markdown</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mods/tools/markitdown.ts</context>
-          <context context-type="linenumber">318</context>
+          <context context-type="linenumber">319</context>
         </context-group>
       </trans-unit>
       <trans-unit id="8111454443106685389" datatype="html">
         <source>reconvert</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mods/tools/markitdown.ts</context>
-          <context context-type="linenumber">321</context>
+          <context context-type="linenumber">322</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mods/tools/markitdown.ts</context>
-          <context context-type="linenumber">322</context>
+          <context context-type="linenumber">323</context>
         </context-group>
       </trans-unit>
       <trans-unit id="8128305518628119950" datatype="html">
         <source>Reconvert document to Markdown</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mods/tools/markitdown.ts</context>
-          <context context-type="linenumber">321</context>
+          <context context-type="linenumber">322</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mods/tools/markitdown.ts</context>
-          <context context-type="linenumber">322</context>
+          <context context-type="linenumber">323</context>
         </context-group>
       </trans-unit>
       <trans-unit id="3305475457108143824" datatype="html">

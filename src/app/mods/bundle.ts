@@ -47,6 +47,7 @@ import { personMod } from './org/person';
 import { queueMod } from './org/queue';
 import { readMod } from './org/read';
 import { saveMod } from './org/save';
+import { sheetMod } from './org/sheet';
 import { tabMod } from './org/tab';
 import { todoMod } from './org/todo';
 import { wikiMod } from './org/wiki';
@@ -146,6 +147,7 @@ export const mods: Mod[] = [
   thumbnailMod,
   tableMod,
   tabMod,
+  sheetMod,
   aiMod,
   naviMod,
   dalleMod,
