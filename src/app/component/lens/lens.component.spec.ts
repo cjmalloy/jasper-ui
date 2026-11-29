@@ -144,19 +144,6 @@ describe('LensComponent', () => {
       expect(fixture.nativeElement.querySelectorAll('.ui').length).toBe(1);
     });
 
-    it('fetches graph nodes with response urls', async () => {
-      const parent = 'https://example.com/parent';
-      refs.page.mockImplementation((args: any) => of(Page.of<Ref>(
-        args.url === parent ? [{ url: parent, metadata: { responses: 2 } }]
-        : args.responses === parent ? [{ url: 'comment:a' }, { url: 'comment:a' }, { url: parent }]
-        : [])));
-      expect(await actions!.graph([parent, 'https://example.com/missing'])).toEqual([
-        { url: parent, metadata: { responses: 2 }, responses: ['comment:a'] },
-        null,
-      ]);
-      expect(refs.page).toHaveBeenCalledWith(expect.objectContaining({ responses: parent, query: '!internal', size: 2 }));
-    });
-
     it('fetches more pages of the same query', async () => {
       refs.page.mockReturnValue(of(Page.of<Ref>([])));
       fixture.componentRef.setInput('filter', ['query/plugin/image']);

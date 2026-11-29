@@ -162,6 +162,11 @@ export function mapRef(obj: any): Ref {
   return obj;
 }
 
+export function mapRefOrNull(obj: any): Ref | null {
+  if (!obj) return null;
+  return mapRef(obj);
+}
+
 export function writeRef(ref: Ref): Ref {
   const result = { ...ref } as any;
   if (DateTime.isDateTime(ref.created)) result.created = ref.created.toUTC().toISO();

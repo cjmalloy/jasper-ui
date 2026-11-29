@@ -14,16 +14,16 @@ import {
 } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
-import { uniq } from 'lodash-es';
 import { catchError, firstValueFrom, of } from 'rxjs';
 import { HasChanges } from '../../guard/pending-changes.guard';
 import { Ext } from '../../model/ext';
 import { Page } from '../../model/page';
-import { Ref, RefNode, RefPageArgs, RefSort } from '../../model/ref';
+import { Ref, RefPageArgs, RefSort } from '../../model/ref';
 import { active, hydrate, sortOrder } from '../../model/tag';
 import { getTemplateScope, LensUiApi, LensUiMount, Template } from '../../model/template';
 import { AccountService } from '../../service/account.service';
 import { AdminService } from '../../service/admin.service';
+import { GraphService } from '../../service/api/graph.service';
 import { RefService } from '../../service/api/ref.service';
 import { QueryStore } from '../../store/query';
 import { Store } from '../../store/store';
@@ -70,6 +70,7 @@ export class LensComponent implements HasChanges {
   query = inject(QueryStore);
   private store = inject(Store);
   private refs = inject(RefService);
+  private graphs = inject(GraphService);
   private vc = inject(ViewContainerRef);
   private router = inject(Router);
   private location = inject(Location);
@@ -182,7 +183,7 @@ export class LensComponent implements HasChanges {
         page: pageNumber,
         size: size ?? args.size ?? page?.page.size ?? params.size,
       }))),
-      graph: urls => Promise.all(urls.map(url => this.graphNode(url))),
+      graph: urls => firstValueFrom(this.graphs.list(urls)),
       embed: (el, ref) => mount(el, createEmbed(this.vc, ref)),
       ref: (el, ref) => mount(el, createRef(this.vc, ref, true)),
       list: (el, refs, emptyMessage) => {
@@ -214,15 +215,6 @@ export class LensComponent implements HasChanges {
       params,
     }))).join('');
     return { text, cleanup };
-  }
-
-  private async graphNode(url: string): Promise<RefNode | null> {
-    const ref = (await firstValueFrom(this.refs.page({ url, size: 1 }))).content[0];
-    if (!ref) return null;
-    const size = ref.metadata?.responses;
-    if (!size) return ref;
-    const responses = await firstValueFrom(this.refs.page({ responses: url, query: '!internal', size }));
-    return { ...ref, responses: uniq(responses.content.map(r => r.url).filter(r => r !== url)) };
   }
 
   isTemplate(template: string) {
