@@ -122,7 +122,7 @@ Then write the notes, such as C D E F | G2 A2 |].
     `,
     // language=HTML
     snippet: `
-      <script src="https://cdn.jsdelivr.net/npm/abcjs@6.7.3/dist/abcjs-basic-min.js" integrity="sha384-7FwdlK0Td0gOOtFTcUymgFHmpCKEObB1/99Ddjh7jBsLNTJJWVUqZ90IDtMBQtdm" crossorigin="anonymous"></script>
+      <script src="assets/abcjs/abcjs-basic-min.js"></script>
       <script>
         (() => {
           const STEPS = 'CDEFGAB';
@@ -1160,7 +1160,7 @@ Then write the notes, such as C D E F | G2 A2 |].
           let counter = 0;
           let playing = null;
           let audioContext = null;
-          const loader = document.querySelector('script[src*="/abcjs@"]');
+          const loader = document.querySelector('script[src$="/abcjs-basic-min.js"]');
 
           function escape(text) {
             return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/\\n/g, '&#10;');
