@@ -21,6 +21,7 @@ describe('CommentReplyComponent', () => {
             getPlugins: () => [],
             getEditorButtons: () => [],
             getTemplate: () => null,
+            hasPluginUi: () => false,
           }
         },
         provideHttpClient(withXhr(), withInterceptorsFromDi()),
