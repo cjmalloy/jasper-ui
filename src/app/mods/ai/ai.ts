@@ -44,11 +44,13 @@ const capturesDownwards = (upper, lower) => {
 const uniq = (v, i, a) => a.indexOf(v) === i;
 const followup = hasTag('+plugin/delta/ai', ref);
 const authors = ref.tags.filter(tag => tag === '+user' || tag === '_user' || tag.startsWith('+user/') || tag.startsWith('_user/'));
+const readHeaders = {
+  'Local-Origin': origin || 'default',
+  'User-Tag': authors[0] || '',
+  'User-Role': followup ? 'ROLE_ADMIN' : '',
+};
 const response = (await axios.get(process.env.JASPER_API + '/api/v1/ref/page', {
-  headers: {
-    'Local-Origin': origin || 'default',
-    'User-Tag': authors[0] || '',
-  },
+  headers: readHeaders,
   params: {
     query: '+plugin/placeholder:!+plugin/delta:' + (origin || '@'),
     responses: ref.url,
@@ -187,11 +189,9 @@ const providers = {
       const openai = new OpenAi({ apiKey });
       const input = messages.map(message => ({
         ...message,
-        content: message.content.map(part =>
-          message.role === 'assistant' && part.type === 'input_text'
-            ? { ...part, type: 'output_text' }
-            : part
-        ),
+        content: message.role === 'assistant'
+          ? message.content.filter(part => part.type === 'input_text').map(part => ({ ...part, type: 'output_text' }))
+          : message.content,
       }));
       const tools = [
         ...config.search ? [{ type: 'web_search' }] : [],
@@ -303,11 +303,9 @@ const providers = {
       const openai = new OpenAi({ apiKey, baseURL: 'https://api.meta.ai/v1' });
       const input = messages.map(message => ({
         ...message,
-        content: message.content.map(part =>
-          message.role === 'assistant' && part.type === 'input_text'
-            ? { ...part, type: 'output_text' }
-            : part
-        ),
+        content: message.role === 'assistant'
+          ? message.content.filter(part => part.type === 'input_text').map(part => ({ ...part, type: 'output_text' }))
+          : message.content,
       }));
       const res = await openai.responses.create({
         model: config.model,
@@ -504,7 +502,7 @@ const providers = {
   },
   gemini: {
     init(config) {
-      config.model ||= 'gemini-4-carbon';
+      config.model ||= 'gemini-4-neon';
       config.imageGeneration = /-image(-|$)|nano-banana/.test(config.model);
       // Unsupported media input is retried without media
       config.pdf = !/tts|embedding/.test(config.model);
@@ -647,10 +645,7 @@ const apiKey = (await axios.get(process.env.JASPER_API + '/api/v1/ref/page', {
   })).data.content[0]?.comment;
 const messages = [];
 const systemPrompts = (await axios.get(process.env.JASPER_API + '/api/v1/ref/page', {
-  headers: {
-    'Local-Origin': origin || 'default',
-    'User-Tag': authors[0] || '',
-  },
+  headers: readHeaders,
   params: {
     query: '+system/prompt' + (origin || '@'),
     sources: response.url,
@@ -674,10 +669,7 @@ if (response.sources.includes('system:ext-prompt')) {
   const getExt = async tag => {
     try {
       return (await axios.get(process.env.JASPER_API + '/api/v1/ext', {
-        headers: {
-          'Local-Origin': origin || 'default',
-          'User-Tag': authors[0] || '',
-        },
+        headers: readHeaders,
         params: { tag: tag + origin },
       }).catch(e => {
     console.error(e.response.data);
@@ -723,10 +715,7 @@ if (config.json) {
 const folderTags = (ref.tags || []).filter(t => t === 'folder' || t.startsWith('folder/'))
 if (folderTags.length) {
   const workspace = (await axios.get(process.env.JASPER_API + '/api/v1/ref/page', {
-    headers: {
-      'Local-Origin': origin || 'default',
-      'User-Tag': authors[0] || '',
-    },
+    headers: readHeaders,
     params: {
       query: folderTags.join(':') + (origin || '@'),
       sort: 'published,desc',
@@ -748,10 +737,7 @@ if (folderTags.length) {
   }
 }
 const sources = (await axios.get(process.env.JASPER_API + '/api/v1/ref/page', {
-  headers: {
-    'Local-Origin': origin || 'default',
-    'User-Tag': authors[0] || '',
-  },
+  headers: readHeaders,
   params: {
     query: '!+system/prompt',
     sources: response.url,
@@ -800,10 +786,7 @@ for (const c of sources) {
     try {
       plugins[media.plugin] = await axios.get(process.env.JASPER_API + '/pub/api/v1/repl/cache', {
         responseType: 'arraybuffer',
-        headers: {
-          'Local-Origin': origin || 'default',
-          'User-Tag': authors[0] || '',
-        },
+        headers: readHeaders,
         params: { url, origin: c.origin || '' },
       });
     } catch (e) {
