@@ -320,7 +320,7 @@ export class EditorComponent {
   });
 
   readonly uiPreview = computed(() => this.admin.hasPluginUi(this.allTags()));
-  readonly showPreview = computed(() => this.preview() && (this.fullscreen() || !!this.currentText()));
+  readonly showPreview = computed(() => this.preview() && (this.fullscreen() || !!this.currentText() || this.uiPreview()));
 
   updateTags(tags: string[]) {
     if (!this.tags()) {

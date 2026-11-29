@@ -546,6 +546,8 @@ function loadMove(state: GameState, p: Piece, from: number, to: number) {
     '[class.loaded]': 'loaded()',
     '[class.resizing]': 'resizing()',
     '[class.replay-mode]': 'replayMode()',
+    '[style.--red-name]': 'redName()',
+    '[style.--black-name]': 'blackName()',
     '(window:resize)': 'onResize()',
   },
   imports: [CdkDropList, CdkDrag]
@@ -560,6 +562,8 @@ export class BackgammonComponent {
   readonly red = model(false);
   readonly ref = input<Ref>();
   readonly text = input<string | undefined>('');
+  /** Plugin data when there is no Ref (editor preview). */
+  readonly config = input<any>();
   readonly comment = output<string>();
   readonly copied = output<string>();
 
@@ -645,8 +649,6 @@ export class BackgammonComponent {
   });
 
   init() {
-    this.el.nativeElement.style.setProperty('--red-name', '"🔴️ ' + (this.bgConf()?.redName || $localize`Red`) + '"');
-    this.el.nativeElement.style.setProperty('--black-name', '"⚫️ ' + (this.bgConf()?.blackName || $localize`Black`) + '"');
     const ref = this.ref();
     if (!ref) {
       this.localComment = this.text() || '';
@@ -693,8 +695,10 @@ export class BackgammonComponent {
   });
 
   readonly bgConf = computed(() => {
-    return this.ref()?.plugins?.['plugin/backgammon'];
+    return this.ref()?.plugins?.['plugin/backgammon'] || this.config();
   });
+  readonly redName = computed(() => '"🔴️ ' + (this.bgConf()?.redName || $localize`Red`) + '"');
+  readonly blackName = computed(() => '"⚫️ ' + (this.bgConf()?.blackName || $localize`Black`) + '"');
 
   readonly local = computed(() => {
     const ref = this.ref();

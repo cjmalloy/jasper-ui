@@ -77,6 +77,19 @@ test.describe.serial('Editor plugin UI preview', () => {
     await expect(editor).toHaveValue('- [X] buy milk');
   });
 
+  test('adds items from an empty todo preview', async ({ page }) => {
+    await page.goto('/submit/text?tag=plugin/todo&debug=ADMIN', { waitUntil: 'networkidle' });
+    const editor = page.locator('.editor textarea:not(.measurer)');
+    const add = page.locator('.editor > .preview .todo-list input[type=text]');
+    await add.fill('milk');
+    await add.press('Enter');
+    await expect(editor).toHaveValue('- [ ] milk');
+    await add.fill('eggs');
+    await add.press('Enter');
+    await expect(editor).toHaveValue('- [ ] milk\n- [ ] eggs');
+    await expect(page.locator('.editor > .preview .todo-list')).toContainText('eggs');
+  });
+
   test('plays a move from the chess preview', async ({ page }) => {
     await page.goto('/submit/text?tag=plugin/chess&debug=ADMIN', { waitUntil: 'networkidle' });
     const editor = page.locator('.editor textarea:not(.measurer)');
