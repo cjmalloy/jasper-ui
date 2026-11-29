@@ -26,7 +26,7 @@ export const graphConfig: Template = {
   name: $localize`🎇️ Graph`,
   config: {
     mod: $localize`🎇️ Graph`,
-    version: 1,
+    version: 2,
     type: 'lens',
     experimental: true,
     global: true,
@@ -158,7 +158,7 @@ export const graphConfig: Template = {
         let menu;
         let list;
         let listKey;
-        let restartId = 0;
+        let pending = 0;
         let destroyed = false;
 
         function hasTag(tag, node) {
@@ -170,12 +170,9 @@ export const graphConfig: Template = {
         function isGraphable(node) {
           return !!node.published && !isInternal(node);
         }
-        function references(list) {
-          return [...new Set(list.flatMap(n => [...n.sources || [], ...n.responses || []]))];
-        }
         function addUnloaded(list) {
           if (!showUnloaded) return;
-          for (const url of references(list.filter(isGraphable))) {
+          for (const url of new Set(list.filter(isGraphable).flatMap(n => n.sources || []))) {
             if (byUrl.has(url)) continue;
             const node = { url, unloaded: true };
             nodes.push(node);
@@ -191,9 +188,6 @@ export const graphConfig: Template = {
           for (const n of nodes) {
             for (const url of n.sources || []) {
               if (byUrl.has(url)) result.set(url + ' ' + n.url, { source: url, target: n.url });
-            }
-            for (const url of n.responses || []) {
-              if (byUrl.has(url)) result.set(n.url + ' ' + url, { source: n.url, target: url });
             }
           }
           return [...result.values()];
@@ -241,6 +235,10 @@ export const graphConfig: Template = {
         function missing(urls) {
           return [...new Set(urls)].filter(url => !byUrl.has(url) || byUrl.get(url).unloaded);
         }
+        function missingResponses(node) {
+          const loaded = nodes.filter(n => !n.unloaded && !n.notFound && !hasTag('internal', n) && n.sources?.includes(node.url)).length;
+          return Math.max(0, (node.metadata?.responses || 0) - loaded);
+        }
         function count(n) {
           if (n > maxLoad) return ' (' + labels.max + ' ' + maxLoad + ')';
           return n > 1 ? ' (' + n + ')' : '';
@@ -251,7 +249,7 @@ export const graphConfig: Template = {
           if (!urls.length) return;
           urls.forEach(url => loading.add(url));
           update();
-          actions.graph(urls).then(more => {
+          Promise.all(urls.map(url => actions.get(url))).then(more => {
             if (destroyed) return;
             more.forEach((n, i) => { if (!n) notFound(urls[i]); });
             merge(more.filter(n => !!n));
@@ -262,14 +260,36 @@ export const graphConfig: Template = {
             if (!destroyed) update();
           });
         }
-        function restart(refs) {
-          const id = ++restartId;
-          actions.graph(refs.map(r => r.url)).then(result => {
-            if (destroyed || id !== restartId) return;
-            ramp = 0;
-            set(result.filter(n => !!n));
+        function loadSources(refs) {
+          refs = refs.filter(n => missing(n.sources || []).length).slice(0, maxLoad);
+          fetchAll(refs, n => actions.sources(n.url, n.sources.length).then(more => {
+            if (destroyed) return;
+            merge(more);
+            missing(n.sources).forEach(notFound);
+          }));
+        }
+        function loadResponses(refs) {
+          refs = refs.filter(n => missingResponses(n)).slice(0, maxLoad);
+          fetchAll(refs, n => actions.responses(n.url, n.metadata.responses).then(more => {
+            if (!destroyed) merge(more);
+          }));
+        }
+        function fetchAll(refs, fn) {
+          if (!refs.length) return;
+          pending++;
+          update();
+          const done = () => {
+            pending--;
+            if (destroyed) return;
+            simulation.alpha(0.1);
             update();
-          });
+          };
+          Promise.all(refs.map(fn)).then(done, done);
+        }
+        function restart(refs) {
+          ramp = 0;
+          set(refs);
+          update();
         }
 
         const svg = d3.select(figure).append('svg').call(dragSelection());
@@ -472,7 +492,7 @@ export const graphConfig: Template = {
             .restart();
 
           loadMoreLink.style.display = unloaded(nodes).length ? '' : 'none';
-          loadingEl.textContent = loading.size ? '...' : '';
+          loadingEl.textContent = loading.size || pending ? '...' : '';
           updateSelection();
         }
 
@@ -554,9 +574,9 @@ export const graphConfig: Template = {
             const u = unloaded(refs).map(n => n.url);
             if (u.length) item(labels.load + count(u.length), () => load(u));
             const s = missing(refs.flatMap(n => n.sources || []));
-            if (s.length) item(labels.loadSources + count(s.length), () => load(s));
-            const r = missing(refs.flatMap(n => n.responses || []));
-            if (r.length) item(labels.loadResponses + count(r.length), () => load(r));
+            if (s.length) item(labels.loadSources + count(s.length), () => loadSources(refs));
+            const r = refs.reduce((sum, n) => sum + missingResponses(n), 0);
+            if (r) item(labels.loadResponses + count(r), () => loadResponses(refs));
             item(labels.remove, () => {
               const removed = new Set(refs.map(n => n.url));
               nodes = nodes.filter(n => !removed.has(n.url));
@@ -635,8 +655,6 @@ export const graphConfig: Template = {
           document.removeEventListener('fullscreenchange', closeMenu);
         });
 
-        set(content);
-        update();
         restart(content);
       }
     </script>

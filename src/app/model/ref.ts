@@ -66,10 +66,6 @@ export interface RefUpdates extends Cursor {
   created?: DateTime;
 }
 
-export interface RefNode extends Ref {
-  responses?: string[]
-}
-
 export interface Metadata {
   modified?: string;
   newResponse?: string;
@@ -160,11 +156,6 @@ export function mapRef(obj: any): Ref {
   obj.modifiedString = obj.modified;
   obj.modified &&= DateTime.fromISO(obj.modified);
   return obj;
-}
-
-export function mapRefOrNull(obj: any): Ref | null {
-  if (!obj) return null;
-  return mapRef(obj);
 }
 
 export function writeRef(ref: Ref): Ref {

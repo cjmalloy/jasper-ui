@@ -3,7 +3,7 @@ import { cloneDeep } from 'lodash-es';
 import { DateTime } from 'luxon';
 import { Ext } from './ext';
 import { Page } from './page';
-import { Ref, RefNode } from './ref';
+import { Ref } from './ref';
 import { Config, TagSort } from './tag';
 import { Roles } from './user';
 
@@ -126,8 +126,12 @@ export type LensUiMount = (() => void) & {
 export interface LensUiApi {
   /** Fetch a page of the current query, with the same query, sort, filter and search as the view. */
   fetch: (page?: number, size?: number) => Promise<Page<Ref>>;
-  /** Fetch graph nodes (Refs with sources and responses) by URL. Missing Refs are null. */
-  graph: (urls: string[]) => Promise<(RefNode | null)[]>;
+  /** Fetch the latest Ref with a URL from any readable origin. Null if not found. */
+  get: (url: string) => Promise<Ref | null>;
+  /** Fetch Refs that are sources of a URL. */
+  sources: (url: string, size?: number) => Promise<Ref[]>;
+  /** Fetch non-internal Refs that respond to a URL. */
+  responses: (url: string, size?: number) => Promise<Ref[]>;
   /** Render a Ref's media and content with the built-in viewer. */
   embed: (el: Element, ref: Ref) => LensUiMount;
   /** Render a Ref row. */

@@ -144,6 +144,16 @@ describe('LensComponent', () => {
       expect(fixture.nativeElement.querySelectorAll('.ui').length).toBe(1);
     });
 
+    it('fetches refs by url, sources and responses', async () => {
+      refs.page.mockReturnValue(of(Page.of<Ref>([])));
+      expect(await actions!.get('https://example.com/missing')).toBeNull();
+      expect(refs.page).toHaveBeenCalledWith(expect.objectContaining({ url: 'https://example.com/missing', size: 1 }));
+      await actions!.sources('https://example.com', 5);
+      expect(refs.page).toHaveBeenCalledWith(expect.objectContaining({ sources: 'https://example.com', size: 5 }));
+      await actions!.responses('https://example.com', 3);
+      expect(refs.page).toHaveBeenCalledWith(expect.objectContaining({ responses: 'https://example.com', query: '!internal', size: 3 }));
+    });
+
     it('fetches more pages of the same query', async () => {
       refs.page.mockReturnValue(of(Page.of<Ref>([])));
       fixture.componentRef.setInput('filter', ['query/plugin/image']);

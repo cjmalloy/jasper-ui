@@ -23,7 +23,6 @@ import { active, hydrate, sortOrder } from '../../model/tag';
 import { getTemplateScope, LensUiApi, LensUiMount, Template } from '../../model/template';
 import { AccountService } from '../../service/account.service';
 import { AdminService } from '../../service/admin.service';
-import { GraphService } from '../../service/api/graph.service';
 import { RefService } from '../../service/api/ref.service';
 import { QueryStore } from '../../store/query';
 import { Store } from '../../store/store';
@@ -70,7 +69,6 @@ export class LensComponent implements HasChanges {
   query = inject(QueryStore);
   private store = inject(Store);
   private refs = inject(RefService);
-  private graphs = inject(GraphService);
   private vc = inject(ViewContainerRef);
   private router = inject(Router);
   private location = inject(Location);
@@ -183,7 +181,9 @@ export class LensComponent implements HasChanges {
         page: pageNumber,
         size: size ?? args.size ?? page?.page.size ?? params.size,
       }))),
-      graph: urls => firstValueFrom(this.graphs.list(urls)),
+      get: url => firstValueFrom(this.refs.page({ url, size: 1 })).then(p => p.content[0] ?? null),
+      sources: (url, size) => firstValueFrom(this.refs.page({ sources: url, size })).then(p => p.content),
+      responses: (url, size) => firstValueFrom(this.refs.page({ responses: url, query: '!internal', size })).then(p => p.content),
       embed: (el, ref) => mount(el, createEmbed(this.vc, ref)),
       ref: (el, ref) => mount(el, createRef(this.vc, ref, true)),
       list: (el, refs, emptyMessage) => {
