@@ -27,4 +27,15 @@ describe('TodoComponent', () => {
   it('should create', () => {
     expect(component).toBeTruthy();
   });
+
+  it('adds items without a Ref', () => {
+    const comments: string[] = [];
+    component.comment.subscribe(c => comments.push(c));
+    component.addText.set('milk');
+    component.add();
+    component.addText.set('eggs');
+    component.add();
+    expect(comments).toEqual(['- [ ] milk', '- [ ] milk\n- [ ] eggs']);
+    expect(component.pushText()).toEqual([]);
+  });
 });

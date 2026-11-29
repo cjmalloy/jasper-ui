@@ -89,7 +89,8 @@ export class ChessComponent {
   private resizeObserver = window.ResizeObserver && new ResizeObserver(() => this.onResize()) || undefined;
   private fen = '';
   private watch?: Subscription;
-  private append$!: (value: string) => Observable<string>;
+  /** Without a Ref (editor preview) moves are only emitted as comments. */
+  private append$: (value: string) => Observable<string> = value => of(value);
   private board?: string;
   private retry: string[] = [];
 

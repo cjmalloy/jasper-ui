@@ -28,6 +28,12 @@ describe('BackgammonComponent', () => {
     expect(component).toBeTruthy();
   });
 
+  it('names players from the preview config without a Ref', () => {
+    fixture.componentRef.setInput('config', { redName: 'Alice' });
+    fixture.detectChanges();
+    expect(fixture.nativeElement.style.getPropertyValue('--red-name')).toBe('"🔴️ Alice"');
+  });
+
   describe('Illegal Moves', () => {
     it('should reject moving to a spot blocked by opponent', () => {
       component.reset('r 3-0\nb 2-0');

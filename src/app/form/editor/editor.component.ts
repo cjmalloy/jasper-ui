@@ -19,7 +19,7 @@ import {
   ViewContainerRef
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { FormBuilder, ReactiveFormsModule, UntypedFormArray, UntypedFormControl } from '@angular/forms';
+import { AbstractControl, FormBuilder, ReactiveFormsModule, UntypedFormArray, UntypedFormControl } from '@angular/forms';
 import { NavigationEnd, Router } from '@angular/router';
 import Europa from 'europa';
 import { debounce, defer, delay, intersection, sortedLastIndex, uniq, without } from 'lodash-es';
@@ -27,6 +27,7 @@ import { catchError, filter, finalize, last, map, Observable, of, Subscription, 
 import { v4 as uuid } from 'uuid';
 import { LoadingComponent } from '../../component/loading/loading.component';
 import { MdComponent } from '../../component/md/md.component';
+import { ViewerComponent } from '../../component/viewer/viewer.component';
 import { AutofocusDirective } from '../../directive/autofocus.directive';
 import { Ref } from '../../model/ref';
 import { EditorButton, sortOrder } from '../../model/tag';
@@ -68,6 +69,7 @@ export interface EditorUpload {
   },
   imports: [
     forwardRef(() => MdComponent),
+    forwardRef(() => ViewerComponent),
     LoadingComponent,
     ReactiveFormsModule,
     AutofocusDirective,
@@ -109,6 +111,8 @@ export class EditorComponent {
   readonly hasTags = input(true);
   readonly selectResponseType = input(false);
   readonly tags = input<UntypedFormArray>();
+  /** Plugin form group, previewed by plugin UIs. */
+  readonly plugins = input<AbstractControl>();
   readonly createdTagsInput = input<string[]>([], { alias: 'createdTags' });
   readonly createdTags = linkedSignal(() => this.createdTagsInput());
   readonly control = input.required<UntypedFormControl>();
@@ -145,6 +149,7 @@ export class EditorComponent {
   });
 
   private readonly tagsValue = controlValue<string[]>(() => this.tags());
+  readonly pluginsValue = controlValue<Record<string, any>>(() => this.plugins());
   private readonly _text = signal('');
   readonly editing = signal(false);
   private readonly basePadding = 8;
@@ -314,7 +319,8 @@ export class EditorComponent {
     return this._text() || this.control()?.value || '';
   });
 
-  readonly showPreview = computed(() => this.preview() && (this.fullscreen() || !!this.currentText()));
+  readonly uiPreview = computed(() => this.admin.hasPluginUi(this.allTags()));
+  readonly showPreview = computed(() => this.preview() && (this.fullscreen() || !!this.currentText() || this.uiPreview()));
 
   updateTags(tags: string[]) {
     if (!this.tags()) {

@@ -431,6 +431,10 @@ export class SubmitTextPage implements HasChanges {
     return this.textForm.get('tags') as UntypedFormArray;
   }
 
+  get plugins() {
+    return this.textForm.get('plugins')!;
+  }
+
   readonly codeLang = computed(() => {
     for (const t of this.tagsValue() || []) {
       if (hasPrefix(t, 'plugin/code')) {
