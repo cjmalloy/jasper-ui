@@ -17,7 +17,7 @@ import {
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { FormControl } from '@angular/forms';
 import Hls from 'hls.js';
-import { isEqual, some, uniq, without } from 'lodash-es';
+import { isEqual, pickBy, some, uniq, without } from 'lodash-es';
 import { BehaviorSubject, catchError, firstValueFrom, of, startWith, Subject, switchMap } from 'rxjs';
 import { ImageDirective } from '../../directive/image.directive';
 import { ResizeHandleDirective } from '../../directive/resize-handle.directive';
@@ -543,7 +543,8 @@ export class ViewerComponent {
 
   readonly audioUrl = computed(() => {
     if (!hasTag('plugin/audio', this.currentTags())) return '';
-    const url = this.ref()?.plugins?.['plugin/audio']?.url || this.ref()?.url;
+    const url = this.refOrDefault().plugins?.['plugin/audio']?.url || this.refOrDefault().url;
+    if (!url) return '';
     if (url.startsWith('cache:') || this.admin.getPlugin('plugin/audio')?.config?.proxy) {
       return this.proxy.getFetch(url, this.currentOrigin(), this.getFilename($localize`Untitled Audio`));
     }
@@ -552,7 +553,8 @@ export class ViewerComponent {
 
   readonly videoUrl = computed(() => {
     if (!hasTag('plugin/video', this.currentTags())) return '';
-    const url = this.ref()?.plugins?.['plugin/video']?.url || this.ref()?.url;
+    const url = this.refOrDefault().plugins?.['plugin/video']?.url || this.refOrDefault().url;
+    if (!url) return '';
     if (url.startsWith('cache:') || this.admin.getPlugin('plugin/video')?.config?.proxy) {
       return this.proxy.getFetch(url, this.currentOrigin(), this.getFilename($localize`Untitled Video`));
     }
@@ -661,9 +663,7 @@ export class ViewerComponent {
   private readonly previewPlugins = linkedSignal(() => {
     const plugins = this.previewPluginsInput() || {};
     const result: Record<string, any> = {};
-    for (const tag in plugins) {
-      if (hasTag(tag, this.tags())) result[tag] = writeObj(plugins[tag]) || {};
-    }
+    for (const tag in plugins) result[tag] = writeObj(plugins[tag]) || {};
     return result;
   });
   private readonly previewResponses = signal<string[]>([]);
@@ -825,7 +825,7 @@ export class ViewerComponent {
       url: '',
       comment: this.text(),
       tags: this.tags(),
-      plugins: this.previewPlugins(),
+      plugins: pickBy(this.previewPlugins(), (_, tag) => hasTag(tag, this.tags())),
       metadata: { userUrls: this.previewResponses() },
     } as Ref;
   });

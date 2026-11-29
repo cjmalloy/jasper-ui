@@ -67,6 +67,19 @@ describe('ViewerComponent', () => {
       expect(component.refOrDefault().plugins?.['plugin/score']).toEqual({ score: 3 });
     });
 
+    it('keeps patched plugin data when seeded from the plugin form', () => {
+      fixture.componentRef.setInput('plugins', { 'plugin/test': { a: 1 } });
+      component.uiActions().patch!({ plugins: { 'plugin/score': { score: 3 } } });
+      component.uiActions().tag('public');
+      expect(component.refOrDefault().plugins).toEqual({ 'plugin/test': { a: 1 }, 'plugin/score': { score: 3 } });
+    });
+
+    it('has no media url without a source', () => {
+      fixture.componentRef.setInput('tags', ['plugin/audio', 'plugin/video']);
+      expect(component.audioUrl()).toBe('');
+      expect(component.videoUrl()).toBe('');
+    });
+
     it('toggles responses locally and clears siblings', () => {
       const api = component.uiActions();
       api.respond('plugin/user/poll/a', ['plugin/user/poll']);
