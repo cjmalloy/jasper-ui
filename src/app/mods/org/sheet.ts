@@ -1651,8 +1651,10 @@ Then write the notes, such as C D E F | G2 A2 |].
               const options = { responsive: 'resize', add_classes: true };
               if (el.dataset.wrap) {
                 // Converted music is one long line per staff, so let abcjs break it into lines
-                options.staffwidth = 700;
-                options.wrap = { minSpacing: 1.8, maxSpacing: 2.7, preferredMeasuresPerLine: 4 };
+                // Lay out at the screen width so phones get fewer, larger bars instead of a shrunken page
+                const width = el.clientWidth - 46;
+                options.staffwidth = width > 0 ? Math.max(460, Math.min(700, width)) : 700;
+                options.wrap = { minSpacing: 1.8, maxSpacing: 2.7, preferredMeasuresPerLine: options.staffwidth < 600 ? 3 : 4 };
               }
               const tunes = ABCJS.renderAbc(score.id, el.dataset.abc, options);
               if (!tunes?.[0]?.lines?.length) throw new Error('No music');
