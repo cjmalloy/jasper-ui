@@ -1,6 +1,6 @@
 /// <reference types="vitest/globals" />
 import { Buffer } from 'node:buffer';
-import { aiQueryPlugin } from './ai';
+import { aiQueryPlugin, llmPlugin } from './ai';
 
 describe('aiQueryPlugin', () => {
   it('downloads media and retries without it when the provider rejects it', async () => {
@@ -1116,6 +1116,25 @@ describe('aiQueryPlugin', () => {
     await runMedia({ provider: 'openai', model: 'gpt-5.6-sol', imageProvider: 'none' }, create);
 
     expect(create.mock.calls[0][0].tools).toBeUndefined();
+  });
+
+  it('uses OpenAI built-in image generation when imageProvider or OpenAI imageModel is blanked', async () => {
+    const createBlankProvider = vi.fn().mockResolvedValueOnce(openAiAnswer);
+    await runMedia({ provider: 'openai', model: 'gpt-5.6-sol', imageProvider: '', imageModel: 'gemini-nano-banana-2.1' }, createBlankProvider);
+    expect(createBlankProvider.mock.calls[0][0].tools).toEqual([{ type: 'image_generation' }]);
+
+    const createBlankModel = vi.fn().mockResolvedValueOnce(openAiAnswer);
+    await runMedia({ provider: 'openai', model: 'gpt-5.6-sol', imageProvider: 'openai', imageModel: '' }, createBlankModel);
+    expect(createBlankModel.mock.calls[0][0].tools).toEqual([{ type: 'image_generation' }]);
+  });
+
+  it('uses generate_image tool on OpenAI when configured with Gemini Nano Banana defaults', async () => {
+    const create = vi.fn().mockResolvedValueOnce(openAiAnswer);
+    await runMedia({ provider: 'openai', model: 'gpt-5.6-sol', ...llmPlugin.defaults }, create);
+
+    expect(create.mock.calls[0][0].tools).toEqual([
+      expect.objectContaining({ type: 'function', name: 'generate_image' }),
+    ]);
   });
 
   it('supports cross-provider OpenAI image generation on Chat Completions providers', async () => {

@@ -829,10 +829,22 @@ provider.init(config);
 if (config.imageProvider === 'none') {
   config.imageGeneration = false;
   config.imageTool = false;
+  config.imageModel = '';
+} else if (config.imageProvider === '') {
+  // Blanked image provider uses the provider's built-in default (OpenAI built-in tool, Gemini Nano Banana)
+  config.imageModel = '';
+  config.imageTool = config.provider === 'gemini' && !config.imageGeneration;
+  if (config.imageTool) config.imageProvider = 'gemini';
 } else if (config.imageProvider || config.imageModel) {
   config.imageProvider ||= config.provider === 'openai' ? 'openai' : 'gemini';
-  config.imageGeneration = false;
-  config.imageTool = true;
+  if (config.provider === 'openai' && config.imageProvider === 'openai' && !config.imageModel && config.imageGeneration) {
+    config.imageTool = false;
+  } else if (config.provider === 'gemini' && config.imageProvider === 'gemini' && config.imageGeneration) {
+    config.imageTool = false;
+  } else {
+    config.imageGeneration = false;
+    config.imageTool = true;
+  }
 } else if (config.provider === 'gemini' && !config.imageGeneration) {
   config.imageProvider = 'gemini';
   config.imageTool = true;
@@ -1396,7 +1408,7 @@ export const llmPlugin: Plugin = {
       key: 'imageModel',
       type: 'string',
       expressions: {
-        hide: 'model.imageProvider === "none"',
+        hide: '!model.imageProvider || model.imageProvider === "none"',
       },
       props: {
         label: $localize`Image Model:`,
@@ -1464,6 +1476,10 @@ export const llmPlugin: Plugin = {
         title: $localize`If checked, the AI may return multiple responses including Exts.`,
       },
     }],
+  },
+  defaults: {
+    imageProvider: 'gemini',
+    imageModel: 'gemini-nano-banana-2.1',
   },
   schema: {
     optionalProperties: {
