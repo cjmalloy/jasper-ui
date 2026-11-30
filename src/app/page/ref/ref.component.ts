@@ -150,6 +150,31 @@ export class RefPage implements HasChanges {
 
   readonly alts = computed(() => this.store.view.ref()?.alternateUrls?.length || 0);
 
+  /**
+   * Top of the thread or comment chain, known from the sources before it loads.
+   */
+  readonly parentUrl = computed(() => {
+    if (!this.thread() && !this.comment()) return '';
+    if (this.store.view.current() === 'ref/sources' || this.store.view.repost()) return '';
+    const ref = this.store.view.ref();
+    if (!hasTag('plugin/thread', ref) && !hasTag('plugin/comment', ref)) return '';
+    const url = top(ref);
+    return url === ref!.url ? '' : url;
+  });
+
+  readonly parent = computed(() => {
+    const top = this.store.view.top();
+    return top && top.url === this.parentUrl() ? top : undefined;
+  });
+
+  /** URL of the parent that could not be loaded. */
+  readonly parentFailed = signal('');
+
+  preloadParent() {
+    const parent = this.parent();
+    if (parent) this.store.view.preloadRef(parent);
+  }
+
   reload(url?: string, origin = this.origin) {
     url ||= this.url || '';
     if (!url) {
@@ -176,7 +201,10 @@ export class RefPage implements HasChanges {
         : top(ref) === this.store.view.top()?.url ? of([ref, this.store.view.top()])
         : this.refs.getCurrent(top(ref)).pipe(
           map(top => [ref, top]),
-          catchError(err => err.status === 404 ? of([ref, undefined]) : throwError(() => err)),
+          catchError(() => {
+            this.parentFailed.set(top(ref));
+            return of([ref, undefined]);
+          }),
         )),
       tap(([ref, top]) => this.store.view.setRef(ref, top)),
       takeUntilDestroyed(this.destroyRef),

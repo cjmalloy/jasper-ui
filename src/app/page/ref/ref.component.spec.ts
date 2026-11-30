@@ -62,6 +62,31 @@ describe('RefPage', () => {
     }));
   });
 
+  it('holds the place of the parent until it loads, and when it fails', () => {
+    const url = 'comment:reply';
+    const parent = 'https://example.com/parent';
+    const created = DateTime.fromISO('2026-01-01T00:00:00Z');
+    vi.spyOn(component.admin, 'getPlugin').mockImplementation(tag => tag === 'plugin/thread' ? { tag } : undefined);
+    vi.spyOn(component['refs'], 'count').mockReturnValue(EMPTY);
+    vi.spyOn(component['stomp'], 'watchRef').mockReturnValue(EMPTY);
+    vi.spyOn(component['stomp'], 'watchResponse').mockReturnValue(EMPTY);
+    const top = new Subject<any>();
+    vi.spyOn(component['refs'], 'getCurrent').mockReturnValue(top);
+    component.store.view.preloadRef({ url, origin: '', created, sources: [parent], tags: ['plugin/thread'] });
+
+    component.reload(url, '');
+    fixture.detectChanges();
+    const placeholder = () => fixture.nativeElement.querySelector('.parent-placeholder');
+    expect(placeholder()).toBeTruthy();
+    expect(placeholder().classList).not.toContain('unavailable');
+    expect(placeholder().querySelector('.link a').textContent).toBe(parent);
+
+    top.error({ status: 404 });
+    fixture.detectChanges();
+    expect(placeholder().classList).toContain('unavailable');
+    expect(component.store.view.ref()?.url).toBe(url);
+  });
+
   it('clears fields left out of websocket updates', () => {
     const url = 'comment:thread';
     const updates = new Subject<RefUpdates>();
