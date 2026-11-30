@@ -118,4 +118,35 @@ test.describe.serial('Thread Plugin', () => {
     await expect(page.locator('.ref-list .ref').filter({ hasText: 'Streamed Answer' })).toBeVisible();
     await expect(reply).toHaveCount(0);
   });
+
+  test('shows the parent placeholder when the parent is not accessible', async ({ request }) => {
+    const api = (process.env.MAIN_API || 'http://localhost:8081') + '/api/v1';
+    const headers = async () => {
+      await request.get(`${api}/plugin/page`);
+      const { cookies } = await request.storageState();
+      const xsrf = cookies.find(c => c.name === 'XSRF-TOKEN')?.value || '';
+      return { Authorization: 'Bearer ' + adminHeaders.jwt, 'X-XSRF-TOKEN': xsrf };
+    };
+    const topUrl = 'comment:thread-hidden-top-' + Date.now();
+    const replyUrl = 'comment:thread-hidden-reply-' + Date.now();
+    let res = await request.post(`${api}/ref`, { headers: await headers(), data: {
+      url: topUrl, title: 'Hidden Thread', tags: ['plugin/thread'], origin: localOrigin(),
+    } });
+    expect(res.ok(), await res.text()).toBeTruthy();
+    res = await request.post(`${api}/ref`, { headers: await headers(), data: {
+      url: replyUrl, comment: 'Public Reply', sources: [topUrl], tags: ['public', 'plugin/thread'], origin: localOrigin(),
+    } });
+    expect(res.ok(), await res.text()).toBeTruthy();
+
+    await page.goto(`/ref/e/${encodeURIComponent(replyUrl)}?debug=USER&tag=alice`, { waitUntil: 'networkidle' });
+    const placeholder = page.locator('.parent-placeholder.unavailable');
+    await expect(placeholder).toBeVisible();
+    await expect(placeholder.locator('.link a')).toHaveText(topUrl);
+    await expect(placeholder.locator('.info')).toContainText('no access');
+    await expect(page.locator('.parent-link', { hasText: 'full thread' })).toBeVisible();
+
+    await page.goto(`/ref/e/${encodeURIComponent(replyUrl)}?debug=ADMIN`, { waitUntil: 'networkidle' });
+    await expect(page.locator('.ref.parent-ref:not(.parent-placeholder) .link a')).toHaveText('Hidden Thread');
+    await expect(page.locator('.parent-placeholder')).toHaveCount(0);
+  });
 });

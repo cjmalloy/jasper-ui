@@ -9342,6 +9342,14 @@ Each response contains the converted Markdown from a specific source format.</so
         <source>print</source>
         <target>印刷</target>
       </trans-unit>
+      <trans-unit id="1119112109924672885" datatype="html">
+        <source>loading…</source>
+        <target>読み込み中…</target>
+      </trans-unit>
+      <trans-unit id="9037077021714642924" datatype="html">
+        <source>🔒️ no access</source>
+        <target>🔒️ アクセス権なし</target>
+      </trans-unit>
     </body>
   </file>
 </xliff>

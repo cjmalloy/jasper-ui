@@ -71,20 +71,38 @@
              [tag]="store.view.tag()"
              [activeExts]="store.view.activeExts()" />
 @if (store.view.ref()) {
-  @if ((thread() || comment()) && store.view.top() && store.view.ref()!.url !== store.view.top()!.url && store.view.current() !== 'ref/sources' && !store.view.repost()) {
-    <app-ref class="print-hide"
-             [class.thread]="thread()"
-             [class.parent-ref]="true"
-             [ref]="store.view.top()"
-             [showToggle]="false"
-             [expanded]="false"
-             (copied)="reload()" />
-    @if (thread()) {
-      <a class="parent-link print-hide" [routerLink]="['/ref', store.view.top()!.url, 'thread']" (click)="store.view.preloadRef(store.view.top()!)" i18n>full thread</a>
-    } @else if (comment() && store.view.current() === 'ref/comments') {
-      <a class="parent-link print-hide" [routerLink]="['/ref', store.view.top()!.url, 'comments']" (click)="store.view.preloadRef(store.view.top()!)" i18n>full comments</a>
+  @if (parentUrl()) {
+    @if (parent(); as parent) {
+      <app-ref class="print-hide"
+               [class.thread]="thread()"
+               [class.parent-ref]="true"
+               [ref]="parent"
+               [showToggle]="false"
+               [expanded]="false"
+               (copied)="reload()" />
     } @else {
-      <a class="parent-link print-hide" [routerLink]="['/ref', store.view.top()!.url]" (click)="store.view.preloadRef(store.view.top()!)" i18n>parent</a>
+      <div class="ref list-item parent-ref parent-placeholder print-hide"
+           [class.thread]="thread()"
+           [class.unavailable]="parentFailed() === parentUrl()">
+        <div class="link">
+          <a [routerLink]="['/ref', parentUrl()]">{{ parentUrl() }}</a>
+        </div>
+        <div class="info">
+          @if (parentFailed() === parentUrl()) {
+            <span class="no-access" i18n>🔒️ no access</span>
+          } @else {
+            <span i18n>loading…</span>
+          }
+        </div>
+        <div class="actions">&nbsp;</div>
+      </div>
+    }
+    @if (thread()) {
+      <a class="parent-link print-hide" [routerLink]="['/ref', parentUrl(), 'thread']" (click)="preloadParent()" i18n>full thread</a>
+    } @else if (comment() && store.view.current() === 'ref/comments') {
+      <a class="parent-link print-hide" [routerLink]="['/ref', parentUrl(), 'comments']" (click)="preloadParent()" i18n>full comments</a>
+    } @else {
+      <a class="parent-link print-hide" [routerLink]="['/ref', parentUrl()]" (click)="preloadParent()" i18n>parent</a>
     }
   }
   <app-ref #ref class="full-page"
