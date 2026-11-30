@@ -1,6 +1,10 @@
 /// <reference types="vitest/globals" />
 import { DateTime } from 'luxon';
-import { isNewResponse } from './response';
+import { of, Subject } from 'rxjs';
+import { Ref } from '../model/ref';
+import { RefService } from '../service/api/ref.service';
+import { StompService } from '../service/api/stomp.service';
+import { isNewResponse, watchResponses } from './response';
 
 describe('isNewResponse', () => {
   const created = DateTime.fromISO('2024-01-01T00:00:00.000Z');
@@ -11,5 +15,48 @@ describe('isNewResponse', () => {
 
   it('should reject an edited Ref', () => {
     expect(isNewResponse({ url: 'comment:a', created, modified: created.plus({ minutes: 5 }) })).toBe(false);
+  });
+});
+
+describe('watchResponses', () => {
+  const created = DateTime.fromISO('2024-01-01T00:00:00.000Z');
+  let notices: Subject<string>;
+  let current: Record<string, Ref>;
+  let results: { ref: Ref, isNew: boolean }[];
+
+  beforeEach(() => {
+    notices = new Subject<string>();
+    current = {};
+    results = [];
+    const stomp = { watchResponse: () => notices } as unknown as StompService;
+    const refs = { getCurrent: (url: string) => of(current[url]) } as unknown as RefService;
+    watchResponses(stomp, refs, 'comment:top').subscribe(r => results.push(r));
+  });
+
+  it('should emit edits to a new response', () => {
+    current['comment:a'] = { url: 'comment:a', comment: 'placeholder', created, modified: created.plus({ milliseconds: 10 }) };
+    notices.next('comment:a');
+    current['comment:a'] = { url: 'comment:a', comment: 'answer', created, modified: created.plus({ seconds: 5 }) };
+    notices.next('comment:a');
+    expect(results.map(r => [r.ref.comment, r.isNew])).toEqual([['placeholder', true], ['answer', false]]);
+  });
+
+  it('should not treat a duplicate notice as new', () => {
+    current['comment:a'] = { url: 'comment:a', created, modified: created.plus({ milliseconds: 10 }) };
+    notices.next('comment:a');
+    notices.next('comment:a');
+    expect(results.map(r => r.isNew)).toEqual([true, false]);
+  });
+
+  it('should not treat an edit to an existing response as new', () => {
+    current['comment:a'] = { url: 'comment:a', created, modified: created.plus({ minutes: 5 }) };
+    notices.next('comment:a');
+    expect(results.map(r => r.isNew)).toEqual([false]);
+  });
+
+  it('should ignore the parent and tag responses', () => {
+    notices.next('comment:top');
+    notices.next('tag:/user/a');
+    expect(results).toEqual([]);
   });
 });

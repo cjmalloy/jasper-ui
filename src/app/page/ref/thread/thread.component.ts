@@ -29,7 +29,7 @@ import { QueryStore } from '../../../store/query';
 import { Store } from '../../../store/store';
 import { getTitle } from '../../../util/format';
 import { getArgs } from '../../../util/query';
-import { watchNewResponses } from '../../../util/response';
+import { watchResponses } from '../../../util/response';
 import { hasTag, pluginResponses, removeTag, top } from '../../../util/tag';
 
 @Component({
@@ -120,23 +120,33 @@ export class RefThreadComponent implements HasChanges {
           if (this.watchUrl !== topUrl) {
             this.watchUrl = topUrl;
             this.watch?.unsubscribe();
-            this.watch = watchNewResponses(this.stomp, this.refs, topUrl).pipe(
-              filter(ref => hasTag('plugin/thread', ref)),
+            this.watch = watchResponses(this.stomp, this.refs, topUrl).pipe(
+              filter(({ ref }) => hasTag('plugin/thread', ref)),
               takeUntilDestroyed(this.destroyRef),
-            ).subscribe(ref => this.newRefs$.next(ref));
+            ).subscribe(({ ref, isNew }) => {
+              if (isNew) {
+                this.newRefs$.next(ref);
+              } else {
+                this.store.eventBus.refresh(ref);
+                this.updateTo(ref);
+              }
+            });
           }
         }
       });
     }, { injector: this.injector });
     this.newRefs$.subscribe(c => {
       if (c) this.store.view.addResponse(c);
-      if (c && this.store.view.ref()) {
-        if (hasTag('plugin/thread', c) && !hasTag('+plugin/placeholder', c) && (!this.to() || c.published! > this.to().published!)) {
-          this.lastRef.set(c);
-        }
-      }
+      if (c) this.updateTo(c);
     });
   });
+
+  private updateTo(ref: Ref) {
+    if (!this.store.view.ref()) return;
+    if (hasTag('plugin/thread', ref) && !hasTag('+plugin/placeholder', ref) && (!this.to() || ref.published! > this.to().published!)) {
+      this.lastRef.set(ref);
+    }
+  }
 
   readonly thread = computed(() => this.admin.getPlugin('plugin/thread') && hasTag('plugin/thread', this.store.view.ref()));
 

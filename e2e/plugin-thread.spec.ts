@@ -1,5 +1,5 @@
 import { expect, type Page } from '@playwright/test';
-import { localOrigin, mod, openTextSubmit, test } from './setup';
+import { adminHeaders, localOrigin, mod, openTextSubmit, test } from './setup';
 
 test.describe.serial('Thread Plugin', () => {
   let page: Page;
@@ -50,5 +50,72 @@ test.describe.serial('Thread Plugin', () => {
     await expect.poll(() => topUpdates.length).toBeGreaterThan(updatesBefore);
     await expect(top).toHaveClass(/\bplugin_delete\b/);
     await expect(top.locator('.link a')).not.toHaveText('Thread Top');
+  });
+
+  test('streams new responses over the websocket', async ({ browser }) => {
+    await page.goto('/?debug=MOD', { waitUntil: 'networkidle' });
+    await openTextSubmit(page, '+user/debug');
+    await page.locator('[name=title]').fill('Streaming Thread');
+    await page.locator('button', { hasText: 'Submit' }).click({ force: true });
+    const top = page.locator('.full-page.ref');
+    await expect(top.locator('.link a')).toHaveText('Streaming Thread');
+    const topUrl = await top.getAttribute('data-ref-url');
+    expect(topUrl).toBeTruthy();
+    const threadUrl = `/ref/thread/e/${encodeURIComponent(topUrl!)}?debug=MOD`;
+
+    const watcher = await browser.newPage();
+    const subscribed = watcher.waitForEvent('websocket').then(ws => ws.waitForEvent('framesent', {
+      predicate: frame => String(frame.payload).includes('/topic/response/'),
+    }));
+    await watcher.goto(threadUrl, { waitUntil: 'networkidle' });
+    await subscribed;
+
+    await page.goto(threadUrl, { waitUntil: 'networkidle' });
+    await page.locator('.thread textarea').first().fill('First Streamed');
+    await page.locator('.comment-reply-submit').click();
+    await expect(page.locator('.ref-list .ref').filter({ hasText: 'First Streamed' })).toBeVisible();
+    await expect(watcher.locator('.ref-list .ref').filter({ hasText: 'First Streamed' })).toBeVisible();
+
+    await page.locator('.thread textarea').first().fill('Second Streamed');
+    await page.locator('.comment-reply-submit').click();
+    await expect(page.locator('.ref-list .ref').filter({ hasText: 'Second Streamed' })).toBeVisible();
+    await expect(watcher.locator('.ref-list .ref').filter({ hasText: 'Second Streamed' })).toBeVisible();
+    await watcher.close();
+  });
+
+  test('streams edits to a placeholder response', async ({ request }) => {
+    const api = (process.env.MAIN_API || 'http://localhost:8081') + '/api/v1';
+    const headers = async () => {
+      await request.get(`${api}/plugin/page`);
+      const { cookies } = await request.storageState();
+      const xsrf = cookies.find(c => c.name === 'XSRF-TOKEN')?.value || '';
+      return { Authorization: 'Bearer ' + adminHeaders.jwt, 'X-XSRF-TOKEN': xsrf };
+    };
+    const topUrl = 'comment:thread-placeholder-top-' + Date.now();
+    const replyUrl = 'comment:thread-placeholder-reply-' + Date.now();
+    let res = await request.post(`${api}/ref`, { headers: await headers(), data: {
+      url: topUrl, title: 'Placeholder Thread', tags: ['public', 'plugin/thread'], origin: localOrigin(),
+    } });
+    expect(res.ok(), await res.text()).toBeTruthy();
+
+    await page.goto(`/ref/thread/e/${encodeURIComponent(topUrl)}?debug=USER`, { waitUntil: 'networkidle' });
+    res = await request.post(`${api}/ref`, { headers: await headers(), data: {
+      url: replyUrl, comment: 'Responding...', sources: [topUrl], tags: ['public', 'plugin/thread', '+plugin/placeholder'], origin: localOrigin(),
+    } });
+    expect(res.ok(), await res.text()).toBeTruthy();
+    const reply = page.locator('.ref-list .ref').filter({ hasText: 'Responding...' });
+    await expect(reply).toBeVisible();
+
+    // Responders such as the AI fill in the placeholder later, so this is an edit rather than a new response
+    await page.waitForTimeout(1_500);
+    res = await request.get(`${api}/ref`, { headers: await headers(), params: { url: replyUrl, origin: localOrigin() } });
+    expect(res.ok(), await res.text()).toBeTruthy();
+    const { url, origin, sources, modified } = await res.json();
+    res = await request.put(`${api}/ref`, { headers: await headers(), data: {
+      url, origin, sources, modified, comment: 'Streamed Answer', tags: ['public', 'plugin/thread'],
+    } });
+    expect(res.ok(), await res.text()).toBeTruthy();
+    await expect(page.locator('.ref-list .ref').filter({ hasText: 'Streamed Answer' })).toBeVisible();
+    await expect(reply).toHaveCount(0);
   });
 });

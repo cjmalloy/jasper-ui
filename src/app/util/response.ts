@@ -1,4 +1,4 @@
-import { catchError, EMPTY, filter, mergeMap, Observable, tap } from 'rxjs';
+import { catchError, EMPTY, filter, groupBy, map, mergeMap, Observable, switchMap } from 'rxjs';
 import { Ref } from '../model/ref';
 import { AdminService } from '../service/admin.service';
 import { RefService } from '../service/api/ref.service';
@@ -27,15 +27,32 @@ export function isNewResponse(ref: Ref, maxAgeMs = 1_000) {
 }
 
 /**
- * Responses created after subscribing.
- * Response notifications are also sent for edits, so edited Refs are skipped.
+ * Responses created or edited after subscribing.
+ * Response notifications are also sent for edits, so a Ref is only new the first time it is seen,
+ * and only if it has not been edited.
  */
-export function watchNewResponses(stomp: StompService, refs: RefService, url: string): Observable<Ref> {
+export function watchResponses(stomp: StompService, refs: RefService, url: string): Observable<{ ref: Ref, isNew: boolean }> {
   const seen = new Set<string>();
   return stomp.watchResponse(url).pipe(
-    filter(res => res !== url && !res.startsWith('tag:') && !seen.has(res)),
-    tap(res => seen.add(res)),
-    mergeMap(res => refs.getCurrent(res).pipe(catchError(() => EMPTY))),
-    filter(ref => isNewResponse(ref)),
+    filter(res => res !== url && !res.startsWith('tag:')),
+    groupBy(res => res),
+    mergeMap(group => group.pipe(
+      switchMap(res => refs.getCurrent(res).pipe(catchError(() => EMPTY))),
+    )),
+    map(ref => {
+      const isNew = !seen.has(ref.url) && isNewResponse(ref);
+      seen.add(ref.url);
+      return { ref, isNew };
+    }),
+  );
+}
+
+/**
+ * Responses created after subscribing.
+ */
+export function watchNewResponses(stomp: StompService, refs: RefService, url: string): Observable<Ref> {
+  return watchResponses(stomp, refs, url).pipe(
+    filter(({ isNew }) => isNew),
+    map(({ ref }) => ref),
   );
 }

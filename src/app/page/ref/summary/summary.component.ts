@@ -22,7 +22,7 @@ import { Store } from '../../../store/store';
 import { ThreadStore } from '../../../store/thread';
 import { getTitle } from '../../../util/format';
 import { getArgs } from '../../../util/query';
-import { watchNewResponses } from '../../../util/response';
+import { watchResponses } from '../../../util/response';
 import { hasTag, pluginResponses, removeTag, top, updateMetadata } from '../../../util/tag';
 
 @Component({
@@ -76,9 +76,9 @@ export class RefSummaryComponent implements HasChanges {
     }));
     if (this.config.websockets) {
       toObservable(this.store.view.url).pipe(
-        switchMap(url => url ? watchNewResponses(this.stomp, this.refs, url) : EMPTY),
+        switchMap(url => url ? watchResponses(this.stomp, this.refs, url) : EMPTY),
         takeUntilDestroyed(),
-      ).subscribe(ref => this.addResponse(ref));
+      ).subscribe(({ ref, isNew }) => isNew ? this.addResponse(ref) : this.store.eventBus.refresh(ref));
     }
   }
 
