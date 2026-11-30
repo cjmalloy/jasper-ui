@@ -15,8 +15,10 @@ import { ProxyService } from './service/api/proxy.service';
 import { ConfigService } from './service/config.service';
 import { Store } from './store/store';
 import { createPip } from './util/embed';
+import { isApple } from './util/keyboard';
 import { trackTextareaResize } from './util/resize';
-import { isModelsJson } from './util/zip';
+import { trackAndroidKeyboard } from './util/virtual-keyboard';
+import { isInvalidModelsJson, isModelsJson, notModelsError } from './util/zip';
 
 @Component({
   selector: 'app-root',
@@ -64,6 +66,7 @@ export class AppComponent {
   constructor() {
     document.body.style.height = '';
     inject(DestroyRef).onDestroy(trackTextareaResize());
+    inject(DestroyRef).onDestroy(trackAndroidKeyboard());
     window.addEventListener('keyup', event => {
       const hotkey = !this.hotkeyActive(event) || this.hotkey(event.key);
       if (this.store.hotkey() && hotkey) {
@@ -128,7 +131,7 @@ export class AppComponent {
     });
   }
 
-  readonly macos = /Macintosh/i.test(navigator.userAgent);
+  readonly macos = isApple();
 
   hotkey(key: string) {
     return this.macos ? key === 'Meta' : key === 'Control';
@@ -168,6 +171,7 @@ export class AppComponent {
         return;
       }
     }
+    this.upload(event, items);
   }
 
   dragOver(event: DragEvent) {
@@ -178,6 +182,7 @@ export class AppComponent {
     if (!items) return;
     if ((event.target as HTMLElement)?.tagName === 'INPUT') return;
     if ((event.target as HTMLElement)?.tagName === 'TEXTAREA') return;
+    if ((event.target as HTMLElement)?.isContentEditable) return;
     event.preventDefault();
     const files = [] as any;
     let text: DataTransferItem | undefined;
@@ -193,7 +198,10 @@ export class AppComponent {
       this.uploadFiles(files);
     } else if (text) {
       text.getAsString(value => {
-        if (!isModelsJson(value)) return;
+        if (!isModelsJson(value)) {
+          if (isInvalidModelsJson(value)) alert(notModelsError());
+          return;
+        }
         this.uploadFiles([new File([value], 'upload.json', { type: 'application/json' })]);
       });
     }

@@ -1,3 +1,4 @@
+import { FloatingDirective } from '../../directive/floating.directive';
 import { HttpErrorResponse } from '@angular/common/http';
 import {
   Component,
@@ -49,7 +50,7 @@ import { ConfirmActionComponent } from '../action/confirm-action/confirm-action.
     '[class.upload]': "uploadedFile()",
     '[class.exists]': "existsFile()",
   },
-  imports: [
+  imports: [FloatingDirective, 
     RelativePipe,
     FakeLinkDirective,
     forwardRef(() => ExtFormComponent),
@@ -274,7 +275,7 @@ export class ExtComponent implements HasChanges {
                 // TODO: Show diff and merge or split
                 return this.exts.update(copied);
               } else {
-                return throwError(() => 'Cancelled')
+                return throwError(() => $localize`Cancelled`)
               }
             })
           );
@@ -296,7 +297,7 @@ export class ExtComponent implements HasChanges {
       this.deleted.set(true);
       return of(null);
     } else {
-      const deleteNotice = !isDeletorTag(this.ext().tag) && this.admin.getPlugin('plugin/delete')
+      const deleteNotice = this.ext().origin === this.store.account.origin() && !isDeletorTag(this.ext().tag) && this.admin.getPlugin('plugin/delete')
         ? this.exts.create(tagDeleteNotice(this.ext()))
         : of(null);
       return this.exts.delete(this.qualifiedTag()).pipe(

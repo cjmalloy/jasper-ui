@@ -16,6 +16,31 @@ export interface MdContext {
  */
 export type MdHydrator = (host: HTMLElement, ctx: MdContext) => (() => void) | void;
 
+const HTML_ESCAPES: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+
+/**
+ * Escape markdown text for HTML text or a quoted attribute, like marked does.
+ * Markdown text keeps the entities the author wrote, so existing character
+ * references are left alone instead of being shown as "&amp;amp;".
+ */
+export function escapeHtml(text: string) {
+  return text.replace(/[<>"']|&(?!(#\d{1,7}|#[Xx][a-fA-F0-9]{1,6}|\w+);)/g, c => HTML_ESCAPES[c]);
+}
+
+/**
+ * Escaped plain text of inline tokens, like marked's TextRenderer, but without
+ * calling extension renderers, which marked runs even when given a TextRenderer.
+ * Code spans and backslash escapes are literal, so their "&" is always escaped.
+ */
+export function plainText(tokens: any[]): string {
+  return tokens.map(t => {
+    if (t.type === 'br') return '\n';
+    if (t.tokens?.length) return plainText(t.tokens);
+    const text: string = t.text ?? t.raw ?? '';
+    return t.type === 'codespan' || t.type === 'escape' ? escapeHtml(text.replaceAll('&', '&amp;')) : escapeHtml(text);
+  }).join('');
+}
+
 export interface SrcsetCandidate {
   url: string;
   descriptor: string;
@@ -555,7 +580,7 @@ export function trackViews(vc: ViewContainerRef): { vc: ViewContainerRef, destro
  * Hydrated content in progressive markdown: the elements replaced or decorated by hydrators.
  * Each is bounded by a pair of comments so it can be kept, destroyed or hydrated on its own.
  */
-export const MD_ISLANDS = 'pre, a[href], .md-embed, .inline-embed, .inline-ref, .toggle.inline, .toggle.embed';
+export const MD_ISLANDS = 'pre, a[href], .md-embed, .inline-embed, .inline-ref, .toggle.inline, .toggle.toggle-embed';
 
 export interface MdIsland {
   /** Identity of the unhydrated element, or empty if it must not be reused. */
@@ -600,7 +625,7 @@ export function markIslands(root: HTMLElement): MdIslands {
  * Remove the "toggle" link text in front of embed toggles.
  */
 export function removeToggleLabels(doc: Document) {
-  doc.body.querySelectorAll('.toggle.embed').forEach(t => {
+  doc.body.querySelectorAll('.toggle.toggle-embed').forEach(t => {
     if (t.previousSibling?.textContent === 'toggle') t.previousSibling.remove();
   });
 }
@@ -610,7 +635,7 @@ export function removeToggleLabels(doc: Document) {
  * that association after islands are hydrated separately.
  */
 export function markLinkToggles(doc: Document) {
-  doc.body.querySelectorAll<HTMLElement>('.toggle.embed').forEach(t => {
+  doc.body.querySelectorAll<HTMLElement>('.toggle.toggle-embed').forEach(t => {
     let prev = t.previousSibling;
     while (prev?.nodeType === Node.TEXT_NODE && !prev.textContent?.trim()) prev = prev.previousSibling;
     if (prev instanceof HTMLAnchorElement && prev.getAttribute('href') === t.title) prev.dataset.embedToggle = '';

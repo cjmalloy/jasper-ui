@@ -1,3 +1,4 @@
+import { FloatingDirective } from '../../directive/floating.directive';
 import { AsyncPipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import {
@@ -24,6 +25,7 @@ import { DateTime } from 'luxon';
 import { catchError, map, Observable, of, startWith, Subscription, switchMap, throwError } from 'rxjs';
 import { tap } from 'rxjs/operators';
 import { FakeLinkDirective } from '../../directive/fake-link.directive';
+import { LongPressDirective } from '../../directive/long-press.directive';
 import { TitleDirective } from '../../directive/title.directive';
 import { DiffComponent } from '../../form/diff/diff.component';
 import { writePlugins } from '../../form/plugins/plugins.component';
@@ -128,9 +130,10 @@ import { ViewerComponent } from '../viewer/viewer.component';
     '(fullscreenchange)': 'onFullscreenChange()',
     '(click)': 'onClick()',
   },
-  imports: [
+  imports: [FloatingDirective, 
     RelativePipe,
     FakeLinkDirective,
+    LongPressDirective,
     forwardRef(() => ViewerComponent),
     forwardRef(() => RefFormComponent),
     forwardRef(() => MdComponent),
@@ -387,15 +390,32 @@ export class RefComponent implements HasChanges {
   });
 
   private readonly destroyCleanup = inject(DestroyRef).onDestroy(() => {
+    this.listenDismiss(false);
     if (this.lastSelected()) {
       this.store.view.clearLastSelected();
     }
   });
 
   unlockViewer(event: Event) {
-    if (!this.config.mobile()) return;
+    if (!this.config.mobile() && !this.config.noHover()) return;
     this.mobileUnlock.set(!this.mobileUnlock());
+    this.listenDismiss(this.mobileUnlock());
     event.preventDefault();
+  }
+
+  /** Touching outside the ref hides the long press overlay. */
+  private readonly dismissUnlock = (e: Event) => {
+    if (this.el.nativeElement.contains(e.target as Node)) return;
+    this.mobileUnlock.set(false);
+    this.listenDismiss(false);
+  };
+
+  private listenDismiss(on: boolean) {
+    if (on) {
+      document.addEventListener('pointerdown', this.dismissUnlock, { capture: true, passive: true });
+    } else {
+      document.removeEventListener('pointerdown', this.dismissUnlock, { capture: true });
+    }
   }
 
   getPluginClasses() {
@@ -543,7 +563,12 @@ export class RefComponent implements HasChanges {
 
   private handleViewer(value: ViewerComponent | undefined) {
     if (value) {
-      if (this.fullscreen()) {
+      if (this.fullscreen() && !fullscreenSupported(value.el.nativeElement)) {
+        // Mobile is basically fullscreen already (ex. iPhone, which has no element Fullscreen API)
+        this.fullscreen.set(false);
+        this.focusViewer = false;
+        defer(() => value.el.nativeElement.focus({ preventScroll: true }));
+      } else if (this.fullscreen()) {
         this.focusViewer = false;
         value.el.nativeElement.requestFullscreen().then(() => {
           value.el.nativeElement.focus({ preventScroll: true });
@@ -964,13 +989,16 @@ export class RefComponent implements HasChanges {
   });
 
   readonly clickableLink = computed(() => {
+    // Cached files have no external URL, so link to the Ref like the permalink
+    if (this.url().startsWith('cache:')) return false;
     if (this.file()) return true;
     return clickableLink(this.url());
   });
 
   readonly redundantLink = computed(() => {
     if (this.editingLink()) return true;
-    if (!this.clickableLink()) return true;
+    // Cached files link to the Ref but still need their title when there is no embed
+    if (!this.clickableLink() && !this.url().startsWith('cache:')) return true;
     return this.expandPlugins().length;
   });
 
@@ -1088,17 +1116,7 @@ export class RefComponent implements HasChanges {
       this.setViewSource(false);
     } else if (!this.fullscreen()) {
       if (this.store.hotkey() && this.admin.getPlugin('plugin/fullscreen')) {
-        this.fullscreen.set(true);
-        this.closeOffFullscreen = !this.expanded();
-        const viewer = this.viewer();
-        if (viewer) {
-          viewer.el.nativeElement.requestFullscreen().then(() => {
-            viewer.el.nativeElement.focus({ preventScroll: true });
-          }).catch(() => {
-            console.warn('Could not make fullscreen.');
-          });
-        }
-        this.expanded.set(true);
+        this.openFullscreen();
       } else if (this.pipRequired()) {
         this.store.eventBus.fire('pip', this.ref());
         read = true;
@@ -1113,10 +1131,62 @@ export class RefComponent implements HasChanges {
     }
   }
 
+  private openFullscreen() {
+    if (!fullscreenSupported(this.viewer()?.el.nativeElement)) {
+      this.expanded.set(true);
+      return;
+    }
+    this.fullscreen.set(true);
+    this.closeOffFullscreen = !this.expanded();
+    const viewer = this.viewer();
+    if (viewer) {
+      viewer.el.nativeElement.requestFullscreen().then(() => {
+        viewer.el.nativeElement.focus({ preventScroll: true });
+      }).catch(() => {
+        console.warn('Could not make fullscreen.');
+      });
+    }
+    this.expanded.set(true);
+  }
+
+  /** Editing and source modes have no viewer to make fullscreen. */
+  private canFallbackFullscreen() {
+    return !this.fullscreen() && !this.editing() && !this.viewSource()
+      && !!this.admin.getPlugin('plugin/fullscreen') && fullscreenSupported();
+  }
+
+  /**
+   * Right click or long-press on the toggle. Opens Picture-in-Picture where supported (desktop),
+   * otherwise fullscreen (ex. Android, which has no Document Picture-in-Picture).
+   */
   pip(event?: MouseEvent) {
-    if (!this.admin.pip()) return;
-    this.store.eventBus.fire('pip', this.ref());
-    this.markRead();
+    if (this.admin.pip()) {
+      this.store.eventBus.fire('pip', this.ref());
+      this.markRead();
+    } else if (this.canFallbackFullscreen()) {
+      if (navigator.userActivation?.isActive ?? true) {
+        this.openFullscreen();
+        this.markRead();
+      } else {
+        // Long-press fires before the finger lifts, which is when touch grants the activation fullscreen needs
+        const off = () => {
+          window.removeEventListener('pointerup', up, { capture: true });
+          window.removeEventListener('pointercancel', off, { capture: true });
+          removeOnDestroy();
+        };
+        const removeOnDestroy = this.destroyRef.onDestroy(off);
+        const up = () => {
+          off();
+          if (!this.canFallbackFullscreen()) return;
+          this.openFullscreen();
+          this.markRead();
+        };
+        window.addEventListener('pointerup', up, { capture: true });
+        window.addEventListener('pointercancel', off, { capture: true });
+      }
+    } else {
+      return;
+    }
     if ('vibrate' in navigator) navigator.vibrate([2, 32, 4]);
     event?.preventDefault();
     event?.stopPropagation();
@@ -1346,7 +1416,7 @@ export class RefComponent implements HasChanges {
               if (equalsRef(existing, copied) || confirm($localize`An old version already exists. Overwrite it?`)) {
                 return this.refs.update({ ...copied, modifiedString: existing.modifiedString });
               } else {
-                return throwError(() => 'Cancelled');
+                return throwError(() => $localize`Cancelled`);
               }
             })
           );
@@ -1388,7 +1458,7 @@ export class RefComponent implements HasChanges {
       ),
       catchError(err => {
         console.error('Error fetching versions for diff:', err);
-        alert('Could not load versions for comparison');
+        alert($localize`Could not load versions for comparison`);
         return throwError(() => err);
       })
     ).subscribe(({ local, remote }) => {
@@ -1451,7 +1521,7 @@ export class RefComponent implements HasChanges {
                         // TODO: Show diff and merge or split
                         return this.refs.update({ ...ref, modifiedString: existing.modifiedString });
                       } else {
-                        return throwError(() => 'Cancelled');
+                        return throwError(() => $localize`Cancelled`);
                       }
                     })
                   );
@@ -1522,4 +1592,9 @@ export class RefComponent implements HasChanges {
 
 function sameRef(a?: Ref, b?: Ref) {
   return !!a && !!b && a.url === b.url && (a.origin || '') === (b.origin || '');
+}
+
+/** iPhone has no element Fullscreen API. */
+function fullscreenSupported(el: HTMLElement = document.documentElement) {
+  return !!document.fullscreenEnabled && typeof el?.requestFullscreen === 'function';
 }

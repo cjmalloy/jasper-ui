@@ -27,7 +27,8 @@
                 [cols]="lensCols()"
                 [sort]="lensSort()"
                 [filter]="lensFilter()"
-                [search]="lensSearch()" />
+                [search]="lensSearch()"
+                [args]="lensResult()?.args" />
     } @else {
       <app-loading />
     }
@@ -46,7 +47,7 @@
               src="about:blank"
               frameborder="0"
               scrolling="yes"
-              allow="fullscreen; accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share;"
+              allow="fullscreen *; accelerometer *; autoplay *; clipboard-write *; encrypted-media *; gyroscope *; picture-in-picture *; web-share *"
               referrerpolicy="strict-origin-when-cross-origin"></iframe>
     </div>
   }
@@ -61,19 +62,20 @@
          [appResize]="!disableResize()"
          (appResizeClick)="copyImage(imageEl)"></div>
   }
-  @if (videoUrl()) {
+  @for (url of videoUrl() ? [videoUrl()] : []; track url) {
     <video #video
            class="video-expand"
            [autoplay]="autoplay()"
            controls
            [appResize]="!disableResize()"
+           (loadedmetadata)="setVideoRatio(video)"
            (playing)="playing.emit(videoUrl())"
            (pause)="!this.ended && pausing.emit(videoUrl())"
            (ended)="ended.emit(videoUrl())">
       <source [src]="videoUrl()">
     </video>
   }
-  @if (audioUrl()) {
+  @for (url of audioUrl() ? [audioUrl()] : []; track url) {
     <audio #audio
            class="no-resize audio-expand"
            [autoplay]="autoplay()"
@@ -113,6 +115,7 @@
   @if (backgammon()) {
     <app-backgammon class="no-resize"
                     [ref]="ref()"
+                    [config]="refOrDefault().plugins?.['plugin/backgammon']"
                     [text]="text()"
                     (comment)="comment.emit($event)"
                     (copied)="copied.emit($event)" />
@@ -149,7 +152,7 @@
             src="about:blank"
             frameborder="0"
             scrolling="yes"
-            allow="fullscreen; accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share;"
+            allow="fullscreen *; accelerometer *; autoplay *; clipboard-write *; encrypted-media *; gyroscope *; picture-in-picture *; web-share *"
             referrerpolicy="strict-origin-when-cross-origin"></iframe>
   </div>
 }

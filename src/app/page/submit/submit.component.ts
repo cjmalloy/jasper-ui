@@ -1,3 +1,4 @@
+import { FloatingDirective } from '../../directive/floating.directive';
 import { AsyncPipe } from '@angular/common';
 import { Component, computed, DestroyRef, effect, inject, signal, untracked } from '@angular/core';
 import {
@@ -29,6 +30,7 @@ import { Page } from '../../model/page';
 import { Plugin } from '../../model/plugin';
 import { Ref } from '../../model/ref';
 import { isWiki, wikiUriFormat } from '../../mods/org/wiki';
+import { banlistConfig } from '../../mods/system/banlist';
 import { TagPreviewPipe } from '../../pipe/tag-preview.pipe';
 import { AdminService } from '../../service/admin.service';
 import { RefService } from '../../service/api/ref.service';
@@ -47,7 +49,7 @@ type Validation = { test: (url: string) => Observable<any>; name: string; passed
   selector: 'app-submit-page',
   templateUrl: './submit.component.html',
   styleUrls: ['./submit.component.scss'],
-  imports: [
+  imports: [FloatingDirective, 
     RefComponent,
     TabsComponent,
     RouterLink,
@@ -172,7 +174,7 @@ export class SubmitPage {
   });
 
   readonly bannedUrls = computed(() => {
-    return this.admin.getTemplate('config/banlist')?.config?.bannedUrls || this.admin.def.templates['config/banlist']?.config?.bannedUrls;
+    return this.admin.getTemplate('config/banlist')?.config?.bannedUrls || banlistConfig?.config?.bannedUrls;
   });
 
   submitInternal(tag: string) {
@@ -183,7 +185,7 @@ export class SubmitPage {
     if (this.store.submit.wiki()) {
       return wikiUriFormat(url, this.admin.getWikiPrefix());
     }
-    return fixUrl(url, this.admin.getTemplate('config/banlist') || this.admin.def.templates['config/banlist']);
+    return fixUrl(url, this.admin.getTemplate('config/banlist') || banlistConfig);
   }
 
   exists(url: string) {

@@ -1,3 +1,4 @@
+import { FloatingDirective } from '../../directive/floating.directive';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, effect, inject, input, linkedSignal, signal, untracked } from '@angular/core';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
@@ -42,7 +43,7 @@ import { InlineSelectComponent } from '../action/inline-select/inline-select.com
     '[class.deleted]': 'deleted()',
     '[class.editing]': 'editing()',
   },
-  imports: [FakeLinkDirective, RouterLink, TitleDirective, ConfirmActionComponent, InlineButtonComponent, InlinePasswordComponent, InlineSelectComponent, ReactiveFormsModule, UserFormComponent]
+  imports: [FloatingDirective, FakeLinkDirective, RouterLink, TitleDirective, ConfirmActionComponent, InlineButtonComponent, InlinePasswordComponent, InlineSelectComponent, ReactiveFormsModule, UserFormComponent]
 })
 export class UserComponent implements HasChanges {
   admin = inject(AdminService);
@@ -161,6 +162,18 @@ export class UserComponent implements HasChanges {
   });
   readonly role = computed(() => {
     return getRole(this.profile()?.role, this.user()?.role);
+  });
+  readonly roleLabel = computed(() => {
+    switch (this.role()) {
+      case 'ROLE_ADMIN': return $localize`admin`;
+      case 'ROLE_MOD': return $localize`mod`;
+      case 'ROLE_EDITOR': return $localize`editor`;
+      case 'ROLE_USER': return $localize`user`;
+      case 'ROLE_VIEWER': return $localize`viewer`;
+      case 'ROLE_ANONYMOUS': return $localize`anonymous`;
+      case 'ROLE_BANNED': return $localize`banned`;
+    }
+    return this.role().toLowerCase().replace('role_', '');
   });
 
   download() {
@@ -323,7 +336,7 @@ export class UserComponent implements HasChanges {
     this.serverError.set([]);
     const os = [];
     if (this.user()) {
-      const deleteNotice = !isDeletorTag(this.user()!.tag) && this.admin.getPlugin('plugin/delete')
+      const deleteNotice = this.user()!.origin === this.store.account.origin() && !isDeletorTag(this.user()!.tag) && this.admin.getPlugin('plugin/delete')
         ? this.users.create(tagDeleteNotice(this.user()!))
         : of(null);
       os.push(this.users.delete(this.qualifiedTag()).pipe(
