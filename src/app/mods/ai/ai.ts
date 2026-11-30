@@ -62,7 +62,7 @@ if (!response) {
   // No placeholder, earlier stage failed
   process.exit(0);
 }
-const defaults = (await axios.get(process.env.JASPER_API + '/api/v1/plugin', {
+const loadDefaults = async () => (await axios.get(process.env.JASPER_API + '/api/v1/plugin', {
   headers: {
     'Local-Origin': origin || 'default',
     'User-Tag': authors[0] || '',
@@ -72,18 +72,11 @@ const defaults = (await axios.get(process.env.JASPER_API + '/api/v1/plugin', {
   console.error('Could not load plugin/llm defaults', e.response?.status || e.message);
   return { data: {} };
 })).data?.defaults || {};
-const config = {
+const config = ref.plugins?.['plugin/llm'] || response.plugins?.['plugin/llm'] ? {
   ...ref.plugins?.['plugin/llm'] || {},
   ...response.plugins?.['plugin/llm'] || {},
-};
-config.provider ||= defaults.provider || DEFAULT_PROVIDER;
-// Model, key and token limits from the defaults only apply to the default provider
-const providerDefaults = ['model', 'apiKeyTag', 'maxTokens', 'thinkingTokens'];
-for (const [k, v] of Object.entries(defaults)) {
-  if (k === 'usage' || v === null || v === undefined) continue;
-  if (config.provider !== defaults.provider && providerDefaults.includes(k)) continue;
-  config[k] ??= v;
-}
+} : { ...await loadDefaults() };
+config.provider ||= DEFAULT_PROVIDER;
 config.vision ||= hasTag('plugin/image', ref) || hasTag('plugin/video', ref);
 config.audio ||= hasTag('plugin/audio', ref);
 config.pdf ||= hasTag('plugin/pdf', ref);
@@ -1141,7 +1134,7 @@ export const llmPlugin: Plugin = {
   name: $localize`✨️ LLM Config`,
   config: {
     mod: $localize`✨️ AI Generation`,
-    version: 5,
+    version: 4,
     type: 'tool',
     default: false,
     inherit: true,
@@ -1247,9 +1240,6 @@ export const llmPlugin: Plugin = {
         title: $localize`If checked, the AI may return multiple responses including Exts.`,
       },
     }],
-  },
-  defaults: {
-    provider: 'openai',
   },
   schema: {
     optionalProperties: {

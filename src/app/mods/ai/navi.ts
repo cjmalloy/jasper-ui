@@ -46,7 +46,7 @@ const ref = JSON.parse(require('fs').readFileSync(0, 'utf-8'));
 const origin = ref.origin || ''
 const followup = ref.tags.includes('+plugin/delta/ai');
 const authors = ref.tags.filter(tag => tag === '+user' || tag === '_user' || tag.startsWith('+user/') || tag.startsWith('_user/'));
-const defaults = (await axios.get(process.env.JASPER_API + '/api/v1/plugin', {
+const loadDefaults = async () => (await axios.get(process.env.JASPER_API + '/api/v1/plugin', {
   headers: {
     'Local-Origin': origin || 'default',
     'User-Tag': authors[0] || '',
@@ -56,9 +56,9 @@ const defaults = (await axios.get(process.env.JASPER_API + '/api/v1/plugin', {
   console.error('Could not load plugin/llm defaults', e.response?.status || e.message);
   return { data: {} };
 })).data?.defaults || {};
-const config = { ...ref.plugins?.['plugin/llm'] || {} };
-config.maxSources ||= defaults.maxSources || 2000;
-config.maxContext ||= defaults.maxContext || 7;
+const config = { ...ref.plugins?.['plugin/llm'] || await loadDefaults() };
+config.maxSources ||= 2000;
+config.maxContext ||= 7;
 const existingResponse = (await axios.get(process.env.JASPER_API + '/api/v1/ref/page', {
   headers: {
     'Local-Origin': origin || 'default',

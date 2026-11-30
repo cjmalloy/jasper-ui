@@ -975,7 +975,7 @@ describe('aiQueryPlugin', () => {
     }));
   });
 
-  it('ignores provider specific defaults for a different provider', async () => {
+  it('does not load the plugin/llm defaults when the query has LLM config', async () => {
     const response = {
       url: 'ai:response',
       title: 'Response',
@@ -1006,7 +1006,7 @@ describe('aiQueryPlugin', () => {
       'buffer': { Buffer },
       'uuid': { v4: () => 'test-id' },
       'axios': axios,
-      'fs': { readFileSync: () => JSON.stringify({ url: 'spec:question', tags: ['plugin/delta/ai', 'folder/work'] }) },
+      'fs': { readFileSync: () => JSON.stringify({ url: 'spec:question', tags: ['plugin/delta/ai'] }) },
       '@google/genai': { GoogleGenAI, Modality: { TEXT: 'TEXT', IMAGE: 'IMAGE' } },
     })[module];
     const run = new Function(
@@ -1018,9 +1018,7 @@ describe('aiQueryPlugin', () => {
 
     await run(require, { env: { JASPER_API: 'http://jasper.test' } }, { log: vi.fn(), error: vi.fn() });
 
+    expect(axios.get).not.toHaveBeenCalledWith('http://jasper.test/api/v1/plugin', expect.anything());
     expect(generateContent.mock.calls[0][0].model).toBe('gemini-4-neon');
-    expect(axios.get).toHaveBeenCalledWith(expect.stringMatching(/\/api\/v1\/ref\/page$/), expect.objectContaining({
-      params: expect.objectContaining({ query: 'folder/work@', size: 5 }),
-    }));
   });
 });
