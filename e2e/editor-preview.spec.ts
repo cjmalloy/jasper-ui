@@ -90,6 +90,25 @@ test.describe.serial('Editor plugin UI preview', () => {
     await expect(page.locator('.editor > .preview .todo-list')).toContainText('eggs');
   });
 
+  test('fits a plugin ui preview beside the fullscreen editor', async ({ page }) => {
+    await page.evaluate(() => {
+      localStorage.setItem('showFullscreenPreview', 'true');
+      localStorage.setItem('editorStacked', 'false');
+    });
+    await page.goto('/submit/text?tag=plugin/todo&debug=ADMIN', { waitUntil: 'networkidle' });
+    await page.locator('.editor textarea:not(.measurer)').fill('- [ ] buy milk');
+    await page.locator('.editor .toolbar button[title="Fullscreen editor"]').click();
+    const wrapper = page.locator('.editor.fullscreen > .text-wrapper');
+    const preview = page.locator('.editor.fullscreen > .preview');
+    await expect(preview.locator('.todo-list')).toContainText('buy milk');
+    const viewport = page.viewportSize()!;
+    const editorBox = (await wrapper.boundingBox())!;
+    const previewBox = (await preview.boundingBox())!;
+    expect(editorBox.x + editorBox.width).toBeLessThanOrEqual(viewport.width);
+    expect(previewBox.x + previewBox.width).toBeLessThanOrEqual(editorBox.x);
+    expect(previewBox.y + previewBox.height).toBeLessThanOrEqual(viewport.height);
+  });
+
   test('plays a move from the chess preview', async ({ page }) => {
     await page.goto('/submit/text?tag=plugin/chess&debug=ADMIN', { waitUntil: 'networkidle' });
     const editor = page.locator('.editor textarea:not(.measurer)');
