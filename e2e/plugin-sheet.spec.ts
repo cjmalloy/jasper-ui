@@ -1,4 +1,4 @@
-import { type APIRequestContext, expect } from '@playwright/test';
+import { type APIRequestContext, expect, type Page } from '@playwright/test';
 import { adminHeaders, localOrigin, mod, test } from './setup';
 
 test.describe.serial('Sheet Music Plugin', () => {
@@ -6,6 +6,8 @@ test.describe.serial('Sheet Music Plugin', () => {
   const longUrl = 'comment:sheet-long' + Date.now();
   const jianpuUrl = 'comment:sheet-jianpu' + Date.now();
   const textUrl = 'comment:sheet-text' + Date.now();
+  const abcEndingUrl = 'comment:sheet-abc-ending' + Date.now();
+  const lilyEndingUrl = 'comment:sheet-lily-ending' + Date.now();
   const api = (process.env.MAIN_API || 'http://localhost:8081') + '/api/v1';
   const lily = [
     '\\header { title = "Twinkle" composer = "Traditional" }',
@@ -17,6 +19,14 @@ test.describe.serial('Sheet Music Plugin', () => {
   const long = "\\relative c' { \\time 4/4 " + 'c4 d e f | g f e d | '.repeat(16) + '\\bar "|." }';
   const jianpu = '1=C 4/4\n1 1 5 5 | 6 6 5 - | 4 4 3 3 | 2 2 1 - |';
   const text = 'Hum along with the chorus.';
+  const abcEnding = 'X:1\nM:4/4\nL:1/4\nK:C\n|: C D E F | G A B c |1\nc B A G :|2 c4 |]';
+  // The first line fits 3 bars and the rest 4, so the line breaks right before ending 1
+  const lilyEnding = [
+    '\\new PianoStaff <<',
+    "  \\new Staff { \\relative c' { \\time 4/4 \\repeat volta 2 { " + 'c4 d e f | g a b c | c b a g | f e d c | c d e f | g a b c | c1 ' + "} \\alternative { { c1 } { e1 } } d1 | c1 \\bar \"|.\" } }",
+    '  \\new Staff { \\clef bass \\relative c { \\repeat volta 2 { ' + 'c1 | '.repeat(7) + '} \\alternative { { g1 } { c1 } } g1 | c1 } }',
+    '>>',
+  ].join('\n');
 
   // Silent stand-in for the abcjs soundfont notes, so playback doesn't depend on the soundfont host
   const silence = (() => {
@@ -55,7 +65,7 @@ test.describe.serial('Sheet Music Plugin', () => {
   });
 
   test('create sheets', async ({ request }) => {
-    for (const [url, title, comment] of [[lilyUrl, 'Twinkle', lily], [longUrl, 'Long', long], [jianpuUrl, 'Jianpu', jianpu], [textUrl, 'Text', text]]) {
+    for (const [url, title, comment] of [[lilyUrl, 'Twinkle', lily], [longUrl, 'Long', long], [jianpuUrl, 'Jianpu', jianpu], [textUrl, 'Text', text], [abcEndingUrl, 'ABC Ending', abcEnding], [lilyEndingUrl, 'Ending', lilyEnding]]) {
       const res = await request.post(`${api}/ref`, {
         headers: await headers(request),
         data: { url, title, comment, tags: ['public', 'plugin/sheet'], origin: localOrigin() },
@@ -161,6 +171,51 @@ test.describe.serial('Sheet Music Plugin', () => {
       return box.y >= 0 && box.y + box.height <= 300;
     }).toBe(true);
     expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+    await sheet.locator('.sheet-play').click();
+  });
+
+  async function expectEndingsStartLines(page: Page, url: string) {
+    await page.goto(`/ref/e/${encodeURIComponent(url)}?debug=USER`, { waitUntil: 'networkidle' });
+    const sheet = page.locator('.sheet-music');
+    await expect(sheet).toHaveClass(/sheet-ready/);
+    const lines = await sheet.locator('.sheet-score svg').all();
+    const counts = await Promise.all(lines.map(svg => svg.locator('.abcjs-ending').count()));
+    const line = counts.findIndex(c => c > 0);
+    // The line before ending 1 ends at its bar, so no bracket is drawn there
+    expect(line).toBeGreaterThan(0);
+    const endings = lines[line].locator('.abcjs-ending');
+    await expect(endings).toHaveCount(2);
+    const notes = lines[line].locator('.abcjs-note');
+    const first = (await notes.first().boundingBox())!;
+    const last = (await notes.last().boundingBox())!;
+    const one = (await endings.first().boundingBox())!;
+    const two = (await endings.last().boundingBox())!;
+    expect(one.x).toBeLessThan(first.x);
+    // Ending 2 starts in the middle of the line, where it was written
+    expect(two.x).toBeGreaterThan(one.x + one.width - 1);
+    expect(two.x).toBeLessThan(last.x);
+  }
+
+  test('starts an ending after an explicit line break on the next line', async ({ page }) => {
+    await expectEndingsStartLines(page, abcEndingUrl);
+  });
+
+  test('starts an ending after a wrapped line on the next line', async ({ page }) => {
+    await expectEndingsStartLines(page, lilyEndingUrl);
+  });
+
+  test('plays both endings of a moved ending', async ({ page }) => {
+    await page.goto(`/ref/e/${encodeURIComponent(abcEndingUrl)}?debug=USER`, { waitUntil: 'networkidle' });
+    const sheet = page.locator('.sheet-music');
+    const two = sheet.locator('.sheet-score svg').nth(1).locator('.abcjs-note').last();
+    await sheet.locator('.sheet-play').click();
+    await expect(sheet).toHaveClass(/sheet-playing/);
+    const one = sheet.locator('.sheet-score svg').nth(1).locator('.abcjs-note').first();
+    await expect(one).toHaveClass(/sheet-note-playing/, { timeout: 15_000 });
+    await expect(two).not.toHaveClass(/sheet-note-playing/);
+    // The repeat goes back to the start before ending 2
+    await expect(sheet.locator('.sheet-score svg').first().locator('.abcjs-note').first()).toHaveClass(/sheet-note-playing/, { timeout: 15_000 });
+    await expect(two).toHaveClass(/sheet-note-playing/, { timeout: 15_000 });
     await sheet.locator('.sheet-play').click();
   });
 

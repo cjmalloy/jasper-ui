@@ -188,6 +188,7 @@ describe('sheet music', () => {
     expect(body(toAbc('\\chords { \\set chordChanges=##t c1 \\set chordChanges = ##f g1 \\set chordChanges= ##t c1 }')))
       .toEqual(['"C"x8 | "G"x8 | "C"x8 |]']);
     expect(toAbc('\\chords { c1*1000000000 }')).toBe('');
+    expect(toAbc("\\new PianoStaff << \\new Staff { R1*200001 } \\new Staff { c'1 } >>")).toBe('');
   });
 
   it('should set the LilyPond MIDI instrument for playback', () => {

@@ -1009,6 +1009,9 @@ Then write the notes, such as C D E F | G2 A2 |].
                 const d = lilyDuration(m[2], ctx.dur);
                 ctx.dur = { ticks: d.ticks };
                 if (m[1] === 'R' && Math.abs(d.ticks - voice.measure) < EPS && Number.isInteger(d.scale) && d.scale >= 1) {
+                  // Each bar may be written out as its own rest
+                  this.steps += d.scale;
+                  if (this.steps > MAX_STEPS) throw new Error('Too long');
                   voice.note([], d.ticks, 'Z', d.scale);
                 } else {
                   voice.note([], d.ticks * d.scale, m[1] === 's' ? 'x' : 'z');
