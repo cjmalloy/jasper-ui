@@ -79,4 +79,22 @@ describe('watchResponses', () => {
       vi.useRealTimers();
     }
   });
+
+  it('should not treat a response edited before its first notice as new when the fetch is slow', () => {
+    vi.useFakeTimers();
+    try {
+      const pending = new Subject<string>();
+      const fetch = new Subject<Ref>();
+      const stomp = { watchResponse: () => pending } as unknown as StompService;
+      const refs = { getCurrent: () => fetch } as unknown as RefService;
+      const delayed: { ref: Ref, isNew: boolean }[] = [];
+      watchResponses(stomp, refs, 'comment:top').subscribe(r => delayed.push(r));
+      pending.next('comment:c');
+      vi.advanceTimersByTime(1_500);
+      fetch.next({ url: 'comment:c', created, modified: created.plus({ seconds: 2 }) });
+      expect(delayed.map(r => r.isNew)).toEqual([false]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

@@ -30,7 +30,8 @@ export function isNewResponse(ref: Ref, maxAgeMs = 1_000) {
  * Responses created or edited after subscribing.
  * Response notifications are also sent for edits, so a Ref is only new the first time it is seen,
  * and only if it was not edited before the first notice. Edits made while the first fetch
- * is pending cancel it, so the time spent waiting since the first notice is allowed.
+ * is pending cancel it, so the time between the first notice and the notice that was
+ * fetched is allowed.
  */
 export function watchResponses(stomp: StompService, refs: RefService, url: string): Observable<{ ref: Ref, isNew: boolean }> {
   const seen = new Set<string>();
@@ -40,10 +41,13 @@ export function watchResponses(stomp: StompService, refs: RefService, url: strin
     mergeMap(group => {
       const firstNotice = Date.now();
       return group.pipe(
-        switchMap(res => refs.getCurrent(res).pipe(
-          catchError(() => EMPTY),
-          map(ref => ({ ref, pending: Date.now() - firstNotice })),
-        )),
+        switchMap(res => {
+          const pending = Date.now() - firstNotice;
+          return refs.getCurrent(res).pipe(
+            catchError(() => EMPTY),
+            map(ref => ({ ref, pending })),
+          );
+        }),
       );
     }),
     map(({ ref, pending }) => {
