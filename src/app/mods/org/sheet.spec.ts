@@ -152,12 +152,16 @@ describe('sheet music', () => {
     expect(body(toAbc("<< \\chords { r2 g2 } \\new Staff { c'1 | r1 } >>"))).toEqual(['C4-"G"C4 | z8 |]']);
     expect(body(toAbc("<< \\chords { c4. g8 c2 } \\new Staff { c'1 } >>"))).toEqual(['"C"C3-"G"C-"C"C4 |]']);
     expect(body(toAbc("<< \\chords { c2 g2 } \\new Staff { c'1 d'1 } \\addlyrics { Hi there } >>"))).toEqual(['"C"C4-"G"C4 | D8 |]', 'w:Hi _ there']);
+    expect(body(toAbc("<< \\chords { c2 g4 f4 } \\new Staff { c'2\\< d'2 } >>"))).toEqual(['"C"!<(!C4 "G"D2-!<)!"F"D2 |]']);
+    expect(body(toAbc("<< \\chords { c1 c2 g2 c1 } \\new Staff { R1*3 } >>"))).toEqual(['"C"Z | "C"z4"G"z4 | "C"Z |]']);
   });
 
   it('should read chord names from variables and skip comments and rests', () => {
     expect(body(toAbc('cadence = \\chordmode { c1 g1:7 }\n\\chords { \\cadence }'))).toEqual(['"C"x8 | "G7"x8 |]']);
     expect(body(toAbc('\\chords { c1 %{ d1 e1 %} g1 }'))).toEqual(['"C"x8 | "G"x8 |]']);
     expect(body(toAbc('\\chords { c1 r1 r1 s1 }'))).toEqual(['"C"x8 | "^N.C."x8 | x8 | x8 |]']);
+    expect(body(toAbc('\\chords { \\key g \\major \\time 4/4 c1 g1:7 }'))).toEqual(['"C"x8 | "G7"x8 |]']);
+    expect(toAbc('\\chords { c1*1000000000 }')).toBe('');
   });
 
   it('should set the LilyPond MIDI instrument for playback', () => {

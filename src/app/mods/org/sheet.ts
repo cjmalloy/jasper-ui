@@ -165,6 +165,8 @@ Then write the notes, such as C D E F | G2 A2 |].
           const NOTE = /^([a-zA-Z]+?)([',]*)[!?]?(?:=[',]*)?((?:\\d+\\.*)?(?:\\*\\d+(?:\\/\\d+)?)?)$/;
           const PITCH = /^[a-g][a-z-]*[',]*$/;
           const CHORD = /^([a-g][a-z-]*?)[',]*((?:\\d+\\.*)?(?:\\*\\d+(?:\\/\\d+)?)?)(?::([0-9a-z.+^-]*))?(?:\\/\\+?([a-g][a-z-]*?)[',]*)?~?$/;
+          // Number of arguments to skip after commands in chord mode
+          const CHORD_COMMANDS = { key: 2, time: 1, partial: 1, clef: 1, bar: 1, mark: 1, transpose: 2, repeat: 2, tempo: 1 };
           const CHORD_REST = /^([rsR])((?:\\d+\\.*)?(?:\\*\\d+(?:\\/\\d+)?)?)~?$/;
           // LilyPond chord modifiers to chord names that ABCJS.synth can voice
           const CHORD_NAMES = { m: 'm', min: 'm', '1.5': '5', maj: 'maj7', 'm7+': 'm(maj7)', 'maj7.5-': 'maj7b5', 'm7.5-': 'm7b5', sus: 'sus4', '6.9': '69' };
@@ -387,24 +389,28 @@ Then write the notes, such as C D E F | G2 A2 |].
             split(n, time) {
               const start = this.starts[n];
               const text = this.out[start.index];
-              const core = start.body + fraction(start.ticks);
-              const at = text.lastIndexOf(core);
+              const at = text.lastIndexOf(start.core);
               const prefix = text.substring(0, at);
-              const suffix = text.substring(at + core.length);
+              const suffix = text.substring(at + start.core.length);
               // The held part starts with its shortest note to get back on the beat
-              const lengths = [...noteLengths(time - start.time), ...noteLengths(start.end - time).reverse()];
+              const pieces = start.rest === 'Z'
+                ? barRests(start, time)
+                : [...noteLengths(time - start.time), ...noteLengths(start.end - time).reverse()].map(length => ({ length }));
               const parts = [];
               const starts = [];
               let t = start.time;
-              for (let i = 0; i < lengths.length; i++) {
-                const last = i === lengths.length - 1;
-                parts.push((i ? '' : prefix) + start.body + fraction(lengths[i]) + (last ? suffix : start.rest ? '' : '-'));
-                starts.push({ ...start, index: start.index + i, time: t, end: t + lengths[i], ticks: lengths[i], chord: !i && start.chord });
-                t += lengths[i];
+              for (let i = 0; i < pieces.length; i++) {
+                const { length, count, bar } = pieces[i];
+                const body = count ? 'Z' : start.rest === 'Z' ? 'z' : start.body;
+                const core = count ? 'Z' + (count > 1 ? count : '') : body + fraction(length);
+                const last = i === pieces.length - 1;
+                parts.push((i ? '' : prefix) + core + (last ? suffix : bar ? ' | ' : start.rest ? '' : '-'));
+                starts.push({ ...start, index: start.index + i, time: t, end: t + length, ticks: length, body, core, rest: start.rest && body, count, chord: !i && start.chord });
+                t += length;
               }
               const added = parts.length - 1;
               this.out.splice(start.index, 1, ...parts);
-              if (this.lastNote > start.index) this.lastNote += added;
+              if (this.lastNote >= start.index) this.lastNote += added;
               if (start.event >= 0) {
                 this.events.splice(start.event + 1, 0, ...parts.slice(1).map(() => true));
                 starts.forEach((s, i) => s.event = start.event + i);
@@ -482,6 +488,7 @@ Then write the notes, such as C D E F | G2 A2 |].
               let text;
               let body = '';
               if (rest === 'Z') {
+                body = 'Z';
                 text = 'Z' + (count > 1 ? count : '');
               } else if (rest) {
                 body = rest;
@@ -491,6 +498,7 @@ Then write the notes, such as C D E F | G2 A2 |].
                 body = notes.length > 1 ? '[' + notes.join('') + ']' : notes[0];
                 text = body + fraction(ticks);
               }
+              const core = text;
               if (!this.grace && this.pending) {
                 text = this.pending + text;
                 this.pending = '';
@@ -508,7 +516,7 @@ Then write the notes, such as C D E F | G2 A2 |].
                 this.tie = false;
               }
               const length = rest === 'Z' ? this.measure * (count || 1) : ticks * this.tuplet;
-              this.starts.push({ index: this.lastNote, time: this.time, end: this.time + length, ticks, tuplet: this.tuplet, body, rest, event });
+              this.starts.push({ index: this.lastNote, time: this.time, end: this.time + length, ticks, tuplet: this.tuplet, body, core, rest, event, count: count || 1, measure: this.measure });
               this.time += length;
               this.barPos += length;
               if (this.barPos >= this.measure - EPS) {
@@ -770,7 +778,7 @@ Then write the notes, such as C D E F | G2 A2 |].
                 // Chord names on their own play as accompaniment over silent beats
                 const voice = this.newStaff().voice;
                 const silent = end => {
-                  while (end > voice.time + EPS) voice.note([], Math.min(end - voice.time, voice.measure - voice.barPos), 'x');
+                  while (end > voice.time + EPS) this.step(), voice.note([], Math.min(end - voice.time, voice.measure - voice.barPos), 'x');
                 };
                 for (const c of this.chordNames) {
                   silent(c.time);
@@ -1418,7 +1426,17 @@ Then write the notes, such as C D E F | G2 A2 |].
               let dur = { ticks: WHOLE / 4 };
               for (let w = 0; w < words.length; w++) {
                 this.step();
-                if (words[w] === '\\\\partial') w++;
+                const command = words[w][0] === '\\\\' && words[w].substring(1);
+                if (command) {
+                  // Skip commands with their arguments, like \\key g \\major
+                  if (command === 'set' || command === 'override') {
+                    while (w < words.length - 1 && words[w] !== '=') w++;
+                    w++;
+                  } else if (Object.hasOwn(CHORD_COMMANDS, command)) {
+                    w += CHORD_COMMANDS[command];
+                  }
+                  continue;
+                }
                 const rest = words[w].match(CHORD_REST);
                 const m = !rest && words[w].match(CHORD);
                 const root = m && lilyPitch(m[1], this.english);
@@ -1444,9 +1462,31 @@ Then write the notes, such as C D E F | G2 A2 |].
           /**
            * Plain or dotted note lengths that add up to these ticks.
            */
+          /**
+           * Split a full bar rest at this time into whole bar rests and rests within the bar.
+           */
+          function barRests(start, time) {
+            const m = start.measure;
+            const k = Math.floor((time - start.time) / m + EPS);
+            const off = time - start.time - k * m;
+            const rem = start.count - k - (off > EPS ? 1 : 0);
+            const pieces = [];
+            if (k) pieces.push({ count: k, length: k * m, bar: true });
+            if (off > EPS) {
+              for (const length of [...noteLengths(off), ...noteLengths(m - off).reverse()]) pieces.push({ length });
+              pieces[pieces.length - 1].bar = rem > 0;
+            }
+            if (rem > 0) pieces.push({ count: rem, length: rem * m });
+            return pieces;
+          }
+
           function noteLengths(ticks) {
             const lengths = [];
-            for (let i = 0; ticks > EPS && i < 8; i++) {
+            for (let i = 0; ticks > EPS; i++) {
+              if (i === 7) {
+                lengths.push(ticks);
+                break;
+              }
               let v = WHOLE;
               while (v > ticks + EPS && v > WHOLE / 128) v /= 2;
               if (ticks >= v * 1.5 - EPS) v *= 1.5;
