@@ -669,4 +669,252 @@ describe('aiQueryPlugin', () => {
     expect(keyRequests()).toHaveLength(0);
     expect(clientOptions).not.toHaveBeenCalled();
   });
+
+  const runMedia = async (llm: Record<string, unknown>, create: ReturnType<typeof vi.fn>) => {
+    const response = {
+      url: 'ai:response',
+      title: 'Response',
+      comment: '',
+      tags: ['+plugin/placeholder'],
+      sources: ['https://example.test/image.png'],
+      plugins: { 'plugin/llm': llm },
+    };
+    const source = {
+      url: 'https://example.test/image.png',
+      title: 'Image',
+      comment: '',
+      tags: ['public', 'plugin/image'],
+    };
+    const axios = {
+      get: vi.fn(async (url: string, options: { params: { query?: string } }) => {
+        const query = options.params.query;
+        if (url.endsWith('/repl/cache')) {
+          return { data: Buffer.from('image'), headers: { 'content-type': 'image/png' } };
+        }
+        if (query?.startsWith('+plugin/placeholder')) return { data: { content: [response] } };
+        if (query?.startsWith('+plugin/secret/')) return { data: { content: [{ comment: 'api-key' }] } };
+        if (query === '!+system/prompt') return { data: { content: [source] } };
+        return { data: { content: [] } };
+      }),
+    };
+    class OpenAi {
+      responses = { create };
+    }
+    const require = (module: string) => ({
+      'buffer': { Buffer },
+      'uuid': { v4: () => 'test-id' },
+      'axios': axios,
+      'fs': { readFileSync: () => JSON.stringify({ url: 'spec:question', tags: ['plugin/delta/ai'] }) },
+      'openai': OpenAi,
+    })[module];
+    const output = vi.fn();
+    const run = new Function(
+      'require',
+      'process',
+      'console',
+      `return (async () => {${aiQueryPlugin.config?.script}})()`,
+    );
+    await run(require, { env: { JASPER_API: 'http://jasper.test' } }, { log: output, error: vi.fn() });
+    return { axios, bundle: JSON.parse(output.mock.calls[0][0]) };
+  };
+  const openAiAnswer = { output_text: 'Answer', output: [], usage: { input_tokens: 2, output_tokens: 3, total_tokens: 5 } };
+  const imageParts = (call: any[]) => call[0].input.flatMap((m: any) => m.content).filter((c: any) => c.type === 'input_image');
+
+  it('sends images to OpenAI models it does not know about', async () => {
+    const create = vi.fn().mockResolvedValueOnce(openAiAnswer);
+
+    const { bundle } = await runMedia({ provider: 'openai', model: 'gpt-9-nova' }, create);
+
+    expect(create).toHaveBeenCalledTimes(1);
+    expect(imageParts(create.mock.calls[0])).toEqual([
+      { type: 'input_image', image_url: 'data:image/png;base64,' + Buffer.from('image').toString('base64') },
+    ]);
+    expect(create.mock.calls[0][0].tools).toEqual([{ type: 'image_generation' }]);
+    expect(bundle.ref).not.toContainEqual(expect.objectContaining({ title: 'AI media ingestion' }));
+  });
+
+  it('retries OpenAI without images when the model rejects them and logs it', async () => {
+    const create = vi.fn()
+      .mockRejectedValueOnce(Object.assign(new Error('image input not supported'), { status: 400 }))
+      .mockResolvedValueOnce(openAiAnswer);
+
+    const { bundle } = await runMedia({ provider: 'openai', model: 'gpt-9-nova-mini' }, create);
+
+    expect(create).toHaveBeenCalledTimes(2);
+    expect(imageParts(create.mock.calls[0])).toHaveLength(1);
+    expect(imageParts(create.mock.calls[1])).toHaveLength(0);
+    expect(create.mock.calls[0][0].tools).toBeUndefined();
+    expect(bundle.ref[0].comment).toBe('Answer');
+    expect(bundle.ref).toContainEqual(expect.objectContaining({
+      comment: 'openai (gpt-9-nova-mini) rejected the media input.',
+      tags: expect.arrayContaining(['internal', '+plugin/log']),
+    }));
+  });
+
+  it('skips images for models without vision', async () => {
+    const create = vi.fn().mockResolvedValueOnce(openAiAnswer);
+
+    const { axios, bundle } = await runMedia({ provider: 'x', model: 'grok-2' }, create);
+
+    expect(axios.get).not.toHaveBeenCalledWith('http://jasper.test/pub/api/v1/repl/cache', expect.anything());
+    expect(imageParts(create.mock.calls[0])).toHaveLength(0);
+    expect(bundle.ref).toContainEqual(expect.objectContaining({
+      comment: 'x (grok-2) does not support plugin/image input.',
+    }));
+  });
+
+  it('sends images when vision is on', async () => {
+    const create = vi.fn().mockResolvedValueOnce(openAiAnswer);
+
+    const { bundle } = await runMedia({ provider: 'x', model: 'grok-2', vision: true }, create);
+
+    expect(imageParts(create.mock.calls[0])).toHaveLength(1);
+    expect(bundle.ref).not.toContainEqual(expect.objectContaining({ title: 'AI media ingestion' }));
+  });
+
+  it('asks for JSON in JSON mode without any system prompts', async () => {
+    const create = vi.fn().mockResolvedValueOnce({ ...openAiAnswer, output_text: '{"ref":[{"comment":"Answer"}]}' });
+
+    const { bundle } = await runMedia({ provider: 'openai', json: true }, create);
+
+    const request = create.mock.calls[0][0];
+    expect(request.text.format.type).toBe('json_object');
+    expect(request.input.some((m: any) => m.role === 'system' && m.content.some((c: any) => /json/i.test(c.text)))).toBe(true);
+    expect(bundle.ref[0].comment).toBe('Answer');
+  });
+
+  it('does not offer image generation to OpenAI audio models', async () => {
+    const create = vi.fn().mockResolvedValueOnce(openAiAnswer);
+
+    await runMedia({ provider: 'openai', model: 'gpt-audio' }, create);
+
+    expect(imageParts(create.mock.calls[0])).toHaveLength(0);
+    expect(create.mock.calls[0][0].tools).toBeUndefined();
+  });
+
+  const runAnthropic = async (llm: Record<string, unknown>) => {
+    const response = {
+      url: 'ai:response',
+      title: 'Response',
+      comment: '',
+      tags: ['+plugin/placeholder'],
+      sources: [],
+      plugins: { 'plugin/llm': llm },
+    };
+    const axios = {
+      get: vi.fn(async (_url: string, options: { params: { query: string } }) => {
+        const query = options.params.query;
+        if (query.startsWith('+plugin/placeholder')) return { data: { content: [response] } };
+        if (query.startsWith('+plugin/secret/')) return { data: { content: [{ comment: 'api-key' }] } };
+        return { data: { content: [] } };
+      }),
+    };
+    const create = vi.fn().mockResolvedValueOnce({
+      content: [{ type: 'text', text: 'Answer' }],
+      usage: { input_tokens: 2, output_tokens: 3 },
+    });
+    class Anthropic {
+      messages = { create };
+    }
+    const require = (module: string) => ({
+      'buffer': { Buffer },
+      'uuid': { v4: () => 'test-id' },
+      'axios': axios,
+      'fs': { readFileSync: () => JSON.stringify({ url: 'spec:question', tags: ['plugin/delta/ai'] }) },
+      '@anthropic-ai/sdk': Anthropic,
+    })[module];
+    const run = new Function(
+      'require',
+      'process',
+      'console',
+      `return (async () => {${aiQueryPlugin.config?.script}})()`,
+    );
+    await run(require, { env: { JASPER_API: 'http://jasper.test' } }, { log: vi.fn(), error: vi.fn() });
+    return create.mock.calls[0][0];
+  };
+
+  it('uses adaptive thinking on current Claude models', async () => {
+    const request = await runAnthropic({ provider: 'anthropic', thinking: true });
+    expect(request.model).toBe('claude-opus-5-5');
+    expect(request.thinking).toEqual({ type: 'adaptive' });
+  });
+
+  it('uses a thinking budget on older Claude models', async () => {
+    for (const model of ['claude-opus-4-5-20251101', 'claude-sonnet-4-20250514', 'claude-haiku-4-5', 'claude-3-7-sonnet-latest']) {
+      const request = await runAnthropic({ provider: 'anthropic', model, thinking: true, thinkingTokens: 1000 });
+      expect(request.thinking).toEqual({ type: 'enabled', budget_tokens: 1000 });
+    }
+    for (const model of ['claude-opus-4-6', 'claude-sonnet-4-6', 'claude-fable-5-2', 'claude-haiku-5-5']) {
+      const request = await runAnthropic({ provider: 'anthropic', model, thinking: true });
+      expect(request.thinking).toEqual({ type: 'adaptive' });
+    }
+  });
+
+  it('does not configure thinking when it is off', async () => {
+    const request = await runAnthropic({ provider: 'anthropic' });
+    expect(request).not.toHaveProperty('thinking');
+  });
+
+  it('defaults Gemini to gemini-4-neon with image and URL context support', async () => {
+    const response = {
+      url: 'ai:response',
+      title: 'Response',
+      comment: '',
+      tags: ['+plugin/placeholder'],
+      sources: ['https://example.test/image.png'],
+      plugins: { 'plugin/llm': { provider: 'gemini' } },
+    };
+    const source = {
+      url: 'https://example.test/image.png',
+      title: 'Image',
+      comment: '',
+      tags: ['public', 'plugin/image'],
+    };
+    const axios = {
+      get: vi.fn(async (url: string, options: { params: { query?: string } }) => {
+        const query = options.params.query;
+        if (url.endsWith('/repl/cache')) {
+          return { data: Buffer.from('image'), headers: { 'content-type': 'image/png' } };
+        }
+        if (query?.startsWith('+plugin/placeholder')) return { data: { content: [response] } };
+        if (query?.startsWith('+plugin/secret/')) return { data: { content: [{ comment: 'api-key' }] } };
+        if (query === '!+system/prompt') return { data: { content: [source] } };
+        return { data: { content: [] } };
+      }),
+    };
+    const generateContent = vi.fn().mockResolvedValueOnce({
+      candidates: [{ content: { parts: [{ text: 'Neon answer' }] } }],
+      usageMetadata: { promptTokenCount: 2, candidatesTokenCount: 3, totalTokenCount: 5 },
+    });
+    class GoogleGenAI {
+      models = { generateContent };
+    }
+    const require = (module: string) => ({
+      'buffer': { Buffer },
+      'uuid': { v4: () => 'test-id' },
+      'axios': axios,
+      'fs': { readFileSync: () => JSON.stringify({ url: 'spec:question', tags: ['plugin/delta/ai', 'plugin/llm/search'] }) },
+      '@google/genai': { GoogleGenAI, Modality: { TEXT: 'TEXT', IMAGE: 'IMAGE' } },
+    })[module];
+    const output = vi.fn();
+    const run = new Function(
+      'require',
+      'process',
+      'console',
+      `return (async () => {${aiQueryPlugin.config?.script}})()`,
+    );
+
+    await run(require, { env: { JASPER_API: 'http://jasper.test' } }, { log: output, error: vi.fn() });
+
+    const request = generateContent.mock.calls[0][0];
+    expect(request.model).toBe('gemini-4-neon');
+    expect(request.config.tools).toEqual([{ googleSearch: {} }, { urlContext: {} }]);
+    expect(request.contents).toContainEqual(expect.objectContaining({
+      parts: expect.arrayContaining([expect.objectContaining({
+        inlineData: expect.objectContaining({ mimeType: 'image/png' }),
+      })]),
+    }));
+    const bundle = JSON.parse(output.mock.calls[0][0]);
+    expect(bundle.ref[0].plugins['plugin/llm'].model).toBe('gemini-4-neon');
+  });
 });
