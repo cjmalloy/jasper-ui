@@ -114,9 +114,10 @@ describe('sheet music', () => {
   it('should only leave room between the tempo and slurs in the first bar', () => {
     expect(body(toAbc("\\relative c' { \\tempo 4 = 120 c4\\< d( e) f\\! | g( a) b c }")))
       .toEqual(['!<(!C2 "^ "(D2 E2) !<)!F2 | (G2 A2) B2 c2 |]']);
-    expect(body(toAbc("\\relative c' { \\tempo 4 = 120 \\tuplet 3/2 { c8 d e } f4 g a | b( c) d e }")))
+    expect(body(toAbc("\\relative c' { \\tempo 4 = 120 \\tuplet 3/2 { c8 d e } f4 g a | b( c) d e }")).join('\n'))
       .not.toContain('"^ "');
     expect(body(toAbc("\\relative c' { c4( d) e f }"))).toEqual(['(C2 D2) E2 F2 |]']);
+    expect(body(toAbc("\\tempo 4 = 120 \\repeat volta 2 { c'4( d') e' f' }"))).toEqual(['|: "^ "(C2 D2) E2 F2 :|']);
   });
 
   it('should convert LilyPond dynamics, hairpins, articulations and ornaments', () => {
@@ -124,6 +125,7 @@ describe('sheet music', () => {
       .toEqual(['!<(!!p!C2 .D2 !accent!E2 !<)!F2 | !>(!G2 !>)!!f!A2 (.B2 c2) | !tenuto!d2 !marcato!e2 !wedge!f2 !fermata!g2 |]']);
     expect(body(toAbc("\\relative c' { <c e g>4\\arpeggio\\sustainOn d\\trill\\sustainOff e\\turn f\\mordent }")))
       .toEqual(['!ped!!arpeggio![CEG]2 !ped-up!!trill!D2 !turn!E2 !mordent!F2 |]']);
+    expect(body(toAbc("\\relative c' { c4\\<\\! d e f\\> }"))).toEqual(['!<(!!<)!C2 D2 E2 !>(!!>)!F2 |]']);
   });
 
   it('should convert LilyPond slur directions and phrasing slurs', () => {
@@ -143,6 +145,19 @@ describe('sheet music', () => {
     ].join('\n')))).toEqual(['G,2 | "Cm7"C4 "G7"D2 "Fmaj7/A"E2 |]']);
     expect(body(toAbc('\\chords { c1 d:dim a2:aug bes:m7.5- c1:sus4/g }')))
       .toEqual(['"C"x8 | "Ddim"x8 | "Aaug"x4 "Bbm7b5"x4 | "Csus4/G"x8 |]']);
+  });
+
+  it('should start chord symbols on time during held notes', () => {
+    expect(body(toAbc("<< \\chords { c2 g2 } \\new Staff { c'1 } >>"))).toEqual(['"C"C4-"G"C4 |]']);
+    expect(body(toAbc("<< \\chords { r2 g2 } \\new Staff { c'1 | r1 } >>"))).toEqual(['C4-"G"C4 | z8 |]']);
+    expect(body(toAbc("<< \\chords { c4. g8 c2 } \\new Staff { c'1 } >>"))).toEqual(['"C"C3-"G"C-"C"C4 |]']);
+    expect(body(toAbc("<< \\chords { c2 g2 } \\new Staff { c'1 d'1 } \\addlyrics { Hi there } >>"))).toEqual(['"C"C4-"G"C4 | D8 |]', 'w:Hi _ there']);
+  });
+
+  it('should read chord names from variables and skip comments and rests', () => {
+    expect(body(toAbc('cadence = \\chordmode { c1 g1:7 }\n\\chords { \\cadence }'))).toEqual(['"C"x8 | "G7"x8 |]']);
+    expect(body(toAbc('\\chords { c1 %{ d1 e1 %} g1 }'))).toEqual(['"C"x8 | "G"x8 |]']);
+    expect(body(toAbc('\\chords { c1 r1 r1 s1 }'))).toEqual(['"C"x8 | "^N.C."x8 | x8 | x8 |]']);
   });
 
   it('should set the LilyPond MIDI instrument for playback', () => {

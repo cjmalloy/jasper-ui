@@ -332,6 +332,23 @@ Then write the notes, such as C D E F | G2 A2 |].
             }
 
             /**
+             * Close the open hairpin on the current note, after its opening when it started on this note,
+             * then add the next decoration.
+             */
+            endHairpin(next = '') {
+              const end = this.hairpinEnd();
+              const note = this.out[this.lastNote] || '';
+              const open = end.replace(')', '(');
+              const at = end ? note.indexOf(open) : -1;
+              if (at < 0) {
+                this.before(end + next);
+                return;
+              }
+              this.out[this.lastNote] = note.substring(0, at + open.length) + end + note.substring(at + open.length);
+              this.before(next);
+            }
+
+            /**
              * Close the ottava bracket on the current note and open the new one on the next note.
              */
             setOttava(n) {
@@ -349,14 +366,55 @@ Then write the notes, such as C D E F | G2 A2 |].
              * Chord symbol on the note or rest playing at this time.
              */
             annotate(time, text) {
-              let start;
-              for (const s of this.starts) {
-                if (s.time > time + EPS) break;
-                start = s;
+              let n = -1;
+              for (let i = 0; i < this.starts.length; i++) {
+                if (this.starts[i].time > time + EPS) break;
+                n = i;
               }
-              if (!start || start.chord || time > start.end - EPS) return;
+              let start = this.starts[n];
+              if (!start || time > start.end - EPS) return;
+              // A chord change during a held note or rest splits it so the chord starts on time
+              if (time > start.time + EPS && start.body && start.tuplet === 1) start = this.split(n, time);
+              if (start.chord) return;
               start.chord = true;
               this.out[start.index] = '"' + text + '"' + this.out[start.index];
+            }
+
+            /**
+             * Split the note or rest in starts[n] at this time, tying the notes.
+             * Returns the start after the split.
+             */
+            split(n, time) {
+              const start = this.starts[n];
+              const text = this.out[start.index];
+              const core = start.body + fraction(start.ticks);
+              const at = text.lastIndexOf(core);
+              const prefix = text.substring(0, at);
+              const suffix = text.substring(at + core.length);
+              // The held part starts with its shortest note to get back on the beat
+              const lengths = [...noteLengths(time - start.time), ...noteLengths(start.end - time).reverse()];
+              const parts = [];
+              const starts = [];
+              let t = start.time;
+              for (let i = 0; i < lengths.length; i++) {
+                const last = i === lengths.length - 1;
+                parts.push((i ? '' : prefix) + start.body + fraction(lengths[i]) + (last ? suffix : start.rest ? '' : '-'));
+                starts.push({ ...start, index: start.index + i, time: t, end: t + lengths[i], ticks: lengths[i], chord: !i && start.chord });
+                t += lengths[i];
+              }
+              const added = parts.length - 1;
+              this.out.splice(start.index, 1, ...parts);
+              if (this.lastNote > start.index) this.lastNote += added;
+              if (start.event >= 0) {
+                this.events.splice(start.event + 1, 0, ...parts.slice(1).map(() => true));
+                starts.forEach((s, i) => s.event = start.event + i);
+              }
+              for (const s of this.starts) {
+                if (s.index > start.index) s.index += added;
+                if (s.event > start.event && start.event >= 0) s.event += added;
+              }
+              this.starts.splice(n, 1, ...starts);
+              return starts.find(s => s.time > time - EPS);
             }
 
             push(text, space = true) {
@@ -422,13 +480,16 @@ Then write the notes, such as C D E F | G2 A2 |].
             note(pitches, ticks, rest, count) {
               this.started = true;
               let text;
+              let body = '';
               if (rest === 'Z') {
                 text = 'Z' + (count > 1 ? count : '');
               } else if (rest) {
+                body = rest;
                 text = rest + fraction(ticks);
               } else {
                 const notes = pitches.map(p => this.accidental(p.pos, p.alter) + abcPitch(p.pos));
-                text = (notes.length > 1 ? '[' + notes.join('') + ']' : notes[0]) + fraction(ticks);
+                body = notes.length > 1 ? '[' + notes.join('') + ']' : notes[0];
+                text = body + fraction(ticks);
               }
               if (!this.grace && this.pending) {
                 text = this.pending + text;
@@ -441,12 +502,13 @@ Then write the notes, such as C D E F | G2 A2 |].
               this.lastNote = this.out.length - 1;
               if (this.grace) return;
               this.lastShort = short;
+              const event = rest ? -1 : this.events.length;
               if (!rest) {
                 this.events.push(this.tie || this.slur && this.slurNotes++ > 0);
                 this.tie = false;
               }
               const length = rest === 'Z' ? this.measure * (count || 1) : ticks * this.tuplet;
-              this.starts.push({ index: this.lastNote, time: this.time, end: this.time + length });
+              this.starts.push({ index: this.lastNote, time: this.time, end: this.time + length, ticks, tuplet: this.tuplet, body, rest, event });
               this.time += length;
               this.barPos += length;
               if (this.barPos >= this.measure - EPS) {
@@ -475,7 +537,7 @@ Then write the notes, such as C D E F | G2 A2 |].
             }
 
             finish() {
-              this.before(this.hairpinEnd());
+              this.endHairpin();
               this.setOttava(0);
               this.before(this.pending);
               this.pending = '';
@@ -583,6 +645,7 @@ Then write the notes, such as C D E F | G2 A2 |].
               // Chord symbols from \\chords and \\chordmode, with their start time
               this.chordNames = [];
               this.chordTime = 0;
+              this.chordEnd = 0;
               this.markNum = 0;
             }
 
@@ -706,10 +769,14 @@ Then write the notes, such as C D E F | G2 A2 |].
               if (this.chordNames.length && !staves.length) {
                 // Chord names on their own play as accompaniment over silent beats
                 const voice = this.newStaff().voice;
+                const silent = end => {
+                  while (end > voice.time + EPS) voice.note([], Math.min(end - voice.time, voice.measure - voice.barPos), 'x');
+                };
                 for (const c of this.chordNames) {
-                  if (c.time > voice.time + EPS) voice.note([], c.time - voice.time, 'x');
-                  voice.note([], c.ticks, 'x');
+                  silent(c.time);
+                  silent(c.time + c.ticks);
                 }
+                silent(this.chordEnd);
                 staves.push(this.staves[this.staves.length - 1]);
               }
               for (const c of this.chordNames) staves[0]?.voice.annotate(c.time, c.name);
@@ -1257,13 +1324,12 @@ Then write the notes, such as C D E F | G2 A2 |].
                   const voice = ctx.staff?.voice;
                   if (!voice) return;
                   if (Object.hasOwn(DYNAMICS, name)) {
-                    voice.before(voice.hairpinEnd() + '!' + name + '!');
+                    voice.endHairpin('!' + name + '!');
                   } else if (Object.hasOwn(HAIRPINS, name)) {
-                    const end = voice.hairpinEnd();
+                    voice.endHairpin('!' + HAIRPINS[name] + '(!');
                     voice.hairpin = HAIRPINS[name];
-                    voice.before(end + '!' + voice.hairpin + '(!');
                   } else if (name === '!') {
-                    voice.before(voice.hairpinEnd());
+                    voice.endHairpin();
                   } else if (Object.hasOwn(DECORATIONS, name)) {
                     voice.before(DECORATIONS[name]);
                   }
@@ -1334,11 +1400,21 @@ Then write the notes, such as C D E F | G2 A2 |].
                 this.i = this.skipExpr();
                 return;
               }
-              const start = this.tokens[this.i];
               const end = this.skipExpr();
-              const close = this.tokens[end - 1];
+              // Tokens written together, like c2 : m7 / g, make one chord
+              const words = [];
+              let prev = null;
+              for (let w = this.i + 1; w < end - 1; w++) {
+                const tok = this.tokens[w];
+                if (/^[{}|]$/.test(tok.t)) {
+                  prev = null;
+                  continue;
+                }
+                if (prev && tok.pos === prev.end && tok.t[0] !== '\\\\') words[words.length - 1] += tok.t;
+                else words.push(tok.t);
+                prev = tok;
+              }
               this.i = end;
-              const words = this.src.substring(start.end, close.pos).replace(/%[^\\n]*/g, '').split(/[\\s|{}]+/);
               let dur = { ticks: WHOLE / 4 };
               for (let w = 0; w < words.length; w++) {
                 this.step();
@@ -1350,14 +1426,34 @@ Then write the notes, such as C D E F | G2 A2 |].
                 const d = lilyDuration(rest ? rest[2] : m[2], dur);
                 dur = { ticks: d.ticks };
                 const ticks = d.ticks * d.scale;
+                const last = this.chordNames[this.chordNames.length - 1];
                 if (root) {
                   const bass = m[4] && lilyPitch(m[4], this.english);
                   const name = chordRoot(root) + chordQuality(m[3] || '') + (bass ? '/' + chordRoot(bass) : '');
                   this.chordNames.push({ time: this.chordTime, ticks, name });
+                } else if (rest[1] !== 's' && last && last.name !== '^N.C.') {
+                  // Stop the accompaniment during rests, like LilyPond's noChordSymbol (abcjs only stops for it above the staff)
+                  this.chordNames.push({ time: this.chordTime, ticks, name: '^N.C.' });
                 }
                 this.chordTime += ticks;
+                this.chordEnd = Math.max(this.chordEnd, this.chordTime);
               }
             }
+          }
+
+          /**
+           * Plain or dotted note lengths that add up to these ticks.
+           */
+          function noteLengths(ticks) {
+            const lengths = [];
+            for (let i = 0; ticks > EPS && i < 8; i++) {
+              let v = WHOLE;
+              while (v > ticks + EPS && v > WHOLE / 128) v /= 2;
+              if (ticks >= v * 1.5 - EPS) v *= 1.5;
+              lengths.push(v);
+              ticks -= v;
+            }
+            return lengths;
           }
 
           function chordRoot(p) {
@@ -1432,14 +1528,14 @@ Then write the notes, such as C D E F | G2 A2 |].
 
           // abcjs draws the tempo over slurs in the first bar, an empty annotation pushes them below it
           function clearTempo(music) {
-            for (let i = 0; i < music.length; i++) {
+            for (let i = music.match(/^[|:\\s]*/)[0].length; i < music.length; i++) {
               const c = music[i];
               if (c === '|') break;
               if (c === '!' || c === '"') {
                 const end = music.indexOf(c, i + 1);
                 if (end < 0) break;
                 i = end;
-              } else if (c === '(' && !/\d/.test(music[i + 1] || '')) {
+              } else if (c === '(' && !/\\d/.test(music[i + 1] || '')) {
                 return music.substring(0, i) + '"^ "' + music.substring(i);
               }
             }
