@@ -210,6 +210,9 @@
     @if (store.account.user) {
       <a class="fake-link" (click)="replying.set(!replying())" i18n>reply</a>
     }
+    @if (messageTo()) {
+      <a class="message" routerLink="/submit/dm" [queryParams]="{ to: messageTo(), tag: null }" i18n>message</a>
+    }
     @if (errors()) {
       <a [routerLink]="['/ref', ref().url, 'errors']" [queryParams]="{ origin: obsoleteOrigin() }" (click)="saveRef()" i18n>{errors(), plural, =1 {1&thinsp;error} other {{{ errors() }}&thinsp;errors}}</a>
     }

@@ -9342,6 +9342,51 @@ Each response contains the converted Markdown from a specific source format.</so
         <source>print</source>
         <target>印刷</target>
       </trans-unit>
+      <trans-unit id="1119112109924672885" datatype="html">
+        <source>loading…</source>
+        <target>読み込み中…</target>
+      </trans-unit>
+      <trans-unit id="1868905531944923678" datatype="html">
+        <source>+user/name</source>
+      </trans-unit>
+      <trans-unit id="2019407861995259436" datatype="html">
+        <source>+ add contact</source>
+        <target>+ 連絡先を追加</target>
+      </trans-unit>
+      <trans-unit id="2055836833136207544" datatype="html">
+        <source>No contacts</source>
+        <target>連絡先はありません</target>
+      </trans-unit>
+      <trans-unit id="2154216727411550160" datatype="html">
+        <source>message</source>
+        <target>メッセージ</target>
+      </trans-unit>
+      <trans-unit id="2713452957888503789" datatype="html">
+        <source>Already a contact</source>
+        <target>すでに連絡先です</target>
+      </trans-unit>
+      <trans-unit id="4081716899899794636" datatype="html">
+        <source>Could not add contact</source>
+        <target>連絡先を追加できませんでした</target>
+      </trans-unit>
+      <trans-unit id="5835136661151810375" datatype="html">
+        <source>📇️ contacts</source>
+        <target>📇️ 連絡先</target>
+      </trans-unit>
+      <trans-unit id="7364471979690635534" datatype="html">
+        <source>Enter a user tag, such as +user/alice</source>
+        <target>+user/alice のようなユーザータグを入力してください</target>
+      </trans-unit>
+      <trans-unit id="8049975754297704224" datatype="html">
+        <source>📇️ Contacts</source>
+        <target>📇️ 連絡先</target>
+      </trans-unit>
+      <trans-unit id="5765841743793485645" datatype="html">
+        <source>Address book of users. Each contact is your private user URL for that user,
+      so you can tag and message people like any other Ref. Names come from the user&apos;s Ext.</source>
+        <target>ユーザーのアドレス帳。各連絡先はそのユーザーに対するあなたの非公開ユーザーURLなので、
+      他のRefと同じように人をタグ付けしてメッセージできます。名前はユーザーのExtから取得します。</target>
+      </trans-unit>
     </body>
   </file>
 </xliff>

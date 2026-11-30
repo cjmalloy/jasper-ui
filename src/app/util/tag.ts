@@ -532,6 +532,35 @@ export function updateMetadata(parent: Ref, child: Ref) {
   }
 }
 
+/**
+ * Is this a user URL, such as `tag:/+user/chris` or `tag:/user/chris?url=...`.
+ * User URLs are always owned by the user they point to.
+ */
+export function isUserUrl(url?: string) {
+  return !!url && /^tag:\/[_+]?user([/?@]|$)/.test(url);
+}
+
+/**
+ * The URL a user URL is a response to, such as `tag:/user/bob` for `tag:/user/alice?url=tag:/user/bob`.
+ */
+export function userUrlTarget(url?: string) {
+  if (!isUserUrl(url)) return '';
+  const i = url!.indexOf('?url=');
+  return i < 0 ? '' : url!.substring(i + '?url='.length);
+}
+
+/**
+ * The user a user URL is about, as a protected tag (or private if the URL was private).
+ * A user URL in response to another user, such as the contact `tag:/user/alice?url=tag:/user/bob`,
+ * is about the other user (`+user/bob`). User URLs in response to anything else are not about a user.
+ */
+export function userUrlPerson(url?: string): string {
+  if (!isUserUrl(url)) return '';
+  if (url!.includes('?')) return userUrlPerson(userUrlTarget(url));
+  const tag = url!.substring('tag:/'.length);
+  return privateTag(tag) ? tag : setProtected(tag);
+}
+
 export function getUserUrl(ref: Ref) {
   if (!ref.url.startsWith('tag:/')) return '';
   if (!ref.url.includes('?')) return ref.url.substring('tag:/'.length);

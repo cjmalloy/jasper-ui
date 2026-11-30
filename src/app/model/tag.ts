@@ -6,7 +6,7 @@ import { cloneDeep, defer, isEmpty, isEqual, isPlainObject, omitBy, uniqWith } f
 import { DateTime, Duration } from 'luxon';
 import { v4 as uuid } from 'uuid';
 import { dedent, formatDuration, interestingTags } from '../util/format';
-import { hasAnyResponse, hasQuery, hasResponse, hasTag, hasPrefix, prefix, remotePlugins, subOrigin } from '../util/tag';
+import { hasAnyResponse, hasQuery, hasResponse, hasTag, hasPrefix, prefix, remotePlugins, subOrigin, userUrlPerson } from '../util/tag';
 import { filterModels } from '../util/zip';
 import { Ext, extSchema } from './ext';
 import { Plugin, pluginSchema } from './plugin';
@@ -626,6 +626,7 @@ Handlebars.registerHelper('interestingTags', (tags: string[]) => interestingTags
 Handlebars.registerHelper('hasTag', (tag: string | undefined, ref: Ref | string[] | undefined) => hasTag(tag, ref));
 Handlebars.registerHelper('json', (value: any) => JSON.stringify(value ?? null));
 Handlebars.registerHelper('subOrigin', (local?: string, origin?: string) => subOrigin(local, origin));
+Handlebars.registerHelper('userUrlPerson', (url?: string) => userUrlPerson(url));
 Handlebars.registerHelper('userTags', (tags: string[]) => tags?.filter(t => hasPrefix(t, '+user') || hasPrefix(t, '_user')) || []);
 Handlebars.registerHelper('first', (array: any[]) => array?.[0]);
 Handlebars.registerHelper('tail', (text: string) => text.split('\n').pop()!.trim());

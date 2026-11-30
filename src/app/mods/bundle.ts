@@ -37,6 +37,7 @@ import { videoMod } from './media/video';
 import { ytdlpMod } from './media/ytdlp';
 import { storeMod } from './mod';
 import { modlistMod } from './modlist';
+import { contactsMod } from './org/contacts';
 import { folderMod } from './org/folder';
 import { graphMod } from './org/graph';
 import { gridMod } from './org/grid';
@@ -160,6 +161,7 @@ export const mods: Mod[] = [
   codeMod,
   htmlMod,
   personMod,
+  contactsMod,
   repostMod,
   queueMod,
   qrMod,

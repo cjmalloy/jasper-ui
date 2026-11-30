@@ -126,6 +126,13 @@ export type LensUiMount = (() => void) & {
 export interface LensUiApi {
   /** Fetch a page of the current query, with the same query, sort, filter and search as the view. */
   fetch: (page?: number, size?: number) => Promise<Page<Ref>>;
+  /** Create a Ref in the local origin and resolve with the saved Ref. Rejects with the HTTP error, such as 409 if it already exists. */
+  create: (ref: Ref) => Promise<Ref>;
+  /**
+   * The current user's user URL, such as `tag:/user/alice`. If a URL is passed, the user URL
+   * in response to it, such as `tag:/user/alice?url=tag:/user/bob`. Empty if not logged in.
+   */
+  userUrl: (url?: string) => string;
   /** Fetch graph nodes (Refs with sources and responses) by URL. Missing Refs are null. */
   graph: (urls: string[]) => Promise<(RefNode | null)[]>;
   /** Render a Ref's media and content with the built-in viewer. */
