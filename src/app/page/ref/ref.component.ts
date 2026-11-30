@@ -13,7 +13,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { omit, pickBy, uniq } from 'lodash-es';
 import { DateTime } from 'luxon';
-import { catchError, filter, map, of, Subscription, switchMap, throwError } from 'rxjs';
+import { catchError, filter, map, Observable, of, Subscription, switchMap, throwError } from 'rxjs';
 import { tap } from 'rxjs/operators';
 import { LoadingComponent } from '../../component/loading/loading.component';
 import { RefComponent } from '../../component/ref/ref.component';
@@ -83,6 +83,8 @@ export class RefPage implements HasChanges {
   private watchKey = '';
   private watchResponsesKey = '';
   private watchResponses?: Subscription;
+  private loading?: Subscription;
+  private loadingParent?: Subscription;
 
   saveChanges() {
     const ref = this.ref();
@@ -184,9 +186,10 @@ export class RefPage implements HasChanges {
     this.newResponseUrls.set([]);
     this.store.view.responses.set([]);
     this.refs.count({ url, obsolete: true }).subscribe(count => this.store.view.versions.set(count));
-    const fetchTop = (ref: Ref) => hasTag('plugin/thread', ref) || hasTag('plugin/comment', ref);
     const cached = this.store.view.ref();
-    (url === cached?.url && cached.origin !== undefined && (origin === undefined || cached.origin === origin)
+    this.loading?.unsubscribe();
+    this.loadingParent?.unsubscribe();
+    this.loading = (url === cached?.url && cached.origin !== undefined && (origin === undefined || cached.origin === origin)
         ? of(cached)
         : origin === undefined
         ? this.refs.getCurrent(url)
@@ -196,17 +199,8 @@ export class RefPage implements HasChanges {
       map(ref => ref || { url }),
       map(ref => this.markRead(ref)),
       tap(ref => this.watch(ref)),
-      switchMap(ref => !fetchTop(ref) ? of([ref, undefined])
-        : top(ref) === url ? of([ref, ref])
-        : top(ref) === this.store.view.top()?.url ? of([ref, this.store.view.top()])
-        : this.refs.getCurrent(top(ref)).pipe(
-          map(top => [ref, top]),
-          catchError(() => {
-            this.parentFailed.set(top(ref));
-            return of([ref, undefined]);
-          }),
-        )),
-      tap(([ref, top]) => this.store.view.setRef(ref, top)),
+      switchMap(ref => this.loadParent(ref).pipe(map(parent => [ref, parent] as const))),
+      tap(([ref, parent]) => this.store.view.setRef(ref, parent)),
       takeUntilDestroyed(this.destroyRef),
     ).subscribe();
     if (this.config.websockets && this.watchResponsesKey !== url) {
@@ -218,6 +212,20 @@ export class RefPage implements HasChanges {
         takeUntilDestroyed(this.destroyRef),
       ).subscribe(res => this.newResponseUrls.update(urls => [...urls, res]));
     }
+  }
+
+  private loadParent(ref: Ref): Observable<Ref | undefined> {
+    if (!hasTag('plugin/thread', ref) && !hasTag('plugin/comment', ref)) return of(undefined);
+    const url = top(ref);
+    if (url === ref.url) return of(ref);
+    if (url === this.store.view.top()?.url) return of(this.store.view.top());
+    this.parentFailed.set('');
+    return this.refs.getCurrent(url).pipe(
+      catchError(() => {
+        this.parentFailed.set(url);
+        return of(undefined);
+      }),
+    );
   }
 
   /**
@@ -287,8 +295,15 @@ export class RefPage implements HasChanges {
           modified: current.modified,
           modifiedString: current.modifiedString,
         };
-        this.store.view.setRef(merged, this.store.view.top());
+        const parent = this.store.view.top();
+        this.store.view.setRef(merged, parent);
         this.store.eventBus.refresh(this.store.view.ref());
+        if ((hasTag('plugin/thread', merged) || hasTag('plugin/comment', merged)) && top(merged) !== parent?.url) {
+          this.loadingParent?.unsubscribe();
+          this.loadingParent = this.loadParent(merged).pipe(
+            takeUntilDestroyed(this.destroyRef),
+          ).subscribe(parent => this.store.view.setRef(this.store.view.ref(), parent));
+        }
       });
     }
   }

@@ -87,6 +87,50 @@ describe('RefPage', () => {
     expect(component.store.view.ref()?.url).toBe(url);
   });
 
+  it('retries a failed parent and ignores the earlier load', () => {
+    const url = 'comment:reply';
+    const parent = 'https://example.com/parent';
+    const created = DateTime.fromISO('2026-01-01T00:00:00Z');
+    vi.spyOn(component.admin, 'getPlugin').mockImplementation(tag => tag === 'plugin/thread' ? { tag } : undefined);
+    vi.spyOn(component['refs'], 'count').mockReturnValue(EMPTY);
+    vi.spyOn(component['stomp'], 'watchRef').mockReturnValue(EMPTY);
+    vi.spyOn(component['stomp'], 'watchResponse').mockReturnValue(EMPTY);
+    const first = new Subject<any>();
+    const second = new Subject<any>();
+    vi.spyOn(component['refs'], 'getCurrent').mockReturnValueOnce(first).mockReturnValueOnce(second);
+    const reply = { url, origin: '', created, sources: [parent], tags: ['plugin/thread'] };
+    component.store.view.preloadRef(reply);
+    component.reload(url, '');
+    first.error({ status: 404 });
+    expect(component.parentFailed()).toBe(parent);
+
+    component.store.view.preloadRef(reply);
+    component.reload(url, '');
+    expect(component.parentFailed()).toBe('');
+    first.next({ url: parent, title: 'Stale' });
+    expect(component.parent()).toBeUndefined();
+    second.next({ url: parent, title: 'Parent' });
+    expect(component.parent()?.title).toBe('Parent');
+  });
+
+  it('loads the new parent when an update changes the sources', () => {
+    const url = 'comment:reply';
+    const created = DateTime.fromISO('2026-01-01T00:00:00Z');
+    const updates = new Subject<RefUpdates>();
+    vi.spyOn(component.admin, 'getPlugin').mockImplementation(tag => tag === 'plugin/thread' ? { tag } : undefined);
+    vi.spyOn(component['refs'], 'count').mockReturnValue(EMPTY);
+    vi.spyOn(component['stomp'], 'watchRef').mockReturnValue(updates);
+    vi.spyOn(component['stomp'], 'watchResponse').mockReturnValue(EMPTY);
+    const getCurrent = vi.spyOn(component['refs'], 'getCurrent').mockImplementation(url => of({ url }));
+    component.store.view.setRef({ url, origin: '', created, sources: ['https://a.com'], tags: ['plugin/thread'] });
+    component.reload(url, '');
+    expect(component.parent()?.url).toBe('https://a.com');
+
+    updates.next({ url, origin: '', sources: ['https://b.com'], tags: ['plugin/thread'] });
+    expect(getCurrent).toHaveBeenLastCalledWith('https://b.com');
+    expect(component.parent()?.url).toBe('https://b.com');
+  });
+
   it('clears fields left out of websocket updates', () => {
     const url = 'comment:thread';
     const updates = new Subject<RefUpdates>();
