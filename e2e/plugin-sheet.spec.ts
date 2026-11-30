@@ -92,9 +92,13 @@ test.describe.serial('Sheet Music Plugin', () => {
     await play.click();
     await expect(sheet).toHaveClass(/sheet-playing/);
     await expect(play).toHaveAttribute('title', 'Stop');
+    await expect(sheet.locator('.sheet-score svg .sheet-cursor')).toHaveAttribute('x1', /\d/);
+    await expect(sheet.locator('.sheet-score svg .sheet-note-playing').first()).toBeAttached();
     await play.click();
     await expect(sheet).not.toHaveClass(/sheet-playing/);
     await expect(play).toHaveAttribute('title', 'Play');
+    await expect(sheet.locator('.sheet-score svg .sheet-cursor')).toHaveCount(0);
+    await expect(sheet.locator('.sheet-score svg .sheet-note-playing')).toHaveCount(0);
   });
 
   test('renders Jianpu', async ({ page }) => {
