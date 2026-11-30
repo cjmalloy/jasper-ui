@@ -1,5 +1,5 @@
 import * as Handlebars from 'handlebars/dist/cjs/handlebars';
-import { beforeAll, describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { tabPlugin } from './tab';
 
 function render(comment: string) {
@@ -309,6 +309,39 @@ describe('guitar tab', () => {
       am.click();
       document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
       expect(document.querySelector('.chord-popup')).toBeNull();
+    });
+
+    it('should not trust fingerings written in markdown', () => {
+      document.body.innerHTML = '<div class="guitar-tab"><span class="chord-name" data-chord="C" data-fingering="1,Infinity,0,0,0,0">C</span></div>';
+      document.querySelector<HTMLElement>('.chord-name')!.click();
+      expect(document.querySelector('.chord-popup .chord-diagram')).toBeNull();
+      expect(document.querySelector('.chord-popup-unknown')).not.toBeNull();
+    });
+
+    it('should open with Space before media controls see it', () => {
+      document.body.innerHTML = '';
+      const el = render('Am  C');
+      document.body.appendChild(el);
+      const media = vi.fn();
+      el.addEventListener('keydown', media);
+      const am = el.querySelector<HTMLElement>('.chord-name')!;
+      am.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true }));
+      expect(document.querySelector('.chord-popup')).not.toBeNull();
+      expect(media).not.toHaveBeenCalled();
+    });
+
+    it('should show the popup inside a fullscreen element', () => {
+      document.body.innerHTML = '';
+      const full = document.createElement('div');
+      full.appendChild(render('Am  C'));
+      document.body.appendChild(full);
+      Object.defineProperty(document, 'fullscreenElement', { configurable: true, get: () => full });
+      try {
+        full.querySelector<HTMLElement>('.chord-name')!.click();
+        expect(full.querySelector('.chord-popup')).not.toBeNull();
+      } finally {
+        delete (document as any).fullscreenElement;
+      }
     });
   });
 });

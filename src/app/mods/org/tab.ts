@@ -855,17 +855,30 @@ Separate systems with a blank line.`,
 
           let popup, anchor;
 
+          /**
+           * Frets from a data-fingering attribute. User markdown can set it, so only accept 4 to 7 frets up to 24.
+           */
+          function parseFingering(text) {
+            const frets = text.split(',');
+            if (frets.length < 4 || frets.length > 7 || !frets.every(f => /^(x|[0-9]{1,2})$/.test(f) && (f === 'x' || +f <= 24))) return undefined;
+            return frets.map(f => f === 'x' ? null : +f);
+          }
+
           function closePopup() {
             if (popup) popup.remove();
             popup = anchor = undefined;
           }
 
           function showPopup(el) {
-            const name = el.dataset.chord;
+            const name = el.dataset.chord || '';
             const frets = el.dataset.fingering
-              ? el.dataset.fingering.split(',').map(f => f === 'x' ? null : +f)
-              : shape(name) || voice(parseChord(name), GUITAR);
-            popup = document.createElement('div');
+              ? parseFingering(el.dataset.fingering)
+              : CHORD.test(name) ? shape(name) || voice(parseChord(name), GUITAR) : undefined;
+            // The tab may be in a picture-in-picture window or in fullscreen
+            const doc = el.ownerDocument;
+            const win = doc.defaultView;
+            const host = doc.fullscreenElement?.contains(el) ? doc.fullscreenElement : doc.body;
+            popup = doc.createElement('div');
             popup.className = 'chord-popup';
             popup.setAttribute('role', 'dialog');
             popup.setAttribute('aria-label', name);
@@ -877,17 +890,29 @@ Separate systems with a blank line.`,
               html += '<div class="chord-popup-unknown">' + escape(${JSON.stringify($localize`No diagram`)}) + '</div>';
             }
             popup.innerHTML = html;
-            document.body.appendChild(popup);
+            host.appendChild(popup);
             anchor = el;
             const r = el.getBoundingClientRect();
-            const left = Math.max(4, Math.min(r.left, document.documentElement.clientWidth - popup.offsetWidth - 4));
-            popup.style.left = (left + window.scrollX) + 'px';
-            popup.style.top = (r.bottom + window.scrollY + 4) + 'px';
+            const left = Math.max(4, Math.min(r.left, doc.documentElement.clientWidth - popup.offsetWidth - 4));
+            if (host === doc.body) {
+              popup.style.left = (left + win.scrollX) + 'px';
+              popup.style.top = (r.bottom + win.scrollY + 4) + 'px';
+            } else {
+              const h = host.getBoundingClientRect();
+              popup.style.left = (left - h.left + host.scrollLeft) + 'px';
+              popup.style.top = (r.bottom - h.top + host.scrollTop + 4) + 'px';
+            }
+          }
+
+          // Nodes from a picture-in-picture window are not instances of this window's Element
+          function element(target) {
+            return target && typeof target.closest === 'function' ? target : undefined;
           }
 
           function onClick(e) {
-            if (!(e.target instanceof Element) || popup && popup.contains(e.target)) return;
-            const el = e.target.closest('.guitar-tab .chord-name');
+            const target = element(e.target);
+            if (!target || popup && popup.contains(target)) return;
+            const el = target.closest('.guitar-tab .chord-name');
             const same = el && el === anchor;
             closePopup();
             if (el && !same) showPopup(el);
@@ -896,20 +921,40 @@ Separate systems with a blank line.`,
           function onKey(e) {
             if (e.key === 'Escape') {
               closePopup();
-            } else if ((e.key === 'Enter' || e.key === ' ') && e.target instanceof Element && e.target.matches('.guitar-tab .chord-name')) {
+            } else if ((e.key === 'Enter' || e.key === ' ') && element(e.target)?.matches('.guitar-tab .chord-name')) {
+              // Handled in capture phase on the window, before media controls take the Space key
               e.preventDefault();
+              e.stopPropagation();
               onClick(e);
             }
           }
 
+          function listen(win) {
+            win.addEventListener('click', onClick, true);
+            win.addEventListener('keydown', onKey, true);
+            return () => {
+              win.removeEventListener('click', onClick, true);
+              win.removeEventListener('keydown', onKey, true);
+            };
+          }
+
+          function onPip(e) {
+            const remove = listen(e.window);
+            cleanups.push(remove);
+            e.window.addEventListener('pagehide', () => {
+              if (popup?.ownerDocument === e.window.document) closePopup();
+              remove();
+            });
+          }
+
           // Replace the listeners from a previous version of this snippet
           if (window.guitarTabCleanup) window.guitarTabCleanup();
-          document.addEventListener('click', onClick);
-          document.addEventListener('keydown', onKey);
+          const cleanups = [listen(window)];
+          window.documentPictureInPicture?.addEventListener('enter', onPip);
           window.guitarTabCleanup = () => {
             closePopup();
-            document.removeEventListener('click', onClick);
-            document.removeEventListener('keydown', onKey);
+            cleanups.forEach(c => c());
+            window.documentPictureInPicture?.removeEventListener('enter', onPip);
           };
 
           return text => {
