@@ -281,7 +281,8 @@
                    [repostRef]="repostRef()"
                    [mediaAttachment]="mediaAttachment()"
                    [groupedActions]="groupedActions()"
-                   [groupedAdvancedActions]="groupedAdvancedActions()" />
+                   [groupedAdvancedActions]="groupedAdvancedActions()"
+                   (print)="printViewer()" />
 </div>
 <div class="toggle actions-toggle"
      (click)="actionsExpanded.set(!actionsExpanded())">⚙️</div>

@@ -9334,6 +9334,22 @@ Each response contains the converted Markdown from a specific source format.</so
         <source>Sheet Music</source>
         <target>楽譜</target>
       </trans-unit>
+      <trans-unit id="2834071547189836284" datatype="html">
+        <source>Print the viewer</source>
+        <target>ビューアを印刷</target>
+      </trans-unit>
+      <trans-unit id="3388326130942494952" datatype="html">
+        <source>print</source>
+        <target>印刷</target>
+      </trans-unit>
+      <trans-unit id="403088769080417310" datatype="html">
+        <source>🖨️ Print</source>
+        <target>🖨️ 印刷</target>
+      </trans-unit>
+      <trans-unit id="8689147790247005616" datatype="html">
+        <source>Add a print action to every Ref that prints just the viewer.</source>
+        <target>すべての Ref にビューアのみを印刷する印刷アクションを追加します。</target>
+      </trans-unit>
     </body>
   </file>
 </xliff>

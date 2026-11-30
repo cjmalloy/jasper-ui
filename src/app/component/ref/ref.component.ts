@@ -10,6 +10,7 @@ import {
   ElementRef,
   forwardRef,
   inject,
+  Injector,
   input,
   linkedSignal,
   output,
@@ -65,6 +66,7 @@ import {
   urlSummary
 } from '../../util/format';
 import { emptyObject, getExtension, getScheme, printError } from '../../util/http';
+import { printElement } from '../../util/print';
 import { markRead, readRef } from '../../util/response';
 import {
   storyboardAnimation,
@@ -159,6 +161,7 @@ export class RefComponent implements HasChanges {
   admin = inject(AdminService);
   store = inject(Store);
   private auth = inject(AuthzService);
+  private injector = inject(Injector);
   private editor = inject(EditorService);
   private refs = inject(RefService);
   private exts = inject(ExtService);
@@ -1129,6 +1132,20 @@ export class RefComponent implements HasChanges {
       if (!read && !this.expanded()) return;
       this.markRead();
     }
+  }
+
+  printViewer() {
+    if (this.editing()) return;
+    this.setViewSource(false);
+    const collapse = !this.expanded();
+    this.expanded.set(true);
+    afterNextRender(() => {
+      const viewer = this.viewer();
+      if (!viewer) return;
+      printElement(viewer.el.nativeElement, this.ref().title || this.url(), () => {
+        if (collapse) this.expanded.set(false);
+      });
+    }, { injector: this.injector });
   }
 
   private openFullscreen() {
