@@ -194,6 +194,9 @@ Whitespace alignment is kept and bars reflow to fit the screen, repeating the st
 each row. Chord lines above and lyrics or other annotations below a staff stay aligned with it.
 Chord sheets are supported too: chords stay above their lyrics as lines reflow, and section
 headers, chord fingerings and lines wrapped by copy and paste are recognized. Prints cleanly.
+55. **Contacts:** Keep a private address book of users. Each contact is your own user URL for that
+user (`tag:/user/you?url=tag:/user/them`), so people can be tagged, sorted, searched and messaged
+like any other Ref. Contacts can store an email, phone, website, address and birthday.
 
 ## Coming Soon
 1. **Voting:** Enables voting and sorting by vote when installed. Requires additions to the user

@@ -16,7 +16,8 @@ import {
   setPrivate,
   setProtected,
   tagValue,
-  updateMetadata
+  updateMetadata,
+  userUrlPerson
 } from './tag';
 
 describe('Tag Utils', () => {
@@ -394,5 +395,16 @@ describe('Tag Utils', () => {
     expect(tagValue({ tags: ['plugin/progressive/1'] }, 'plugin/progress')).toBeUndefined();
     expect(tagValue({ tags: [] }, 'plugin/progress')).toBeUndefined();
     expect(tagValue(undefined, 'plugin/progress')).toBeUndefined();
+  });
+
+  it('should find the user a user URL is about', () => {
+    expect(userUrlPerson('tag:/user/bob')).toBe('+user/bob');
+    expect(userUrlPerson('tag:/+user/bob@other')).toBe('+user/bob@other');
+    expect(userUrlPerson('tag:/_user/bob')).toBe('_user/bob');
+    expect(userUrlPerson('tag:/user/alice?url=tag:/user/bob')).toBe('+user/bob');
+    expect(userUrlPerson('tag:/user/alice?url=https://example.com')).toBe('');
+    expect(userUrlPerson('tag:/users')).toBe('');
+    expect(userUrlPerson('https://example.com')).toBe('');
+    expect(userUrlPerson(undefined)).toBe('');
   });
 });

@@ -14,7 +14,7 @@ import {
 } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
-import { catchError, firstValueFrom, of } from 'rxjs';
+import { catchError, firstValueFrom, of, switchMap } from 'rxjs';
 import { HasChanges } from '../../guard/pending-changes.guard';
 import { Ext } from '../../model/ext';
 import { Page } from '../../model/page';
@@ -31,7 +31,7 @@ import { createEmbed, createRef } from '../../util/embed';
 import { getTitle } from '../../util/format';
 import { getScheme } from '../../util/http';
 import { getArgs, UrlFilter, withStableDateSort } from '../../util/query';
-import { capturesAny, hasPrefix } from '../../util/tag';
+import { capturesAny, hasPrefix, userResponse } from '../../util/tag';
 import { BlogComponent } from '../blog/blog.component';
 import { ChatComponent } from '../chat/chat.component';
 import { FolderComponent } from '../folder/folder.component';
@@ -183,6 +183,16 @@ export class LensComponent implements HasChanges {
         page: pageNumber,
         size: size ?? args.size ?? page?.page.size ?? params.size,
       }))),
+      create: ref => {
+        const origin = this.store.account.origin();
+        return firstValueFrom(this.refs.create({ ...ref, origin }).pipe(
+          switchMap(() => this.refs.get(ref.url, origin)),
+        ));
+      },
+      userUrl: url => {
+        const user = userResponse(this.store.account.userTag());
+        return user && url ? user + '?url=' + url : user;
+      },
       graph: urls => firstValueFrom(this.graphs.list(urls)),
       embed: (el, ref) => mount(el, createEmbed(this.vc, ref)),
       ref: (el, ref) => mount(el, createRef(this.vc, ref, true)),

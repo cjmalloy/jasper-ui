@@ -9342,6 +9342,79 @@ Each response contains the converted Markdown from a specific source format.</so
         <source>print</source>
         <target>印刷</target>
       </trans-unit>
+      <trans-unit id="1119112109924672885" datatype="html">
+        <source>loading…</source>
+        <target>読み込み中…</target>
+      </trans-unit>
+      <trans-unit id="1868905531944923678" datatype="html">
+        <source>+user/name</source>
+      </trans-unit>
+      <trans-unit id="2019407861995259436" datatype="html">
+        <source>+ add contact</source>
+        <target>+ 連絡先を追加</target>
+      </trans-unit>
+      <trans-unit id="2055836833136207544" datatype="html">
+        <source>No contacts</source>
+        <target>連絡先はありません</target>
+      </trans-unit>
+      <trans-unit id="2154216727411550160" datatype="html">
+        <source>message</source>
+        <target>メッセージ</target>
+      </trans-unit>
+      <trans-unit id="2713452957888503789" datatype="html">
+        <source>Already a contact</source>
+        <target>すでに連絡先です</target>
+      </trans-unit>
+      <trans-unit id="339601010221579404" datatype="html">
+        <source>Address book of users. Each contact is your private user URL for that user,
+      so you can tag, sort and message people like any other Ref.</source>
+        <target>ユーザーのアドレス帳。各連絡先はそのユーザーに対するあなたの非公開ユーザーURLなので、
+      他のRefと同じように人をタグ付け、並べ替え、メッセージできます。</target>
+      </trans-unit>
+      <trans-unit id="4081716899899794636" datatype="html">
+        <source>Could not add contact</source>
+        <target>連絡先を追加できませんでした</target>
+      </trans-unit>
+      <trans-unit id="4261567344182677701" datatype="html">
+        <source>📇️ Contact</source>
+        <target>📇️ 連絡先</target>
+      </trans-unit>
+      <trans-unit id="4378227938065070603" datatype="html">
+        <source>Phone:</source>
+        <target>電話:</target>
+      </trans-unit>
+      <trans-unit id="4581031865324916427" datatype="html">
+        <source>Birthday:</source>
+        <target>誕生日:</target>
+      </trans-unit>
+      <trans-unit id="5025457187887640726" datatype="html">
+        <source>Address:</source>
+        <target>住所:</target>
+      </trans-unit>
+      <trans-unit id="544189748636609992" datatype="html">
+        <source>Contact details on your user URL for another user, such as tag:/user/alice?url=tag:/user/bob.</source>
+        <target>別のユーザーに対するあなたのユーザーURL上の連絡先情報。例: tag:/user/alice?url=tag:/user/bob</target>
+      </trans-unit>
+      <trans-unit id="5835136661151810375" datatype="html">
+        <source>📇️ contacts</source>
+        <target>📇️ 連絡先</target>
+      </trans-unit>
+      <trans-unit id="7364471979690635534" datatype="html">
+        <source>Enter a user tag, such as +user/alice</source>
+        <target>+user/alice のようなユーザータグを入力してください</target>
+      </trans-unit>
+      <trans-unit id="8049975754297704224" datatype="html">
+        <source>📇️ Contacts</source>
+        <target>📇️ 連絡先</target>
+      </trans-unit>
+      <trans-unit id="874465399775999813" datatype="html">
+        <source>Website:</source>
+        <target>ウェブサイト:</target>
+      </trans-unit>
+      <trans-unit id="8953033926734869941" datatype="html">
+        <source>Name</source>
+        <target>名前</target>
+      </trans-unit>
     </body>
   </file>
 </xliff>
