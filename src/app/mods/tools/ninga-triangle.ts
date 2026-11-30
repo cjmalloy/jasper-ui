@@ -10,7 +10,6 @@ export const ninjaTrianglePlugin: Plugin = {
   config: {
     mod: $localize`🥷🔺️ Ninja Triangle`,
     type: 'plugin',
-    editingViewer: true,
     experimental: true,
     submitText: true,
     add: true,

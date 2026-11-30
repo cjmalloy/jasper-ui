@@ -33,7 +33,6 @@ import { mp3Mod } from './media/mp3';
 import { pdfMod } from './media/pdf';
 import { playlistMod } from './media/playlist';
 import { tableMod } from './media/table';
-import { tabMod } from './media/tab';
 import { videoMod } from './media/video';
 import { ytdlpMod } from './media/ytdlp';
 import { storeMod } from './mod';
@@ -48,6 +47,8 @@ import { personMod } from './org/person';
 import { queueMod } from './org/queue';
 import { readMod } from './org/read';
 import { saveMod } from './org/save';
+import { sheetMod } from './org/sheet';
+import { tabMod } from './org/tab';
 import { todoMod } from './org/todo';
 import { wikiMod } from './org/wiki';
 import { progressMod } from './progress';
@@ -146,6 +147,7 @@ export const mods: Mod[] = [
   thumbnailMod,
   tableMod,
   tabMod,
+  sheetMod,
   aiMod,
   naviMod,
   dalleMod,

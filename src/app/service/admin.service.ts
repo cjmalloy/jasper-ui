@@ -58,6 +58,12 @@ function bundledFirst<T extends Config>(bundled: T[], rest: Record<string, T>): 
   return result;
 }
 
+
+/**
+ * Built in plugins that render with a dedicated component instead of a config UI.
+ */
+export const BUILT_IN_UIS = ['plugin/backgammon', 'plugin/chess', 'plugin/table', 'plugin/todo'];
+
 @Injectable({
   providedIn: 'root',
 })
@@ -661,7 +667,7 @@ export class AdminService {
     return Object.values(this.status().plugins).filter(p => {
       if (!p) return false;
       if (p?.config?.embeddable) return true;
-      if (p?.config?.editingViewer) return true;
+      if (BUILT_IN_UIS.includes(p.tag)) return true;
       if (p?.config?.ui) return true;
       return false;
     }).map(p => p!.tag);
@@ -669,10 +675,6 @@ export class AdminService {
 
   readonly editor = computed(() => {
     return this.pluginConfigProperty('editor');
-  });
-
-  readonly editingViewer = computed(() => {
-    return this.pluginConfigProperty('editingViewer');
   });
 
   readonly icons = computed(() => {
@@ -876,6 +878,15 @@ export class AdminService {
   getPluginUi(tags?: string[]) {
     const match = ['plugin', ...(tags || [])];
     return this.uis().filter(p => hasTag(p.tag, match));
+  }
+
+  /**
+   * Plugins with a UI (custom or built in) are previewed and edited in the viewer.
+   */
+  hasPluginUi(tags?: string[]) {
+    if (!tags?.length) return false;
+    if (this.getPluginUi(tags).length) return true;
+    return BUILT_IN_UIS.some(tag => !!this.getPlugin(tag) && hasTag(tag, tags));
   }
 
   getPluginInfoUis(tags?: string[]) {

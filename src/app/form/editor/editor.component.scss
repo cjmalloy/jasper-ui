@@ -34,7 +34,7 @@
       }
     }
   }
-  textarea, app-md {
+  textarea, .preview {
     resize: none;
     overflow: auto;
     min-width: unset !important;
@@ -42,17 +42,17 @@
     margin: 1px;
   }
   &.stacked {
-    .text-wrapper, app-md {
+    .text-wrapper, .preview {
       width: calc(100vw - 4px) !important;
       height: calc(50% - 1px) !important;
     }
   }
 
   &:not(.stacked) {
-    .text-wrapper, app-md {
+    .text-wrapper, .preview {
       width: calc(50vw - 3px) !important;
     }
-    app-md {
+    .preview {
       height: calc(100% - 2px) !important;
     }
   }

@@ -71,10 +71,6 @@ export interface Plugin extends Config {
      */
     settings?: string,
     /**
-     * Disable the editor and use the viewer to edit.
-     */
-    editingViewer?: boolean;
-    /**
      * Provides custom editor.
      */
     editor?: boolean;
@@ -197,10 +193,11 @@ export interface PluginScope {
   plugin: Plugin;
 }
 
-export function getPluginScope(plugin?: Config, ref: Ref = { url: '' }, el?: Element, actions?: PluginApi): PluginScope {
+export function getPluginScope(plugin?: Config, ref: Ref = { url: '' }, el?: Element, actions?: PluginApi, preview = false): PluginScope {
   return {
     el,
     actions,
+    preview,
     ref: cloneDeep(ref),
     plugin: cloneDeep(plugin),
     ...cloneDeep(plugin && ref.plugins?.[plugin.tag || ''] || {}),
