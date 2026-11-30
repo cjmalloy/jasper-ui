@@ -84,7 +84,6 @@ export class RefPage implements HasChanges {
   private watchResponsesKey = '';
   private watchResponses?: Subscription;
   private loading?: Subscription;
-  private loadingParent?: Subscription;
 
   saveChanges() {
     const ref = this.ref();
@@ -164,10 +163,7 @@ export class RefPage implements HasChanges {
     return url === ref!.url ? '' : url;
   });
 
-  readonly parent = computed(() => {
-    const top = this.store.view.top();
-    return top && top.url === this.parentUrl() ? top : undefined;
-  });
+  readonly parent = computed(() => this.parentUrl() ? this.store.view.top() : undefined);
 
   /** URL of the parent that could not be loaded. */
   readonly parentFailed = signal('');
@@ -188,7 +184,6 @@ export class RefPage implements HasChanges {
     this.refs.count({ url, obsolete: true }).subscribe(count => this.store.view.versions.set(count));
     const cached = this.store.view.ref();
     this.loading?.unsubscribe();
-    this.loadingParent?.unsubscribe();
     this.loading = (url === cached?.url && cached.origin !== undefined && (origin === undefined || cached.origin === origin)
         ? of(cached)
         : origin === undefined
@@ -295,15 +290,8 @@ export class RefPage implements HasChanges {
           modified: current.modified,
           modifiedString: current.modifiedString,
         };
-        const parent = this.store.view.top();
-        this.store.view.setRef(merged, parent);
+        this.store.view.setRef(merged, this.store.view.top());
         this.store.eventBus.refresh(this.store.view.ref());
-        if ((hasTag('plugin/thread', merged) || hasTag('plugin/comment', merged)) && top(merged) !== parent?.url) {
-          this.loadingParent?.unsubscribe();
-          this.loadingParent = this.loadParent(merged).pipe(
-            takeUntilDestroyed(this.destroyRef),
-          ).subscribe(parent => this.store.view.setRef(this.store.view.ref(), parent));
-        }
       });
     }
   }
