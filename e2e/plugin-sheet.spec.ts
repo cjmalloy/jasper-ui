@@ -120,6 +120,13 @@ test.describe.serial('Sheet Music Plugin', () => {
     await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
     await expect(note).toHaveClass(/sheet-note-playing/);
     expect(Number(await cursor.getAttribute('x1'))).toBeGreaterThan(before);
+    // Clicking the gap before a note plays the note on the left, not the nearest one on the right
+    const left = sheet.locator('.sheet-score svg .abcjs-note.abcjs-v0.abcjs-m1').nth(1);
+    const leftBox = (await left.boundingBox())!;
+    const rightBox = (await sheet.locator('.sheet-score svg .abcjs-note.abcjs-v0.abcjs-m1').nth(2).boundingBox())!;
+    expect(rightBox.x - 8).toBeGreaterThan(leftBox.x + leftBox.width);
+    await page.mouse.click(rightBox.x - 8, rightBox.y + rightBox.height / 2);
+    await expect(left).toHaveClass(/sheet-note-playing/);
     await sheet.locator('.sheet-play').click();
     await expect(sheet).not.toHaveClass(/sheet-playing/);
   });

@@ -1924,7 +1924,9 @@ Then write the notes, such as C D E F | G2 A2 |].
            */
           function clickedEvent(state, abcelem, mouseEvent) {
             const events = state.events || [];
-            let found = abcelem?.startChar == null ? [] : events.filter(ev => ev.startCharArray?.includes(abcelem.startChar));
+            // abcjs passes the nearest note for clicks on empty space, which may be the note to the right
+            const onNote = mouseEvent?.target?.closest?.('.abcjs-note, .abcjs-rest');
+            let found = !onNote || abcelem?.startChar == null ? [] : events.filter(ev => ev.startCharArray?.includes(abcelem.startChar));
             const svg = state.el.querySelector('.sheet-score svg');
             const matrix = svg?.getScreenCTM?.();
             if (!found.length && matrix && mouseEvent?.clientX != null) {
