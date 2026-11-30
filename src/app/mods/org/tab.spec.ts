@@ -330,6 +330,26 @@ describe('guitar tab', () => {
       expect(media).not.toHaveBeenCalled();
     });
 
+    it('should show the popup above a chord near the bottom of the window', () => {
+      document.body.innerHTML = '';
+      const el = render('Am  C');
+      document.body.appendChild(el);
+      const am = el.querySelector<HTMLElement>('.chord-name')!;
+      const rect = { left: 10, right: 30, top: 700, bottom: 716, width: 20, height: 16, x: 10, y: 700 };
+      vi.spyOn(am, 'getBoundingClientRect').mockReturnValue({ ...rect, toJSON: () => rect } as DOMRect);
+      vi.spyOn(document.documentElement, 'clientHeight', 'get').mockReturnValue(720);
+      vi.spyOn(document.documentElement, 'clientWidth', 'get').mockReturnValue(400);
+      vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(150);
+      try {
+        am.click();
+        const popup = document.querySelector<HTMLElement>('.chord-popup')!;
+        expect(popup.style.top).toBe((700 - 4 - 150 + window.scrollY) + 'px');
+        expect(popup.style.maxHeight).toBe('712px');
+      } finally {
+        vi.restoreAllMocks();
+      }
+    });
+
     it('should show the popup inside a fullscreen element', () => {
       document.body.innerHTML = '';
       const full = document.createElement('div');

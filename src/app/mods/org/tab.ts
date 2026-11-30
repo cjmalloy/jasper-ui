@@ -893,14 +893,23 @@ Separate systems with a blank line.`,
             host.appendChild(popup);
             anchor = el;
             const r = el.getBoundingClientRect();
-            const left = Math.max(4, Math.min(r.left, doc.documentElement.clientWidth - popup.offsetWidth - 4));
+            const viewW = doc.documentElement.clientWidth;
+            const viewH = doc.documentElement.clientHeight;
+            // Picture-in-picture windows cannot scroll, so keep the popup in view
+            popup.style.maxHeight = (viewH - 8) + 'px';
+            popup.style.overflowY = 'auto';
+            const w = popup.offsetWidth;
+            const h = popup.offsetHeight;
+            const left = Math.max(4, Math.min(r.left, viewW - w - 4));
+            let top = r.bottom + 4;
+            if (top + h > viewH - 4) top = r.top - 4 - h >= 4 ? r.top - 4 - h : Math.max(4, viewH - 4 - h);
             if (host === doc.body) {
               popup.style.left = (left + win.scrollX) + 'px';
-              popup.style.top = (r.bottom + win.scrollY + 4) + 'px';
+              popup.style.top = (top + win.scrollY) + 'px';
             } else {
-              const h = host.getBoundingClientRect();
-              popup.style.left = (left - h.left + host.scrollLeft) + 'px';
-              popup.style.top = (r.bottom - h.top + host.scrollTop + 4) + 'px';
+              const b = host.getBoundingClientRect();
+              popup.style.left = (left - b.left + host.scrollLeft) + 'px';
+              popup.style.top = (top - b.top + host.scrollTop) + 'px';
             }
           }
 
