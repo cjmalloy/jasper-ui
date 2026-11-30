@@ -1430,8 +1430,9 @@ Then write the notes, such as C D E F | G2 A2 |].
                 if (command) {
                   // Skip commands with their arguments, like \\key g \\major
                   if (command === 'set' || command === 'override') {
-                    while (w < words.length - 1 && words[w] !== '=') w++;
-                    w++;
+                    while (w < words.length - 1 && !words[w].includes('=')) w++;
+                    // The value is a separate word unless it is attached, like chordChanges=##t
+                    if (words[w].endsWith('=')) w++;
                   } else if (Object.hasOwn(CHORD_COMMANDS, command)) {
                     w += CHORD_COMMANDS[command];
                   }

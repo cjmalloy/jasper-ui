@@ -161,6 +161,8 @@ describe('sheet music', () => {
     expect(body(toAbc('\\chords { c1 %{ d1 e1 %} g1 }'))).toEqual(['"C"x8 | "G"x8 |]']);
     expect(body(toAbc('\\chords { c1 r1 r1 s1 }'))).toEqual(['"C"x8 | "^N.C."x8 | x8 | x8 |]']);
     expect(body(toAbc('\\chords { \\key g \\major \\time 4/4 c1 g1:7 }'))).toEqual(['"C"x8 | "G7"x8 |]']);
+    expect(body(toAbc('\\chords { \\set chordChanges=##t c1 \\set chordChanges = ##f g1 \\set chordChanges= ##t c1 }')))
+      .toEqual(['"C"x8 | "G"x8 | "C"x8 |]']);
     expect(toAbc('\\chords { c1*1000000000 }')).toBe('');
   });
 
