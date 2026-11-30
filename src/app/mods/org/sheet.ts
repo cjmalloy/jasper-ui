@@ -2011,6 +2011,23 @@ Then write the notes, such as C D E F | G2 A2 |].
             }
           }
 
+          /**
+           * abcjs starts an ending on its bar line, so an ending after a line break would start at the end of the line before.
+           * Start it on an invisible bar at the start of the next line instead.
+           */
+          function moveEndings(tune) {
+            tune.lines.forEach((line, i) => {
+              const next = tune.lines[i + 1];
+              line.staff?.forEach((staff, s) => staff.voices.forEach((voice, v) => {
+                const bar = voice[voice.length - 1];
+                const start = next?.staff?.[s]?.voices[v];
+                if (bar?.el_type !== 'bar' || !bar.startEnding || !start) return;
+                start.unshift({ el_type: 'bar', type: 'bar_invisible', startEnding: bar.startEnding, startChar: bar.endChar, endChar: bar.endChar });
+                delete bar.startEnding;
+              }));
+            });
+          }
+
           function render(el) {
             if (el.sheetRendered || !window.ABCJS || !el.dataset.abc) return;
             el.sheetRendered = true;
@@ -2021,6 +2038,7 @@ Then write the notes, such as C D E F | G2 A2 |].
                 add_classes: true,
                 // One svg per line so printing can break the page between lines
                 oneSvgPerLine: true,
+                afterParsing: moveEndings,
                 clickListener: (abcelem, tuneNumber, classes, analysis, drag, mouseEvent) => seek(el, abcelem, mouseEvent),
               };
               if (el.dataset.wrap) {
