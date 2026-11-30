@@ -21,7 +21,6 @@ import { Page } from '../../../model/page';
 import { Ref } from '../../../model/ref';
 import { getMailbox, mailboxes } from '../../../mods/mailbox';
 import { AdminService } from '../../../service/admin.service';
-import { RefService } from '../../../service/api/ref.service';
 import { StompService } from '../../../service/api/stomp.service';
 import { ConfigService } from '../../../service/config.service';
 import { ModService } from '../../../service/mod.service';
@@ -29,7 +28,6 @@ import { QueryStore } from '../../../store/query';
 import { Store } from '../../../store/store';
 import { getTitle } from '../../../util/format';
 import { getArgs } from '../../../util/query';
-import { watchResponses } from '../../../util/response';
 import { hasTag, pluginResponses, removeTag, top } from '../../../util/tag';
 
 @Component({
@@ -46,7 +44,6 @@ export class RefThreadComponent implements HasChanges {
   store = inject(Store);
   query = inject(QueryStore);
   private stomp = inject(StompService);
-  private refs = inject(RefService);
 
 
   private readonly injector = inject(Injector);
@@ -120,7 +117,7 @@ export class RefThreadComponent implements HasChanges {
           if (this.watchUrl !== topUrl) {
             this.watchUrl = topUrl;
             this.watch?.unsubscribe();
-            this.watch = watchResponses(this.stomp, this.refs, topUrl).pipe(
+            this.watch = this.stomp.watchResponses(topUrl).pipe(
               takeUntilDestroyed(this.destroyRef),
             ).subscribe(({ ref, isNew }) => {
               if (isNew) {
