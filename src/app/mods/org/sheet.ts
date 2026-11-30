@@ -572,11 +572,24 @@ Then write the notes, such as C D E F | G2 A2 |].
               this.out[this.lastNote] = slurs + text + note.substring(slurs.length);
             }
 
-            finish() {
+            /**
+             * End the voice and return its music.
+             * @param compress keep a rest over several bars as one multi bar rest
+             */
+            finish(compress = true) {
               this.endHairpin();
               this.setOttava(0);
               this.before(this.pending);
               this.pending = '';
+              // abcjs spaces a Z rest like a whole note, so bars in other meters or on other staves don't line up
+              // A rest lasting the bar is drawn as a whole rest anyway
+              for (const s of this.starts) {
+                if (s.rest !== 'Z' || compress && s.count > 1) continue;
+                const text = this.out[s.index];
+                const at = text.lastIndexOf(s.core);
+                const bars = Array(s.count).fill('z' + fraction(s.measure)).join(' | ');
+                this.out[s.index] = text.substring(0, at) + bars + text.substring(at + s.core.length);
+              }
               const last = this.lastBar();
               if (last >= 0) {
                 if (this.out[last] === '|') this.out[last] = '|]';
@@ -1646,7 +1659,7 @@ Then write the notes, such as C D E F | G2 A2 |].
               if (v.fields.M && v.fields.M !== meter) prefix += '[M:' + v.fields.M + ']';
               if (v.fields.K && v.fields.K !== key) prefix += '[K:' + v.fields.K + ']';
               if (v.fields.I) prefix += '[I:' + v.fields.I + ']';
-              let music = v.finish();
+              let music = v.finish(staves.length === 1);
               if (lily.tempo && !i) music = clearTempo(music);
               body.push(prefix + music);
               for (const syllables of s.lyrics) {

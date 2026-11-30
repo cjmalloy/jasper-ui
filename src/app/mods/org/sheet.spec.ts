@@ -94,7 +94,13 @@ describe('sheet music', () => {
   });
 
   it('should convert rest only LilyPond', () => {
-    expect(body(toAbc("\\relative c' { r1 R1 }"))).toEqual(['z8 | Z |]']);
+    expect(body(toAbc("\\relative c' { r1 R1 }"))).toEqual(['z8 | z8 |]']);
+    expect(body(toAbc("\\relative c' { R1*3 c1 }"))).toEqual(['Z3 | C8 |]']);
+  });
+
+  it('should keep full bar rests in line with the other staves', () => {
+    expect(body(toAbc("\\new PianoStaff << \\new Staff { \\time 3/4 R2. R2.*2 } \\new Staff { \\clef bass \\time 3/4 c2. c2. c2. } >>")))
+      .toEqual(['V:1', 'z6 | z6 | z6 |]', 'V:2 clef=bass', 'C,6 | C,6 | C,6 |]']);
   });
 
   it('should attach lyrics to a named voice', () => {
@@ -171,7 +177,7 @@ describe('sheet music', () => {
     expect(body(toAbc("<< \\chords { c4. g8 c2 } \\new Staff { c'1 } >>"))).toEqual(['"C"C3-"G"C-"C"C4 |]']);
     expect(body(toAbc("<< \\chords { c2 g2 } \\new Staff { c'1 d'1 } \\addlyrics { Hi there } >>"))).toEqual(['"C"C4-"G"C4 | D8 |]', 'w:Hi _ there']);
     expect(body(toAbc("<< \\chords { c2 g4 f4 } \\new Staff { c'2\\< d'2 } >>"))).toEqual(['"C"!<(!C4 "G"D2-!<)!"F"D2 |]']);
-    expect(body(toAbc("<< \\chords { c1 c2 g2 c1 } \\new Staff { R1*3 } >>"))).toEqual(['"C"Z | "C"z4"G"z4 | "C"Z |]']);
+    expect(body(toAbc("<< \\chords { c1 c2 g2 c1 } \\new Staff { R1*3 } >>"))).toEqual(['"C"z8 | "C"z4"G"z4 | "C"z8 |]']);
   });
 
   it('should read chord names from variables and skip comments and rests', () => {
