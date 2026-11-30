@@ -3,6 +3,7 @@ import { adminHeaders, localOrigin, mod, test } from './setup';
 
 test.describe.serial('Sheet Music Plugin', () => {
   const lilyUrl = 'comment:sheet-lily' + Date.now();
+  const longUrl = 'comment:sheet-long' + Date.now();
   const jianpuUrl = 'comment:sheet-jianpu' + Date.now();
   const textUrl = 'comment:sheet-text' + Date.now();
   const api = (process.env.MAIN_API || 'http://localhost:8081') + '/api/v1';
@@ -13,6 +14,7 @@ test.describe.serial('Sheet Music Plugin', () => {
     '  \\new Staff { \\clef bass \\relative c { c1 | f2 c | d c | g c } }',
     '>>',
   ].join('\n');
+  const long = "\\relative c' { \\time 4/4 " + 'c4 d e f | g f e d | '.repeat(16) + '\\bar "|." }';
   const jianpu = '1=C 4/4\n1 1 5 5 | 6 6 5 - | 4 4 3 3 | 2 2 1 - |';
   const text = 'Hum along with the chorus.';
 
@@ -53,7 +55,7 @@ test.describe.serial('Sheet Music Plugin', () => {
   });
 
   test('create sheets', async ({ request }) => {
-    for (const [url, title, comment] of [[lilyUrl, 'Twinkle', lily], [jianpuUrl, 'Jianpu', jianpu], [textUrl, 'Text', text]]) {
+    for (const [url, title, comment] of [[lilyUrl, 'Twinkle', lily], [longUrl, 'Long', long], [jianpuUrl, 'Jianpu', jianpu], [textUrl, 'Text', text]]) {
       const res = await request.post(`${api}/ref`, {
         headers: await headers(request),
         data: { url, title, comment, tags: ['public', 'plugin/sheet'], origin: localOrigin() },
@@ -67,8 +69,8 @@ test.describe.serial('Sheet Music Plugin', () => {
     const sheet = page.locator('.sheet-music');
     await expect(sheet).toHaveAttribute('data-format', 'lilypond');
     await expect(sheet).toHaveClass(/sheet-ready/);
-    await expect(sheet.locator('.sheet-score svg')).toBeVisible();
-    await expect(sheet.locator('.sheet-score svg')).toContainText('Twinkle');
+    await expect(sheet.locator('.sheet-score svg').first()).toBeVisible();
+    await expect(sheet.locator('.sheet-score')).toContainText('Twinkle');
     await expect(sheet.locator('.sheet-score svg .abcjs-staff')).toHaveCount(2);
     await expect(sheet.locator('.sheet-text')).toBeHidden();
     await expect(sheet.locator('.sheet-play')).toBeVisible();
@@ -78,7 +80,7 @@ test.describe.serial('Sheet Music Plugin', () => {
     await page.setViewportSize({ width: 400, height: 720 });
     await page.goto(`/ref/e/${encodeURIComponent(lilyUrl)}?debug=USER`, { waitUntil: 'networkidle' });
     const sheet = page.locator('.sheet-music');
-    const svg = sheet.locator('.sheet-score svg');
+    const svg = sheet.locator('.sheet-score svg').first();
     await expect(svg).toBeVisible();
     const box = (await sheet.boundingBox())!;
     const svgBox = (await svg.boundingBox())!;
@@ -99,6 +101,20 @@ test.describe.serial('Sheet Music Plugin', () => {
     await expect(play).toHaveAttribute('title', 'Play');
     await expect(sheet.locator('.sheet-score svg .sheet-cursor')).toHaveCount(0);
     await expect(sheet.locator('.sheet-score svg .sheet-note-playing')).toHaveCount(0);
+  });
+
+  test('splits a long score into lines so printing can break pages', async ({ page }) => {
+    await page.goto(`/ref/e/${encodeURIComponent(longUrl)}?debug=USER`, { waitUntil: 'networkidle' });
+    const sheet = page.locator('.sheet-music');
+    await expect(sheet).toHaveClass(/sheet-ready/);
+    const lines = sheet.locator('.sheet-score svg');
+    expect(await lines.count()).toBeGreaterThan(4);
+    for (const svg of await lines.all()) {
+      expect((await svg.boundingBox())!.height).toBeLessThan(300);
+    }
+    // An inline-block cannot break across pages, so the score would move to a new page
+    await page.emulateMedia({ media: 'print' });
+    await expect(sheet.locator('.sheet-score')).toHaveCSS('display', 'block');
   });
 
   test('moves the cursor smoothly and jumps to a clicked note', async ({ page }) => {
