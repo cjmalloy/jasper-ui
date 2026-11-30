@@ -89,4 +89,22 @@ test.describe.serial('Guitar Tab Plugin', () => {
     const block = (await tabEl.locator('.tab-chords').boundingBox())!;
     for (const b of boxes) expect(b.right).toBeLessThanOrEqual(block.x + block.width + 0.5);
   });
+
+  test('shows a chord diagram when a chord is clicked', async ({ page }) => {
+    await page.goto(`/ref/e/${encodeURIComponent(sheetUrl)}?debug=USER`, { waitUntil: 'networkidle' });
+    const chord = page.locator('.guitar-tab .chord-name', { hasText: /^Am$/ }).first();
+    await chord.click();
+    const popup = page.locator('.chord-popup');
+    await expect(popup.locator('.chord-popup-name')).toHaveText('Am');
+    await expect(popup.locator('.chord-popup-fingering')).toHaveText('x02210');
+    await expect(popup.locator('.chord-diagram .dot')).toHaveCount(3);
+    const anchor = (await chord.boundingBox())!;
+    expect((await popup.boundingBox())!.y).toBeGreaterThanOrEqual(anchor.y + anchor.height);
+    await page.keyboard.press('Escape');
+    await expect(popup).toHaveCount(0);
+    await chord.click();
+    await expect(popup).toHaveCount(1);
+    await page.locator('.guitar-tab .header').click();
+    await expect(popup).toHaveCount(0);
+  });
 });
