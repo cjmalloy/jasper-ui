@@ -5,7 +5,6 @@ import { RefListComponent } from '../../../component/ref/ref-list/ref-list.compo
 import { HasChanges } from '../../../guard/pending-changes.guard';
 import { Ref } from '../../../model/ref';
 import { AdminService } from '../../../service/admin.service';
-import { RefService } from '../../../service/api/ref.service';
 import { StompService } from '../../../service/api/stomp.service';
 import { BookmarkService } from '../../../service/bookmark.service';
 import { ConfigService } from '../../../service/config.service';
@@ -14,7 +13,6 @@ import { QueryStore } from '../../../store/query';
 import { Store } from '../../../store/store';
 import { getTitle } from '../../../util/format';
 import { getArgs } from '../../../util/query';
-import { watchNewResponses } from '../../../util/response';
 import { hasTag } from '../../../util/tag';
 
 @Component({
@@ -31,7 +29,6 @@ export class RefErrorsComponent implements HasChanges {
   store = inject(Store);
   query = inject(QueryStore);
   private stomp = inject(StompService);
-  private refs = inject(RefService);
   private bookmarks = inject(BookmarkService);
 
 
@@ -65,7 +62,7 @@ export class RefErrorsComponent implements HasChanges {
       untracked(() => {
         if (this.store.view.url() && this.config.websockets) {
           this.watch?.unsubscribe();
-          this.watch = watchNewResponses(this.stomp, this.refs, this.store.view.url()).pipe(
+          this.watch = this.stomp.watchNewResponses(this.store.view.url()).pipe(
             filter(ref => hasTag('+plugin/log', ref)),
             untilDestroyed,
           ).subscribe(ref => {
