@@ -89,12 +89,21 @@
     transform: none !important;
     overflow: visible !important;
     background: none !important;
+    // Text nodes cannot be selected, so hide and collapse them by inheritance
+    visibility: hidden !important;
+    &:not(html) {
+      font-size: 0 !important;
+      line-height: 0 !important;
+    }
     > :not(.print-ancestor, .print-target) {
       display: none !important;
     }
   }
 
   .print-target {
+    visibility: visible !important;
+    font-size: var(--print-font-size) !important;
+    line-height: var(--print-line-height) !important;
     margin: 0 !important;
     max-height: none !important;
     overflow: visible !important;

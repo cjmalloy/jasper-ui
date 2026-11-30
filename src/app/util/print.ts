@@ -13,11 +13,16 @@ export function printElement(el: HTMLElement, title?: string, done?: () => void)
   for (let p = el.parentElement; p; p = p.parentElement) {
     ancestors.push(p);
   }
+  const style = win.getComputedStyle(el);
+  el.style.setProperty('--print-font-size', style.fontSize);
+  el.style.setProperty('--print-line-height', style.lineHeight);
   el.classList.add('print-target');
   for (const a of ancestors) a.classList.add('print-ancestor');
   const cleanup = () => {
     win.removeEventListener('afterprint', cleanup);
     el.classList.remove('print-target');
+    el.style.removeProperty('--print-font-size');
+    el.style.removeProperty('--print-line-height');
     for (const a of ancestors) a.classList.remove('print-ancestor');
     doc.title = previousTitle;
     done?.();
