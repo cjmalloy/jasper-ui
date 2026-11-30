@@ -130,7 +130,25 @@ describe('sheet music', () => {
 
   it('should convert LilyPond slur directions and phrasing slurs', () => {
     expect(body(toAbc("\\relative c' { \\slurDown c4( d) \\slurUp e\\( f( g) a\\) \\slurNeutral b( c) }")))
-      .toEqual([",(C2 D2) '(E2 '(F2 | G2) A2) (B2 c2) |]"]);
+      .toEqual(['(C2 D2) (E2 (F2 | G2) A2) (B2 c2) |]']);
+  });
+
+  it('should write out chord name repeats like the melody', () => {
+    expect(body(toAbc('\\chords { \\repeat unfold 2 { c2 g4 } f1 }')))
+      .toEqual(['"C"x4 "G"x2 "C"x2 | x2 "G"x2 "F"x4 | x4 |]']);
+    expect(body(toAbc('\\chords { \\repeat volta 3 { c1 } \\alternative { { g1 } { f2 d } } }')))
+      .toEqual(['"C"x8 | "G"x8 | "C"x8 | "G"x8 | "C"x8 | "F"x4 "D"x4 |]']);
+  });
+
+  it('should keep time signatures in chord names on their own', () => {
+    const abc = toAbc('\\chords { \\time 3/4 c2. g2. \\time 2/4 f2 }');
+    expect(abc).toContain('M:3/4');
+    expect(body(abc)).toEqual(['"C"x6 | "G"x6 | [M:2/4] "F"x4 |]']);
+  });
+
+  it('should split chord changes in very short notes', () => {
+    expect(body(toAbc("<< \\chords { c128*1/2 g128*1/2 } \\new Staff { c'128 } >>")))
+      .toEqual(['"C"C/32-"G"C/32 |]']);
   });
 
   it('should convert LilyPond ottava brackets', () => {

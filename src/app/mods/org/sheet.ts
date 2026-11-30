@@ -32,7 +32,7 @@ Only this subset of LilyPond is supported:
   Pitches are absolute: write fis even when the key signature already has F sharp.
 - Durations are 1 2 4 8 16 32, with . for dotted notes, such as c4. d8. A duration carries over to the following notes until it changes.
 - Rests are r4, a full bar rest is R1. Chords are <c e g>2. Ties are ~ and slurs are ( ), phrasing slurs are \\( \\).
-- Use \\slurDown, \\slurUp and \\slurNeutral before a slur to choose its direction.
+- \\slurDown, \\slurUp and \\slurNeutral are accepted, but the slur direction follows the stems.
 - Write dynamics after the note: c4\\p, \\mp, \\mf, \\f (also \\pp, \\ff, \\sfz, \\fp).
   Hairpins are c4\\< or c4\\> and end with \\! on a later note, or at the next dynamic.
 - Articulations go after the note: c4-. (staccato), c4-- (tenuto), c4-> (accent), c4-^ (marcato), c4-! (staccatissimo).
@@ -166,13 +166,14 @@ Then write the notes, such as C D E F | G2 A2 |].
           const PITCH = /^[a-g][a-z-]*[',]*$/;
           const CHORD = /^([a-g][a-z-]*?)[',]*((?:\\d+\\.*)?(?:\\*\\d+(?:\\/\\d+)?)?)(?::([0-9a-z.+^-]*))?(?:\\/\\+?([a-g][a-z-]*?)[',]*)?~?$/;
           // Number of arguments to skip after commands in chord mode
-          const CHORD_COMMANDS = { key: 2, time: 1, partial: 1, clef: 1, bar: 1, mark: 1, transpose: 2, repeat: 2, tempo: 1 };
+          const CHORD_COMMANDS = { key: 2, time: 1, partial: 1, clef: 1, bar: 1, mark: 1, transpose: 2, tempo: 1 };
           const CHORD_REST = /^([rsR])((?:\\d+\\.*)?(?:\\*\\d+(?:\\/\\d+)?)?)~?$/;
           // LilyPond chord modifiers to chord names that ABCJS.synth can voice
           const CHORD_NAMES = { m: 'm', min: 'm', '1.5': '5', maj: 'maj7', 'm7+': 'm(maj7)', 'maj7.5-': 'maj7b5', 'm7.5-': 'm7b5', sus: 'sus4', '6.9': '69' };
           const DYNAMICS = { ppp: 1, pp: 1, p: 1, mp: 1, mf: 1, f: 1, ff: 1, fff: 1, ffff: 1, fp: 1, sf: 1, sfz: 1, fz: 1, rfz: 1 };
           const HAIRPINS = { '<': '<', cresc: '<', cr: '<', '>': '>', decresc: '>', decr: '>', dim: '>' };
-          const SLUR_DIRS = { slurDown: ',', phrasingSlurDown: ',', slurUp: "'", phrasingSlurUp: "'", slurNeutral: '', phrasingSlurNeutral: '' };
+          // abcjs has no slur direction, and a ' or , before ( would change the octave of the note before it
+          const SLUR_DIRS = ['slurDown', 'phrasingSlurDown', 'slurUp', 'phrasingSlurUp', 'slurNeutral', 'phrasingSlurNeutral'];
           const DECORATIONS = {
             staccato: '.', tenuto: '!tenuto!', accent: '!accent!', marcato: '!marcato!', staccatissimo: '!wedge!', portato: '!portato!',
             stopped: '!plus!', open: '!open!', fermata: '!fermata!', trill: '!trill!', mordent: '!mordent!', prall: '!pralltriller!',
@@ -280,8 +281,6 @@ Then write the notes, such as C D E F | G2 A2 |].
               this.lastShort = false;
               this.lastNote = -1;
               this.phrasing = false;
-              // ',' for slurs below and "'" for slurs above
-              this.slurDir = '';
               // '<' or '>' while a hairpin is open
               this.hairpin = '';
               this.ottava = 0;
@@ -654,6 +653,8 @@ Then write the notes, such as C D E F | G2 A2 |].
               this.chordNames = [];
               this.chordTime = 0;
               this.chordEnd = 0;
+              // Time signatures in chord names, for chord names on their own
+              this.chordMeters = [];
               this.markNum = 0;
             }
 
@@ -777,8 +778,14 @@ Then write the notes, such as C D E F | G2 A2 |].
               if (this.chordNames.length && !staves.length) {
                 // Chord names on their own play as accompaniment over silent beats
                 const voice = this.newStaff().voice;
+                const meters = [...this.chordMeters].sort((a, b) => a.time - b.time);
                 const silent = end => {
-                  while (end > voice.time + EPS) this.step(), voice.note([], Math.min(end - voice.time, voice.measure - voice.barPos), 'x');
+                  while (end > voice.time + EPS) {
+                    this.step();
+                    while (meters.length && meters[0].time < voice.time + EPS) voice.field('M', meters.shift().meter);
+                    const next = meters.length ? Math.min(end, meters[0].time) : end;
+                    voice.note([], Math.min(next - voice.time, voice.measure - voice.barPos), 'x');
+                  }
                 };
                 for (const c of this.chordNames) {
                   silent(c.time);
@@ -916,7 +923,7 @@ Then write the notes, such as C D E F | G2 A2 |].
                 voice.tie = true;
               } else if (t === '(') {
                 if (!voice || voice.slur) return;
-                voice.before(voice.slurDir + '(');
+                voice.before('(');
                 voice.slur = true;
                 voice.slurNotes = 1;
               } else if (t === ')') {
@@ -926,7 +933,7 @@ Then write the notes, such as C D E F | G2 A2 |].
               } else if (t === '\\\\(') {
                 // Phrasing slurs do not hold lyrics
                 if (!voice || voice.phrasing) return;
-                voice.before(voice.slurDir + '(');
+                voice.before('(');
                 voice.phrasing = true;
               } else if (t === '\\\\)') {
                 if (!voice?.phrasing) return;
@@ -1324,10 +1331,7 @@ Then write the notes, such as C D E F | G2 A2 |].
                   this.voiceOf(ctx).pending += name === 'segnoMark' ? '!segno!' : '!coda!';
                   return;
                 default: {
-                  if (Object.hasOwn(SLUR_DIRS, name)) {
-                    this.voiceOf(ctx).slurDir = SLUR_DIRS[name];
-                    return;
-                  }
+                  if (SLUR_DIRS.includes(name)) return;
                   // The rest are post-events on the last note
                   const voice = ctx.staff?.voice;
                   if (!voice) return;
@@ -1412,22 +1416,39 @@ Then write the notes, such as C D E F | G2 A2 |].
               // Tokens written together, like c2 : m7 / g, make one chord
               const words = [];
               let prev = null;
-              for (let w = this.i + 1; w < end - 1; w++) {
-                const tok = this.tokens[w];
-                if (/^[{}|]$/.test(tok.t)) {
-                  prev = null;
-                  continue;
+              const collect = (from, to) => {
+                for (let w = from; w < to; w++) {
+                  this.step();
+                  const tok = this.tokens[w];
+                  if (tok.t === '\\\\repeat') {
+                    w = this.chordRepeat(w, collect, mark => words.push(mark)) - 1;
+                    prev = null;
+                    continue;
+                  }
+                  if (/^[{}|]$/.test(tok.t)) {
+                    prev = null;
+                    continue;
+                  }
+                  if (prev && tok.pos === prev.end && tok.t[0] !== '\\\\') words[words.length - 1] += tok.t;
+                  else words.push(tok.t);
+                  prev = tok;
                 }
-                if (prev && tok.pos === prev.end && tok.t[0] !== '\\\\') words[words.length - 1] += tok.t;
-                else words.push(tok.t);
-                prev = tok;
-              }
+              };
+              collect(this.i + 1, end - 1);
               this.i = end;
               let dur = { ticks: WHOLE / 4 };
+              const saved = new Map();
               for (let w = 0; w < words.length; w++) {
                 this.step();
+                if (typeof words[w] === 'object') {
+                  // Durations follow the music as written, so every copy of a repeat starts the same way
+                  if (words[w].save && !saved.has(words[w].save)) saved.set(words[w].save, dur);
+                  if (words[w].load) dur = saved.get(words[w].load) || dur;
+                  continue;
+                }
                 const command = words[w][0] === '\\\\' && words[w].substring(1);
                 if (command) {
+                  if (command === 'time' && /^\\d+\\/\\d+$/.test(words[w + 1] || '')) this.chordMeters.push({ time: this.chordTime, meter: words[w + 1] });
                   // Skip commands with their arguments, like \\key g \\major
                   if (command === 'set' || command === 'override') {
                     while (w < words.length - 1 && !words[w].includes('=')) w++;
@@ -1457,6 +1478,46 @@ Then write the notes, such as C D E F | G2 A2 |].
                 this.chordTime += ticks;
                 this.chordEnd = Math.max(this.chordEnd, this.chordTime);
               }
+            }
+            /**
+             * Chord names in a repeat, written out like the melody: volta 2 once, other repeats every time.
+             * Returns the index after the repeat.
+             */
+            chordRepeat(i, collect, mark) {
+              const type = this.tokens[i + 1]?.t;
+              i += 2;
+              let count = 2;
+              if (/^\\d+$/.test(this.tokens[i]?.t || '')) count = Math.min(32, +this.tokens[i++].t || 2);
+              const start = i;
+              let end = this.skipExpr(start);
+              const alts = [];
+              if (this.tokens[end]?.t === '\\\\alternative' && this.tokens[end + 1]?.t === '{') {
+                const close = this.skipExpr(end + 1);
+                for (let a = end + 2; a < close - 1; a = this.skipExpr(a)) alts.push(a);
+                end = close;
+              }
+              const body = this.skipExpr(start);
+              if (type === 'volta' && count === 2) {
+                collect(start, body);
+                for (const a of alts) collect(a, this.skipExpr(a));
+                return end;
+              }
+              const entry = {};
+              const altEntry = alts.map(() => ({}));
+              mark({ save: entry });
+              for (let r = 0; r < count; r++) {
+                mark({ load: entry });
+                collect(start, body);
+                if (alts.length) {
+                  // Extra repeats use the first alternative
+                  const a = Math.max(0, r - (count - alts.length));
+                  mark({ save: altEntry[0] });
+                  mark({ load: altEntry[a] });
+                  collect(alts[a], this.skipExpr(alts[a]));
+                  if (a + 1 < alts.length) mark({ save: altEntry[a + 1] });
+                }
+              }
+              return end;
             }
           }
 
@@ -1489,7 +1550,7 @@ Then write the notes, such as C D E F | G2 A2 |].
                 break;
               }
               let v = WHOLE;
-              while (v > ticks + EPS && v > WHOLE / 128) v /= 2;
+              while (v > ticks + EPS) v /= 2;
               if (ticks >= v * 1.5 - EPS) v *= 1.5;
               lengths.push(v);
               ticks -= v;
