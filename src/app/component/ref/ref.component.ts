@@ -959,6 +959,7 @@ export class RefComponent implements HasChanges {
     this.controlState0();
     if (this.editing()) return getTitle(this.editForm.value);
     if (this.bareRepost()) return getTitle(this.repostRef()) || $localize`Repost`;
+    if (!this.ref().title?.trim() && this.personExt()?.name) return this.personExt()!.name!;
     return getTitle(this.ref());
   });
 
@@ -983,6 +984,11 @@ export class RefComponent implements HasChanges {
    * The user this Ref is about, such as `+user/bob` for the contact `tag:/user/alice?url=tag:/user/bob`.
    */
   readonly person = computed(() => userUrlPerson(this.url()));
+
+  readonly personExt = toSignal(toObservable(computed(() =>
+    [this.person(), this.ref().origin || ''] as const)).pipe(
+    switchMap(([person, origin]) => person ? this.exts.getCachedExt(person, origin) : of(undefined)),
+  ));
 
   /**
    * Send a direct message to the user this Ref is about.

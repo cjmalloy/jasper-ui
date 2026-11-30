@@ -1765,7 +1765,7 @@ Please Reload.</source>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mods/org/contacts.ts</context>
-          <context context-type="linenumber">232</context>
+          <context context-type="linenumber">147</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mods/org/graph.ts</context>
@@ -1923,11 +1923,11 @@ Please Reload.</source>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/component/ref/ref.component.ts</context>
-          <context context-type="linenumber">1455</context>
+          <context context-type="linenumber">1461</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/component/ref/ref.component.ts</context>
-          <context context-type="linenumber">1559</context>
+          <context context-type="linenumber">1565</context>
         </context-group>
       </trans-unit>
       <trans-unit id="4043049091728011235" datatype="html">
@@ -1946,11 +1946,11 @@ Please Reload.</source>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/component/ref/ref.component.ts</context>
-          <context context-type="linenumber">1458</context>
+          <context context-type="linenumber">1464</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/component/ref/ref.component.ts</context>
-          <context context-type="linenumber">1563</context>
+          <context context-type="linenumber">1569</context>
         </context-group>
       </trans-unit>
       <trans-unit id="8829497237648100098" datatype="html">
@@ -2456,10 +2456,6 @@ Please Reload.</source>
           <context context-type="linenumber">700</context>
         </context-group>
         <context-group purpose="location">
-          <context context-type="sourcefile">src/app/mods/org/contacts.ts</context>
-          <context context-type="linenumber">31</context>
-        </context-group>
-        <context-group purpose="location">
           <context context-type="sourcefile">src/app/mods/org/person.ts</context>
           <context context-type="linenumber">18</context>
         </context-group>
@@ -2651,7 +2647,7 @@ Please Reload.</source>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mods/org/contacts.ts</context>
-          <context context-type="linenumber">111</context>
+          <context context-type="linenumber">28</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mods/org/folder.ts</context>
@@ -3556,7 +3552,7 @@ Please Reload.</source>
         <source>Could not load versions for comparison</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/component/ref/ref.component.ts</context>
-          <context context-type="linenumber">1500</context>
+          <context context-type="linenumber">1506</context>
         </context-group>
       </trans-unit>
       <trans-unit id="6816310719157027310" datatype="html">
@@ -5942,10 +5938,6 @@ Please Reload.</source>
           <context context-type="sourcefile">src/app/formly/formly.config.ts</context>
           <context context-type="linenumber">213</context>
         </context-group>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/mods/org/contacts.ts</context>
-          <context context-type="linenumber">58</context>
-        </context-group>
       </trans-unit>
       <trans-unit id="2595624684026123810" datatype="html">
         <source>Telephone:</source>
@@ -7996,10 +7988,6 @@ Private tags start with an underscore.
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mods/org/contacts.ts</context>
           <context context-type="linenumber">23</context>
-        </context-group>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/mods/org/contacts.ts</context>
-          <context context-type="linenumber">106</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mods/org/folder.ts</context>
@@ -13178,166 +13166,101 @@ F: Fullscreen toggle
         <source>No contacts</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mods/org/contacts.ts</context>
-          <context context-type="linenumber">7</context>
+          <context context-type="linenumber">6</context>
         </context-group>
       </trans-unit>
       <trans-unit id="7364471979690635534" datatype="html">
         <source>Enter a user tag, such as +user/alice</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mods/org/contacts.ts</context>
-          <context context-type="linenumber">8</context>
+          <context context-type="linenumber">7</context>
         </context-group>
       </trans-unit>
       <trans-unit id="2713452957888503789" datatype="html">
         <source>Already a contact</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mods/org/contacts.ts</context>
-          <context context-type="linenumber">9</context>
+          <context context-type="linenumber">8</context>
         </context-group>
       </trans-unit>
       <trans-unit id="4081716899899794636" datatype="html">
         <source>Could not add contact</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mods/org/contacts.ts</context>
-          <context context-type="linenumber">10</context>
+          <context context-type="linenumber">9</context>
         </context-group>
       </trans-unit>
       <trans-unit id="1119112109924672885" datatype="html">
         <source>loading…</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mods/org/contacts.ts</context>
-          <context context-type="linenumber">11</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="4261567344182677701" datatype="html">
-        <source>📇️ Contact</source>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/mods/org/contacts.ts</context>
-          <context context-type="linenumber">17</context>
+          <context context-type="linenumber">10</context>
         </context-group>
       </trans-unit>
       <trans-unit id="8049975754297704224" datatype="html">
         <source>📇️ Contacts</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mods/org/contacts.ts</context>
-          <context context-type="linenumber">19</context>
+          <context context-type="linenumber">16</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mods/org/contacts.ts</context>
-          <context context-type="linenumber">99</context>
-        </context-group>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/mods/org/contacts.ts</context>
-          <context context-type="linenumber">101</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="544189748636609992" datatype="html">
-        <source>Contact details on your user URL for another user, such as tag:/user/alice?url=tag:/user/bob.</source>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/mods/org/contacts.ts</context>
-          <context context-type="linenumber">24</context>
+          <context context-type="linenumber">18</context>
         </context-group>
       </trans-unit>
       <trans-unit id="7053397483017833705" datatype="html">
         <source>📇️</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mods/org/contacts.ts</context>
-          <context context-type="linenumber">29</context>
+          <context context-type="linenumber">22</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mods/org/contacts.ts</context>
-          <context context-type="linenumber">105</context>
-        </context-group>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/mods/org/contacts.ts</context>
-          <context context-type="linenumber">109</context>
+          <context context-type="linenumber">26</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mods/org/person.ts</context>
           <context context-type="linenumber">15</context>
         </context-group>
       </trans-unit>
+      <trans-unit id="5765841743793485645" datatype="html">
+        <source>Address book of users. Each contact is your private user URL for that user,
+      so you can tag and message people like any other Ref. Names come from the user&apos;s Ext.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mods/org/contacts.ts</context>
+          <context context-type="linenumber">24,25</context>
+        </context-group>
+      </trans-unit>
       <trans-unit id="5835136661151810375" datatype="html">
         <source>📇️ contacts</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mods/org/contacts.ts</context>
-          <context context-type="linenumber">31</context>
-        </context-group>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/mods/org/contacts.ts</context>
-          <context context-type="linenumber">111</context>
+          <context context-type="linenumber">28</context>
         </context-group>
       </trans-unit>
       <trans-unit id="5945986349492910662" datatype="html">
         <source>Contacts</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mods/org/contacts.ts</context>
-          <context context-type="linenumber">31</context>
-        </context-group>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/mods/org/contacts.ts</context>
-          <context context-type="linenumber">111</context>
+          <context context-type="linenumber">28</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mods/org/person.ts</context>
           <context context-type="linenumber">18</context>
         </context-group>
       </trans-unit>
-      <trans-unit id="4378227938065070603" datatype="html">
-        <source>Phone:</source>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/mods/org/contacts.ts</context>
-          <context context-type="linenumber">64</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="874465399775999813" datatype="html">
-        <source>Website:</source>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/mods/org/contacts.ts</context>
-          <context context-type="linenumber">70</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="5025457187887640726" datatype="html">
-        <source>Address:</source>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/mods/org/contacts.ts</context>
-          <context context-type="linenumber">76</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="4581031865324916427" datatype="html">
-        <source>Birthday:</source>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/mods/org/contacts.ts</context>
-          <context context-type="linenumber">82</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="339601010221579404" datatype="html">
-        <source>Address book of users. Each contact is your private user URL for that user,
-      so you can tag, sort and message people like any other Ref.</source>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/mods/org/contacts.ts</context>
-          <context context-type="linenumber">107,108</context>
-        </context-group>
-      </trans-unit>
       <trans-unit id="1868905531944923678" datatype="html">
         <source>+user/name</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mods/org/contacts.ts</context>
-          <context context-type="linenumber">225</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="8953033926734869941" datatype="html">
-        <source>Name</source>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/mods/org/contacts.ts</context>
-          <context context-type="linenumber">226</context>
+          <context context-type="linenumber">141</context>
         </context-group>
       </trans-unit>
       <trans-unit id="2019407861995259436" datatype="html">
         <source>+ add contact</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mods/org/contacts.ts</context>
-          <context context-type="linenumber">227</context>
+          <context context-type="linenumber">142</context>
         </context-group>
       </trans-unit>
       <trans-unit id="613621548074427506" datatype="html">
