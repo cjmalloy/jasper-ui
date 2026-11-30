@@ -74,6 +74,36 @@
     background-color: unset !important;
   }
 
+  .print-ancestor {
+    display: block !important;
+    position: static !important;
+    width: auto !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-width: none !important;
+    max-height: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: none !important;
+    box-shadow: none !important;
+    transform: none !important;
+    overflow: visible !important;
+    background: none !important;
+    > :not(.print-ancestor, .print-target) {
+      display: none !important;
+    }
+  }
+
+  .print-target {
+    margin: 0 !important;
+    max-height: none !important;
+    overflow: visible !important;
+    iframe {
+      opacity: 1 !important;
+      max-width: 100% !important;
+    }
+  }
+
   /**
 * Gruvbox light theme
 *

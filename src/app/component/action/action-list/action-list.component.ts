@@ -7,6 +7,7 @@ import {
   DestroyRef,
   inject,
   input,
+  output,
   TemplateRef,
   viewChild,
   ViewContainerRef
@@ -42,6 +43,7 @@ export class ActionListComponent {
   readonly mediaAttachment = input('');
   readonly groupedActions = input<Record<string, Action[]> | undefined>({});
   readonly groupedAdvancedActions = input<Record<string, Action[]>>();
+  readonly print = output();
 
   readonly actionsMenu = viewChild.required<TemplateRef<any>>('actionsMenu');
 
@@ -65,7 +67,9 @@ export class ActionListComponent {
 
   apply$ = (actions: Action[]) => () => {
     this.closeAdvanced();
-    return this.acts.apply$(actions, this.ref(), this.repostRef());
+    const print = (a: Action) => 'event' in a && a.event === 'print';
+    if (actions.some(print)) this.print.emit();
+    return this.acts.apply$(actions.filter(a => !print(a)), this.ref(), this.repostRef());
   }
 
   download() {
