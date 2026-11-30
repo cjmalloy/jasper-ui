@@ -246,4 +246,69 @@ describe('guitar tab', () => {
     expect(el.querySelector('b')).toBeNull();
     expect(el.textContent).toContain('<b>x</b>');
   });
+
+  describe('chord popup', () => {
+    function click(comment: string, chord: string) {
+      document.body.innerHTML = '';
+      const el = render(comment);
+      document.body.appendChild(el);
+      const target = [...el.querySelectorAll<HTMLElement>('.chord-name')].find(c => c.textContent === chord)!;
+      target.click();
+      return document.querySelector('.chord-popup');
+    }
+
+    it('should show common open and barre chords', () => {
+      const shapes: Record<string, string> = {
+        C: 'x32010', G: '320003', D: 'xx0232', A: 'x02220', E: '022100', F: '133211',
+        Am: 'x02210', Em: '022000', Dm: 'xx0231', Bm: 'x24432',
+        G7: '320001', E7: '020100', A7: 'x02020', Cmaj7: 'x32000', Fmaj7: 'xx3210', Cadd9: 'x32030', Dsus4: 'xx0233',
+        Amin: 'x02210', '(Em)': '022000',
+      };
+      for (const [chord, shape] of Object.entries(shapes)) {
+        const popup = click(chord, chord);
+        expect(popup!.querySelector('.chord-popup-name')!.textContent).toBe(chord);
+        expect(popup!.querySelector('.chord-popup-fingering')!.textContent, chord).toBe(shape);
+        expect(popup!.querySelectorAll('svg .dot').length).toBe([...shape].filter(f => f !== 'x' && f !== '0').length);
+      }
+    });
+
+    it('should voice extended chords with their tones and the root in the bass', () => {
+      const tuning = [4, 9, 2, 7, 11, 4];
+      const chords: Record<string, number[]> = {
+        Fmaj7: [5, 9, 0, 4], Cadd9: [0, 4, 7, 2], Dsus4: [2, 7, 9], Bm7b5: [11, 2, 5, 9],
+        'C#m7': [1, 4, 8, 11], Gm6: [7, 10, 2, 4], Bbdim7: [10, 1, 4, 7], A7sus4: [9, 2, 4, 7],
+      };
+      for (const [chord, tones] of Object.entries(chords)) {
+        const frets = click(chord, chord)!.querySelector('.chord-popup-fingering')!.textContent!;
+        const notes = frets.split(frets.includes('-') ? '-' : '').map((f, i) => f === 'x' ? undefined : (tuning[i] + +f) % 12).filter(n => n !== undefined);
+        expect(notes[0], chord).toBe(tones[0]);
+        expect(new Set(notes), chord).toEqual(new Set(tones.filter(t => t !== (tones[0] + 7) % 12 || notes.includes(t))));
+      }
+    });
+
+    it('should play a slash chord bass on the lowest string', () => {
+      const frets = click('D/F#  G', 'D/F#')!.querySelector('.chord-popup-fingering')!.textContent!;
+      expect(frets[0]).toBe('2');
+    });
+
+    it('should use the fingering listed in the tab', () => {
+      const popup = click('Am: x07555\n\nAm  C', 'Am');
+      expect(popup!.querySelector('.chord-popup-fingering')!.textContent).toBe('x07555');
+      expect(popup!.querySelector('.base-fret')!.textContent).toBe('5fr');
+    });
+
+    it('should toggle and close the popup', () => {
+      const el = render('Am  C');
+      document.body.innerHTML = '';
+      document.body.appendChild(el);
+      const am = el.querySelector<HTMLElement>('.chord-name')!;
+      am.click();
+      expect(document.querySelectorAll('.chord-popup').length).toBe(1);
+      am.click();
+      expect(document.querySelector('.chord-popup')).toBeNull();
+      am.click();
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+      expect(document.querySelector('.chord-popup')).toBeNull();
+    });
+  });
 });
