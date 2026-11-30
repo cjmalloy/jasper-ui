@@ -101,6 +101,46 @@ test.describe.serial('Sheet Music Plugin', () => {
     await expect(sheet.locator('.sheet-score svg .sheet-note-playing')).toHaveCount(0);
   });
 
+  test('moves the cursor smoothly and jumps to a clicked note', async ({ page }) => {
+    await page.goto(`/ref/e/${encodeURIComponent(lilyUrl)}?debug=USER`, { waitUntil: 'networkidle' });
+    const sheet = page.locator('.sheet-music');
+    const cursor = sheet.locator('.sheet-score svg .sheet-cursor');
+    await sheet.locator('.sheet-play').click();
+    await expect(cursor).toHaveAttribute('x1', /\d/);
+    const positions = new Set<string>();
+    for (let i = 0; i < 10; i++) {
+      positions.add((await cursor.getAttribute('x1'))!);
+      await page.waitForTimeout(50);
+    }
+    // Only a couple of notes start in half a second, so the cursor moved between them
+    expect(positions.size).toBeGreaterThan(3);
+    const note = sheet.locator('.sheet-score svg .abcjs-note.abcjs-v0.abcjs-m3').first();
+    const before = Number(await cursor.getAttribute('x1'));
+    const box = (await note.boundingBox())!;
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    await expect(note).toHaveClass(/sheet-note-playing/);
+    expect(Number(await cursor.getAttribute('x1'))).toBeGreaterThan(before);
+    await sheet.locator('.sheet-play').click();
+    await expect(sheet).not.toHaveClass(/sheet-playing/);
+  });
+
+  test('scrolls the next line onto the screen', async ({ page }) => {
+    await page.setViewportSize({ width: 400, height: 300 });
+    await page.goto(`/ref/e/${encodeURIComponent(lilyUrl)}?debug=USER`, { waitUntil: 'networkidle' });
+    const sheet = page.locator('.sheet-music');
+    const cursor = sheet.locator('.sheet-score svg .sheet-cursor');
+    await sheet.locator('.sheet-play').click();
+    await expect(cursor).toHaveAttribute('y1', /\d/);
+    const first = await cursor.getAttribute('y1');
+    await expect(cursor).not.toHaveAttribute('y1', first!, { timeout: 15_000 });
+    await expect.poll(async () => {
+      const box = (await cursor.boundingBox())!;
+      return box.y >= 0 && box.y + box.height <= 300;
+    }).toBe(true);
+    expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+    await sheet.locator('.sheet-play').click();
+  });
+
   test('renders Jianpu', async ({ page }) => {
     await page.goto(`/ref/e/${encodeURIComponent(jianpuUrl)}?debug=USER`, { waitUntil: 'networkidle' });
     const sheet = page.locator('.sheet-music');
