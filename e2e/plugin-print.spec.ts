@@ -33,7 +33,9 @@ test.describe.serial('Print Plugin', () => {
     await page.goto(`/ref/e/${encodeURIComponent(url)}?debug=USER`, { waitUntil: 'networkidle' });
     const ref = page.locator('.full-page.ref');
     const viewer = ref.locator('.md', { hasText: 'Printable viewer text' }).first();
-    if (await viewer.isVisible()) await ref.locator('.toggle').first().click();
+    // The summary page expands the viewer on load
+    await expect(viewer).toBeVisible();
+    await ref.locator('.toggle').first().click();
     await expect(viewer).toHaveCount(0);
     const title = await page.title();
 
