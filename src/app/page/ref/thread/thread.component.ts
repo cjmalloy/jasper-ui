@@ -12,7 +12,7 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { uniq } from 'lodash-es';
-import { filter, Subject, Subscription } from 'rxjs';
+import { Subject, Subscription } from 'rxjs';
 import { CommentReplyComponent } from '../../../component/comment/comment-reply/comment-reply.component';
 import { LoadingComponent } from '../../../component/loading/loading.component';
 import { RefListComponent } from '../../../component/ref/ref-list/ref-list.component';
@@ -121,11 +121,10 @@ export class RefThreadComponent implements HasChanges {
             this.watchUrl = topUrl;
             this.watch?.unsubscribe();
             this.watch = watchResponses(this.stomp, this.refs, topUrl).pipe(
-              filter(({ ref }) => hasTag('plugin/thread', ref)),
               takeUntilDestroyed(this.destroyRef),
             ).subscribe(({ ref, isNew }) => {
               if (isNew) {
-                this.newRefs$.next(ref);
+                if (hasTag('plugin/thread', ref)) this.newRefs$.next(ref);
               } else {
                 this.store.eventBus.refresh(ref);
                 this.updateTo(ref);
@@ -143,7 +142,9 @@ export class RefThreadComponent implements HasChanges {
 
   private updateTo(ref: Ref) {
     if (!this.store.view.ref()) return;
-    if (hasTag('plugin/thread', ref) && !hasTag('+plugin/placeholder', ref) && (!this.to() || ref.published! > this.to().published!)) {
+    if (!hasTag('plugin/thread', ref) || hasTag('+plugin/placeholder', ref)) return;
+    const to = this.to();
+    if (!to || ref.url === to.url && ref.origin === to.origin || ref.published! > to.published!) {
       this.lastRef.set(ref);
     }
   }

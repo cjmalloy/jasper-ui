@@ -59,4 +59,24 @@ describe('watchResponses', () => {
     notices.next('tag:/user/a');
     expect(results).toEqual([]);
   });
+
+  it('should treat a response edited while its first fetch is pending as new', () => {
+    vi.useFakeTimers();
+    try {
+      const pending = new Subject<string>();
+      const fetches: Subject<Ref>[] = [];
+      const stomp = { watchResponse: () => pending } as unknown as StompService;
+      const refs = { getCurrent: () => { const f = new Subject<Ref>(); fetches.push(f); return f; } } as unknown as RefService;
+      const delayed: { ref: Ref, isNew: boolean }[] = [];
+      watchResponses(stomp, refs, 'comment:top').subscribe(r => delayed.push(r));
+      pending.next('comment:b');
+      vi.advanceTimersByTime(5_000);
+      pending.next('comment:b');
+      fetches[0].next({ url: 'comment:b', comment: 'placeholder', created, modified: created.plus({ milliseconds: 10 }) });
+      fetches[1].next({ url: 'comment:b', comment: 'answer', created, modified: created.plus({ seconds: 5 }) });
+      expect(delayed.map(r => [r.ref.comment, r.isNew])).toEqual([['answer', true]]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });
