@@ -111,6 +111,57 @@ describe('sheet music', () => {
     expect(toAbc("a = { c' d' e' f' }\nb = { \\a \\a \\a \\a \\a \\a \\a \\a }\nc = { \\b \\b \\b \\b \\b \\b \\b \\b }\nd = { \\c \\c \\c \\c \\c \\c \\c \\c }\ne = { \\d \\d \\d \\d \\d \\d \\d \\d }\n{ \\e \\e }")).toBe('');
   });
 
+  it('should only leave room between the tempo and slurs in the first bar', () => {
+    expect(body(toAbc("\\relative c' { \\tempo 4 = 120 c4\\< d( e) f\\! | g( a) b c }")))
+      .toEqual(['!<(!C2 "^ "(D2 E2) !<)!F2 | (G2 A2) B2 c2 |]']);
+    expect(body(toAbc("\\relative c' { \\tempo 4 = 120 \\tuplet 3/2 { c8 d e } f4 g a | b( c) d e }")))
+      .not.toContain('"^ "');
+    expect(body(toAbc("\\relative c' { c4( d) e f }"))).toEqual(['(C2 D2) E2 F2 |]']);
+  });
+
+  it('should convert LilyPond dynamics, hairpins, articulations and ornaments', () => {
+    expect(body(toAbc("\\relative c' { c4\\p\\< d-. e-> f\\! | g\\> a\\f b(-. c) | d-- e-^ f-! g\\fermata }")))
+      .toEqual(['!<(!!p!C2 .D2 !accent!E2 !<)!F2 | !>(!G2 !>)!!f!A2 (.B2 c2) | !tenuto!d2 !marcato!e2 !wedge!f2 !fermata!g2 |]']);
+    expect(body(toAbc("\\relative c' { <c e g>4\\arpeggio\\sustainOn d\\trill\\sustainOff e\\turn f\\mordent }")))
+      .toEqual(['!ped!!arpeggio![CEG]2 !ped-up!!trill!D2 !turn!E2 !mordent!F2 |]']);
+  });
+
+  it('should convert LilyPond slur directions and phrasing slurs', () => {
+    expect(body(toAbc("\\relative c' { \\slurDown c4( d) \\slurUp e\\( f( g) a\\) \\slurNeutral b( c) }")))
+      .toEqual([",(C2 D2) '(E2 '(F2 | G2) A2) (B2 c2) |]"]);
+  });
+
+  it('should convert LilyPond ottava brackets', () => {
+    expect(body(toAbc("\\relative c'' { \\ottava #1 c4 d \\ottava #0 e f | \\ottava #-1 c,2 d \\ottava #0 }")))
+      .toEqual(['!8va(!c2 !8va)!d2 e2 f2 | !8vb(!C4 !8vb)!D4 |]']);
+  });
+
+  it('should convert LilyPond chord names to chord symbols', () => {
+    expect(body(toAbc([
+      "harmonies = \\chordmode { \\partial 4 r4 c2:m7 g4:7 f:maj7/a }",
+      "\\score { << \\new ChordNames \\harmonies \\new Staff \\relative c' { \\partial 4 g4 | c2 d4 e } >> }",
+    ].join('\n')))).toEqual(['G,2 | "Cm7"C4 "G7"D2 "Fmaj7/A"E2 |]']);
+    expect(body(toAbc('\\chords { c1 d:dim a2:aug bes:m7.5- c1:sus4/g }')))
+      .toEqual(['"C"x8 | "Ddim"x8 | "Aaug"x4 "Bbm7b5"x4 | "Csus4/G"x8 |]']);
+  });
+
+  it('should set the LilyPond MIDI instrument for playback', () => {
+    expect(body(toAbc([
+      '\\new PianoStaff << \\new Staff \\with { midiInstrument = #"cello" } { c\'4 d\' \\set Staff.midiInstrument = "violin" e\' f\' }',
+      '\\new Staff { \\set Staff.midiInstrument = #"acoustic guitar (nylon)" c4 d e f } >>',
+    ].join('\n')))).toEqual([
+      'V:1',
+      '[I:MIDI program 42]C2 D2 [I:MIDI program 40] E2 F2 |]',
+      'V:2',
+      '[I:MIDI program 24]C,2 D,2 E,2 F,2 |]',
+    ]);
+  });
+
+  it('should convert LilyPond rehearsal marks', () => {
+    expect(body(toAbc("\\relative c' { \\mark \\default c1 \\mark \"Fine\" d \\mark \\markup \\musicglyph #\"scripts.segno\" e \\mark \\default f }")))
+      .toEqual(['"^A"C8 | "^Fine"D8 | !segno!E8 | "^B"F8 |]']);
+  });
+
   it('should convert a single Jianpu note or rest with a header', () => {
     expect(body(toAbc('1=C 4/4\n1 - - - |'))).toEqual(['C8 |]']);
     expect(body(toAbc('1=C 4/4\n0 - - - |'))).toEqual(['z8 |]']);
