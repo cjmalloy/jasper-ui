@@ -197,7 +197,7 @@ const conversationImages = [];
 let imageApiKey;
 const resolveImageApiKey = async () => {
   if (imageApiKey) return imageApiKey;
-  const tag = config.imageApiKeyTag || ('+plugin/secret/' + config.imageProvider);
+  const tag = config.imageApiKeyTag || (config.imageProvider === config.provider ? apiKeyTag : '+plugin/secret/' + config.imageProvider);
   imageApiKey = tag === apiKeyTag ? apiKey : await loadApiKey(tag);
   if (!imageApiKey) throw new Error('Image API key not found for ' + tag);
   return imageApiKey;
@@ -262,6 +262,7 @@ const runImageTool = async (args, files) => {
     const urls = [];
     for (const file of generated) {
       files.push(file);
+      conversationImages.push({ mimeType: file.type, data: file.content });
       urls.push('ai:part' + files.length);
     }
     return {
@@ -638,6 +639,7 @@ const providers = {
       const files = [];
       const usage = { prompt_tokens: 0, completion_tokens: 0, total_tokens: 0, cache_creation_tokens: 0, cache_read_tokens: 0 };
       let res;
+      let lastBundle;
       for (let round = 0; round <= MAX_TOOL_ROUNDS; round++) {
         res = await anthropic.messages.create({
           model: config.model,
@@ -655,12 +657,16 @@ const providers = {
         usage.cache_creation_tokens += cacheCreation;
         usage.cache_read_tokens += cacheRead;
         usage.total_tokens += (res.usage.input_tokens ?? 0) + (res.usage.output_tokens ?? 0) + cacheCreation + cacheRead;
-        const imageCalls = res.content.filter(t => t.type === 'tool_use' && t.name === 'generate_image');
-        if (!imageCalls.length || round === MAX_TOOL_ROUNDS) break;
+        const bundleCall = res.content.find(t => t.type === 'tool_use' && t.name === 'bundle');
+        if (bundleCall?.input) lastBundle = bundleCall.input;
+        const toolCalls = res.content.filter(t => t.type === 'tool_use');
+        if (!toolCalls.some(t => t.name === 'generate_image') || round === MAX_TOOL_ROUNDS) break;
         chat.push({ role: 'assistant', content: res.content });
         const toolResults = [];
-        for (const call of imageCalls) {
-          const result = await runImageTool(call.input, files);
+        for (const call of toolCalls) {
+          const result = call.name === 'generate_image'
+            ? await runImageTool(call.input, files)
+            : { note: 'Received. After image generation completes, call ' + call.name + ' again with the final response.' };
           toolResults.push({
             type: 'tool_result',
             tool_use_id: call.id,
@@ -670,11 +676,11 @@ const providers = {
         chat.push({ role: 'user', content: toolResults });
       }
       const text = res.content.filter(t => t.type === 'text').map(t => t.text).join('');
-      const tools = res.content.filter(t => t.type === 'tool_use' && t.name === 'bundle');
+      const bundleInput = res.content.find(t => t.type === 'tool_use' && t.name === 'bundle')?.input || lastBundle;
       return {
         res,
         files,
-        completion: tools[0]?.input ? JSON.stringify(tools[0]?.input) : text,
+        completion: bundleInput ? JSON.stringify(bundleInput) : text,
         usage,
       };
     }
@@ -998,15 +1004,18 @@ for (const c of sources) {
   if (config.embed && hasTag('plugin/embed', c)) {
     plugins['plugin/embed'] = c.plugins?.['plugin/embed']?.url || c.url;
   }
+  let imageInput;
   for (const media of mediaTypes) {
     if (!hasTag(media.plugin, c)) continue;
-    if (!media.config || !config[media.config]) {
+    const supported = media.config && config[media.config];
+    const toolInput = media.plugin === 'plugin/image' && config.imageTool;
+    if (!supported) {
       attachLog(response, config.provider + ' (' + config.model + ') does not support ' + media.plugin + ' input.');
-      continue;
+      if (!toolInput) continue;
     }
     const url = c.plugins?.[media.plugin]?.url || c.url;
     try {
-      plugins[media.plugin] = await axios.get(process.env.JASPER_API + '/pub/api/v1/repl/cache', {
+      const data = await axios.get(process.env.JASPER_API + '/pub/api/v1/repl/cache', {
         responseType: 'arraybuffer',
         headers: {
           'Local-Origin': origin || 'default',
@@ -1014,15 +1023,17 @@ for (const c of sources) {
         },
         params: { url, origin: c.origin || '' },
       });
+      if (supported) plugins[media.plugin] = data;
+      if (media.plugin === 'plugin/image') imageInput = data;
     } catch (e) {
       console.error(e.response?.data || e.message);
       attachLog(response, 'Could not load ' + media.plugin + ' input from ' + url + '.');
     }
   }
-  if (plugins['plugin/image']) {
+  if (imageInput) {
     conversationImages.push({
-      mimeType: plugins['plugin/image'].headers['content-type'] || 'image/png',
-      data: Buffer.from(plugins['plugin/image'].data, 'binary').toString('base64'),
+      mimeType: imageInput.headers['content-type'] || 'image/png',
+      data: Buffer.from(imageInput.data, 'binary').toString('base64'),
     });
   }
   if (Object.keys(plugins).some(plugin => plugin !== 'plugin/embed')) {
@@ -1139,6 +1150,7 @@ response.plugins['plugin/llm'] = {
   model: config.model,
   ...config.imageProvider ? { imageProvider: config.imageProvider } : {},
   ...config.imageModel ? { imageModel: config.imageModel } : {},
+  ...config.imageApiKeyTag ? { imageApiKeyTag: config.imageApiKeyTag } : {},
   json: config.json,
   maxTokens: config.maxTokens,
   thinking: config.thinking,
@@ -1288,6 +1300,12 @@ for (let i = 0; i < bundle.ref.length; i++) {
   }
   if (!oldUrl) continue;
   rewriteUrl(oldUrl, newUrl);
+}
+for (let n = 1; n <= (files?.length || 0); n++) {
+  if (uploadedFiles.has(n)) continue;
+  if (!bundle.ref.some(r => r.comment?.includes('](ai:part' + n + ')'))) continue;
+  const cache = await uploadPart(n, files[n - 1]);
+  rewriteUrl('ai:part' + n, cache.url);
 }
 for (const r of bundle.ref) {
   if (!r.comment) continue;
