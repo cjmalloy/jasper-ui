@@ -8,7 +8,7 @@ export const naviQueryPlugin: Plugin = {
   name: $localize`👻️💭️ Ask Navi`,
   config: {
     mod: $localize`👻️ Navi Chat`,
-    version: 5,
+    version: 6,
     type: 'tool',
     default: false,
     add: true,
@@ -56,7 +56,10 @@ const loadDefaults = async () => (await axios.get(process.env.JASPER_API + '/api
   console.error('Could not load plugin/llm defaults', e.response?.status || e.message);
   return { data: {} };
 })).data?.defaults || {};
-const config = { ...ref.plugins?.['plugin/llm'] || await loadDefaults() };
+const config = {
+  ...ref.plugins?.['plugin/llm']?.provider ? {} : await loadDefaults(),
+  ...ref.plugins?.['plugin/llm'] || {},
+};
 config.maxSources ||= 2000;
 config.maxContext ||= 7;
 const existingResponse = (await axios.get(process.env.JASPER_API + '/api/v1/ref/page', {

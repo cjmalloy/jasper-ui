@@ -975,6 +975,59 @@ describe('aiQueryPlugin', () => {
     }));
   });
 
+  it('uses the plugin/llm defaults when the placeholder LLM config has no provider', async () => {
+    const response = {
+      url: 'ai:response',
+      title: 'Response',
+      comment: '',
+      tags: ['+plugin/placeholder', 'plugin/llm'],
+      sources: [],
+      plugins: { 'plugin/llm': { json: true } },
+    };
+    const axios = {
+      get: vi.fn(async (url: string, options: { params: { query?: string, tag?: string } }) => {
+        const query = options.params.query;
+        if (url.endsWith('/api/v1/plugin') && options.params.tag === 'plugin/llm') {
+          return { data: { tag: 'plugin/llm', defaults: { provider: 'gemini', model: 'gemini-custom' } } };
+        }
+        if (query?.startsWith('+plugin/placeholder')) return { data: { content: [response] } };
+        if (query?.startsWith('+plugin/secret/')) return { data: { content: [{ comment: 'api-key' }] } };
+        return { data: { content: [] } };
+      }),
+    };
+    const generateContent = vi.fn().mockResolvedValueOnce({
+      candidates: [{ content: { parts: [{ text: '{"ref":[{"comment":"Answer"}]}' }] } }],
+      usageMetadata: { promptTokenCount: 2, candidatesTokenCount: 3, totalTokenCount: 5 },
+    });
+    class GoogleGenAI {
+      models = { generateContent };
+    }
+    const require = (module: string) => ({
+      'buffer': { Buffer },
+      'uuid': { v4: () => 'test-id' },
+      'axios': axios,
+      'fs': { readFileSync: () => JSON.stringify({ url: 'spec:question', tags: ['plugin/delta/ai/navi'] }) },
+      '@google/genai': { GoogleGenAI, Modality: { TEXT: 'TEXT', IMAGE: 'IMAGE' } },
+    })[module];
+    const output = vi.fn();
+    const run = new Function(
+      'require',
+      'process',
+      'console',
+      `return (async () => {${aiQueryPlugin.config?.script}})()`,
+    );
+
+    await run(require, { env: { JASPER_API: 'http://jasper.test' } }, { log: output, error: vi.fn() });
+
+    expect(generateContent.mock.calls[0][0].model).toBe('gemini-custom');
+    const bundle = JSON.parse(output.mock.calls[0][0]);
+    expect(bundle.ref[0].plugins['plugin/llm']).toEqual(expect.objectContaining({
+      provider: 'gemini',
+      model: 'gemini-custom',
+      json: true,
+    }));
+  });
+
   it('does not load the plugin/llm defaults when the query has LLM config', async () => {
     const response = {
       url: 'ai:response',
