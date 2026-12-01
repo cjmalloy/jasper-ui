@@ -56,9 +56,9 @@ const loadDefaults = async () => (await axios.get(process.env.JASPER_API + '/api
   console.error('Could not load plugin/llm defaults', e.response?.status || e.message);
   return { data: {} };
 })).data?.defaults || {};
-const config = ref.plugins?.['plugin/llm'] || await loadDefaults();
-const maxSources = config.maxSources || 2000;
-const maxContext = config.maxContext || 7;
+const config = { ...ref.plugins?.['plugin/llm'] || await loadDefaults() };
+config.maxSources ||= 2000;
+config.maxContext ||= 7;
 const existingResponse = (await axios.get(process.env.JASPER_API + '/api/v1/ref/page', {
   headers: {
     'Local-Origin': origin || 'default',
@@ -85,7 +85,7 @@ const getSources = async (url, rel = 'sources') => (await axios.get(process.env.
     query: '!+plugin/log',
     [rel]: url,
     sort: 'published,desc',
-    size: maxSources,
+    size: config.maxSources,
   },
 }).catch(e => {
     console.error(e.response.data);
@@ -93,27 +93,27 @@ const getSources = async (url, rel = 'sources') => (await axios.get(process.env.
   })).data.content.filter(p => !p.url.startsWith('tag:') || !p.url.includes('?'));
 let parents = await getSources(ref.url);
 parents.forEach(p => context.set(p.url, p));
-for (let i = 0; i < maxContext; i++) {
-  if (!parents.length || context.size >= maxSources) break;
+for (let i = 0; i < config.maxContext; i++) {
+  if (!parents.length || context.size >= config.maxSources) break;
   const grandParents = [];
   for (const parent of parents) {
-    if (context.size >= maxSources) break;
+    if (context.size >= config.maxSources) break;
     const fetched = await getSources(parent.url);
     for (const grandParent of fetched) {
       if (grandParent?.url && !context.has(grandParent.url)) {
         grandParents.push(grandParent);
         context.set(grandParent.url, grandParent);
-        if (context.size >= maxSources) break;
+        if (context.size >= config.maxSources) break;
       }
     }
   }
   parents = grandParents;
 }
-if (ref.sources?.length && context.size < maxSources && ref.tags.includes('plugin/thread')) {
+if (ref.sources?.length && context.size < config.maxSources && ref.tags.includes('plugin/thread')) {
   const source =  ref.sources[ref.sources.length === 1 ? 0 : 1];
   const thread = (await getSources(source, 'responses')).filter(t => !context.has(t.url));
-  if (context.size + thread.length > maxSources) {
-    thread.length = maxSources - context.size;
+  if (context.size + thread.length > config.maxSources) {
+    thread.length = config.maxSources - context.size;
   }
   thread.forEach(t => context.set(t.url, t));
 }
