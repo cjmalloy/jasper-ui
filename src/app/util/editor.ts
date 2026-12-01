@@ -75,7 +75,6 @@ export function getLinks(markdown: string, withText?: RegExp) {
       if (withText && !withText.test(t.text)) return;
       if (t.href.startsWith('mailto:')) t.href = he.decode(t.href);
       result.push(t.href);
-      // @ts-ignore
     }
     if (withText) return;
     const customType = t as any;
