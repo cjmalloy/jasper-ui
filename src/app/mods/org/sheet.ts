@@ -572,11 +572,24 @@ Then write the notes, such as C D E F | G2 A2 |].
               this.out[this.lastNote] = slurs + text + note.substring(slurs.length);
             }
 
-            finish() {
+            /**
+             * End the voice and return its music.
+             * @param compress keep a rest over several bars as one multi bar rest
+             */
+            finish(compress = true) {
               this.endHairpin();
               this.setOttava(0);
               this.before(this.pending);
               this.pending = '';
+              // abcjs spaces a Z rest like a whole note, so bars in other meters or on other staves don't line up
+              // A rest lasting the bar is drawn as a whole rest anyway
+              for (const s of this.starts) {
+                if (s.rest !== 'Z' || compress && s.count > 1) continue;
+                const text = this.out[s.index];
+                const at = text.lastIndexOf(s.core);
+                const bars = Array(s.count).fill('z' + fraction(s.measure)).join(' | ');
+                this.out[s.index] = text.substring(0, at) + bars + text.substring(at + s.core.length);
+              }
               const last = this.lastBar();
               if (last >= 0) {
                 if (this.out[last] === '|') this.out[last] = '|]';
@@ -996,6 +1009,9 @@ Then write the notes, such as C D E F | G2 A2 |].
                 const d = lilyDuration(m[2], ctx.dur);
                 ctx.dur = { ticks: d.ticks };
                 if (m[1] === 'R' && Math.abs(d.ticks - voice.measure) < EPS && Number.isInteger(d.scale) && d.scale >= 1) {
+                  // Each bar may be written out as its own rest
+                  this.steps += d.scale;
+                  if (this.steps > MAX_STEPS) throw new Error('Too long');
                   voice.note([], d.ticks, 'Z', d.scale);
                 } else {
                   voice.note([], d.ticks * d.scale, m[1] === 's' ? 'x' : 'z');
@@ -1646,7 +1662,7 @@ Then write the notes, such as C D E F | G2 A2 |].
               if (v.fields.M && v.fields.M !== meter) prefix += '[M:' + v.fields.M + ']';
               if (v.fields.K && v.fields.K !== key) prefix += '[K:' + v.fields.K + ']';
               if (v.fields.I) prefix += '[I:' + v.fields.I + ']';
-              let music = v.finish();
+              let music = v.finish(staves.length === 1);
               if (lily.tempo && !i) music = clearTempo(music);
               body.push(prefix + music);
               for (const syllables of s.lyrics) {
@@ -1998,6 +2014,23 @@ Then write the notes, such as C D E F | G2 A2 |].
             }
           }
 
+          /**
+           * abcjs starts an ending on its bar line, so an ending after a line break would start at the end of the line before.
+           * Start it on an invisible bar at the start of the next line instead.
+           */
+          function moveEndings(tune) {
+            tune.lines.forEach((line, i) => {
+              const next = tune.lines[i + 1];
+              line.staff?.forEach((staff, s) => staff.voices.forEach((voice, v) => {
+                const bar = voice[voice.length - 1];
+                const start = next?.staff?.[s]?.voices[v];
+                if (bar?.el_type !== 'bar' || !bar.startEnding || !start) return;
+                start.unshift({ el_type: 'bar', type: 'bar_invisible', startEnding: bar.startEnding, startChar: bar.endChar, endChar: bar.endChar });
+                delete bar.startEnding;
+              }));
+            });
+          }
+
           function render(el) {
             if (el.sheetRendered || !window.ABCJS || !el.dataset.abc) return;
             el.sheetRendered = true;
@@ -2008,6 +2041,7 @@ Then write the notes, such as C D E F | G2 A2 |].
                 add_classes: true,
                 // One svg per line so printing can break the page between lines
                 oneSvgPerLine: true,
+                afterParsing: moveEndings,
                 clickListener: (abcelem, tuneNumber, classes, analysis, drag, mouseEvent) => seek(el, abcelem, mouseEvent),
               };
               if (el.dataset.wrap) {
