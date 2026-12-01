@@ -522,7 +522,8 @@ export class EditorComponent {
 
   fireEvent(button: EditorButton) {
     const event = button.event!;
-    if (button.eventDone) this.loadingEvents.update(events => ({ ...events, [button.eventDone!]: true }));
+    // The scraping input drives the scrape loading state, as the parent may finish synchronously
+    if (button.eventDone && event !== 'scrape') this.loadingEvents.update(events => ({ ...events, [button.eventDone!]: true }));
     if (event === 'html-to-markdown') {
       this.europa ||= new Europa({
         absolute: !!this.url(),
