@@ -259,6 +259,7 @@ The goal is a **simple, easy-to-navigate CSS tree**:
 ## CI Workflows
 
 - `pages.yml` runs on `workflow_run` after Test/Playwright, but those runs need a separate approval when Copilot triggered the original run. Each `clean` job therefore dispatches `pages.yml` itself when `github.actor == 'Copilot'` (needs `actions: write`), so approving the test runs also publishes their reports.
+- `label.yml` labels PRs for the release notes categories in `.github/release.yml`. **Start bug fix PR titles with "Fix"** (e.g. `Fix sidebar overflow on Safari`) so they get `bug`. Any other title gets `enhancement`, except `Release …` titles, which stay unlabeled. A leading `[WIP]` is ignored. Changing the title relabels the PR, and a PR still unlabeled at merge is labeled then.
 
 ## Code Conventions
 
