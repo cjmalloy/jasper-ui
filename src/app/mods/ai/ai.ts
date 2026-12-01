@@ -72,15 +72,10 @@ const loadDefaults = async () => (await axios.get(process.env.JASPER_API + '/api
   console.error('Could not load plugin/llm defaults', e.response?.status || e.message);
   return { data: {} };
 })).data?.defaults || {};
-const localConfig = {
+const config = ref.plugins?.['plugin/llm'] || response.plugins?.['plugin/llm'] ? {
   ...ref.plugins?.['plugin/llm'] || {},
   ...response.plugins?.['plugin/llm'] || {},
-};
-// Placeholders may set options like json without choosing a provider, so the defaults still apply
-const config = {
-  ...localConfig.provider ? {} : await loadDefaults(),
-  ...localConfig,
-};
+} : { ...await loadDefaults() };
 config.provider ||= DEFAULT_PROVIDER;
 config.vision ||= hasTag('plugin/image', ref) || hasTag('plugin/video', ref);
 config.audio ||= hasTag('plugin/audio', ref);
