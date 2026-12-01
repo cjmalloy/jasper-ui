@@ -137,6 +137,42 @@ describe('ExtService', () => {
     expect(result3.tag).toBe('tag3');
   });
 
+  it('should use the closest sub-origin Ext when the tag has no local Ext', async () => {
+    service['store'].account.origin.set('@city');
+    const promise = firstValueFrom(service.getCachedExt('edu/music/piano', '@city'));
+
+    await new Promise(resolve => setTimeout(resolve, EXT_BATCH_THROTTLE_MS + 50));
+
+    const req = httpMock.expectOne(req => req.url.includes('/api/v1/ext/page'));
+    expect(req.request.params.get('query')).toBe('edu/music/piano');
+    req.flush({
+      content: [
+        { tag: 'edu/music/piano', origin: '@city.farm.barn', name: 'Barn Piano', modified: '2024-02-01T00:00:00Z' },
+        { tag: 'edu/music/piano', origin: '@city.farm', name: 'Piano', modified: '2024-01-01T00:00:00Z' },
+      ],
+      page: { number: 0, size: 2, totalElements: 2, totalPages: 1 }
+    });
+
+    expect(await promise).toMatchObject({ origin: '@city.farm', name: 'Piano' });
+  });
+
+  it('should prefer the local origin Ext over sub-origins', async () => {
+    service['store'].account.origin.set('@city');
+    const promise = firstValueFrom(service.getCachedExt('edu/music', '@city.farm'));
+
+    await new Promise(resolve => setTimeout(resolve, EXT_BATCH_THROTTLE_MS + 50));
+
+    httpMock.expectOne(req => req.url.includes('/api/v1/ext/page')).flush({
+      content: [
+        { tag: 'edu/music', origin: '@city.farm', name: 'Farm Music', modified: '2024-02-01T00:00:00Z' },
+        { tag: 'edu/music', origin: '@city', name: 'Music', modified: '2024-01-01T00:00:00Z' },
+      ],
+      page: { number: 0, size: 2, totalElements: 2, totalPages: 1 }
+    });
+
+    expect(await promise).toMatchObject({ origin: '@city', name: 'Music' });
+  });
+
   it('should process multiple batches when queue exceeds EXT_BATCH_SIZE', async () => {
     // Request more than EXT_BATCH_SIZE exts (e.g., 55 exts for batch size of 50)
     const numExts = EXT_BATCH_SIZE + 5;
