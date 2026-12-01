@@ -67,7 +67,6 @@ import { gdprMod } from './system/gdpr';
 import { indexHelperMod } from './system/index-helper';
 import { oembedMod } from './system/oembed';
 import { pipMod } from './system/pip';
-import { printMod } from './system/print';
 import { scriptMod } from './system/script';
 import { seamlessMod } from './system/seamless';
 import { secretMod } from './system/secret';
@@ -176,7 +175,6 @@ export const mods: Mod[] = [
   carouselMod,
   lensMod,
   pipMod,
-  printMod,
   chessMod,
   backgammonMod,
   jezzballMod,

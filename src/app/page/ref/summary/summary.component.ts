@@ -13,7 +13,6 @@ import { HasChanges } from '../../../guard/pending-changes.guard';
 import { Ref } from '../../../model/ref';
 import { getMailbox, mailboxes } from '../../../mods/mailbox';
 import { AdminService } from '../../../service/admin.service';
-import { RefService } from '../../../service/api/ref.service';
 import { StompService } from '../../../service/api/stomp.service';
 import { ConfigService } from '../../../service/config.service';
 import { ModService } from '../../../service/mod.service';
@@ -22,7 +21,6 @@ import { Store } from '../../../store/store';
 import { ThreadStore } from '../../../store/thread';
 import { getTitle } from '../../../util/format';
 import { getArgs } from '../../../util/query';
-import { watchNewResponses } from '../../../util/response';
 import { hasTag, pluginResponses, removeTag, top, updateMetadata } from '../../../util/tag';
 
 @Component({
@@ -36,7 +34,6 @@ export class RefSummaryComponent implements HasChanges {
   private config = inject(ConfigService);
   private stomp = inject(StompService);
   admin = inject(AdminService);
-  refs = inject(RefService);
   store = inject(Store);
   thread = inject(ThreadStore);
   query = inject(QueryStore);
@@ -76,9 +73,9 @@ export class RefSummaryComponent implements HasChanges {
     }));
     if (this.config.websockets) {
       toObservable(this.store.view.url).pipe(
-        switchMap(url => url ? watchNewResponses(this.stomp, this.refs, url) : EMPTY),
+        switchMap(url => url ? this.stomp.watchResponses(url) : EMPTY),
         takeUntilDestroyed(),
-      ).subscribe(ref => this.addResponse(ref));
+      ).subscribe(({ ref, isNew }) => isNew ? this.addResponse(ref) : this.store.eventBus.refresh(ref));
     }
   }
 

@@ -1,7 +1,7 @@
 import { type APIRequestContext, expect, type Page } from '@playwright/test';
 import { adminHeaders, localOrigin, mod, test } from './setup';
 
-test.describe.serial('Print Plugin', () => {
+test.describe.serial('Print', () => {
   const runId = Date.now().toString(36);
   const api = (process.env.MAIN_API || 'http://localhost:8081') + '/api/v1';
   const url = `comment:print-${runId}`;
@@ -31,7 +31,7 @@ test.describe.serial('Print Plugin', () => {
   }
 
   test('enable mods', async ({ page }) => {
-    await mod(page, '[id="mod-plugin/print"]');
+    await mod(page, '#mod-root');
   });
 
   test('create refs', async ({ request }) => {

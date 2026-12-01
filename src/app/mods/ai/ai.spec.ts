@@ -1337,4 +1337,108 @@ describe('aiQueryPlugin', () => {
     expect(bundle.ref[0].comment).toBe('![](cache:star-1)');
     expect(bundle.ref[1].url).toBe('cache:star-1');
   });
+
+  it('uses the plugin/llm defaults when the query has no LLM config', async () => {
+    const response = {
+      url: 'ai:response',
+      title: 'Response',
+      comment: '',
+      tags: ['+plugin/placeholder'],
+      sources: [],
+    };
+    const axios = {
+      get: vi.fn(async (url: string, options: { params: { query?: string, tag?: string } }) => {
+        const query = options.params.query;
+        if (url.endsWith('/api/v1/plugin') && options.params.tag === 'plugin/llm') {
+          return { data: { tag: 'plugin/llm', defaults: { provider: 'gemini', model: 'gemini-custom', maxSources: 5 } } };
+        }
+        if (query?.startsWith('+plugin/placeholder')) return { data: { content: [response] } };
+        if (query?.startsWith('+plugin/secret/')) return { data: { content: [{ comment: 'api-key' }] } };
+        return { data: { content: [] } };
+      }),
+    };
+    const generateContent = vi.fn().mockResolvedValueOnce({
+      candidates: [{ content: { parts: [{ text: 'Default answer' }] } }],
+      usageMetadata: { promptTokenCount: 2, candidatesTokenCount: 3, totalTokenCount: 5 },
+    });
+    class GoogleGenAI {
+      models = { generateContent };
+    }
+    const require = (module: string) => ({
+      'buffer': { Buffer },
+      'uuid': { v4: () => 'test-id' },
+      'axios': axios,
+      'fs': { readFileSync: () => JSON.stringify({ url: 'spec:question', tags: ['plugin/delta/ai', 'folder/work'] }) },
+      '@google/genai': { GoogleGenAI, Modality: { TEXT: 'TEXT', IMAGE: 'IMAGE' } },
+    })[module];
+    const output = vi.fn();
+    const run = new Function(
+      'require',
+      'process',
+      'console',
+      `return (async () => {${aiQueryPlugin.config?.script}})()`,
+    );
+
+    await run(require, { env: { JASPER_API: 'http://jasper.test' } }, { log: output, error: vi.fn() });
+
+    expect(axios.get).toHaveBeenCalledWith('http://jasper.test/api/v1/plugin', expect.objectContaining({
+      params: { tag: 'plugin/llm' },
+    }));
+    expect(generateContent.mock.calls[0][0].model).toBe('gemini-custom');
+    expect(axios.get).toHaveBeenCalledWith(expect.stringMatching(/\/api\/v1\/ref\/page$/), expect.objectContaining({
+      params: expect.objectContaining({ query: 'folder/work@', size: 5 }),
+    }));
+    const bundle = JSON.parse(output.mock.calls[0][0]);
+    expect(bundle.ref[0].plugins['plugin/llm']).toEqual(expect.objectContaining({
+      provider: 'gemini',
+      model: 'gemini-custom',
+    }));
+  });
+
+  it('does not load the plugin/llm defaults when the query has LLM config', async () => {
+    const response = {
+      url: 'ai:response',
+      title: 'Response',
+      comment: '',
+      tags: ['+plugin/placeholder'],
+      sources: [],
+      plugins: { 'plugin/llm': { provider: 'gemini' } },
+    };
+    const axios = {
+      get: vi.fn(async (url: string, options: { params: { query?: string, tag?: string } }) => {
+        const query = options.params.query;
+        if (url.endsWith('/api/v1/plugin')) {
+          return { data: { tag: 'plugin/llm', defaults: { provider: 'openai', model: 'gpt-custom', maxSources: 5 } } };
+        }
+        if (query?.startsWith('+plugin/placeholder')) return { data: { content: [response] } };
+        if (query?.startsWith('+plugin/secret/')) return { data: { content: [{ comment: 'api-key' }] } };
+        return { data: { content: [] } };
+      }),
+    };
+    const generateContent = vi.fn().mockResolvedValueOnce({
+      candidates: [{ content: { parts: [{ text: 'Answer' }] } }],
+      usageMetadata: { promptTokenCount: 2, candidatesTokenCount: 3, totalTokenCount: 5 },
+    });
+    class GoogleGenAI {
+      models = { generateContent };
+    }
+    const require = (module: string) => ({
+      'buffer': { Buffer },
+      'uuid': { v4: () => 'test-id' },
+      'axios': axios,
+      'fs': { readFileSync: () => JSON.stringify({ url: 'spec:question', tags: ['plugin/delta/ai'] }) },
+      '@google/genai': { GoogleGenAI, Modality: { TEXT: 'TEXT', IMAGE: 'IMAGE' } },
+    })[module];
+    const run = new Function(
+      'require',
+      'process',
+      'console',
+      `return (async () => {${aiQueryPlugin.config?.script}})()`,
+    );
+
+    await run(require, { env: { JASPER_API: 'http://jasper.test' } }, { log: vi.fn(), error: vi.fn() });
+
+    expect(axios.get).not.toHaveBeenCalledWith('http://jasper.test/api/v1/plugin', expect.anything());
+    expect(generateContent.mock.calls[0][0].model).toBe('gemini-4-neon');
+  });
 });

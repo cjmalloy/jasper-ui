@@ -8,7 +8,7 @@ export const naviQueryPlugin: Plugin = {
   name: $localize`👻️💭️ Ask Navi`,
   config: {
     mod: $localize`👻️ Navi Chat`,
-    version: 4,
+    version: 6,
     type: 'tool',
     default: false,
     add: true,
@@ -44,11 +44,21 @@ const uuid = require('uuid');
 const axios = require('axios');
 const ref = JSON.parse(require('fs').readFileSync(0, 'utf-8'));
 const origin = ref.origin || ''
-const config = ref.plugins?.['plugin/llm'] || {};
-config.maxSources ||= 2000;
-config.maxContext ||= 7;
 const followup = ref.tags.includes('+plugin/delta/ai');
 const authors = ref.tags.filter(tag => tag === '+user' || tag === '_user' || tag.startsWith('+user/') || tag.startsWith('_user/'));
+const loadDefaults = async () => (await axios.get(process.env.JASPER_API + '/api/v1/plugin', {
+  headers: {
+    'Local-Origin': origin || 'default',
+    'User-Tag': authors[0] || '',
+  },
+  params: { tag: 'plugin/llm' + origin },
+}).catch(e => {
+  console.error('Could not load plugin/llm defaults', e.response?.status || e.message);
+  return { data: {} };
+})).data?.defaults || {};
+const config = { ...ref.plugins?.['plugin/llm'] || await loadDefaults() };
+config.maxSources ||= 2000;
+config.maxContext ||= 7;
 const existingResponse = (await axios.get(process.env.JASPER_API + '/api/v1/ref/page', {
   headers: {
     'Local-Origin': origin || 'default',
@@ -166,6 +176,7 @@ const response = {
   tags: ['+plugin/placeholder', 'plugin/llm'],
   plugins: {
     'plugin/llm': {
+      ...config,
       json: true,
     }
   }

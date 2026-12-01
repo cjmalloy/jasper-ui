@@ -1,5 +1,6 @@
 /// <reference types="vitest/globals" />
 import { DateTime } from 'luxon';
+import { Ref } from '../model/ref';
 import { isNewResponse } from './response';
 
 describe('isNewResponse', () => {
