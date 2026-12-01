@@ -207,15 +207,28 @@ test.describe.serial('Sheet Music Plugin', () => {
   test('plays both endings of a moved ending', async ({ page }) => {
     await page.goto(`/ref/e/${encodeURIComponent(abcEndingUrl)}?debug=USER`, { waitUntil: 'networkidle' });
     const sheet = page.locator('.sheet-music');
-    const two = sheet.locator('.sheet-score svg').nth(1).locator('.abcjs-note').last();
+    await expect(sheet).toHaveClass(/sheet-ready/);
+    // Notes are only highlighted while they play, so record each one as it starts instead of polling
+    await sheet.locator('.sheet-score').evaluate(score => {
+      const played: string[] = (window as any).played = [];
+      const lines = [...score.querySelectorAll('svg')];
+      new MutationObserver(records => {
+        for (const r of records) {
+          const note = r.target as Element;
+          if (!note.classList.contains('abcjs-note') || !note.classList.contains('sheet-note-playing')) continue;
+          const line = lines.findIndex(svg => svg.contains(note));
+          const id = line + ':' + [...lines[line].querySelectorAll('.abcjs-note')].indexOf(note);
+          if (played[played.length - 1] !== id) played.push(id);
+        }
+      }).observe(score, { subtree: true, attributeFilter: ['class'] });
+    });
     await sheet.locator('.sheet-play').click();
     await expect(sheet).toHaveClass(/sheet-playing/);
-    const one = sheet.locator('.sheet-score svg').nth(1).locator('.abcjs-note').first();
-    await expect(one).toHaveClass(/sheet-note-playing/, { timeout: 15_000 });
-    await expect(two).not.toHaveClass(/sheet-note-playing/);
-    // The repeat goes back to the start before ending 2
-    await expect(sheet.locator('.sheet-score svg').first().locator('.abcjs-note').first()).toHaveClass(/sheet-note-playing/, { timeout: 15_000 });
-    await expect(two).toHaveClass(/sheet-note-playing/, { timeout: 15_000 });
+    const played = () => page.evaluate(() => (window as any).played as string[]);
+    await expect.poll(played, { timeout: 30_000 }).toContain('1:4');
+    const start = ['0:0', '0:1', '0:2', '0:3', '0:4', '0:5', '0:6', '0:7'];
+    // Ending 1, back to the start, then ending 2
+    expect(await played()).toEqual([...start, '1:0', '1:1', '1:2', '1:3', ...start, '1:4']);
     await sheet.locator('.sheet-play').click();
   });
 
