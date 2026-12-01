@@ -1,10 +1,11 @@
 import { HttpClient } from '@angular/common/http';
 import { DestroyRef, inject, Injectable } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { delay } from 'lodash-es';
+import { delay, uniq } from 'lodash-es';
 import {
   catchError,
   concat,
+  forkJoin,
   map,
   Observable,
   of,
@@ -18,11 +19,11 @@ import {
 import { tap } from 'rxjs/operators';
 import { Ext, mapExt, writeExt } from '../../model/ext';
 import { mapPage, Page } from '../../model/page';
-import { latest, TagPageArgs, TagQueryArgs } from '../../model/tag';
+import { TagPageArgs, TagQueryArgs } from '../../model/tag';
 import { Store } from '../../store/store';
 import { params } from '../../util/http';
 import { OpPatch } from '../../util/json-patch';
-import { hasPrefix, isQuery, localTag, protectedTag, removePrefix, tagOrigin } from '../../util/tag';
+import { hasPrefix, isQuery, isSubOrigin, level, localTag, protectedTag, removePrefix, tagOrigin } from '../../util/tag';
 import { ConfigService } from '../config.service';
 import { LoginService } from '../login.service';
 import { StompService } from './stomp.service';
@@ -70,6 +71,47 @@ export class ExtService {
     );
   }
 
+  private normalize(tag: string, origin?: string): { tag: string; origin?: string } {
+    if (tag.includes('@')) {
+      if (tagOrigin(tag) === '@*') {
+        return { tag: localTag(tag), origin: origin === '@' ? '' : origin };
+      }
+      return { tag, origin: undefined };
+    }
+    return { tag, origin: origin === '@' ? '' : origin };
+  }
+
+  private queryTag(tag: string): string {
+    if (tag.includes('@')) {
+      return tagOrigin(tag) === '@*' ? localTag(tag) : tag;
+    }
+    return tag;
+  }
+
+  private resolveExt(content: Ext[], tag: string, origin?: string): Ext | undefined {
+    const baseTag = localTag(tag);
+    if (tag.includes('@') && tagOrigin(tag) !== '@*') {
+      const explicitOrigin = tagOrigin(tag);
+      return content.find(x => x.tag === baseTag && (x.origin || '') === explicitOrigin);
+    }
+    const localOrigin = this.store.account.origin() || '';
+    const matches = content.filter(x => x.tag === baseTag);
+    const localMatch = matches.find(x => (x.origin || '') === localOrigin);
+    if (localMatch) return localMatch;
+    if (origin !== undefined) {
+      const hintOrigin = origin === '@' ? '' : origin;
+      const originMatch = matches.find(x => (x.origin || '') === hintOrigin);
+      if (originMatch) return originMatch;
+    }
+    const subOrigins = matches.filter(x => isSubOrigin(localOrigin, x.origin));
+    if (!subOrigins.length) return undefined;
+    const nesting = (o?: string) => !o || o === '@' ? 0 : o.split('.').length;
+    subOrigins.sort((a, b) =>
+      (nesting(a.origin) - nesting(b.origin)) ||
+      ((b.modified?.valueOf() || 0) - (a.modified?.valueOf() || 0)));
+    return subOrigins[0];
+  }
+
   private loadExts$(page = 0): Observable<null> {
     const alreadyLoaded = page * this.config.fetchBatch;
     if (alreadyLoaded >= this.config.maxExts) {
@@ -77,39 +119,58 @@ export class ExtService {
       return of(null);
     }
     const prefetch = this.store.local.extPrefetch.slice(page * this.config.fetchBatch, (page + 1) * this.config.fetchBatch);
-    const setOrigin = (t: string) => {
-      const [tag, origin] = t.split(':');
-      if (tag.includes('@')) return tag;
-      if ((origin || '') !== this.store.account.origin()) {
-        return tag + (origin || '') + '|' + tag + this.store.account.origin();
+    if (!prefetch.length) return of(null);
+
+    const byLevel = new Map<number, Array<{ key: string; tag: string; origin?: string }>>();
+    for (const key of prefetch) {
+      const [rawTag, rawOrigin] = key.split(':');
+      if (!rawTag || isQuery(rawTag)) continue;
+      const { tag, origin } = this.normalize(rawTag, rawOrigin || undefined);
+      const lvl = level(localTag(tag));
+      const group = byLevel.get(lvl);
+      const item = { key, tag, origin };
+      if (group) {
+        group.push(item);
+      } else {
+        byLevel.set(lvl, [item]);
       }
-      return tag + this.store.account.origin();
-    };
-    return this.page({ query: prefetch.map(setOrigin).join('|'), size: 1000 }).pipe(
-      tap(batch => {
-        for (const key of prefetch) {
-          const [tag, defaultOrigin] = key.split(':');
-          if (!this._cache.has(key)) {
-            if (tag.includes('@')) {
-              this._cache.set(key, of(
-                batch.content.find(x => x.tag === localTag(tag) && x.origin === tagOrigin(tag))
-                || this.defaultExt(tag)));
-            } else if (defaultOrigin) {
-              this._cache.set(key, of(
-                batch.content.find(x => x.tag === tag && x.origin === this.store.account.origin())
-                || batch.content.find(x => x.tag === tag && x.origin === defaultOrigin)
-                || latest(batch.content).find(x => x.tag === tag)
-                || this.defaultExt(tag)));
-            } else {
-              this._cache.set(key, of(
-                batch.content.find(x => x.tag === tag && x.origin === this.store.account.origin())
-                || latest(batch.content).find(x => x.tag === tag)
-                || this.defaultExt(tag)));
+    }
+    if (!byLevel.size) {
+      return (page + 1) * this.config.fetchBatch >= this.store.local.extPrefetch.length ? of(null) : this.loadExts$(page + 1);
+    }
+
+    return forkJoin([...byLevel.entries()].map(([lvl, group]) => {
+      const query = uniq(group.map(item => this.queryTag(item.tag))).join('|');
+      return this.page({
+        query,
+        level: lvl,
+        size: this.config.maxExts,
+        sort: ['origin:len,ASC', 'modified,DESC'],
+      }).pipe(
+        tap(batch => {
+          const matched = new Map<Ext, string[]>();
+          for (const item of group) {
+            if (!this._cache.has(item.key)) {
+              const ext = this.resolveExt(batch.content, item.tag, item.origin);
+              if (ext) {
+                const keys = matched.get(ext);
+                if (keys) {
+                  keys.push(item.key);
+                } else {
+                  matched.set(ext, [item.key]);
+                }
+              } else {
+                this._cache.set(item.key, of(this.defaultExt(item.tag, item.origin)));
+              }
             }
           }
-        }
-      }),
-      switchMap(batch => (page + 1) * this.config.fetchBatch >= this.store.local.extPrefetch.length ? of(null) : this.loadExts$(page + 1)),
+          for (const [ext, keys] of matched) {
+            this.prefillCache(ext, ...keys);
+          }
+        }),
+      );
+    })).pipe(
+      switchMap(() => (page + 1) * this.config.fetchBatch >= this.store.local.extPrefetch.length ? of(null) : this.loadExts$(page + 1)),
     );
   }
 
@@ -133,27 +194,32 @@ export class ExtService {
     );
   }
 
-  prefillCache(ext: Ext) {
+  prefillCache(ext: Ext, ...extraKeys: string[]) {
     let value = of(ext);
-    const keys: string[] = [];
-    keys.push(ext.tag + ext.origin + ':');
-keys.push(ext.tag + ':' + ext.origin);
-    for (const key of keys) {
+    const origin = ext.origin || '';
+    const localOrigin = this.store.account.origin() || '';
+    const keys: string[] = [ext.tag + (origin || '@') + ':', ...extraKeys];
+    if (origin === localOrigin) {
+      keys.push(ext.tag + ':');
+      if (origin) keys.push(ext.tag + ':' + origin);
+    }
+    const uniqueKeys = uniq(keys);
+    for (const key of uniqueKeys) {
       this._cache.set(key, value);
     }
-    const sub = this.stomp.watchExt(ext.tag + ext.origin).pipe(
+    const sub = this.stomp.watchExt(ext.tag + origin).pipe(
       timeInterval(),
       takeWhile((update, index) => index === 0 || update.interval >= EXT_UPDATE_RATE_LIMIT_MS),
       map(update => update.value),
       takeUntilDestroyed(this.destroyRef),
     ).subscribe(x => {
       value = of(x);
-      for (const key of keys) {
+      for (const key of uniqueKeys) {
         this._cache.set(key, value);
       }
     });
     const clear = () => {
-      for (const key of keys) {
+      for (const key of uniqueKeys) {
         if (this._cache.get(key) === value) this._cache.delete(key);
       }
       sub.unsubscribe();
@@ -171,54 +237,49 @@ keys.push(ext.tag + ':' + ext.origin);
     // Take up to EXT_BATCH_SIZE items from the queue
     const batch = this._batchQueue.splice(0, EXT_BATCH_SIZE);
 
-    // Build query string for all tags in the batch
-    const queries: string[] = [];
+    // Group by tag level so hierarchical tag queries only match exact tags
+    const byLevel = new Map<number, typeof batch>();
     for (const item of batch) {
-      const tag = localTag(item.tag);
-      const origin = tagOrigin(item.tag);
-      if (origin) {
-        queries.push(tag + origin);
-      } else if (item.origin !== undefined) {
-        queries.push(tag + this.store.account.origin() + '|' + tag + item.origin);
+      const lvl = level(localTag(item.tag));
+      const group = byLevel.get(lvl);
+      if (group) {
+        group.push(item);
       } else {
-        queries.push(tag + this.store.account.origin());
+        byLevel.set(lvl, [item]);
       }
     }
 
-    // Fetch all exts in a single page request
-    this.page({ query: queries.join('|'), size: EXT_BATCH_SIZE }).pipe(
-      catchError(() => of(Page.of([]))),
-      takeUntilDestroyed(this.destroyRef),
-    ).subscribe(result => {
-      // Process results for each item in the batch
-      for (const item of batch) {
-        const tag = localTag(item.tag);
-        const origin = tagOrigin(item.tag) || item.origin;
-
-        let ext: Ext | undefined;
-        if (tagOrigin(item.tag)) {
-          ext = result.content.find(x => x.tag === tag && x.origin === tagOrigin(item.tag));
-        } else if (item.origin !== undefined) {
-          ext = result.content.find(x => x.tag === tag && x.origin === this.store.account.origin())
-            || result.content.find(x => x.tag === tag && x.origin === item.origin)
-            || latest(result.content).find(x => x.tag === tag);
-        } else {
-          ext = result.content.find(x => x.tag === tag && x.origin === this.store.account.origin())
-            || latest(result.content).find(x => x.tag === tag);
+    for (const [lvl, group] of byLevel) {
+      const query = uniq(group.map(item => this.queryTag(item.tag))).join('|');
+      this.page({
+        query,
+        level: lvl,
+        size: this.config.maxExts,
+        sort: ['origin:len,ASC', 'modified,DESC'],
+      }).pipe(
+        catchError(() => of(Page.of<Ext>([]))),
+        takeUntilDestroyed(this.destroyRef),
+      ).subscribe(result => {
+        const matched = new Map<Ext, string[]>();
+        for (const item of group) {
+          const ext = this.resolveExt(result.content, item.tag, item.origin);
+          if (ext) {
+            const keys = matched.get(ext);
+            if (keys) {
+              keys.push(item.key);
+            } else {
+              matched.set(ext, [item.key]);
+            }
+          }
+          item.subject.next(ext || this.defaultExt(item.tag, item.origin));
+          item.subject.complete();
         }
-
-        const resolvedExt = ext || this.defaultExt(item.tag, origin);
-
-        // Update cache with the resolved ext using the same logic as prefillCache()
-        this.prefillCache(resolvedExt);
-
-        // Emit the result to the subject
-        item.subject.next(resolvedExt);
-        item.subject.complete();
-      }
-
-      this.store.local.loadExt([...this._cache.keys()]);
-    });
+        for (const [ext, keys] of matched) {
+          this.prefillCache(ext, ...keys);
+        }
+        this.store.local.loadExt([...this._cache.keys()]);
+      });
+    }
 
     // If there are more items in the queue, schedule another batch
     if (this._batchQueue.length > 0) {
@@ -234,7 +295,7 @@ keys.push(ext.tag + ':' + ext.origin);
   }
 
   getCachedExt(tag: string, origin?: string) {
-    if (tagOrigin(tag)) origin = undefined;
+    ({ tag, origin } = this.normalize(tag, origin));
     const key = tag + ':' + (origin || '');
 
     // Return immediately if cached
@@ -266,9 +327,11 @@ keys.push(ext.tag + ':' + ext.origin);
     }
 
     // Set cache expiration
-    delay(() => {
+    const timer = delay(() => {
+      this.cacheTimers.delete(timer);
       if (this._cache.get(key) === value) this._cache.delete(key);
     }, EXT_CACHE_MS);
+    this.cacheTimers.add(timer);
 
     this.store.local.loadExt([...this._cache.keys()]);
     return value;
