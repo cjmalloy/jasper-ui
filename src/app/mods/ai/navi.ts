@@ -8,7 +8,7 @@ export const naviQueryPlugin: Plugin = {
   name: $localize`👻️💭️ Ask Navi`,
   config: {
     mod: $localize`👻️ Navi Chat`,
-    version: 5,
+    version: 6,
     type: 'tool',
     default: false,
     add: true,
@@ -176,6 +176,7 @@ const response = {
   tags: ['+plugin/placeholder', 'plugin/llm'],
   plugins: {
     'plugin/llm': {
+      ...config,
       json: true,
     }
   }
