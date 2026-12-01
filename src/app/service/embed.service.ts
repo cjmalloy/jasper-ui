@@ -1,6 +1,6 @@
 import { ElementRef, inject, Injectable, ViewContainerRef } from '@angular/core';
 import { escape, uniq } from 'lodash-es';
-import { marked, MarkedExtension, Renderer, RendererObject, Token, Tokens, TokensList } from 'marked';
+import { marked, MarkedExtension, Renderer, Token, TokenizerAndRendererExtension, Tokens, TokensList } from 'marked';
 import markedKatex from 'marked-katex-extension';
 import { catchError, EMPTY, forkJoin, map, Observable, of, retry, Subscription, switchMap } from 'rxjs';
 import { Ext } from '../model/ext';
@@ -174,7 +174,7 @@ export class EmbedService {
           }
           return out;
         }
-      } as RendererObject,
+      },
       extensions: this.extensions,
     });
     marked.use(gatedKatex());
@@ -302,7 +302,7 @@ export class EmbedService {
     return () => cleanup.forEach(fn => fn());
   }
 
-  private get extensions() {
+  private get extensions(): TokenizerAndRendererExtension[] {
     const self = this;
     return [{
       name: 'userTag',
@@ -467,15 +467,13 @@ export class EmbedService {
             type: 'superscript',
             text,
             raw: match[0],
-            // @ts-ignore
             tokens: this.lexer.inlineTokens(text, []),
           };
         }
         return undefined;
       },
       renderer(token: any): string {
-        // @ts-ignore
-        return `<sup>${this.parser.parseInline(token.tokens)}</sup>`;
+        return `<sup>${this.parser.parseInline(token.tokens!)}</sup>`;
       }
     }];
   }
