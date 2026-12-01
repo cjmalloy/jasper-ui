@@ -145,10 +145,11 @@ describe('ExtService', () => {
 
     const req = httpMock.expectOne(req => req.url.includes('/api/v1/ext/page'));
     expect(req.request.params.get('query')).toBe('edu/music/piano');
+    expect(req.request.params.getAll('sort')).toEqual(['origin:len', 'modified,DESC']);
     req.flush({
       content: [
-        { tag: 'edu/music/piano', origin: '@city.farm.barn', name: 'Barn Piano', modified: '2024-02-01T00:00:00Z' },
         { tag: 'edu/music/piano', origin: '@city.farm', name: 'Piano', modified: '2024-01-01T00:00:00Z' },
+        { tag: 'edu/music/piano', origin: '@city.farm.barn', name: 'Barn Piano', modified: '2024-02-01T00:00:00Z' },
       ],
       page: { number: 0, size: 2, totalElements: 2, totalPages: 1 }
     });

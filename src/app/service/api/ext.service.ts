@@ -18,7 +18,7 @@ import {
 import { tap } from 'rxjs/operators';
 import { Ext, mapExt, writeExt } from '../../model/ext';
 import { mapPage, Page } from '../../model/page';
-import { latest, TagPageArgs, TagQueryArgs } from '../../model/tag';
+import { TagPageArgs, TagQueryArgs } from '../../model/tag';
 import { Store } from '../../store/store';
 import { params } from '../../util/http';
 import { OpPatch } from '../../util/json-patch';
@@ -78,7 +78,7 @@ export class ExtService {
     }
     const prefetch = this.store.local.extPrefetch.slice(page * this.config.fetchBatch, (page + 1) * this.config.fetchBatch);
     const query = uniq(prefetch.map(t => t.split(':')[0])).join('|');
-    return this.page({ query, sort: ['origin:len'], size: 1000 }).pipe(
+    return this.page({ query, sort: ['origin:len', 'modified,DESC'], size: 1000 }).pipe(
       tap(batch => {
         for (const key of prefetch) {
           const [tag, defaultOrigin] = key.split(':');
@@ -87,8 +87,17 @@ export class ExtService {
               this._cache.set(key, of(
                 batch.content.find(x => x.tag === localTag(tag) && x.origin === tagOrigin(tag))
                 || this.defaultExt(tag)));
+            } else if (defaultOrigin) {
+              this._cache.set(key, of(
+                batch.content.find(x => x.tag === tag && x.origin === this.store.account.origin())
+                || batch.content.find(x => x.tag === tag && x.origin === defaultOrigin)
+                || batch.content.find(x => x.tag === tag)
+                || this.defaultExt(tag)));
             } else {
-              this._cache.set(key, of(this.closest(batch.content, tag, defaultOrigin) || this.defaultExt(tag)));
+              this._cache.set(key, of(
+                batch.content.find(x => x.tag === tag && x.origin === this.store.account.origin())
+                || batch.content.find(x => x.tag === tag)
+                || this.defaultExt(tag)));
             }
           }
         }
@@ -156,11 +165,11 @@ keys.push(ext.tag + ':' + ext.origin);
     const batch = this._batchQueue.splice(0, EXT_BATCH_SIZE);
 
     // Build query string for all tags in the batch
-    // Unqualified tags match every readable origin, the closest is picked below
+    // Unqualified tags match all sub-origins, sorted least nested first
     const query = uniq(batch.map(item => item.tag)).join('|');
 
     // Fetch all exts in a single page request
-    this.page({ query, sort: ['origin:len'], size: 1000 }).pipe(
+    this.page({ query, sort: ['origin:len', 'modified,DESC'], size: 1000 }).pipe(
       catchError(() => of(Page.of([]))),
       takeUntilDestroyed(this.destroyRef),
     ).subscribe(result => {
@@ -172,8 +181,13 @@ keys.push(ext.tag + ':' + ext.origin);
         let ext: Ext | undefined;
         if (tagOrigin(item.tag)) {
           ext = result.content.find(x => x.tag === tag && x.origin === tagOrigin(item.tag));
+        } else if (item.origin !== undefined) {
+          ext = result.content.find(x => x.tag === tag && x.origin === this.store.account.origin())
+            || result.content.find(x => x.tag === tag && x.origin === item.origin)
+            || result.content.find(x => x.tag === tag);
         } else {
-          ext = this.closest(result.content, tag, item.origin);
+          ext = result.content.find(x => x.tag === tag && x.origin === this.store.account.origin())
+            || result.content.find(x => x.tag === tag);
         }
 
         const resolvedExt = ext || this.defaultExt(item.tag, origin);
@@ -195,18 +209,6 @@ keys.push(ext.tag + ':' + ext.origin);
     } else {
       this._batchTimer = undefined;
     }
-  }
-
-  /**
-   * Prefer the Ext on the local origin, then the default origin, then the
-   * least nested sub-origin (most recently modified on a tie).
-   */
-  private closest(exts: Ext[], tag: string, defaultOrigin?: string): Ext | undefined {
-    const depth = (origin?: string) => origin ? origin.split('.').length : 0;
-    const matches = exts.filter(x => x.tag === tag);
-    return matches.find(x => x.origin === this.store.account.origin())
-      || (defaultOrigin !== undefined ? matches.find(x => x.origin === defaultOrigin) : undefined)
-      || latest(matches).sort((a, b) => depth(a.origin) - depth(b.origin))[0];
   }
 
   getCachedExts(tags: string[], origin?: string): Observable<Ext[]> {
