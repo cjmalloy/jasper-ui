@@ -176,7 +176,14 @@ keys.push(ext.tag + ':' + ext.origin);
     for (const item of batch) {
       const tag = localTag(item.tag);
       const origin = tagOrigin(item.tag);
-      queries.push(tag + origin);
+      const local = this.store.account.origin() ? tag + this.store.account.origin() + '.*' : tag;
+      if (origin) {
+        queries.push(tag + origin);
+      } else if (item.origin !== undefined) {
+        queries.push(local + '|' + tag + item.origin);
+      } else {
+        queries.push(local);
+      }
     }
 
     // Fetch all exts in a single page request

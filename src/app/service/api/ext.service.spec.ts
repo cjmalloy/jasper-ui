@@ -144,7 +144,7 @@ describe('ExtService', () => {
     await new Promise(resolve => setTimeout(resolve, EXT_BATCH_THROTTLE_MS + 50));
 
     const req = httpMock.expectOne(req => req.url.includes('/api/v1/ext/page'));
-    expect(req.request.params.get('query')).toBe('edu/music/piano');
+    expect(req.request.params.get('query')).toBe('edu/music/piano@city.*|edu/music/piano@city');
     expect(req.request.params.getAll('sort')).toEqual(['origin:len', 'modified,DESC']);
     req.flush({
       content: [
