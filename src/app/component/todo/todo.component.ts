@@ -46,7 +46,7 @@ export class TodoComponent {
   readonly lines = linkedSignal(() => (this.watchedRef()
     ? this.watchedRef()?.comment || ''
     : this.ref()?.comment || this.text() || '').split('\n').filter(l => !!l));
-  readonly addText = linkedSignal(() => { this.ref(); this.text(); return ''; });
+  readonly addText = linkedSignal(() => { this.ref(); return ''; });
   readonly pushText = linkedSignal<string[]>(() => { this.ref(); return []; });
   readonly pressToUnlock = linkedSignal(() => this.config.mobile());
   readonly serverErrors = linkedSignal<string[]>(() => { this.ref(); return []; });
