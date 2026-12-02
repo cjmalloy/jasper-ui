@@ -15,7 +15,6 @@ describe('ExtService', () => {
   let store: Store;
 
   beforeEach(async () => {
-    localStorage.clear();
     await TestBed.configureTestingModule({
       providers: [
         provideHttpClient(withXhr(), withInterceptorsFromDi()),
@@ -208,191 +207,92 @@ describe('ExtService', () => {
     }
   });
 
-  it('should prefer local origin and fall back to sub-origins when local origin is non-empty', async () => {
+  const pageOf = (content: any[], totalElements = content.length) =>
+    ({ content, page: { number: 0, size: content.length, totalElements, totalPages: 1 } });
+
+  it('should prefer local origin, then hint origin, then latest in any origin', async () => {
     vi.useFakeTimers();
     store.account.origin.set('@home');
 
-    const localPreferred = firstValueFrom(service.getCachedExt('both'));
-    const subFallback = firstValueFrom(service.getCachedExt('subonly'));
-    const depthFallback = firstValueFrom(service.getCachedExt('depth'));
-    const latestFallback = firstValueFrom(service.getCachedExt('tie'));
-    const siblingIgnored = firstValueFrom(service.getCachedExt('sibling'));
-
+    const pLocal = firstValueFrom(service.getCachedExt('a', '@hint'));
+    const pHint = firstValueFrom(service.getCachedExt('b', '@hint'));
+    const pLatest = firstValueFrom(service.getCachedExt('c'));
+    const pNone = firstValueFrom(service.getCachedExt('d'));
     vi.advanceTimersByTime(EXT_BATCH_THROTTLE_MS);
 
-    const req = httpMock.expectOne(r => r.url.includes('/api/v1/ext/page'));
-    // Unqualified tags must not be locked to @home so sub-origins are returned
-    expect(req.request.params.get('query')).toBe('both|subonly|depth|tie|sibling');
-    expect(req.request.params.get('level')).toBe('1');
-    expect(req.request.params.getAll('sort')).toEqual(['origin:len,ASC', 'modified,DESC']);
+    const exact = httpMock.expectOne(r => r.url.includes('/api/v1/ext/page'));
+    expect(exact.request.params.get('query')).toBe('a@home|a@hint|b@home|b@hint|c@home|d@home');
+    expect(exact.request.params.get('size')).toBe('6');
+    expect(exact.request.params.get('level')).toBe('1');
+    exact.flush(pageOf([
+      { tag: 'a', origin: '@hint', name: 'Hint A' },
+      { tag: 'a', origin: '@home', name: 'Local A' },
+      { tag: 'b', origin: '@hint', name: 'Hint B' },
+    ]));
 
-    req.flush({
-      content: [
-        { tag: 'both', origin: '@home.sub', name: 'Sub Both', modified: '2024-02-01T00:00:00Z' },
-        { tag: 'both', origin: '@home', name: 'Local Both', modified: '2024-01-01T00:00:00Z' },
-        { tag: 'subonly', origin: '@home.sub', name: 'Sub Only', modified: '2024-01-01T00:00:00Z' },
-        { tag: 'depth', origin: '@home.a.deep', name: 'Deep', modified: '2024-02-01T00:00:00Z' },
-        { tag: 'depth', origin: '@home.a', name: 'Shallow', modified: '2024-01-01T00:00:00Z' },
-        { tag: 'tie', origin: '@home.a', name: 'Older', modified: '2024-01-01T00:00:00Z' },
-        { tag: 'tie', origin: '@home.b', name: 'Newer', modified: '2024-02-01T00:00:00Z' },
-        { tag: 'sibling', origin: '@other', name: 'Sibling', modified: '2024-01-01T00:00:00Z' },
-      ],
-      page: { number: 0, size: 8, totalElements: 8, totalPages: 1 },
-    });
+    const latest = httpMock.expectOne(r => r.url.includes('/api/v1/ext/page'));
+    expect(latest.request.params.get('query')).toBe('c|d');
+    expect(latest.request.params.getAll('sort')).toEqual(['modified,DESC']);
+    latest.flush(pageOf([
+      { tag: 'c', origin: '@new', name: 'New C' },
+      { tag: 'c', origin: '@old', name: 'Old C' },
+    ]));
 
-    expect((await localPreferred).origin).toBe('@home');
-    expect((await subFallback).origin).toBe('@home.sub');
-    expect((await depthFallback).origin).toBe('@home.a');
-    expect((await latestFallback).origin).toBe('@home.b');
-    expect((await siblingIgnored).name).toBe('');
+    expect((await pLocal).name).toBe('Local A');
+    expect((await pHint).name).toBe('Hint B');
+    expect((await pLatest).name).toBe('New C');
+    expect(await pNone).toEqual({ tag: 'd', origin: '', name: '' });
   });
 
-  it('should prefer local origin, then hint origin, then sub-origins', async () => {
-    vi.useFakeTimers();
-    store.account.origin.set('@home');
-
-    const pLocal = firstValueFrom(service.getCachedExt('localwins', '@home.b'));
-    const pHint = firstValueFrom(service.getCachedExt('hintwins', '@home.b'));
-    const pFallback = firstValueFrom(service.getCachedExt('fallback', '@home.missing'));
-
-    vi.advanceTimersByTime(EXT_BATCH_THROTTLE_MS);
-
-    const req = httpMock.expectOne(r => r.url.includes('/api/v1/ext/page'));
-    expect(req.request.params.get('query')).toBe('localwins|hintwins|fallback');
-
-    req.flush({
-      content: [
-        { tag: 'localwins', origin: '@home', name: 'Local', modified: '2024-01-01T00:00:00Z' },
-        { tag: 'localwins', origin: '@home.b', name: 'Hint', modified: '2024-02-01T00:00:00Z' },
-        { tag: 'hintwins', origin: '@home.a', name: 'Other Sub', modified: '2024-02-01T00:00:00Z' },
-        { tag: 'hintwins', origin: '@home.b', name: 'Hint', modified: '2024-01-01T00:00:00Z' },
-        { tag: 'fallback', origin: '@home.a', name: 'Fallback Sub', modified: '2024-01-01T00:00:00Z' },
-      ],
-      page: { number: 0, size: 5, totalElements: 5, totalPages: 1 },
-    });
-
-    expect((await pLocal).origin).toBe('@home');
-    expect((await pHint).origin).toBe('@home.b');
-    expect((await pFallback).origin).toBe('@home.a');
-  });
-
-  it('should not fall back to sub-origins when an explicit origin is specified', async () => {
+  it('should requery tags missing from a truncated latest page', async () => {
     vi.useFakeTimers();
 
-    const pDefault = firstValueFrom(service.getCachedExt('config/home@'));
-    const pRemote = firstValueFrom(service.getCachedExt('config/remote@sub'));
-
+    const pA = firstValueFrom(service.getCachedExt('a'));
+    const pB = firstValueFrom(service.getCachedExt('b'));
     vi.advanceTimersByTime(EXT_BATCH_THROTTLE_MS);
 
-    const req = httpMock.expectOne(r => r.url.includes('/api/v1/ext/page'));
-    expect(req.request.params.get('query')).toBe('config/home@|config/remote@sub');
-    expect(req.request.params.get('level')).toBe('2');
+    httpMock.expectOne(r => r.params.get('query') === 'a@|b@').flush(pageOf([]));
+    httpMock.expectOne(r => r.params.get('query') === 'a|b')
+      .flush(pageOf([{ tag: 'a', origin: '@x', name: 'A' }], EXT_BATCH_SIZE + 1));
+    httpMock.expectOne(r => r.params.get('query') === 'b')
+      .flush(pageOf([{ tag: 'b', origin: '@y', name: 'B' }]));
 
-    req.flush({
-      content: [
-        { tag: 'config/home', origin: '@sub', name: 'Sub Home', modified: '2024-01-01T00:00:00Z' },
-        { tag: 'config/remote', origin: '', name: 'Local Remote', modified: '2024-01-01T00:00:00Z' },
-        { tag: 'config/remote', origin: '@sub', name: 'Sub Remote', modified: '2024-01-01T00:00:00Z' },
-      ],
-      page: { number: 0, size: 3, totalElements: 3, totalPages: 1 },
-    });
-
-    expect(await pDefault).toEqual({ tag: 'config/home', origin: '', name: '' });
-    expect((await pRemote).origin).toBe('@sub');
-    expect((await pRemote).name).toBe('Sub Remote');
+    expect((await pA).name).toBe('A');
+    expect((await pB).name).toBe('B');
   });
 
-  it('should group batched requests by tag level to avoid child tag pollution', async () => {
+  it('should query each tag level separately and keep results when levels resolve out of order', async () => {
     vi.useFakeTimers();
 
-    const p1 = firstValueFrom(service.getCachedExt('news'));
-    const p2 = firstValueFrom(service.getCachedExt('people/alice'));
-
+    const p = firstValueFrom(service.getCachedExts(['people/alice', 'news'], ''));
     vi.advanceTimersByTime(EXT_BATCH_THROTTLE_MS);
 
-    const reqs = httpMock.match(r => r.url.includes('/api/v1/ext/page'));
-    expect(reqs.length).toBe(2);
+    const lvl1 = httpMock.expectOne(r => r.params.get('level') === '1');
+    const lvl2 = httpMock.expectOne(r => r.params.get('level') === '2');
+    expect(lvl1.request.params.get('query')).toBe('news@');
+    expect(lvl2.request.params.get('query')).toBe('people/alice@');
+    lvl1.flush(pageOf([{ tag: 'news', origin: '', name: 'News' }]));
+    lvl2.flush(pageOf([{ tag: 'people/alice', origin: '', name: 'Alice' }]));
 
-    const lvl1 = reqs.find(r => r.request.params.get('level') === '1')!;
-    const lvl2 = reqs.find(r => r.request.params.get('level') === '2')!;
-    expect(lvl1.request.params.get('query')).toBe('news');
-    expect(lvl2.request.params.get('query')).toBe('people/alice');
-
-    lvl1.flush({
-      content: [{ tag: 'news', origin: '', name: 'News', modified: '2024-01-01T00:00:00Z' }],
-      page: { number: 0, size: 1, totalElements: 1, totalPages: 1 },
-    });
-    lvl2.flush({
-      content: [{ tag: 'people/alice', origin: '', name: 'Alice', modified: '2024-01-01T00:00:00Z' }],
-      page: { number: 0, size: 1, totalElements: 1, totalPages: 1 },
-    });
-
-    expect((await p1).name).toBe('News');
-    expect((await p2).name).toBe('Alice');
+    expect((await p).map(x => x.name)).toEqual(['Alice', 'News']);
   });
 
-  it('should cache and update STOMP changes on the fallback cache key', async () => {
+  it('should not let STOMP updates of a fallback Ext overwrite a newly created local Ext', async () => {
     vi.useFakeTimers();
     store.account.origin.set('@home');
     const updates = new Subject<Ext>();
-    vi.spyOn(service['stomp'], 'watchExt').mockReturnValue(updates);
+    vi.spyOn(service['stomp'], 'watchExt').mockImplementation(tag => tag === 'news@sub' ? updates : new Subject<Ext>());
 
     const p = firstValueFrom(service.getCachedExt('news'));
     vi.advanceTimersByTime(EXT_BATCH_THROTTLE_MS);
+    httpMock.expectOne(r => r.params.get('query') === 'news@home').flush(pageOf([]));
+    httpMock.expectOne(r => r.params.get('query') === 'news').flush(pageOf([{ tag: 'news', origin: '@sub', name: 'Sub' }]));
+    expect((await p).name).toBe('Sub');
 
-    const req = httpMock.expectOne(r => r.url.includes('/api/v1/ext/page'));
-    req.flush({
-      content: [{ tag: 'news', origin: '@home.sub', name: 'Sub News', modified: '2024-01-01T00:00:00Z' }],
-      page: { number: 0, size: 1, totalElements: 1, totalPages: 1 },
-    });
-
-    expect((await p).name).toBe('Sub News');
-
+    service.clearCache('news', { tag: 'news', origin: '@home', name: 'Local' });
     vi.advanceTimersByTime(EXT_UPDATE_RATE_LIMIT_MS);
-    updates.next({ tag: 'news', origin: '@home.sub', name: 'Updated Sub News' });
+    updates.next({ tag: 'news', origin: '@sub', name: 'Sub Updated' });
 
-    expect((await firstValueFrom(service.getCachedExt('news'))).name).toBe('Updated Sub News');
-  });
-
-  it('should not let a remote prefillCache override a local origin lookup', async () => {
-    vi.useFakeTimers();
-    store.account.origin.set('@home');
-    service.prefillCache({ tag: 'news', origin: '@home.sub', name: 'Remote News' });
-
-    // Exact qualified lookup hits cache immediately
-    expect((await firstValueFrom(service.getCachedExt('news@home.sub'))).name).toBe('Remote News');
-
-    // Unqualified lookup with hint origin still checks for local origin
-    const p = firstValueFrom(service.getCachedExt('news', '@home.sub'));
-    vi.advanceTimersByTime(EXT_BATCH_THROTTLE_MS);
-
-    const req = httpMock.expectOne(r => r.url.includes('/api/v1/ext/page'));
-    req.flush({
-      content: [
-        { tag: 'news', origin: '@home', name: 'Local News', modified: '2024-01-01T00:00:00Z' },
-        { tag: 'news', origin: '@home.sub', name: 'Remote News', modified: '2024-01-01T00:00:00Z' },
-      ],
-      page: { number: 0, size: 2, totalElements: 2, totalPages: 1 },
-    });
-
-    expect((await p).name).toBe('Local News');
-  });
-
-  it('should fall back to sub-origins during init$ prefetch', async () => {
-    store.account.origin.set('@home');
-    localStorage.setItem('loaded:ext', 'news:');
-
-    const initDone = firstValueFrom(service.init$);
-
-    const req = httpMock.expectOne(r => r.url.includes('/api/v1/ext/page'));
-    expect(req.request.params.get('query')).toBe('news');
-    expect(req.request.params.get('level')).toBe('1');
-    req.flush({
-      content: [{ tag: 'news', origin: '@home.sub', name: 'Prefetched Sub', modified: '2024-01-01T00:00:00Z' }],
-      page: { number: 0, size: 1, totalElements: 1, totalPages: 1 },
-    });
-
-    await initDone;
-    expect((await firstValueFrom(service.getCachedExt('news'))).name).toBe('Prefetched Sub');
+    expect((await firstValueFrom(service.getCachedExt('news'))).name).toBe('Local');
   });
 });
