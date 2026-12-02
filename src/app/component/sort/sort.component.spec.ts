@@ -85,6 +85,21 @@ describe('SortComponent', () => {
     }
   });
 
+  it('should locate the newly added copy of a distance sort', async () => {
+    const getCurrentPosition = vi.fn((ok: PositionCallback) => ok({ coords: { longitude: -63.5, latitude: 44.6 } } as any));
+    vi.stubGlobal('navigator', { ...navigator, geolocation: { getCurrentPosition } });
+    try {
+      component.sorts.set(['plugins->plugin/geo/point:geo(-64;45),ASC']);
+      component.addSort('plugins->plugin/geo/point:geo(-64;45)');
+      await vi.waitFor(() => expect(component.sorts()).toEqual([
+        'plugins->plugin/geo/point:geo(-64;45),ASC',
+        'plugins->plugin/geo/point:geo(-63.5;44.6),ASC',
+      ]));
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('should not name a tag after an Object property', () => {
     component.sorts.set(['tags->constructor']);
     expect(component.allSorts().find(s => s.value === 'tags->constructor')?.label).toBe('#constructor');

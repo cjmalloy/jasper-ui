@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, signal } from '@angular/c
 import { ReactiveFormsModule } from '@angular/forms';
 import { FieldType, FieldTypeConfig } from '@ngx-formly/core';
 import { controlValue } from '../util/form';
+import { isLonLat } from '../util/geo';
 import { BboxMapComponent } from './bbox-map.component';
 
 /**
@@ -107,13 +108,14 @@ export class FormlyFieldBbox extends FieldType<FieldTypeConfig> {
     const v = this.controlValue();
     if (!Array.isArray(v) || v.length !== 4 && v.length !== 6) return undefined;
     const box = this.sides.map(side => v[v.length === 6 && side.index >= 2 ? side.index + 1 : side.index]);
-    if (!box.every(c => typeof c === 'number')) return undefined;
+    if (!isLonLat(box.slice(0, 2)) || !isLonLat(box.slice(2))) return undefined;
     const [w, s, e, n] = box as number[];
     if (w >= e || s >= n) return undefined;
     return box as number[];
   });
 
   setBox(box: number[]) {
+    if (this.formControl.disabled) return;
     const v = this.formControl.value;
     this.blank.clear();
     this.saved = this.is3d ? [box[0], box[1], v[2], box[2], box[3], v[5]] : box;

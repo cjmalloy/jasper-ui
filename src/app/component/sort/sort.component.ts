@@ -2,7 +2,7 @@ import { Component, computed, ElementRef, inject, input, linkedSignal, viewChild
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { NavigationEnd, Router } from '@angular/router';
-import { isEqual, uniq } from 'lodash-es';
+import { findLastIndex, isEqual, uniq } from 'lodash-es';
 import { filter, startWith, switchMap } from 'rxjs';
 import { AdminService } from '../../service/admin.service';
 import { EditorService } from '../../service/editor.service';
@@ -94,7 +94,7 @@ export class SortComponent {
    */
   private async locate(col: string) {
     const location = await currentLocation();
-    const index = this.sorts().findIndex(s => this.sortCol(s) === col);
+    const index = findLastIndex(this.sorts(), s => this.sortCol(s) === col);
     if (!location || index < 0) return;
     this.setGeoPoint(index, location.map(geoNumber).join(';'));
   }

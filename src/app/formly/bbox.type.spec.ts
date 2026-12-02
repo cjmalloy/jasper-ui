@@ -16,6 +16,16 @@ describe('FormlyFieldBbox', () => {
     expect(createComponent([-65, 44, 0, -62, 45, 100]).component.box()).toEqual([-65, 44, -62, 45]);
     expect(createComponent([-62, 44, -65, 45]).component.box()).toBeUndefined();
     expect(createComponent().component.box()).toBeUndefined();
+    expect(createComponent([-65, 44, -62, 95]).component.box()).toBeUndefined();
+    expect(createComponent([-65, 44, 190, 45]).component.box()).toBeUndefined();
+  });
+
+  it('ignores the map while disabled', () => {
+    const { component, formControl } = createComponent([-65, 44, -62, 45]);
+    formControl.disable();
+    component.setBox([-66, 43, -61, 46]);
+    expect(formControl.value).toEqual([-65, 44, -62, 45]);
+    expect(formControl.dirty).toBe(false);
   });
 
   it('keeps altitudes when the box is picked on the map', () => {
