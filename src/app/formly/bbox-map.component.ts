@@ -6,16 +6,16 @@ import type { FeatureCollection } from 'geojson';
 import { isEqual } from 'lodash-es';
 import type { GeoJSONSource, LngLat, MapTouchEvent } from 'maplibre-gl';
 import { LngLatBounds, Map as MapLibreMap, MapMouseEvent, Marker } from 'maplibre-gl';
-import { ResizeHandleDirective } from '../../directive/resize-handle.directive';
-import { mapTemplate } from '../../mods/map';
-import { AdminService } from '../../service/admin.service';
-import { ConfigService } from '../../service/config.service';
-import { GeocodeService } from '../../service/geocode.service';
-import { GeocoderPosition, isConfigured } from '../../util/geocode';
-import { geoNumber } from '../../util/query';
-import { CollapsedAttributionControl } from '../map/collapsed-attribution';
-import { addGeocoder } from '../map/geocoder';
-import { preventSelectionDrag } from '../map/selection-drag';
+import { CollapsedAttributionControl } from '../component/map/collapsed-attribution';
+import { addGeocoder } from '../component/map/geocoder';
+import { preventSelectionDrag } from '../component/map/selection-drag';
+import { ResizeHandleDirective } from '../directive/resize-handle.directive';
+import { mapTemplate } from '../mods/map';
+import { AdminService } from '../service/admin.service';
+import { ConfigService } from '../service/config.service';
+import { GeocodeService } from '../service/geocode.service';
+import { GeocoderPosition, isConfigured } from '../util/geocode';
+import { geoNumber } from '../util/query';
 
 /**
  * Web mercator can't show the poles.
@@ -61,7 +61,7 @@ const HANDLES: { name: string, lon?: 0 | 2, lat?: 1 | 3 }[] = [
              appResizeHandle
              [hitArea]="config.mobile() ? 48 : 20" />
   `,
-  styleUrls: ['../../formly/location-map.component.scss', './bbox-map.component.scss'],
+  styleUrls: ['./location-map.component.scss', './bbox-map.component.scss'],
   encapsulation: ViewEncapsulation.None,
   imports: [MglComponent, ResizeHandleDirective],
   providers: [provideMaplibreWorker('assets/maplibre-gl-worker.mjs')],
@@ -88,6 +88,7 @@ export class BboxMapComponent {
    */
   private box?: number[];
   private map?: MapLibreMap;
+  private fitPending = false;
   private markers: Marker[] = [];
   private attribution?: CollapsedAttributionControl;
   private geocoding = false;
@@ -106,7 +107,12 @@ export class BboxMapComponent {
         this.box = [...value];
         this.redraw();
         // Show a box moved outside the map, such as to the user's location
-        if (!first) this.map?.fitBounds(toBounds(value)!, this.fitBoundsOptions);
+        if (first) return;
+        if (this.map) {
+          this.map.fitBounds(toBounds(value)!, this.fitBoundsOptions);
+        } else {
+          this.fitPending = true;
+        }
       });
     });
     this.geocoder.config$.pipe(takeUntilDestroyed()).subscribe(config => {
@@ -181,6 +187,9 @@ export class BboxMapComponent {
     });
     this.redraw();
     this.styleLoaded(map);
+    // The value changed before the map loaded, such as to the user's location
+    if (this.fitPending) map.fitBounds(toBounds(this.box)!, this.fitBoundsOptions);
+    this.fitPending = false;
   }
 
   /**

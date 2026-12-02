@@ -1,6 +1,8 @@
-import { ChangeDetectionStrategy, Component } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, signal } from '@angular/core';
 import { ReactiveFormsModule } from '@angular/forms';
 import { FieldType, FieldTypeConfig } from '@ngx-formly/core';
+import { controlValue } from '../util/form';
+import { BboxMapComponent } from './bbox-map.component';
 
 /**
  * GeoJSON bounding box: [west, south, east, north]
@@ -10,23 +12,47 @@ import { FieldType, FieldTypeConfig } from '@ngx-formly/core';
   selector: 'formly-field-bbox',
   host: { 'class': 'field bbox-field' },
   template: `
-    <div class="form-array">
-      @for (side of sides; track side.index) {
-        <input type="number"
-               class="grow bbox-{{ side.name }}"
-               step="any"
-               [min]="side.min"
-               [max]="side.max"
-               [placeholder]="side.label"
-               [attr.aria-label]="side.label"
-               [id]="side.index ? field.id + '-' + side.name : field.id"
-               [value]="value(side.index)"
-               [disabled]="formControl.disabled"
-               (input)="set(side.index, $any($event.target).value)">
+    <div class="bbox-input">
+      @if (showMap()) {
+        @defer (on immediate) {
+          <app-bbox-map [value]="box()" (changed)="setBox($event)" />
+        }
       }
+      <div class="form-array">
+        @for (side of sides; track side.index) {
+          <input type="number"
+                 class="grow bbox-{{ side.name }}"
+                 step="any"
+                 [min]="side.min"
+                 [max]="side.max"
+                 [placeholder]="side.label"
+                 [attr.aria-label]="side.label"
+                 [id]="side.index ? field.id + '-' + side.name : field.id"
+                 [value]="value(side.index)"
+                 [disabled]="formControl.disabled"
+                 (input)="set(side.index, $any($event.target).value)">
+        }
+        <button type="button"
+                class="bbox-map-toggle"
+                title="Pick bounds on map"
+                i18n-title
+                aria-label="Pick bounds on map"
+                i18n-aria-label
+                [class.toggled]="showMap()"
+                [attr.aria-pressed]="showMap()"
+                [disabled]="formControl.disabled"
+                (click)="showMap.set(!showMap())"
+                i18n>🗺️</button>
+      </div>
     </div>
   `,
   styles: `
+    .bbox-input {
+      display: flex;
+      flex-direction: column;
+      flex-grow: 1;
+      min-width: 0;
+    }
     .form-array {
       min-width: 0;
     }
@@ -36,7 +62,7 @@ import { FieldType, FieldTypeConfig } from '@ngx-formly/core';
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ReactiveFormsModule],
+  imports: [ReactiveFormsModule, BboxMapComponent],
 })
 export class FormlyFieldBbox extends FieldType<FieldTypeConfig> {
 
@@ -46,6 +72,9 @@ export class FormlyFieldBbox extends FieldType<FieldTypeConfig> {
     { index: 2, name: 'east', label: $localize`East`, min: -180, max: 180 },
     { index: 3, name: 'north', label: $localize`North`, min: -90, max: 90 },
   ];
+
+  readonly showMap = signal(false);
+  private readonly controlValue = controlValue<(number | null)[]>(() => this.formControl);
 
   get is3d() {
     return this.formControl.value?.length === 6;
@@ -69,6 +98,27 @@ export class FormlyFieldBbox extends FieldType<FieldTypeConfig> {
   value(index: number) {
     if (this.blanks().has(index)) return '';
     return this.formControl.value?.[this.pos(index)] ?? '';
+  }
+
+  /**
+   * The 2D box shown on the map, if valid.
+   */
+  readonly box = computed(() => {
+    const v = this.controlValue();
+    if (!Array.isArray(v) || v.length !== 4 && v.length !== 6) return undefined;
+    const box = this.sides.map(side => v[v.length === 6 && side.index >= 2 ? side.index + 1 : side.index]);
+    if (!box.every(c => typeof c === 'number')) return undefined;
+    const [w, s, e, n] = box as number[];
+    if (w >= e || s >= n) return undefined;
+    return box as number[];
+  });
+
+  setBox(box: number[]) {
+    const v = this.formControl.value;
+    this.blank.clear();
+    this.saved = this.is3d ? [box[0], box[1], v[2], box[2], box[3], v[5]] : box;
+    this.formControl.setValue(this.saved);
+    this.formControl.markAsDirty();
   }
 
   set(index: number, value: string) {

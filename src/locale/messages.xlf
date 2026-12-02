@@ -2838,7 +2838,7 @@ Please Reload.</source>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/formly/bbox.type.ts</context>
-          <context context-type="linenumber">44</context>
+          <context context-type="linenumber">70</context>
         </context-group>
       </trans-unit>
       <trans-unit id="5100857379491689168" datatype="html">
@@ -2856,7 +2856,7 @@ Please Reload.</source>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/formly/bbox.type.ts</context>
-          <context context-type="linenumber">45</context>
+          <context context-type="linenumber">71</context>
         </context-group>
       </trans-unit>
       <trans-unit id="2450964676958937769" datatype="html">
@@ -2874,7 +2874,7 @@ Please Reload.</source>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/formly/bbox.type.ts</context>
-          <context context-type="linenumber">46</context>
+          <context context-type="linenumber">72</context>
         </context-group>
       </trans-unit>
       <trans-unit id="1524038601797438205" datatype="html">
@@ -2892,7 +2892,7 @@ Please Reload.</source>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/formly/bbox.type.ts</context>
-          <context context-type="linenumber">47</context>
+          <context context-type="linenumber">73</context>
         </context-group>
       </trans-unit>
       <trans-unit id="7022322710285951198" datatype="html">
@@ -5862,6 +5862,32 @@ Please Reload.</source>
           <context context-type="linenumber">2,3</context>
         </context-group>
       </trans-unit>
+      <trans-unit id="2158116334251443079" datatype="html">
+        <source>Pick bounds on map</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/formly/bbox.type.ts</context>
+          <context context-type="linenumber">37,38</context>
+        </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/formly/bbox.type.ts</context>
+          <context context-type="linenumber">39,40</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="8029759513718323145" datatype="html">
+        <source>🗺️</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/formly/bbox.type.ts</context>
+          <context context-type="linenumber">45,46</context>
+        </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/formly/location.type.ts</context>
+          <context context-type="linenumber">73,74</context>
+        </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mods/map.ts</context>
+          <context context-type="linenumber">21</context>
+        </context-group>
+      </trans-unit>
       <trans-unit id="1952562229620562171" datatype="html">
         <source>Search text…</source>
         <context-group purpose="location">
@@ -7599,17 +7625,6 @@ Private tags start with an underscore.
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/formly/location.type.ts</context>
           <context context-type="linenumber">67,68</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="8029759513718323145" datatype="html">
-        <source>🗺️</source>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/formly/location.type.ts</context>
-          <context context-type="linenumber">73,74</context>
-        </context-group>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/mods/map.ts</context>
-          <context context-type="linenumber">21</context>
         </context-group>
       </trans-unit>
       <trans-unit id="8531478208997019445" datatype="html">

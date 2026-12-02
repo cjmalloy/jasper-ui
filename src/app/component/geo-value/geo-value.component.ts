@@ -8,7 +8,7 @@ import { LocationPicker } from '../../formly/location-picker';
 import { AdminService } from '../../service/admin.service';
 import { hasLocation, locationBounds } from '../../util/geo';
 import { GeoOp, geoNumber, parseGeoValue } from '../../util/query';
-import { BboxMapComponent } from '../bbox-map/bbox-map.component';
+import { BboxMapComponent } from '../../formly/bbox-map.component';
 
 /**
  * Key of the area preview. The map draws `plugin/geo/*` values next to the picked locations.

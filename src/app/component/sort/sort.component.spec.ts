@@ -70,6 +70,10 @@ describe('SortComponent', () => {
     expect(component.sorts()).toEqual(['plugins->plugin/geo/point:geo(-62;43),ASC']);
   });
 
+  it('should keep the decimals of a distance sort point', () => {
+    expect(component.geoPoint('plugins->plugin/geo/point:geo(0.0000001;45),DESC')).toBe('0.0000001;45');
+  });
+
   it('should sort a new distance sort from the current location', async () => {
     const getCurrentPosition = vi.fn((ok: PositionCallback) => ok({ coords: { longitude: -63.5, latitude: 44.6 } } as any));
     vi.stubGlobal('navigator', { ...navigator, geolocation: { getCurrentPosition } });

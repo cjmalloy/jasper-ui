@@ -115,8 +115,10 @@ export class SortComponent {
    * Point of a distance sort, as `{lon};{lat}`.
    */
   geoPoint(sort: string) {
-    const geo = parseGeoSort(this.sortCol(sort));
-    return geo && geo.lon + ';' + geo.lat;
+    const col = this.sortCol(sort);
+    if (!parseGeoSort(col)) return undefined;
+    // Keep the decimals as written, since numbers like 1e-7 are not valid in the editor
+    return col.slice(col.lastIndexOf('(') + 1, -1);
   }
 
   setGeoPoint(index: number, point: string) {
