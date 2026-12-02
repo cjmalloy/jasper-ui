@@ -100,6 +100,21 @@ describe('SortComponent', () => {
     }
   });
 
+  it('should cancel the location of a distance sort removed while waiting', async () => {
+    let ok!: PositionCallback;
+    vi.stubGlobal('navigator', { ...navigator, geolocation: { getCurrentPosition: (cb: PositionCallback) => ok = cb } });
+    try {
+      component.sorts.set(['plugins->plugin/geo/point:geo(-64;45),ASC']);
+      component.addSort('plugins->plugin/geo/point:geo(-64;45)');
+      component.removeSort(1);
+      ok({ coords: { longitude: -63.5, latitude: 44.6 } } as any);
+      await new Promise(r => setTimeout(r));
+      expect(component.sorts()).toEqual(['plugins->plugin/geo/point:geo(-64;45),ASC']);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('should not name a tag after an Object property', () => {
     component.sorts.set(['tags->constructor']);
     expect(component.allSorts().find(s => s.value === 'tags->constructor')?.label).toBe('#constructor');

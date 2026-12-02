@@ -239,7 +239,11 @@ export class BboxMapComponent {
 
   private resize(handle: typeof HANDLES[number], { lng, lat }: LngLat) {
     if (!this.box) return;
-    if (handle.lon !== undefined) this.box[handle.lon] = clamp(lng, -180, 180);
+    if (handle.lon !== undefined) {
+      // Markers report the world copy they are drawn on, so use the longitude nearest the handle
+      const current = this.box[handle.lon];
+      this.box[handle.lon] = clamp(lng - 360 * Math.round((lng - current) / 360), -180, 180);
+    }
     if (handle.lat !== undefined) this.box[handle.lat] = clamp(lat, -90, 90);
     this.redraw();
   }
@@ -305,8 +309,10 @@ export class BboxMapComponent {
     };
   }
 
-  private inside({ lng, lat }: LngLat) {
+  private inside(at: LngLat) {
     if (!this.box) return false;
+    // Events on another world copy report unwrapped longitudes
+    const { lng, lat } = at.wrap();
     const [w, s, e, n] = ordered(this.box);
     return lng >= w && lng <= e && lat >= s && lat <= n;
   }

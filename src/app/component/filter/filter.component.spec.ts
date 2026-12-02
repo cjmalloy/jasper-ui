@@ -90,6 +90,27 @@ describe('FilterComponent', () => {
       await vi.waitFor(() => expect(component.filters()).toEqual(['plugins->plugin/geo/point:geo/near/-63.5;44.6;50000']));
     });
 
+    it('cancels the location of a new filter removed while waiting', async () => {
+      let ok!: PositionCallback;
+      vi.stubGlobal('navigator', { ...navigator, geolocation: { getCurrentPosition: (cb: PositionCallback) => ok = cb } });
+      component.filters.set([near as any]);
+      component.addFilter(near as any);
+      component.removeFilter(1);
+      ok({ coords: { longitude: -63.5, latitude: 44.6 } } as any);
+      await new Promise(r => setTimeout(r));
+      expect(component.filters()).toEqual([near]);
+    });
+
+    it('locates a new filter after an earlier one is removed', async () => {
+      let ok!: PositionCallback;
+      vi.stubGlobal('navigator', { ...navigator, geolocation: { getCurrentPosition: (cb: PositionCallback) => ok = cb } });
+      component.filters.set([near as any]);
+      component.addFilter(near as any);
+      component.removeFilter(0);
+      ok({ coords: { longitude: -63.5, latitude: 44.6 } } as any);
+      await vi.waitFor(() => expect(component.filters()).toEqual(['plugins->plugin/geo/point:geo/near/-63.5;44.6;50000']));
+    });
+
     it('keeps a new filter without location permission', async () => {
       const getCurrentPosition = vi.fn((ok: PositionCallback, err: PositionErrorCallback) => err({ message: 'denied' } as any));
       vi.stubGlobal('navigator', { ...navigator, geolocation: { getCurrentPosition } });

@@ -2,7 +2,7 @@ import { Component, computed, ElementRef, inject, input, linkedSignal, viewChild
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { NavigationEnd, Router } from '@angular/router';
-import { findLastIndex, isEqual, uniq } from 'lodash-es';
+import { isEqual, uniq } from 'lodash-es';
 import { filter, startWith, switchMap } from 'rxjs';
 import { AdminService } from '../../service/admin.service';
 import { EditorService } from '../../service/editor.service';
@@ -86,17 +86,24 @@ export class SortComponent {
     this.sorts.update(sorts => [...sorts || [], '']);
     this.create()!.nativeElement.selectedIndex = 0;
     this.setSortCol(this.sorts().length - 1, value);
-    if (parseGeoSort(value)) this.locate(value);
+    if (parseGeoSort(value)) this.locate(this.sorts().length - 1, value);
   }
+
+  /**
+   * Row of a new distance sort waiting for the user's location.
+   */
+  private locating?: { index: number };
 
   /**
    * Sort a new distance sort from the user's location, if they allow it.
    */
-  private async locate(col: string) {
+  private async locate(index: number, col: string) {
+    const row = this.locating = { index };
     const location = await currentLocation();
-    const index = findLastIndex(this.sorts(), s => this.sortCol(s) === col);
-    if (!location || index < 0) return;
-    this.setGeoPoint(index, location.map(geoNumber).join(';'));
+    if (this.locating !== row) return;
+    this.locating = undefined;
+    if (!location || this.sortCol(this.sorts()[row.index] ?? '') !== col) return;
+    this.setGeoPoint(row.index, location.map(geoNumber).join(';'));
   }
 
   setSortCol(index: number, value: string) {
@@ -130,6 +137,8 @@ export class SortComponent {
   }
 
   removeSort(index: number) {
+    if (this.locating?.index === index) this.locating = undefined;
+    if (this.locating && this.locating.index > index) this.locating.index--;
     this.replace = false;
     this.sorts.update(sorts => sorts.filter((s, i) => i !== index));
     this.setSort();
