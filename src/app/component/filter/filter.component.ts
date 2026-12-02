@@ -322,18 +322,18 @@ export class FilterComponent {
   }
 
   /**
-   * Row of a new geo filter waiting for the user's location.
+   * Rows of new geo filters waiting for the user's location.
    */
-  private locating?: { index: number };
+  private readonly locating = new Set<{ index: number }>();
 
   /**
    * Move a new geo filter to the user's location, if they allow it.
    */
   private async locate(index: number, filter: UrlFilter) {
-    const row = this.locating = { index };
+    const row = { index };
+    this.locating.add(row);
     const location = await currentLocation();
-    if (this.locating !== row) return;
-    this.locating = undefined;
+    if (!this.locating.delete(row)) return;
     const g = parseGeoFilter(filter);
     if (!location || !g || this.filters()[row.index] !== filter) return;
     const value = centerGeoValue(g.op, g.value, ...location);
@@ -386,8 +386,10 @@ export class FilterComponent {
   }
 
   removeFilter(index: number) {
-    if (this.locating?.index === index) this.locating = undefined;
-    if (this.locating && this.locating.index > index) this.locating.index--;
+    for (const row of this.locating) {
+      if (row.index === index) this.locating.delete(row);
+      else if (row.index > index) row.index--;
+    }
     this.filters.update(filters => filters.filter((f, i) => i !== index));
     this.setFilters();
   }

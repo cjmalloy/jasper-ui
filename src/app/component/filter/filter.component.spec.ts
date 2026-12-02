@@ -111,6 +111,18 @@ describe('FilterComponent', () => {
       await vi.waitFor(() => expect(component.filters()).toEqual(['plugins->plugin/geo/point:geo/near/-63.5;44.6;50000']));
     });
 
+    it('locates each new filter added while waiting', async () => {
+      const oks: PositionCallback[] = [];
+      vi.stubGlobal('navigator', { ...navigator, geolocation: { getCurrentPosition: (cb: PositionCallback) => oks.push(cb) } });
+      component.addFilter(near as any);
+      component.addFilter(near as any);
+      oks.forEach(ok => ok({ coords: { longitude: -63.5, latitude: 44.6 } } as any));
+      await vi.waitFor(() => expect(component.filters()).toEqual([
+        'plugins->plugin/geo/point:geo/near/-63.5;44.6;50000',
+        'plugins->plugin/geo/point:geo/near/-63.5;44.6;50000',
+      ]));
+    });
+
     it('keeps a new filter without location permission', async () => {
       const getCurrentPosition = vi.fn((ok: PositionCallback, err: PositionErrorCallback) => err({ message: 'denied' } as any));
       vi.stubGlobal('navigator', { ...navigator, geolocation: { getCurrentPosition } });

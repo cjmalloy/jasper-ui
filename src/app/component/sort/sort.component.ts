@@ -90,18 +90,18 @@ export class SortComponent {
   }
 
   /**
-   * Row of a new distance sort waiting for the user's location.
+   * Rows of new distance sorts waiting for the user's location.
    */
-  private locating?: { index: number };
+  private readonly locating = new Set<{ index: number }>();
 
   /**
    * Sort a new distance sort from the user's location, if they allow it.
    */
   private async locate(index: number, col: string) {
-    const row = this.locating = { index };
+    const row = { index };
+    this.locating.add(row);
     const location = await currentLocation();
-    if (this.locating !== row) return;
-    this.locating = undefined;
+    if (!this.locating.delete(row)) return;
     if (!location || this.sortCol(this.sorts()[row.index] ?? '') !== col) return;
     this.setGeoPoint(row.index, location.map(geoNumber).join(';'));
   }
@@ -137,8 +137,10 @@ export class SortComponent {
   }
 
   removeSort(index: number) {
-    if (this.locating?.index === index) this.locating = undefined;
-    if (this.locating && this.locating.index > index) this.locating.index--;
+    for (const row of this.locating) {
+      if (row.index === index) this.locating.delete(row);
+      else if (row.index > index) row.index--;
+    }
     this.replace = false;
     this.sorts.update(sorts => sorts.filter((s, i) => i !== index));
     this.setSort();
