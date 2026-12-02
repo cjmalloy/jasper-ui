@@ -6,7 +6,7 @@ import { Subscription } from 'rxjs';
 import { LocationMapComponent } from '../../formly/location-map.component';
 import { LocationPicker } from '../../formly/location-picker';
 import { AdminService } from '../../service/admin.service';
-import { isLonLat, locationBounds } from '../../util/geo';
+import { isLonLat } from '../../util/geo';
 import { GeoOp, geoNumber, parseGeoValue } from '../../util/query';
 import { BboxMapComponent } from '../../formly/bbox-map.component';
 
@@ -61,7 +61,7 @@ export class GeoValueComponent {
     const group = new FormArray(points);
     const area = new FormControl<Feature | null>({ value: null, disabled: true });
     new FormGroup({ points: group, [AREA]: area });
-    const fit = () => area.value ? locationBounds((area.value.geometry as Polygon).coordinates[0]) : undefined;
+    const fit = () => area.value ? ringBounds((area.value.geometry as Polygon).coordinates[0]) : undefined;
     return { points, area, picker: new LocationPicker({ formControl: group } as FormlyFieldConfig, fit, isLonLat) };
   });
 
@@ -154,6 +154,11 @@ function isEqualPoint(a: any, b: number[]) {
   return Array.isArray(a) && a[0] === b[0] && a[1] === b[1];
 }
 
+function ringBounds(ring: number[][]) {
+  const lons = ring.map(p => p[0]), lats = ring.map(p => p[1]);
+  return [Math.min(...lons), Math.min(...lats), Math.max(...lons), Math.max(...lats)];
+}
+
 /**
  * Ring approximating a circle of a radius in meters around a point.
  */
@@ -166,7 +171,8 @@ function circle(lon: number, lat: number, meters: number, steps = 64) {
     const θ = 2 * Math.PI * (i % steps) / steps;
     const φ2 = Math.asin(Math.sin(φ) * Math.cos(r) + Math.cos(φ) * Math.sin(r) * Math.cos(θ));
     const λ2 = λ + Math.atan2(Math.sin(θ) * Math.sin(r) * Math.cos(φ), Math.cos(r) - Math.sin(φ) * Math.sin(φ2));
-    ring.push([((λ2 * 180 / Math.PI + 540) % 360) - 180, φ2 * 180 / Math.PI]);
+    // Longitudes stay continuous across the antimeridian, such as 179° to 181°, so the ring isn't split
+    ring.push([λ2 * 180 / Math.PI, φ2 * 180 / Math.PI]);
   }
   return ring;
 }

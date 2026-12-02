@@ -17,6 +17,8 @@ import { BboxMapComponent } from './bbox-map.component';
       @if (showMap()) {
         @defer (on immediate) {
           <app-bbox-map [value]="box()" (changed)="setBox($event)" />
+        } @placeholder {
+          <div class="map-placeholder"></div>
         }
       }
       <div class="form-array">
@@ -56,6 +58,14 @@ import { BboxMapComponent } from './bbox-map.component';
     }
     .form-array {
       min-width: 0;
+    }
+    // Reserve the map height and bottom margin while the map loads
+    .map-placeholder {
+      height: 300px;
+      margin-bottom: 4px;
+      @media (max-width: 740px) {
+        margin-bottom: 28px;
+      }
     }
     input {
       min-width: 0;

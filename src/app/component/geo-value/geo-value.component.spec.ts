@@ -97,6 +97,16 @@ describe('GeoValueComponent', () => {
       expect(fixture.componentInstance.map().picker.open).toBe(true);
     });
 
+    it('previews a near circle across the antimeridian without splitting it', () => {
+      create('near', '179.9;45;50000');
+      const { picker, area } = fixture.componentInstance.map();
+      const ring: number[][] = (area.value?.geometry as any).coordinates[0];
+      for (let i = 1; i < ring.length; i++) expect(Math.abs(ring[i][0] - ring[i - 1][0])).toBeLessThan(1);
+      const [w, , e] = picker.fit!()!;
+      expect(w).toBeCloseTo(179.26, 1);
+      expect(e).toBeCloseTo(180.54, 1);
+    });
+
     it('picks a point at zero zero', () => {
       create('near', '-64;45;50000');
       const { picker, points } = fixture.componentInstance.map();

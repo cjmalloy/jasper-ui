@@ -141,9 +141,13 @@ export class BboxMapComponent {
     if (!this.box) {
       // Start with the middle of the view
       const b = map.getBounds();
-      const w = (b.getEast() - b.getWest()) / 4;
+      const c = b.getCenter().wrap();
+      const w = Math.min((b.getEast() - b.getWest()) / 4, 90);
       const h = (b.getNorth() - b.getSouth()) / 4;
-      this.box = round([b.getWest() + w, b.getSouth() + h, b.getEast() - w, b.getNorth() - h]);
+      this.box = round([
+        clamp(c.lng - w, -180, 180), clamp(c.lat - h, -90, 90),
+        clamp(c.lng + w, -180, 180), clamp(c.lat + h, -90, 90),
+      ]);
     }
     map.addSource('bbox', { type: 'geojson', data: this.data });
     map.addLayer({
