@@ -25,4 +25,7 @@
       <button type="button" (click)="removeSort(i)" i18n>&ndash;</button>
     }
   </span>
+  @if (geoPoint(sort); as point) {
+    <app-geo-value op="point" [value]="point" (changed)="setGeoPoint(i, $event)" />
+  }
 }

@@ -1,0 +1,29 @@
+@if (op() === 'bbox') {
+  <input type="text" inputmode="decimal" class="geo-min-lon" [class.invalid]="invalid()" [value]="parts()[0] ?? ''"
+         i18n-placeholder placeholder="West" i18n-title title="Minimum longitude"
+         (change)="set(0, $any($event.target).value)">
+  <input type="text" inputmode="decimal" class="geo-min-lat" [class.invalid]="invalid()" [value]="parts()[1] ?? ''"
+         i18n-placeholder placeholder="South" i18n-title title="Minimum latitude"
+         (change)="set(1, $any($event.target).value)">
+  <input type="text" inputmode="decimal" class="geo-max-lon" [class.invalid]="invalid()" [value]="parts()[2] ?? ''"
+         i18n-placeholder placeholder="East" i18n-title title="Maximum longitude"
+         (change)="set(2, $any($event.target).value)">
+  <input type="text" inputmode="decimal" class="geo-max-lat" [class.invalid]="invalid()" [value]="parts()[3] ?? ''"
+         i18n-placeholder placeholder="North" i18n-title title="Maximum latitude"
+         (change)="set(3, $any($event.target).value)">
+} @else {
+  <input type="text" inputmode="decimal" class="geo-lon" [class.invalid]="invalid()" [value]="parts()[0] ?? ''"
+         i18n-placeholder placeholder="Longitude" i18n-title title="Longitude"
+         (change)="set(0, $any($event.target).value)">
+  <input type="text" inputmode="decimal" class="geo-lat" [class.invalid]="invalid()" [value]="parts()[1] ?? ''"
+         i18n-placeholder placeholder="Latitude" i18n-title title="Latitude"
+         (change)="set(1, $any($event.target).value)">
+  @if (op() === 'near') {
+    <input type="text" inputmode="decimal" class="geo-radius" [class.invalid]="invalid()" [value]="km() ?? ''"
+           i18n-placeholder placeholder="km" i18n-title title="Radius in km"
+           (change)="setKm($any($event.target).value)">
+  }
+  @if (canLocate) {
+    <button type="button" class="geo-locate" i18n-title title="Use my location" (click)="locate()" i18n>📍️</button>
+  }
+}

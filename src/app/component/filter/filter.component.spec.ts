@@ -49,6 +49,31 @@ describe('FilterComponent', () => {
     });
   });
 
+  describe('geo filters', () => {
+    const near = 'plugins->plugin/geo/point:geo/near/-64;45;50000';
+
+    it('edits the value and keeps the mod option', () => {
+      vi.spyOn(TestBed.inject(AdminService), 'filters').mockReturnValue([{ geo: 'plugins->plugin/geo/point:geo', near: '-64;45;50000', label: '📍️ near' }]);
+      fixture.componentRef.setInput('type', 'ref');
+      component.filters.set([near as any]);
+      fixture.detectChanges();
+      expect(fixture.nativeElement.querySelector('.geo-value')).toBeTruthy();
+      component.setGeo(0, near as any, '-63;44;1000');
+      const edited = 'plugins->plugin/geo/point:geo/near/-63;44;1000';
+      expect(component.filters()).toEqual([edited]);
+      const options = component.allFilters().flatMap(g => g.filters);
+      expect(options.find(i => i.filter === edited)?.label).toBe('📍️ near');
+      expect(options.some(i => i.filter === near)).toBe(false);
+    });
+
+    it('labels a geo filter only in the URL', () => {
+      fixture.componentRef.setInput('type', 'ref');
+      component.filters.set(['plugins->plugin/geo/point:geo/bbox/-1;-1;1;1' as any]);
+      expect(component.allFilters().flatMap(g => g.filters).find(i => i.filter === 'plugins->plugin/geo/point:geo/bbox/-1;-1;1;1')?.label)
+        .toBe('#plugin/geo/point in area');
+    });
+  });
+
   describe('value filter options', () => {
     const options = () => component.allFilters().flatMap(g => g.filters).map(i => i.filter);
 

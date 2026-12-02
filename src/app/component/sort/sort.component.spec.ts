@@ -58,6 +58,18 @@ describe('SortComponent', () => {
     expect(component.allSorts().filter(s => s.value === 'modified').length).toBe(1);
   });
 
+  it('should edit the point of a distance sort in place of the menu sort', () => {
+    vi.spyOn(TestBed.inject(AdminService), 'refSorts').mockReturnValue(<any[]> [{ sort: 'plugins->plugin/geo/point:geo(-64;45)', label: '📍️ distance' }]);
+    fixture = TestBed.createComponent(SortComponent);
+    component = fixture.componentInstance;
+    component.sorts.set(['plugins->plugin/geo/point:geo(-63;44),ASC']);
+    fixture.detectChanges();
+    expect(component.allSorts().map(s => [s.value, s.label])).toEqual([['plugins->plugin/geo/point:geo(-63;44)', '📍️ distance']]);
+    expect(fixture.nativeElement.querySelector('.geo-value')).toBeTruthy();
+    component.setGeoPoint(0, '-62;43');
+    expect(component.sorts()).toEqual(['plugins->plugin/geo/point:geo(-62;43),ASC']);
+  });
+
   it('should not name a tag after an Object property', () => {
     component.sorts.set(['tags->constructor']);
     expect(component.allSorts().find(s => s.value === 'tags->constructor')?.label).toBe('#constructor');
