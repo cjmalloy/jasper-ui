@@ -58,7 +58,9 @@ export class GeoValueComponent {
     const group = new FormArray(points);
     const area = new FormControl<Feature | null>({ value: null, disabled: true });
     new FormGroup({ points: group, [AREA]: area });
-    const fit = () => area.value ? locationBounds((area.value.geometry as Polygon).coordinates[0]) : undefined;
+    const fit = () => this.op() === 'bbox'
+      ? parseGeoValue('bbox', this.parts().join(';'))
+      : area.value ? locationBounds((area.value.geometry as Polygon).coordinates[0]) : undefined;
     return { points, area, picker: new LocationPicker({ formControl: group } as FormlyFieldConfig, fit) };
   });
 
