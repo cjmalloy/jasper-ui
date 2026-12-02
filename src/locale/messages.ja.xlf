@@ -2172,9 +2172,13 @@ Private tags start with an underscore.
         <source>Meta</source>
         <target>Meta</target>
       </trans-unit>
-      <trans-unit id="3374880556976321194" datatype="html">
-        <source>Ergo</source>
-        <target>Ergo</target>
+      <trans-unit id="8605325202344852367" datatype="html">
+        <source>Amazon Bedrock</source>
+        <target>Amazon Bedrock</target>
+      </trans-unit>
+      <trans-unit id="817305488060295352" datatype="html">
+        <source>Kimi</source>
+        <target>Kimi</target>
       </trans-unit>
       <trans-unit id="347407180135731058" datatype="html">
         <source>Audio</source>

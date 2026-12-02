@@ -296,13 +296,15 @@ const providers = {
       };
     }
   },
-  ergo: {
+  bedrock: {
     init(config) {
       config.model ||= 'global.amazon.ergo-1.0';
       config.maxTokens ||= 64_000;
-      config.thinking = true;
+      const ergo = /(^|\\.)amazon\\.ergo-/.test(config.model);
+      config.thinking = ergo || /(^|\\.)moonshot(ai)?\\.kimi-/.test(config.model) || !!config.thinking;
       config.pdf = false;
-      config.image = false;
+      // Unsupported image input is retried without media
+      config.image = config.vision || !ergo;
       config.audio = false;
       config.video = false;
       config.search = false;
@@ -455,6 +457,53 @@ const providers = {
           total_tokens: res.usage?.total_tokens,
           cache_read_tokens: cacheRead,
           cache_creation_tokens: cacheCreation,
+        },
+      };
+    }
+  },
+  kimi: {
+    init(config) {
+      config.model ||= 'kimi-k3.1-pro';
+      config.maxTokens ||= 64_000;
+      config.thinking = true;
+      config.pdf = false;
+      // Unsupported image input is retried without media
+      config.image = true;
+      config.audio = false;
+      config.video = false;
+      config.search = false;
+    },
+    loadMessage(source, plugins = {}) {
+      const message = {};
+      message.content = [{ type: 'text', text: formatMessage(source) }];
+      if (plugins['plugin/image']) {
+        message.content.push({
+          type: 'image_url',
+          image_url: {
+            url: 'data:' + (plugins['plugin/image'].headers['content-type'] || 'image/png') + ';base64,' + Buffer.from(plugins['plugin/image'].data, 'binary').toString('base64'),
+          },
+        });
+      }
+      return message;
+    },
+    async generate(messages, config) {
+      const OpenAi = require('openai');
+      const openai = new OpenAi({ apiKey, baseURL: 'https://api.moonshot.ai/v1' });
+      const res = await openai.chat.completions.create({
+        model: config.model,
+        max_completion_tokens: config.maxTokens,
+        response_format: config.json ? { 'type': 'json_object' } : undefined,
+        messages,
+      });
+      const cached = res.usage?.prompt_tokens_details?.cached_tokens ?? res.usage?.cached_tokens ?? 0;
+      return {
+        res,
+        completion: res.choices[0]?.message?.content,
+        usage: {
+          prompt_tokens: (res.usage?.prompt_tokens ?? 0) - cached,
+          completion_tokens: res.usage?.completion_tokens,
+          total_tokens: res.usage?.total_tokens,
+          cache_read_tokens: cached,
         },
       };
     }
@@ -1204,9 +1253,10 @@ export const llmPlugin: Plugin = {
           { value: 'anthropic', label: $localize`Anthropic` },
           { value: 'x', label: $localize`xAI` },
           { value: 'gemini', label: $localize`Gemini` },
-          { value: 'ergo', label: $localize`Ergo` },
+          { value: 'bedrock', label: $localize`Amazon Bedrock` },
           { value: 'meta', label: $localize`Meta` },
           { value: 'ds', label: $localize`Deep Seek` },
+          { value: 'kimi', label: $localize`Kimi` },
           { value: 'nous', label: $localize`Nous` },
         ],
       },
@@ -1242,7 +1292,7 @@ export const llmPlugin: Plugin = {
       key: 'region',
       type: 'string',
       expressions: {
-        hide: "model.provider !== 'ergo'",
+        hide: "model.provider !== 'bedrock'",
       },
       props: {
         label: $localize`Region:`,

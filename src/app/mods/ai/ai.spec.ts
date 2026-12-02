@@ -507,14 +507,14 @@ describe('aiQueryPlugin', () => {
     }));
   });
 
-  it('generates with Amazon Ergo through the Bedrock Responses API', async () => {
+  it('generates with Amazon Ergo by default through the Bedrock Responses API', async () => {
     const response = {
       url: 'ai:response',
       title: 'Response',
       comment: '',
       tags: ['+plugin/placeholder'],
       sources: ['spec:prev', 'https://example.test/image.png'],
-      plugins: { 'plugin/llm': { provider: 'ergo', json: true } },
+      plugins: { 'plugin/llm': { provider: 'bedrock', json: true } },
     };
     const sources = [
       {
@@ -534,7 +534,7 @@ describe('aiQueryPlugin', () => {
       get: vi.fn(async (_url: string, options: { params: { query?: string } }) => {
         const query = options.params.query;
         if (query?.startsWith('+plugin/placeholder')) return { data: { content: [response] } };
-        if (query?.startsWith('+plugin/secret/')) return { data: { content: [{ comment: 'ergo-key' }] } };
+        if (query?.startsWith('+plugin/secret/')) return { data: { content: [{ comment: 'bedrock-key' }] } };
         if (query === '!+system/prompt') return { data: { content: sources } };
         return { data: { content: [] } };
       }),
@@ -573,11 +573,11 @@ describe('aiQueryPlugin', () => {
     await run(require, { env: { JASPER_API: 'http://jasper.test' } }, { log: output, error: vi.fn() });
 
     expect(axios.get).toHaveBeenCalledWith('http://jasper.test/api/v1/ref/page', expect.objectContaining({
-      params: { query: '+plugin/secret/ergo@' },
+      params: { query: '+plugin/secret/bedrock@' },
     }));
     expect(axios.get).not.toHaveBeenCalledWith('http://jasper.test/pub/api/v1/repl/cache', expect.anything());
     expect(clientOptions).toHaveBeenCalledWith({
-      apiKey: 'ergo-key',
+      apiKey: 'bedrock-key',
       baseURL: 'https://bedrock-runtime.us-west-2.amazonaws.com/openai/v1',
     });
     expect(create).toHaveBeenCalledTimes(1);
@@ -593,7 +593,7 @@ describe('aiQueryPlugin', () => {
     const bundle = JSON.parse(output.mock.calls[0][0]);
     expect(bundle.ref[0].comment).toBe('Bedrock answer');
     expect(bundle.ref[0].plugins['plugin/llm']).toEqual(expect.objectContaining({
-      provider: 'ergo',
+      provider: 'bedrock',
       model: 'global.amazon.ergo-1.0',
       thinking: true,
       usage: {
@@ -605,25 +605,102 @@ describe('aiQueryPlugin', () => {
       },
     }));
     expect(bundle.ref).toContainEqual(expect.objectContaining({
-      comment: 'ergo (global.amazon.ergo-1.0) does not support plugin/image input.',
+      comment: 'bedrock (global.amazon.ergo-1.0) does not support plugin/image input.',
     }));
   });
 
-  it('supports custom AWS regions and rejects invalid ones for Ergo', async () => {
-    const runErgo = async (region: string) => {
+  it('generates with Kimi through Chat Completions with image input', async () => {
+    const response = {
+      url: 'ai:response',
+      title: 'Response',
+      comment: '',
+      tags: ['+plugin/placeholder'],
+      sources: ['https://example.test/image.png'],
+      plugins: { 'plugin/llm': { provider: 'kimi', json: true } },
+    };
+    const image = {
+      url: 'https://example.test/image.png',
+      title: 'Image',
+      comment: 'Describe this',
+      tags: ['public', 'plugin/image'],
+    };
+    const axios = {
+      get: vi.fn(async (url: string, options: { params: { query?: string } }) => {
+        if (url.endsWith('/repl/cache')) return { data: 'png', headers: { 'content-type': 'image/png' } };
+        const query = options.params.query;
+        if (query?.startsWith('+plugin/placeholder')) return { data: { content: [response] } };
+        if (query?.startsWith('+plugin/secret/')) return { data: { content: [{ comment: 'kimi-key' }] } };
+        if (query === '!+system/prompt') return { data: { content: [image] } };
+        return { data: { content: [] } };
+      }),
+    };
+    const create = vi.fn(async () => ({
+      choices: [{ message: { content: '{"ref":[{"title":"Kimi","comment":"Kimi answer"}]}' } }],
+      usage: { prompt_tokens: 10, completion_tokens: 4, total_tokens: 14, cached_tokens: 3 },
+    }));
+    const clientOptions = vi.fn();
+    class OpenAi {
+      chat = { completions: { create } };
+      constructor(options: unknown) {
+        clientOptions(options);
+      }
+    }
+    const require = (module: string) => ({
+      'buffer': { Buffer },
+      'uuid': { v4: () => 'test-id' },
+      'axios': axios,
+      'fs': { readFileSync: () => JSON.stringify({ url: 'spec:question', tags: ['plugin/delta/ai'] }) },
+      'openai': OpenAi,
+    })[module];
+    const output = vi.fn();
+    const run = new Function(
+      'require',
+      'process',
+      'console',
+      `return (async () => {${aiQueryPlugin.config?.script}})()`,
+    );
+
+    await run(require, { env: { JASPER_API: 'http://jasper.test' } }, { log: output, error: vi.fn() });
+
+    expect(clientOptions).toHaveBeenCalledWith({ apiKey: 'kimi-key', baseURL: 'https://api.moonshot.ai/v1' });
+    const request = (create.mock.calls[0] as unknown[])[0] as any;
+    expect(request.model).toBe('kimi-k3.1-pro');
+    expect(request.response_format).toEqual({ type: 'json_object' });
+    expect(request.messages.flatMap((m: any) => m.content)).toContainEqual({
+      type: 'image_url',
+      image_url: { url: 'data:image/png;base64,' + Buffer.from('png').toString('base64') },
+    });
+    const bundle = JSON.parse(output.mock.calls[0][0]);
+    expect(bundle.ref[0].comment).toBe('Kimi answer');
+    expect(bundle.ref[0].plugins['plugin/llm'].usage).toEqual(expect.objectContaining({
+      promptTokens: 7,
+      cacheReadTokens: 3,
+    }));
+  });
+
+  it('supports custom AWS regions, other Bedrock models, and rejects invalid regions', async () => {
+    const runBedrock = async (region?: string, model?: string) => {
       const response = {
         url: 'ai:response',
         title: 'Response',
         comment: '',
         tags: ['+plugin/placeholder'],
-        sources: [],
-        plugins: { 'plugin/llm': { provider: 'ergo', region } },
+        sources: ['https://example.test/image.png'],
+        plugins: { 'plugin/llm': { provider: 'bedrock', region, model } },
+      };
+      const image = {
+        url: 'https://example.test/image.png',
+        title: 'Image',
+        comment: 'Describe this',
+        tags: ['public', 'plugin/image'],
       };
       const axios = {
-        get: vi.fn(async (_url: string, options: { params: { query?: string } }) => {
+        get: vi.fn(async (url: string, options: { params: { query?: string } }) => {
+          if (url.endsWith('/repl/cache')) return { data: 'png', headers: { 'content-type': 'image/png' } };
           const query = options.params.query;
           if (query?.startsWith('+plugin/placeholder')) return { data: { content: [response] } };
-          if (query?.startsWith('+plugin/secret/')) return { data: { content: [{ comment: 'ergo-key' }] } };
+          if (query?.startsWith('+plugin/secret/')) return { data: { content: [{ comment: 'bedrock-key' }] } };
+          if (query === '!+system/prompt') return { data: { content: [image] } };
           return { data: { content: [] } };
         }),
       };
@@ -653,17 +730,23 @@ describe('aiQueryPlugin', () => {
         `return (async () => {${aiQueryPlugin.config?.script}})()`,
       );
       await run(require, { env: { JASPER_API: 'http://jasper.test' } }, { log: output, error: vi.fn() });
-      return { clientOptions, bundle: JSON.parse(output.mock.calls[0][0]) };
+      return { clientOptions, create, bundle: JSON.parse(output.mock.calls[0][0]) };
     };
 
-    const { clientOptions, bundle } = await runErgo('us-east-1');
+    const { clientOptions, create, bundle } = await runBedrock('us-east-1', 'us.anthropic.claude-opus-5-5-v1:0');
     expect(clientOptions).toHaveBeenCalledWith({
-      apiKey: 'ergo-key',
+      apiKey: 'bedrock-key',
       baseURL: 'https://bedrock-runtime.us-east-1.amazonaws.com/openai/v1',
     });
-    expect(bundle.ref[0].plugins['plugin/llm'].region).toBe('us-east-1');
+    const request = (create.mock.calls[0] as unknown[])[0] as any;
+    expect(request.model).toBe('us.anthropic.claude-opus-5-5-v1:0');
+    expect(request.input[0].content).toContainEqual(expect.objectContaining({ type: 'input_image' }));
+    expect(bundle.ref[0].plugins['plugin/llm']).toEqual(expect.objectContaining({
+      region: 'us-east-1',
+      thinking: false,
+    }));
 
-    await expect(runErgo('us-east-1.attacker.example#')).rejects.toThrow('Invalid AWS region');
+    await expect(runBedrock('us-east-1.attacker.example#')).rejects.toThrow('Invalid AWS region');
   });
 
   const runSearch = async (outputText: string) => {
