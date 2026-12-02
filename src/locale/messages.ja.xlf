@@ -9362,6 +9362,69 @@ Each response contains the converted Markdown from a specific source format.</so
         <source>🔒️ no access</source>
         <target>🔒️ アクセス権なし</target>
       </trans-unit>
+      <trans-unit id="1524038601797438205" datatype="html">
+        <source>Maximum longitude</source>
+        <target>最大経度</target>
+      </trans-unit>
+      <trans-unit id="2450964676958937769" datatype="html">
+        <source>Minimum latitude</source>
+        <target>最小緯度</target>
+      </trans-unit>
+      <trans-unit id="2798637561539437515" datatype="html">
+        <source>Located inside a bounding box (needs PostGIS)</source>
+        <target>範囲内にある場所（PostGISが必要）</target>
+      </trans-unit>
+      <trans-unit id="2913328317961741034" datatype="html">
+        <source>Use my location</source>
+        <target>現在地を使用</target>
+      </trans-unit>
+      <trans-unit id="3542332894221028502" datatype="html">
+        <source>Distance from a point (needs PostGIS)</source>
+        <target>地点からの距離（PostGISが必要）</target>
+      </trans-unit>
+      <trans-unit id="4782189637901714596" datatype="html">
+        <source>🗺️ in area</source>
+        <target>🗺️ 範囲内</target>
+      </trans-unit>
+      <trans-unit id="5100857379491689168" datatype="html">
+        <source>Minimum longitude</source>
+        <target>最小経度</target>
+      </trans-unit>
+      <trans-unit id="6011551026059872878" datatype="html">
+        <source><x id="PH" equiv-text="columnLabel(g.column, name, known)"/> in area</source>
+        <target><x id="PH" equiv-text="columnLabel(g.column, name, known)"/> 範囲内</target>
+      </trans-unit>
+      <trans-unit id="6044256456943348938" datatype="html">
+        <source>km</source>
+      </trans-unit>
+      <trans-unit id="6634361826906795188" datatype="html">
+        <source>Located within a distance of a point (needs PostGIS)</source>
+        <target>地点から一定距離内にある場所（PostGISが必要）</target>
+      </trans-unit>
+      <trans-unit id="7022322710285951198" datatype="html">
+        <source>Maximum latitude</source>
+        <target>最大緯度</target>
+      </trans-unit>
+      <trans-unit id="7243027391109407403" datatype="html">
+        <source><x id="PH" equiv-text="columnLabel(g.column, name, known)"/> near</source>
+        <target><x id="PH" equiv-text="columnLabel(g.column, name, known)"/> 付近</target>
+      </trans-unit>
+      <trans-unit id="7269036678748381807" datatype="html">
+        <source>Radius in km</source>
+        <target>半径（km）</target>
+      </trans-unit>
+      <trans-unit id="7368505591910720421" datatype="html">
+        <source>📍️ near</source>
+        <target>📍️ 付近</target>
+      </trans-unit>
+      <trans-unit id="8038860704644196709" datatype="html">
+        <source>📍️ distance</source>
+        <target>📍️ 距離</target>
+      </trans-unit>
+      <trans-unit id="8286056162605744736" datatype="html">
+        <source><x id="PH" equiv-text="columnLabel(geo.column, name, known)"/> distance</source>
+        <target><x id="PH" equiv-text="columnLabel(geo.column, name, known)"/> 距離</target>
+      </trans-unit>
     </body>
   </file>
 </xliff>

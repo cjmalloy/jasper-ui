@@ -2,6 +2,7 @@ import { signal } from '@angular/core';
 import { AbstractControl } from '@angular/forms';
 import { FormlyFieldConfig } from '@ngx-formly/core';
 import { Subject } from 'rxjs';
+import { hasLocation } from '../util/geo';
 
 /**
  * Shared map picker state for all location inputs in a plugin form.
@@ -26,6 +27,15 @@ export class LocationPicker {
 
   constructor(
     readonly host: FormlyFieldConfig,
+    /**
+     * Bounding box to fit the map to when opened, instead of the locations.
+     */
+    readonly fit?: () => number[] | undefined,
+    /**
+     * Whether a location is set and shown on the map. Stored geometry treats
+     * [0, 0] as unset, while queries accept it.
+     */
+    readonly isSet: (v: any) => v is [number, number] = hasLocation,
   ) { }
 
   get open() {
@@ -43,6 +53,17 @@ export class LocationPicker {
     }
     if (openPicker && openPicker !== this) openPicker.close();
     openPicker = this;
+    this.owner.set(this.active = control);
+    this.target = undefined;
+    this.changes.next();
+  }
+
+  /**
+   * Show the map for this control without closing other maps, for maps that
+   * are always shown.
+   */
+  pin(control: AbstractControl) {
+    if (this.owner() === control) return;
     this.owner.set(this.active = control);
     this.target = undefined;
     this.changes.next();

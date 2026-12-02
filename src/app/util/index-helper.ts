@@ -1,5 +1,6 @@
 import { uniq } from 'lodash-es';
 import { RefPageArgs } from '../model/ref';
+import { parseGeoSort } from './query';
 
 /**
  * Config of the `_config/index` template. Missing flags default to true.
@@ -101,15 +102,19 @@ function column(value: string, prefix: string) {
 }
 
 /**
- * Column of a `{column}/{before|after|equals}/{value}` filter.
+ * Column of a `{column}/{before|after|equals|bbox|near}/{value}` filter.
  */
 function filterColumn(filter: string) {
   const column = filter.substring(0, filter.lastIndexOf('/'));
   return column.substring(0, column.lastIndexOf('/'));
 }
 
+/**
+ * Sort column, with a `:geo({lon};{lat})` distance sort mapped to its `:geo` spatial column.
+ */
 function sortColumn(sort: string) {
-  return sort.replace(/,(ASC|DESC)$/i, '');
+  const c = sort.replace(/,(ASC|DESC)$/i, '');
+  return parseGeoSort(c)?.column || c;
 }
 
 /**
@@ -119,7 +124,7 @@ const PLUGIN_REGEX = '[_+]?plugin(?:/[a-z0-9]+(?:[./][a-z0-9]+)*)?';
 /**
  * Plugin column pattern the server accepts for hot plugins.
  */
-const PLUGIN_COLUMN_REGEX = new RegExp('^' + PLUGIN_REGEX + '(?:->(?:[A-Za-z0-9_$-]+(?:\\[[0-9]{1,9}\\])?|\\[[0-9]{1,9}\\]))*(?::num|:len)?$');
+const PLUGIN_COLUMN_REGEX = new RegExp('^' + PLUGIN_REGEX + '(?:->(?:[A-Za-z0-9_$-]+(?:\\[[0-9]{1,9}\\])?|\\[[0-9]{1,9}\\]))*(?::num|:len|:geo)?$');
 
 /**
  * Plugin of a response count sort, or undefined if the sort is a deeper path.

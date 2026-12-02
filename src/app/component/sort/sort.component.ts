@@ -2,20 +2,31 @@ import { Component, computed, ElementRef, inject, input, linkedSignal, viewChild
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { NavigationEnd, Router } from '@angular/router';
-import { isEqual, uniq } from 'lodash-es';
+import { findLastIndex, isEqual, uniq } from 'lodash-es';
 import { filter, startWith, switchMap } from 'rxjs';
 import { AdminService } from '../../service/admin.service';
 import { EditorService } from '../../service/editor.service';
 import { Store } from '../../store/store';
 import { Type } from '../../store/view';
-import { columnLabel, columnTags, convertSort, defaultDesc, SortItem, validSortColumn } from '../../util/query';
+import {
+  columnLabel,
+  columnTags,
+  convertSort,
+  defaultDesc,
+  geoNumber,
+  parseGeoSort,
+  SortItem,
+  validSortColumn
+} from '../../util/query';
+import { currentLocation } from '../../util/geo';
+import { GeoValueComponent } from '../geo-value/geo-value.component';
 
 @Component({
   selector: 'app-sort',
   templateUrl: './sort.component.html',
   styleUrls: ['./sort.component.scss'],
   host: { 'class': 'sort form-group' },
-  imports: [ReactiveFormsModule, FormsModule]
+  imports: [ReactiveFormsModule, FormsModule, GeoValueComponent]
 })
 export class SortComponent {
   router = inject(Router);
@@ -47,10 +58,17 @@ export class SortComponent {
   readonly allSorts = computed(() => {
     const names = this.tagNames();
     const name = (tag: string) => names.get(tag) || this.admin.getPlugin(tag)?.name || this.admin.getTemplate(tag)?.name;
-    const urlOnly = uniq(this.sorts().map(s => this.sortCol(s || '')))
-      .filter(col => validSortColumn(this.type(), col) && !this.menuSorts().some(s => s.value === col))
-      .map(col => ({ value: col, label: columnLabel(col, name) }) as SortItem);
-    return [...this.menuSorts(), ...urlOnly];
+    const cols = uniq(this.sorts().map(s => this.sortCol(s || '')));
+    // Distance sorts from another point replace the menu sort on the same column
+    const menu = this.menuSorts().map(item => {
+      const geo = parseGeoSort(item.value);
+      const col = geo && cols.find(c => c !== item.value && parseGeoSort(c)?.column === geo.column);
+      return (col ? { ...item, value: col } : item) as SortItem;
+    });
+    const urlOnly = cols
+      .filter(col => validSortColumn(this.type(), col) && !menu.some(s => s.value === col))
+      .map(col => ({ value: col, label: columnLabel(col, name, menu) }) as SortItem);
+    return [...menu, ...urlOnly];
   });
 
   replace = false;
@@ -68,6 +86,17 @@ export class SortComponent {
     this.sorts.update(sorts => [...sorts || [], '']);
     this.create()!.nativeElement.selectedIndex = 0;
     this.setSortCol(this.sorts().length - 1, value);
+    if (parseGeoSort(value)) this.locate(value);
+  }
+
+  /**
+   * Sort a new distance sort from the user's location, if they allow it.
+   */
+  private async locate(col: string) {
+    const location = await currentLocation();
+    const index = findLastIndex(this.sorts(), s => this.sortCol(s) === col);
+    if (!location || index < 0) return;
+    this.setGeoPoint(index, location.map(geoNumber).join(';'));
   }
 
   setSortCol(index: number, value: string) {
@@ -80,6 +109,24 @@ export class SortComponent {
     const col = this.sortCol(this.sorts()[index])
     this.sorts.update(sorts => sorts.map((s, i) => i === index ? col + ',' + value : s));
     if (col) this.setSort();
+  }
+
+  /**
+   * Point of a distance sort, as `{lon};{lat}`.
+   */
+  geoPoint(sort: string) {
+    const col = this.sortCol(sort);
+    if (!parseGeoSort(col)) return undefined;
+    // Keep the decimals as written, since numbers like 1e-7 are not valid in the editor
+    return col.slice(col.lastIndexOf('(') + 1, -1);
+  }
+
+  setGeoPoint(index: number, point: string) {
+    const geo = parseGeoSort(this.sortCol(this.sorts()[index]));
+    if (!geo) return;
+    const dir = this.sortDir(this.sorts()[index]);
+    this.sorts.update(sorts => sorts.map((s, i) => i === index ? geo.column + '(' + point + '),' + dir : s));
+    this.setSort();
   }
 
   removeSort(index: number) {

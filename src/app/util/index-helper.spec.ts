@@ -118,6 +118,15 @@ describe('Index Helper', () => {
     expect(invalid.unindexed).toEqual(['plugins->plugin/test->a.b']);
   });
 
+  it('needs :geo hot plugins for spatial filters and distance sorts', () => {
+    expect(indexNeeds({
+      sort: ['plugins->plugin/geo/point:geo(-63.57;44.65)'],
+      filter: ['plugins->plugin/place->location:geo/bbox/-74.1;40.6;-73.8;40.9', 'plugins->plugin/geo/point:geo/near/-64;45;5000'],
+    }).hotPlugins).toEqual(['plugin/geo/point:geo', 'plugin/place->location:geo']);
+    const missing = missingIndexes(indexNeeds({ sort: ['plugins->plugin/geo/point:geo(1;2),ASC'] }), { hotPlugins: ['plugin/geo/point:geo'] });
+    expect(missing.hotPlugins).toEqual([]);
+  });
+
   it('needs hot responses for plugin response count sorts and filters', () => {
     const needs = indexNeeds({
       sort: ['metadata->remotePlugins->plugin/comment,DESC'],

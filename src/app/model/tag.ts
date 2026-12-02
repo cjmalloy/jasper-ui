@@ -383,6 +383,21 @@ export interface FilterConfig {
    */
   equals?: string;
   /**
+   * Filter based on a spatial plugin column, such as `plugins->plugin/geo/point:geo`.
+   * Set bbox or near to the default value.
+   * Needs PostGIS on PostgreSQL.
+   * If set, no other filter types must be set.
+   */
+  geo?: `plugins->${string}:geo`;
+  /**
+   * Keep Refs that intersect this bounding box: `{minLon};{minLat};{maxLon};{maxLat}`.
+   */
+  bbox?: string;
+  /**
+   * Keep Refs within a distance of a point: `{lon};{lat};{meters}`.
+   */
+  near?: string;
+  /**
    * How to edit the value of a sort or field filter. Defaults to text.
    * range: a slider over built-in stops for the unit, limited to the values found on the server.
    * units: a number with a unit dropdown.

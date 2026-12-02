@@ -20,7 +20,7 @@ import { Store } from '../store/store';
 import { equalBundle } from '../util/diff';
 import { modId } from '../util/format';
 import { getExtension, getHost } from '../util/http';
-import { validFilterColumn, validSortColumn } from '../util/query';
+import { convertFilter, validFilterColumn, validGeoFilter, validSortColumn } from '../util/query';
 import { addHierarchicalTags, directChild, hasPrefix, hasTag, localTag, tagIntersection, tagOrigin, test } from '../util/tag';
 import { ExtService } from './api/ext.service';
 import { PluginService } from './api/plugin.service';
@@ -701,8 +701,14 @@ export class AdminService {
     return this.configProperty('filters')
       .flatMap(p => p.config?.filters!)
       .filter(f => !f.user || this.auth.hasRole('ROLE_USER'))
-      .filter(f => !f.sort && !f.field || validFilterColumn('ref', f.sort || f.field));
+      .filter(f => !f.sort && !f.field || validFilterColumn('ref', f.sort || f.field))
+      .filter(f => !f.geo || !!validGeoFilter('ref', convertFilter(f).filter));
   });
+
+  /**
+   * The map mod is installed, so geo filters and distance sorts are picked on a map.
+   */
+  readonly geo = computed(() => !!this.getPlugin('plugin/geo'));
 
   readonly refSorts = computed(() => {
     return this.pluginConfigProperty('sorts')

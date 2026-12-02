@@ -9,10 +9,16 @@ export function isPosition(p: any): p is Position {
  * A position other than the unset [0, 0] default.
  */
 export function hasLocation(v: any): v is [number, number] {
+  return isLonLat(v) && (v[0] !== 0 || v[1] !== 0);
+}
+
+/**
+ * Valid longitude and latitude, including [0, 0] for queries.
+ */
+export function isLonLat(v: any): v is [number, number] {
   return isPosition(v)
     && v[0] >= -180 && v[0] <= 180
-    && v[1] >= -90 && v[1] <= 90
-    && (v[0] !== 0 || v[1] !== 0);
+    && v[1] >= -90 && v[1] <= 90;
 }
 
 /**
@@ -325,4 +331,18 @@ export function parseLocation(value?: string | null): [number, number] | undefin
   if (!isFinite(lng) || !isFinite(lat)) return undefined;
   if (Math.abs(lng) > 180 || Math.abs(lat) > 90) return undefined;
   return [lng, lat];
+}
+
+/**
+ * The user's location, or undefined if unavailable or permission was not given.
+ */
+export function currentLocation(): Promise<[number, number] | undefined> {
+  return new Promise(resolve => {
+    if (!navigator.geolocation) return resolve(undefined);
+    navigator.geolocation.getCurrentPosition(
+      pos => resolve([pos.coords.longitude, pos.coords.latitude]),
+      () => resolve(undefined),
+      { maximumAge: 10 * 60 * 1000, timeout: 30 * 1000 },
+    );
+  });
 }
