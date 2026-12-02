@@ -8074,6 +8074,14 @@ Each response contains the converted Markdown from a specific source format.</so
         <source>Full Text:</source>
         <target>全文:</target>
       </trans-unit>
+      <trans-unit id="7237326088396804041" datatype="html">
+        <source>Fuzzy:</source>
+        <target>あいまい:</target>
+      </trans-unit>
+      <trans-unit id="5371954126460761697" datatype="html">
+        <source>Fuzzy Search:</source>
+        <target>あいまい検索:</target>
+      </trans-unit>
       <trans-unit id="2816699011146502167" datatype="html">
         <source>Web Origins:</source>
         <target>Webオリジン:</target>

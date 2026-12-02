@@ -63,7 +63,19 @@ describe('Index Helper', () => {
       responses: 'https://b.com',
       filter: ['created/before/2020-01-01T00:00:00.000Z', 'published/after/2020-01-01T00:00:00.000Z', 'metadata->newReaction/after/2020-01-01T00:00:00.000Z'],
       sort: ['modified,DESC'],
-    }).flags).toEqual(['fulltext', 'alts', 'responses', 'internalResponses', 'sources', 'modified', 'created', 'published', 'newReaction']);
+    }).flags).toEqual(['fulltext', 'alts', 'fuzzy', 'responses', 'internalResponses', 'sources', 'modified', 'created', 'published', 'newReaction']);
+  });
+
+  it('needs the fuzzy index only for searches the server matches fuzzily', () => {
+    expect(indexNeeds({ search: 'cat' }).flags).toEqual(['fulltext', 'alts', 'fuzzy']);
+    expect(indexNeeds({ search: ' ca ' }).flags).toEqual(['fulltext', 'alts']);
+    expect(indexNeeds({ search: 'cats -dogs' }).flags).toEqual(['fulltext', 'alts']);
+    expect(indexNeeds({ search: '"black cats"' }).flags).toEqual(['fulltext', 'alts']);
+    expect(indexNeeds({ search: 'cats OR dogs' }).flags).toEqual(['fulltext', 'alts']);
+    expect(indexNeeds({ search: 'cats-dogs orange' }).flags).toEqual(['fulltext', 'alts', 'fuzzy']);
+    expect(missingIndexes(indexNeeds({ search: 'cats' }), { fuzzy: false }).flags).toEqual(['fuzzy']);
+    expect(indexNeeds({ search: 'cats' }, false).flags).toEqual(['fulltext', 'alts']);
+    expect(missingIndexes(indexNeeds({ search: 'cats' }, false), { fuzzy: false }).flags).toEqual([]);
   });
 
   it('needs array index flags for length sorts and filters', () => {

@@ -1410,6 +1410,7 @@ const indexConfigAdminForm: FormlyFieldConfig[] = [
   { key: 'responses', type: 'boolean', defaultValue: true, props: { label: $localize`Responses:` } },
   { key: 'internalResponses', type: 'boolean', defaultValue: true, props: { label: $localize`Internal Responses:` } },
   { key: 'fulltext', type: 'boolean', defaultValue: true, props: { label: $localize`Full Text:` } },
+  { key: 'fuzzy', type: 'boolean', defaultValue: true, props: { label: $localize`Fuzzy:` } },
   { key: 'published', type: 'boolean', defaultValue: true, props: { label: $localize`Published:` } },
   { key: 'modified', type: 'boolean', defaultValue: true, props: { label: $localize`Modified:` } },
   { key: 'created', type: 'boolean', defaultValue: true, props: { label: $localize`Created:` } },
@@ -1481,6 +1482,7 @@ const securityConfigAdminForm: FormlyFieldConfig[] = [
 const serverConfigAdminForm: FormlyFieldConfig[] = [
   { key: 'emailHost', type: 'string', props: { label: $localize`Email Host:` } },
   { key: 'maxSources', type: 'integer', props: { label: $localize`Max Sources:` } },
+  { key: 'fuzzySearch', type: 'boolean', defaultValue: true, props: { label: $localize`Fuzzy Search:` } },
   { key: 'modSeals', type: 'tags', props: { label: $localize`Mod Seals:` } },
   { key: 'editorSeals', type: 'tags', props: { label: $localize`Editor Seals:` } },
   { key: 'webOrigins', type: 'originSelectorList', props: { label: $localize`Web Origins:` } },
