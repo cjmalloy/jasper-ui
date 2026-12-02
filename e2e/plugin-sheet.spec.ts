@@ -8,6 +8,7 @@ test.describe.serial('Sheet Music Plugin', () => {
   const textUrl = 'comment:sheet-text' + Date.now();
   const abcEndingUrl = 'comment:sheet-abc-ending' + Date.now();
   const lilyEndingUrl = 'comment:sheet-lily-ending' + Date.now();
+  const restUrl = 'comment:sheet-rest' + Date.now();
   const api = (process.env.MAIN_API || 'http://localhost:8081') + '/api/v1';
   const lily = [
     '\\header { title = "Twinkle" composer = "Traditional" }',
@@ -19,6 +20,7 @@ test.describe.serial('Sheet Music Plugin', () => {
   const long = "\\relative c' { \\time 4/4 " + 'c4 d e f | g f e d | '.repeat(16) + '\\bar "|." }';
   const jianpu = '1=C 4/4\n1 1 5 5 | 6 6 5 - | 4 4 3 3 | 2 2 1 - |';
   const text = 'Hum along with the chorus.';
+  const rest = 'X:1\nM:4/4\nL:1/4\nK:C\nz4 | z4 |]';
   const abcEnding = 'X:1\nM:4/4\nL:1/4\nK:C\n|: C D E F | G A B c |1\nc B A G :|2 c4 |]';
   // The first line fits 3 bars and the rest 4, so the line breaks right before ending 1
   const lilyEnding = [
@@ -65,7 +67,7 @@ test.describe.serial('Sheet Music Plugin', () => {
   });
 
   test('create sheets', async ({ request }) => {
-    for (const [url, title, comment] of [[lilyUrl, 'Twinkle', lily], [longUrl, 'Long', long], [jianpuUrl, 'Jianpu', jianpu], [textUrl, 'Text', text], [abcEndingUrl, 'ABC Ending', abcEnding], [lilyEndingUrl, 'Ending', lilyEnding]]) {
+    for (const [url, title, comment] of [[lilyUrl, 'Twinkle', lily], [longUrl, 'Long', long], [jianpuUrl, 'Jianpu', jianpu], [textUrl, 'Text', text], [abcEndingUrl, 'ABC Ending', abcEnding], [lilyEndingUrl, 'Ending', lilyEnding], [restUrl, 'Rest', rest]]) {
       const res = await request.post(`${api}/ref`, {
         headers: await headers(request),
         data: { url, title, comment, tags: ['public', 'plugin/sheet'], origin: localOrigin() },
@@ -97,6 +99,25 @@ test.describe.serial('Sheet Music Plugin', () => {
     expect(svgBox.x + svgBox.width).toBeLessThanOrEqual(box.x + box.width + 0.5);
   });
 
+  test('draws larger bars on a phone, but prints the page layout', async ({ page }) => {
+    await page.setViewportSize({ width: 400, height: 720 });
+    await page.goto(`/ref/e/${encodeURIComponent(lilyUrl)}?debug=USER`, { waitUntil: 'networkidle' });
+    const sheet = page.locator('.sheet-music');
+    const svg = sheet.locator('.sheet-score svg').first();
+    await expect(svg).toBeVisible();
+    const scale = async () => (await svg.boundingBox())!.width / Number((await svg.getAttribute('viewBox'))!.split(' ')[2]);
+    const lines = sheet.locator('.sheet-score svg');
+    // Fewer bars per line, drawn larger than the page would be
+    const phone = await lines.count();
+    expect(await scale()).toBeGreaterThan(1.2);
+    await page.evaluate(() => window.dispatchEvent(new Event('beforeprint')));
+    await expect.poll(() => lines.count()).toBeLessThan(phone);
+    expect(await scale()).toBeLessThan(0.6);
+    await page.evaluate(() => window.dispatchEvent(new Event('afterprint')));
+    await expect(lines).toHaveCount(phone);
+    expect(await scale()).toBeGreaterThan(1.2);
+  });
+
   test('toggles playback', async ({ page }) => {
     await page.goto(`/ref/e/${encodeURIComponent(lilyUrl)}?debug=USER`, { waitUntil: 'networkidle' });
     const sheet = page.locator('.sheet-music');
@@ -111,6 +132,17 @@ test.describe.serial('Sheet Music Plugin', () => {
     await expect(play).toHaveAttribute('title', 'Play');
     await expect(sheet.locator('.sheet-score svg .sheet-cursor')).toHaveCount(0);
     await expect(sheet.locator('.sheet-score svg .sheet-note-playing')).toHaveCount(0);
+  });
+
+  test('keeps a long note highlighted while the other staff moves on', async ({ page }) => {
+    await page.goto(`/ref/e/${encodeURIComponent(lilyUrl)}?debug=USER`, { waitUntil: 'networkidle' });
+    const sheet = page.locator('.sheet-music');
+    await sheet.locator('.sheet-play').click();
+    // The bass whole note plays under all four quarter notes of the first bar
+    await expect(sheet.locator('.sheet-score svg .abcjs-note.abcjs-v0.abcjs-m0.abcjs-n2')).toHaveClass(/sheet-note-playing/);
+    await expect(sheet.locator('.sheet-score svg .abcjs-note.abcjs-v1.abcjs-m0.abcjs-n0')).toHaveClass(/sheet-note-playing/);
+    await expect(sheet.locator('.sheet-score svg .abcjs-note.abcjs-v0.abcjs-m0.abcjs-n1')).not.toHaveClass(/sheet-note-playing/);
+    await sheet.locator('.sheet-play').click();
   });
 
   test('splits a long score into lines so printing can break pages', async ({ page }) => {
@@ -237,6 +269,14 @@ test.describe.serial('Sheet Music Plugin', () => {
     const sheet = page.locator('.sheet-music');
     await expect(sheet).toHaveAttribute('data-format', 'jianpu');
     await expect(sheet.locator('.sheet-score svg .abcjs-note')).toHaveCount(14);
+  });
+
+  test('hides the play button for a score without sound', async ({ page }) => {
+    await page.goto(`/ref/e/${encodeURIComponent(restUrl)}?debug=USER`, { waitUntil: 'networkidle' });
+    const sheet = page.locator('.sheet-music');
+    await expect(sheet).toHaveClass(/sheet-ready/);
+    await expect(sheet.locator('.sheet-score svg .abcjs-rest').first()).toBeVisible();
+    await expect(sheet.locator('.sheet-play')).toBeHidden();
   });
 
   test('shows text that is not music', async ({ page }) => {
