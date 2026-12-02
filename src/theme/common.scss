@@ -1051,7 +1051,8 @@ video.qr-preview {
     float: none;
     position: absolute;
     right: 0;
-    top: calc(86px + var(--top-banner-height, 0px));
+    // Stay in the static position below the tabs, since the header height depends on the font
+    top: auto;
   }
 
   .toggle {
