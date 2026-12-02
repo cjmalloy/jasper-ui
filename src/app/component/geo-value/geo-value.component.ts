@@ -6,7 +6,7 @@ import { Subscription } from 'rxjs';
 import { LocationMapComponent } from '../../formly/location-map.component';
 import { LocationPicker } from '../../formly/location-picker';
 import { AdminService } from '../../service/admin.service';
-import { hasLocation, locationBounds } from '../../util/geo';
+import { isLonLat, locationBounds } from '../../util/geo';
 import { GeoOp, geoNumber, parseGeoValue } from '../../util/query';
 import { BboxMapComponent } from '../../formly/bbox-map.component';
 
@@ -62,7 +62,7 @@ export class GeoValueComponent {
     const area = new FormControl<Feature | null>({ value: null, disabled: true });
     new FormGroup({ points: group, [AREA]: area });
     const fit = () => area.value ? locationBounds((area.value.geometry as Polygon).coordinates[0]) : undefined;
-    return { points, area, picker: new LocationPicker({ formControl: group } as FormlyFieldConfig, fit) };
+    return { points, area, picker: new LocationPicker({ formControl: group } as FormlyFieldConfig, fit, isLonLat) };
   });
 
   private syncing = false;
@@ -77,7 +77,7 @@ export class GeoValueComponent {
         this.watch?.unsubscribe();
         this.watch = new Subscription();
         map.points.forEach((c, i) => this.watch!.add(c.valueChanges.subscribe(v => {
-          if (this.syncing || !hasLocation(v)) return;
+          if (this.syncing || !isLonLat(v)) return;
           this.setPoint(i, v);
         })));
       });

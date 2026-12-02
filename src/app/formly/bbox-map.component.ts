@@ -18,11 +18,6 @@ import { GeocoderPosition, isConfigured } from '../util/geocode';
 import { geoNumber } from '../util/query';
 
 /**
- * Web mercator can't show the poles.
- */
-const MAX_LAT = 85;
-
-/**
  * Crop handles, with the index of the bbox longitude and latitude they move.
  */
 const HANDLES: { name: string, lon?: 0 | 2, lat?: 1 | 3 }[] = [
@@ -59,6 +54,7 @@ const HANDLES: { name: string, lon?: 0 | 2, lat?: 1 | 3 }[] = [
              (mapError)="onMapError($event)"
              (dragstart)="$event.preventDefault()"
              appResizeHandle
+             [vertical]="resizeVertical()"
              [hitArea]="config.mobile() ? 48 : 20" />
   `,
   styleUrls: ['./location-map.component.scss', './bbox-map.component.scss'],
@@ -73,6 +69,9 @@ export class BboxMapComponent {
 
   readonly value = input<number[] | undefined>();
   readonly changed = output<number[]>();
+
+  /** Only resize the height, such as in the sidebar. */
+  readonly resizeVertical = input(false);
 
   readonly fitBoundsOptions = { padding: 40, maxZoom: 15 };
 
@@ -237,7 +236,7 @@ export class BboxMapComponent {
   private resize(handle: typeof HANDLES[number], { lng, lat }: LngLat) {
     if (!this.box) return;
     if (handle.lon !== undefined) this.box[handle.lon] = clamp(lng, -180, 180);
-    if (handle.lat !== undefined) this.box[handle.lat] = clamp(lat, -MAX_LAT, MAX_LAT);
+    if (handle.lat !== undefined) this.box[handle.lat] = clamp(lat, -90, 90);
     this.redraw();
   }
 
@@ -334,7 +333,7 @@ export class BboxMapComponent {
   private get data(): FeatureCollection {
     const [w, s, e, n] = ordered(this.box || [0, 0, 0, 0]);
     const ring = [[w, s], [e, s], [e, n], [w, n], [w, s]];
-    const world = [[-540, -MAX_LAT], [540, -MAX_LAT], [540, MAX_LAT], [-540, MAX_LAT], [-540, -MAX_LAT]];
+    const world = [[-540, -90], [540, -90], [540, 90], [-540, 90], [-540, -90]];
     return {
       type: 'FeatureCollection',
       features: [{
@@ -363,12 +362,12 @@ function round(box: number[]) {
 }
 
 /**
- * Move a box, stopping at the edges of the map.
+ * Move a box, stopping at the WGS84 limits.
  */
 export function clampMove(box: number[], dLon: number, dLat: number) {
   const [w, s, e, n] = ordered(box);
   dLon = clamp(dLon, -180 - w, 180 - e);
-  dLat = clamp(dLat, -MAX_LAT - s, MAX_LAT - n);
+  dLat = clamp(dLat, -90 - s, 90 - n);
   return [w + dLon, s + dLat, e + dLon, n + dLat];
 }
 

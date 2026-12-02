@@ -46,6 +46,7 @@ import { closedRings, LocationList, locationLists, LocationPicker } from './loca
              (mapError)="onMapError($event)"
              (dragstart)="$event.preventDefault()"
              appResizeHandle
+             [vertical]="resizeVertical()"
              [hitArea]="config.mobile() ? 48 : 20" />
   `,
   styleUrls: ['./location-map.component.scss'],
@@ -59,6 +60,9 @@ export class LocationMapComponent {
   private geocoder = inject(GeocodeService);
 
   readonly picker = input.required<LocationPicker>();
+
+  /** Only resize the height, such as in the sidebar. */
+  readonly resizeVertical = input(false);
 
   readonly fitBoundsOptions = { padding: 40, maxZoom: 15 };
 
@@ -139,8 +143,8 @@ export class LocationMapComponent {
    */
   get center(): [number, number] | undefined {
     const active = this.picker().active?.value;
-    if (hasLocation(active)) return [active[0], active[1]];
-    const first = this.locations.map(c => c.value).find(hasLocation);
+    if (this.picker().isSet(active)) return [active[0], active[1]];
+    const first = this.locations.map(c => c.value).find(v => this.picker().isSet(v));
     return first && [first[0], first[1]];
   }
 
@@ -403,7 +407,7 @@ export class LocationMapComponent {
     const changed = active !== this.lastActive || !isEqual(value, this.lastActiveValue);
     this.lastActive = active;
     this.lastActiveValue = Array.isArray(value) ? [...value] : value;
-    if (!this.map || !changed || !hasLocation(value)) return;
+    if (!this.map || !changed || !this.picker().isSet(value)) return;
     // Keep the view steady while the location is already visible
     if (this.map.getBounds().contains([value[0], value[1]])) return;
     this.map.easeTo({ center: [value[0], value[1]], zoom: Math.max(this.map.getZoom(), 10) });
@@ -435,7 +439,7 @@ export class LocationMapComponent {
     const seen = new Set<AbstractControl>();
     for (const control of this.locations) {
       const location = control.value;
-      if (!hasLocation(location)) continue;
+      if (!this.picker().isSet(location)) continue;
       seen.add(control);
       let marker = this.markers.get(control);
       if (!marker) {

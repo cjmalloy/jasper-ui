@@ -96,5 +96,13 @@ describe('GeoValueComponent', () => {
       expect(fixture.nativeElement.querySelector('input')).toBeNull();
       expect(fixture.componentInstance.map().picker.open).toBe(true);
     });
+
+    it('picks a point at zero zero', () => {
+      create('near', '-64;45;50000');
+      const { picker, points } = fixture.componentInstance.map();
+      points[0].setValue([0, 0]);
+      expect(changed).toEqual(['0;0;50000']);
+      expect(picker.isSet(points[0].value)).toBe(true);
+    });
   });
 });

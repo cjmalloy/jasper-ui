@@ -1,11 +1,15 @@
 @if (admin.geo()) {
   @if (op() === 'bbox') {
     @defer (on immediate) {
-      <app-bbox-map [value]="bbox()" (changed)="setBbox($event)" />
+      <app-bbox-map [value]="bbox()" [resizeVertical]="true" (changed)="setBbox($event)" />
+    } @placeholder {
+      <div class="map-placeholder"></div>
     }
   } @else {
     @defer (on immediate) {
-      <app-location-map [picker]="map().picker" />
+      <app-location-map [picker]="map().picker" [resizeVertical]="true" />
+    } @placeholder {
+      <div class="map-placeholder"></div>
     }
   }
 }

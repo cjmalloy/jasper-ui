@@ -63,6 +63,21 @@ describe('ResizeHandleDirective hit test', () => {
     expect(el.style.height).toBe('400px');
   });
 
+  it('should only resize the height when vertical', () => {
+    const el = document.createElement('div');
+    el.style.width = '100%';
+    Object.defineProperty(el, 'offsetWidth', { value: 400 });
+    Object.defineProperty(el, 'offsetHeight', { value: 300 });
+    el.getBoundingClientRect = () => ({ left: 100, top: 400, right: 500, bottom: 700, width: 400, height: 300 } as DOMRect);
+    const directive = create(el);
+    TestBed.runInInjectionContext(() => (directive as any).vertical = () => true);
+    const event = (x: number, y: number) => ({ button: 0, clientX: x, clientY: y, preventDefault: vi.fn(), stopPropagation: vi.fn(), stopImmediatePropagation: vi.fn() } as any);
+    directive.onPointerDown(event(495, 695));
+    directive.onPointerMove(event(395, 795));
+    expect(el.style.width).toBe('100%');
+    expect(el.style.height).toBe('400px');
+  });
+
   it('should start dragging from the mobile grip away from the corner', () => {
     const el = document.createElement('div');
     Object.defineProperty(el, 'offsetWidth', { value: 400 });

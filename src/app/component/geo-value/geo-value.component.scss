@@ -2,6 +2,17 @@
   display: block;
 }
 
+// Reserve the map height and bottom margin while the map loads
+.map-placeholder {
+  height: 300px;
+  margin-bottom: 4px;
+
+  // The mobile resize handle hangs below the map
+  @media (max-width: 740px) {
+    margin-bottom: 28px;
+  }
+}
+
 .geo-inputs {
   display: flex;
   flex-direction: column;

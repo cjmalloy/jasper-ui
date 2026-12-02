@@ -10,6 +10,7 @@ import { ResizeStart, resizeStart, resizeToPointer } from '../util/resize';
     '[class.resize-dragging]': 'dragging()',
     '[class.resize-handle]': "enabled()",
     '[class.resized]': 'resized()',
+    '[class.resize-vertical]': 'enabled() && vertical()',
     '(pointerdown)': 'onPointerDown($event)',
     '(window:pointermove)': 'onPointerMove($event)',
     '(window:pointerup)': 'onPointerUp($event)',
@@ -29,13 +30,15 @@ export class ResizeHandleDirective {
   readonly appResizeHandle = input<boolean | string | undefined>(true);
   readonly child = input<HTMLElement | undefined>();
   readonly initChild = input(false);
+  /** Only resize the height, such as in a sidebar with a fixed width. */
+  readonly vertical = input(false);
 
   start?: ResizeStart;
 
   resizeObserver?: ResizeObserver;
 
   get resizeCursor() {
-    return this.config.mobile() ? 'row-resize' : 'se-resize';
+    return this.config.mobile() || this.vertical() ? 'row-resize' : 'se-resize';
   }
 
   readonly enabled = computed(() => {
@@ -101,7 +104,7 @@ export class ResizeHandleDirective {
       this.el.nativeElement.classList.add('resized');
       // Mobile embeds take the full width, so only the height can change (see resizeCursor)
       resizeToPointer(this.el.nativeElement, this.start, event,
-        this.config.mobile() ? undefined : width => this.setWidth(Math.max(this.minSize(), width) + 'px'),
+        this.config.mobile() || this.vertical() ? undefined : width => this.setWidth(Math.max(this.minSize(), width) + 'px'),
         height => this.setHeight(Math.max(this.minSize(), height) + 'px'));
       event.preventDefault();
       event.stopPropagation();
