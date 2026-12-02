@@ -15,6 +15,7 @@ export interface IndexConfig {
   responses?: boolean;
   internalResponses?: boolean;
   fulltext?: boolean;
+  fuzzy?: boolean;
   published?: boolean;
   modified?: boolean;
   created?: boolean;
@@ -31,7 +32,7 @@ export interface IndexConfig {
   hotRemoteResponses?: string[];
 }
 
-export type IndexFlag = 'tags' | 'sources' | 'alts' | 'responses' | 'internalResponses' | 'fulltext' | 'published' | 'modified' | 'created' | 'title' | 'origin' | 'newResponse' | 'newReaction';
+export type IndexFlag = 'tags' | 'sources' | 'alts' | 'responses' | 'internalResponses' | 'fulltext' | 'fuzzy' | 'published' | 'modified' | 'created' | 'title' | 'origin' | 'newResponse' | 'newReaction';
 
 /**
  * Indices used by a Ref query.
@@ -146,6 +147,14 @@ function queryHasOrigins(query?: string) {
 }
 
 /**
+ * Whether the server adds fuzzy (trigram) matching to a search.
+ * Searches shorter than 3 characters or with websearch operators (`-`, `"`, `or`) only use full text search.
+ */
+function fuzzySearch(search?: string) {
+  return !!search && search.trim().length >= 3 && !/(^|\s)-|"|(^|\s)or(\s|$)/i.test(search);
+}
+
+/**
  * Work out which `_config/index` indices a Ref page query uses.
  */
 export function indexNeeds(args?: RefPageArgs): IndexNeeds {
@@ -161,6 +170,7 @@ export function indexNeeds(args?: RefPageArgs): IndexNeeds {
   if (args.nesting !== undefined && args.nesting !== null) flags.push('origin');
   // Search also matches the URL or alternate URLs
   if (args.search) flags.push('fulltext', 'alts');
+  if (fuzzySearch(args.search)) flags.push('fuzzy');
   // URL filters also match alternate URLs
   if (args.url) flags.push('alts');
   // Sources filters look up the responses of the source, and responses filters look up the sources of the response

@@ -993,6 +993,7 @@ different nodes to run different workloads.
 |----------------------------|-------------------------------------------------------------------------------------------------|--------------------------------------------|
 | \`emailHost\`                | Email host used for sending emails.                                                             | \`jasper.local\`                             |
 | \`maxSources\`               | Maximum number of sources allowed per Ref.                                                      | \`1000\`                                     |
+| \`fuzzySearch\`              | Fuzzy and substring matching in Ref search.                                                     | \`true\`                                     |
 | \`modSeals\`                 | List of tags that act as mod seals (protected tags that only mods can add/remove).              | \`["seal", "+seal", "_seal", "_moderated"]\` |
 | \`editorSeals\`              | List of tags that act as editor seals.                                                          | \`["plugin/qc"]\`                            |
 | \`webOrigins\`               | Whitelist of origins allowed web access. Supports wildcards.                                    | \`[""]\` (root origin only)                  |
@@ -1069,6 +1070,7 @@ and each disabled index is dropped.
 | \`responses\`         | GIN index on responses metadata (PostgreSQL only).                               | \`true\`        |
 | \`internalResponses\` | GIN index on internal responses metadata (PostgreSQL only).                      | \`true\`        |
 | \`fulltext\`          | Full text search index.                                                          | \`true\`        |
+| \`fuzzy\`             | Fuzzy and substring search indices: \`pg_trgm\` GIN on Ref title/comment/URL and Ext/User/Plugin/Template tag/name (PostgreSQL only). | \`true\` |
 | \`published\`         | Index on the published date.                                                     | \`true\`        |
 | \`modified\`          | Index on the modified date.                                                      | \`true\`        |
 | \`created\`           | Index on the created date.                                                       | \`true\`        |
