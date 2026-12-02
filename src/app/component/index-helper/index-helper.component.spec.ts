@@ -126,6 +126,28 @@ describe('IndexHelperComponent', () => {
     });
   });
 
+  it('skips the fuzzy index when the server disables fuzzy search', async () => {
+    args.set({ search: 'cats' });
+    templates.get = vi.fn((tag: string) => of(tag === '_config/server'
+      ? { tag, origin: '', config: { fuzzySearch: false } }
+      : { ...index, config: { fuzzy: false } }));
+    const fixture = create();
+    await fixture.whenStable();
+    expect(templates.get).toHaveBeenCalledWith('_config/server');
+    expect(fixture.componentInstance.needs().flags).toEqual(['fulltext', 'alts']);
+    expect(fixture.componentInstance.missing().flags).toEqual([]);
+  });
+
+  it('needs the fuzzy index when the server enables fuzzy search', async () => {
+    args.set({ search: 'cats' });
+    templates.get = vi.fn((tag: string) => of(tag === '_config/server'
+      ? { tag, origin: '', config: {} }
+      : { ...index, config: { fuzzy: false } }));
+    const fixture = create();
+    await fixture.whenStable();
+    expect(fixture.componentInstance.missing().flags).toEqual(['fuzzy']);
+  });
+
   it('shows nothing for queries without indices', async () => {
     args.set({});
     const fixture = create();

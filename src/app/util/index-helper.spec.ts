@@ -74,6 +74,8 @@ describe('Index Helper', () => {
     expect(indexNeeds({ search: 'cats OR dogs' }).flags).toEqual(['fulltext', 'alts']);
     expect(indexNeeds({ search: 'cats-dogs orange' }).flags).toEqual(['fulltext', 'alts', 'fuzzy']);
     expect(missingIndexes(indexNeeds({ search: 'cats' }), { fuzzy: false }).flags).toEqual(['fuzzy']);
+    expect(indexNeeds({ search: 'cats' }, false).flags).toEqual(['fulltext', 'alts']);
+    expect(missingIndexes(indexNeeds({ search: 'cats' }, false), { fuzzy: false }).flags).toEqual([]);
   });
 
   it('needs array index flags for length sorts and filters', () => {
