@@ -304,7 +304,7 @@ const providers = {
       config.thinking = ergo || /(^|\\.)moonshot(ai)?\\.kimi-/.test(config.model) || !!config.thinking;
       config.pdf = false;
       // Unsupported image input is retried without media
-      config.image = config.vision || !ergo;
+      config.image = !ergo;
       config.audio = false;
       config.video = false;
       config.search = false;
