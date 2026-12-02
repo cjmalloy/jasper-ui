@@ -2172,6 +2172,10 @@ Private tags start with an underscore.
         <source>Meta</source>
         <target>Meta</target>
       </trans-unit>
+      <trans-unit id="3374880556976321194" datatype="html">
+        <source>Ergo</source>
+        <target>Ergo</target>
+      </trans-unit>
       <trans-unit id="347407180135731058" datatype="html">
         <source>Audio</source>
         <target>音声</target>
@@ -2187,6 +2191,10 @@ Private tags start with an underscore.
       <trans-unit id="8941575280647936895" datatype="html">
         <source>Model:</source>
         <target>モデル:</target>
+      </trans-unit>
+      <trans-unit id="9045403869878239024" datatype="html">
+        <source>Region:</source>
+        <target>リージョン:</target>
       </trans-unit>
       <trans-unit id="6344192487971915707" datatype="html">
         <source>System Prompt:</source>
