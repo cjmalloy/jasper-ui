@@ -24,6 +24,7 @@ import {
   filterColumnTag,
   FilterGroup,
   FilterItem,
+  centerGeoValue,
   filterLabel,
   filterTags,
   negatable,
@@ -37,6 +38,7 @@ import {
   validGeoFilter,
   valueFilterConfig
 } from '../../util/query';
+import { currentLocation } from '../../util/geo';
 import { hasPrefix } from '../../util/tag';
 import { GeoValueComponent } from '../geo-value/geo-value.component';
 import { RelativeDateComponent } from '../relative-date/relative-date.component';
@@ -263,7 +265,7 @@ export class FilterComponent {
             load({ ...valueFilterConfig(v, $localize`Filters 🕵️️`), label: this.filterLabel(value) });
           }
         } else if (g) {
-          if (this.admin.geo() && validGeoFilter(this.type() || 'ref', value)) {
+          if (validGeoFilter(this.type() || 'ref', value)) {
             load({ group: $localize`Filters 🕵️️`, geo: g.column as FilterConfig['geo'], [g.op]: g.value, label: this.filterLabel(value) });
           }
         } else if (value.startsWith('scheme/')) {
@@ -315,7 +317,20 @@ export class FilterComponent {
       this.filters.update(filters => [...filters || [], value]);
       this.create()!.nativeElement.selectedIndex = 0;
       this.setFilters();
+      if (parseGeoFilter(value)) this.locate(value);
     }
+  }
+
+  /**
+   * Move a new geo filter to the user's location, if they allow it.
+   */
+  private async locate(filter: UrlFilter) {
+    const location = await currentLocation();
+    const g = parseGeoFilter(filter);
+    const index = this.filters().lastIndexOf(filter);
+    if (!location || !g || index < 0) return;
+    const value = centerGeoValue(g.op, g.value, ...location);
+    if (value) this.setGeo(index, filter, value);
   }
 
   setFilter(index: number, value: UrlFilter) {
@@ -356,9 +371,7 @@ export class FilterComponent {
     if (v) this.setFilter(index, `${v.column}/${v.dir}/${value}` as UrlFilter);
   }
 
-  geoFilter(filter: UrlFilter) {
-    return this.admin.geo() ? parseGeoFilter(filter) : undefined;
-  }
+  readonly parseGeoFilter = parseGeoFilter;
 
   setGeo(index: number, filter: UrlFilter, value: string) {
     const g = parseGeoFilter(filter);

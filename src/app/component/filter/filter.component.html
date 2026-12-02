@@ -35,7 +35,7 @@
     <app-relative-date [value]="dateValue(filter)" (changed)="set(i, filter, $event)" />
   } @else if (parseValueFilter(filter)) {
     <app-value-filter [filter]="filter" [query]="rangeQuery()" (changed)="setValue(i, filter, $event)" />
-  } @else if (geoFilter(filter); as g) {
+  } @else if (parseGeoFilter(filter); as g) {
     <app-geo-value [op]="g.op" [value]="g.value" (changed)="setGeo(i, filter, $event)" />
   }
 }

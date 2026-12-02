@@ -59,7 +59,6 @@ describe('SortComponent', () => {
   });
 
   it('should edit the point of a distance sort in place of the menu sort', () => {
-    vi.spyOn(TestBed.inject(AdminService), 'geo').mockReturnValue(true);
     vi.spyOn(TestBed.inject(AdminService), 'refSorts').mockReturnValue(<any[]> [{ sort: 'plugins->plugin/geo/point:geo(-64;45)', label: '📍️ distance' }]);
     fixture = TestBed.createComponent(SortComponent);
     component = fixture.componentInstance;
@@ -71,12 +70,15 @@ describe('SortComponent', () => {
     expect(component.sorts()).toEqual(['plugins->plugin/geo/point:geo(-62;43),ASC']);
   });
 
-  it('should only show distance sorts with the map mod', () => {
-    vi.spyOn(TestBed.inject(AdminService), 'geo').mockReturnValue(false);
-    component.sorts.set(['plugins->plugin/geo/point:geo(-63;44),ASC']);
-    fixture.detectChanges();
-    expect(component.allSorts().some(s => s.value === 'plugins->plugin/geo/point:geo(-63;44)')).toBe(false);
-    expect(fixture.nativeElement.querySelector('.geo-value')).toBeNull();
+  it('should sort a new distance sort from the current location', async () => {
+    const getCurrentPosition = vi.fn((ok: PositionCallback) => ok({ coords: { longitude: -63.5, latitude: 44.6 } } as any));
+    vi.stubGlobal('navigator', { ...navigator, geolocation: { getCurrentPosition } });
+    try {
+      component.addSort('plugins->plugin/geo/point:geo(-64;45)');
+      await vi.waitFor(() => expect(component.sorts()).toEqual(['modified', 'plugins->plugin/geo/point:geo(-63.5;44.6),ASC']));
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it('should not name a tag after an Object property', () => {

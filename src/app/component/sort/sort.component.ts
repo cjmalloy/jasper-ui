@@ -13,10 +13,12 @@ import {
   columnTags,
   convertSort,
   defaultDesc,
+  geoNumber,
   parseGeoSort,
   SortItem,
   validSortColumn
 } from '../../util/query';
+import { currentLocation } from '../../util/geo';
 import { GeoValueComponent } from '../geo-value/geo-value.component';
 
 @Component({
@@ -64,7 +66,7 @@ export class SortComponent {
       return (col ? { ...item, value: col } : item) as SortItem;
     });
     const urlOnly = cols
-      .filter(col => validSortColumn(this.type(), col) && (this.admin.geo() || !parseGeoSort(col)) && !menu.some(s => s.value === col))
+      .filter(col => validSortColumn(this.type(), col) && !menu.some(s => s.value === col))
       .map(col => ({ value: col, label: columnLabel(col, name, menu) }) as SortItem);
     return [...menu, ...urlOnly];
   });
@@ -84,6 +86,17 @@ export class SortComponent {
     this.sorts.update(sorts => [...sorts || [], '']);
     this.create()!.nativeElement.selectedIndex = 0;
     this.setSortCol(this.sorts().length - 1, value);
+    if (parseGeoSort(value)) this.locate(value);
+  }
+
+  /**
+   * Sort a new distance sort from the user's location, if they allow it.
+   */
+  private async locate(col: string) {
+    const location = await currentLocation();
+    const index = this.sorts().findIndex(s => this.sortCol(s) === col);
+    if (!location || index < 0) return;
+    this.setGeoPoint(index, location.map(geoNumber).join(';'));
   }
 
   setSortCol(index: number, value: string) {
@@ -102,7 +115,6 @@ export class SortComponent {
    * Point of a distance sort, as `{lon};{lat}`.
    */
   geoPoint(sort: string) {
-    if (!this.admin.geo()) return undefined;
     const geo = parseGeoSort(this.sortCol(sort));
     return geo && geo.lon + ';' + geo.lat;
   }

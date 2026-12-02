@@ -326,3 +326,17 @@ export function parseLocation(value?: string | null): [number, number] | undefin
   if (Math.abs(lng) > 180 || Math.abs(lat) > 90) return undefined;
   return [lng, lat];
 }
+
+/**
+ * The user's location, or undefined if unavailable or permission was not given.
+ */
+export function currentLocation(): Promise<[number, number] | undefined> {
+  return new Promise(resolve => {
+    if (!navigator.geolocation) return resolve(undefined);
+    navigator.geolocation.getCurrentPosition(
+      pos => resolve([pos.coords.longitude, pos.coords.latitude]),
+      () => resolve(undefined),
+      { maximumAge: 10 * 60 * 1000, timeout: 30 * 1000 },
+    );
+  });
+}

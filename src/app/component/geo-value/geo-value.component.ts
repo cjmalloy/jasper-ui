@@ -5,8 +5,10 @@ import type { Feature, Polygon } from 'geojson';
 import { Subscription } from 'rxjs';
 import { LocationMapComponent } from '../../formly/location-map.component';
 import { LocationPicker } from '../../formly/location-picker';
+import { AdminService } from '../../service/admin.service';
 import { hasLocation, locationBounds } from '../../util/geo';
 import { GeoOp, geoNumber, parseGeoValue } from '../../util/query';
+import { BboxMapComponent } from '../bbox-map/bbox-map.component';
 
 /**
  * Key of the area preview. The map draws `plugin/geo/*` values next to the picked locations.
@@ -16,16 +18,18 @@ const AREA = 'plugin/geo/polygon';
 /**
  * Edit the `;` separated numbers of a spatial filter or a distance sort:
  * `{lon};{lat};{meters}` for near, `{minLon};{minLat};{maxLon};{maxLat}` for bbox
- * and `{lon};{lat}` for a point. Points and corners can be picked on the map.
+ * and `{lon};{lat}` for a point. With the map mod the value is picked on a map,
+ * otherwise the numbers are typed in.
  */
 @Component({
   selector: 'app-geo-value',
   templateUrl: './geo-value.component.html',
   styleUrls: ['./geo-value.component.scss'],
   host: { 'class': 'geo-value' },
-  imports: [LocationMapComponent],
+  imports: [LocationMapComponent, BboxMapComponent],
 })
 export class GeoValueComponent {
+  readonly admin = inject(AdminService);
 
   readonly op = input.required<GeoOp | 'point'>();
   readonly value = input.required<string>();
@@ -46,21 +50,18 @@ export class GeoValueComponent {
     return m && !isNaN(+m) ? geoNumber(+m / 1000) : m;
   });
 
-  readonly canLocate = !!navigator.geolocation;
+  readonly bbox = computed(() => this.op() === 'bbox' ? parseGeoValue('bbox', this.value()) : undefined);
 
   /**
-   * Map picker with the point, or the south west and north east corners of a bbox.
+   * Map picker for the point, with a preview of the near radius.
    */
   readonly map = computed(() => {
-    const points: FormControl<number[] | null>[] = this.op() === 'bbox'
-      ? [new FormControl(null), new FormControl(null)]
-      : [new FormControl(null)];
+    this.op();
+    const points: FormControl<number[] | null>[] = [new FormControl(null)];
     const group = new FormArray(points);
     const area = new FormControl<Feature | null>({ value: null, disabled: true });
     new FormGroup({ points: group, [AREA]: area });
-    const fit = () => this.op() === 'bbox'
-      ? parseGeoValue('bbox', this.parts().join(';'))
-      : area.value ? locationBounds((area.value.geometry as Polygon).coordinates[0]) : undefined;
+    const fit = () => area.value ? locationBounds((area.value.geometry as Polygon).coordinates[0]) : undefined;
     return { points, area, picker: new LocationPicker({ formControl: group } as FormlyFieldConfig, fit) };
   });
 
@@ -70,7 +71,9 @@ export class GeoValueComponent {
   constructor() {
     effect(() => {
       const map = this.map();
+      const show = this.admin.geo() && this.op() !== 'bbox';
       untracked(() => {
+        if (show) map.picker.pin(map.points[0]);
         this.watch?.unsubscribe();
         this.watch = new Subscription();
         map.points.forEach((c, i) => this.watch!.add(c.valueChanges.subscribe(v => {
@@ -99,41 +102,17 @@ export class GeoValueComponent {
     });
   }
 
-  get showMap() {
-    return this.map().picker.open;
-  }
-
-  toggleMap() {
-    const picker = this.map().picker;
-    picker.toggle(picker.owner() || this.map().points[0]);
-  }
-
-  /**
-   * Click the map to move the point, or the corner of the bbox being edited.
-   */
-  selectPoint(index: number) {
-    this.map().picker.select(this.map().points[index]);
-  }
-
   private valid(value: string) {
     if (this.op() === 'point') return !!parseGeoValue('near', value + ';0');
     return !!parseGeoValue(this.op() as GeoOp, value);
   }
 
   /**
-   * Preview of the bbox or near circle.
+   * Preview of the near circle.
    */
   private area(n: number[]): Feature | null {
-    if (!this.valid(n.join(';'))) return null;
-    let ring: number[][];
-    if (this.op() === 'bbox') {
-      ring = [[n[0], n[1]], [n[2], n[1]], [n[2], n[3]], [n[0], n[3]], [n[0], n[1]]];
-    } else if (this.op() === 'near' && n[2] > 0) {
-      ring = circle(n[0], n[1], n[2]);
-    } else {
-      return null;
-    }
-    return { type: 'Feature', properties: {}, geometry: { type: 'Polygon', coordinates: [ring] } };
+    if (this.op() !== 'near' || !this.valid(n.join(';')) || !(n[2] > 0)) return null;
+    return { type: 'Feature', properties: {}, geometry: { type: 'Polygon', coordinates: [circle(n[0], n[1], n[2])] } };
   }
 
   set(index: number, value: string) {
@@ -150,29 +129,19 @@ export class GeoValueComponent {
     this.set(2, km && !isNaN(+km) ? geoNumber(+km * 1000) : km);
   }
 
-  /**
-   * Set the point, or a corner of the bbox, keeping the corners in order.
-   */
   private setPoint(index: number, [lon, lat]: number[]) {
     this.parts.update(parts => {
       const result = [...parts];
       result[index * 2] = geoNumber(lon);
       result[index * 2 + 1] = geoNumber(lat);
-      if (this.op() === 'bbox') {
-        const n = result.map(p => +p);
-        if (n[0] > n[2]) [result[0], result[2]] = [result[2], result[0]];
-        if (n[1] > n[3]) [result[1], result[3]] = [result[3], result[1]];
-      }
       return result;
     });
     this.emit();
   }
 
-  locate() {
-    navigator.geolocation.getCurrentPosition(
-      pos => this.setPoint(0, [pos.coords.longitude, pos.coords.latitude]),
-      err => console.warn('Geolocation error:', err.message),
-    );
+  setBbox(bbox: number[]) {
+    this.parts.set(bbox.map(geoNumber));
+    this.emit();
   }
 
   private emit() {

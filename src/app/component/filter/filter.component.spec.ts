@@ -52,7 +52,7 @@ describe('FilterComponent', () => {
   describe('geo filters', () => {
     const near = 'plugins->plugin/geo/point:geo/near/-64;45;50000';
 
-    beforeEach(() => vi.spyOn(TestBed.inject(AdminService), 'geo').mockReturnValue(true));
+    afterEach(() => vi.unstubAllGlobals());
 
     it('edits the value and keeps the mod option', () => {
       vi.spyOn(TestBed.inject(AdminService), 'filters').mockReturnValue([{ geo: 'plugins->plugin/geo/point:geo', near: '-64;45;50000', label: '📍️ near' }]);
@@ -75,13 +75,28 @@ describe('FilterComponent', () => {
         .toBe('#plugin/geo/point in area');
     });
 
-    it('needs the map mod', () => {
-      vi.spyOn(TestBed.inject(AdminService), 'geo').mockReturnValue(false);
+    it('types the value without the map mod', () => {
       fixture.componentRef.setInput('type', 'ref');
       component.filters.set([near as any]);
       fixture.detectChanges();
-      expect(fixture.nativeElement.querySelector('.geo-value')).toBeNull();
-      expect(component.allFilters().flatMap(g => g.filters).some(i => i.filter === near)).toBe(false);
+      expect(fixture.nativeElement.querySelector('.geo-value .geo-lon').value).toBe('-64');
+      expect(component.allFilters().flatMap(g => g.filters).some(i => i.filter === near)).toBe(true);
+    });
+
+    it('moves a new filter to the current location', async () => {
+      const getCurrentPosition = vi.fn((ok: PositionCallback) => ok({ coords: { longitude: -63.5, latitude: 44.6 } } as any));
+      vi.stubGlobal('navigator', { ...navigator, geolocation: { getCurrentPosition } });
+      component.addFilter(near as any);
+      await vi.waitFor(() => expect(component.filters()).toEqual(['plugins->plugin/geo/point:geo/near/-63.5;44.6;50000']));
+    });
+
+    it('keeps a new filter without location permission', async () => {
+      const getCurrentPosition = vi.fn((ok: PositionCallback, err: PositionErrorCallback) => err({ message: 'denied' } as any));
+      vi.stubGlobal('navigator', { ...navigator, geolocation: { getCurrentPosition } });
+      component.addFilter(near as any);
+      await Promise.resolve();
+      expect(getCurrentPosition).toHaveBeenCalled();
+      expect(component.filters()).toEqual([near]);
     });
   });
 

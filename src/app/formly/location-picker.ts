@@ -52,6 +52,17 @@ export class LocationPicker {
     this.changes.next();
   }
 
+  /**
+   * Show the map for this control without closing other maps, for maps that
+   * are always shown.
+   */
+  pin(control: AbstractControl) {
+    if (this.owner() === control) return;
+    this.owner.set(this.active = control);
+    this.target = undefined;
+    this.changes.next();
+  }
+
   close() {
     if (openPicker === this) openPicker = undefined;
     this.target = undefined;

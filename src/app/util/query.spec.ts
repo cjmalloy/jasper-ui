@@ -18,6 +18,7 @@ import {
   validColumnFilter,
   geoSort,
   negatable,
+  centerGeoValue,
   negate,
   parseGeoFilter,
   parseGeoSort,
@@ -880,6 +881,14 @@ describe('Query Utils', () => {
       expect(parseGeoValue('bbox', '-74.1;40.6;-73.8;40.9')).toEqual([-74.1, 40.6, -73.8, 40.9]);
       expect(parseGeoValue('bbox', '-73.8;40.6;-74.1;40.9')).toBeUndefined();
       expect(parseGeoValue('bbox', '-181;40.6;-73.8;40.9')).toBeUndefined();
+    });
+
+    it('centers geo values on a point', () => {
+      expect(centerGeoValue('near', '-64;45;5000', -63.5, 44.6)).toBe('-63.5;44.6;5000');
+      expect(centerGeoValue('bbox', '-1;-1;1;3', 10, 20)).toBe('9;18;11;22');
+      // The box stays on the map
+      expect(centerGeoValue('bbox', '-1;-1;1;3', 179.5, 89)).toBe('178;86;180;90');
+      expect(centerGeoValue('near', '-64;45', 0, 0)).toBeUndefined();
     });
 
     it('checks the entity of geo filters', () => {

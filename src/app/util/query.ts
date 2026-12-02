@@ -146,6 +146,21 @@ export function parseGeoValue(op: GeoOp, value: string): number[] | undefined {
 }
 
 /**
+ * Move a geo filter value to a point: the center of near, or the center of
+ * bbox keeping its size. Undefined if the value is invalid.
+ */
+export function centerGeoValue(op: GeoOp, value: string, lon: number, lat: number): string | undefined {
+  const n = parseGeoValue(op, value);
+  if (!n || !validLonLat(lon, lat)) return undefined;
+  if (op === 'near') return [lon, lat, n[2]].map(geoNumber).join(';');
+  const w = Math.min(n[2] - n[0], 360) / 2;
+  const h = Math.min(n[3] - n[1], 180) / 2;
+  const x = Math.min(Math.max(lon, -180 + w), 180 - w);
+  const y = Math.min(Math.max(lat, -90 + h), 90 - h);
+  return [x - w, y - h, x + w, y + h].map(geoNumber).join(';');
+}
+
+/**
  * Parse a spatial `{column}:geo/{bbox|near}/{value}` filter on any entity, such as
  * `plugins->plugin/geo/point:geo/near/-63.57;44.65;5000`. The column includes the `:geo` suffix.
  */
