@@ -64,7 +64,7 @@ export class SortComponent {
       return (col ? { ...item, value: col } : item) as SortItem;
     });
     const urlOnly = cols
-      .filter(col => validSortColumn(this.type(), col) && !menu.some(s => s.value === col))
+      .filter(col => validSortColumn(this.type(), col) && (this.admin.geo() || !parseGeoSort(col)) && !menu.some(s => s.value === col))
       .map(col => ({ value: col, label: columnLabel(col, name, menu) }) as SortItem);
     return [...menu, ...urlOnly];
   });
@@ -102,6 +102,7 @@ export class SortComponent {
    * Point of a distance sort, as `{lon};{lat}`.
    */
   geoPoint(sort: string) {
+    if (!this.admin.geo()) return undefined;
     const geo = parseGeoSort(this.sortCol(sort));
     return geo && geo.lon + ';' + geo.lat;
   }

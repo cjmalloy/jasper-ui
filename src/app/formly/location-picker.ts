@@ -26,6 +26,10 @@ export class LocationPicker {
 
   constructor(
     readonly host: FormlyFieldConfig,
+    /**
+     * Bounding box to fit the map to when opened, instead of the locations.
+     */
+    readonly fit?: () => number[] | undefined,
   ) { }
 
   get open() {

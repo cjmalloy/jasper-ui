@@ -20,7 +20,7 @@ import { Store } from '../store/store';
 import { equalBundle } from '../util/diff';
 import { modId } from '../util/format';
 import { getExtension, getHost } from '../util/http';
-import { convertFilter, validFilterColumn, validGeoFilter, validSortColumn } from '../util/query';
+import { convertFilter, parseGeoSort, validFilterColumn, validGeoFilter, validSortColumn } from '../util/query';
 import { addHierarchicalTags, directChild, hasPrefix, hasTag, localTag, tagIntersection, tagOrigin, test } from '../util/tag';
 import { ExtService } from './api/ext.service';
 import { PluginService } from './api/plugin.service';
@@ -702,13 +702,19 @@ export class AdminService {
       .flatMap(p => p.config?.filters!)
       .filter(f => !f.user || this.auth.hasRole('ROLE_USER'))
       .filter(f => !f.sort && !f.field || validFilterColumn('ref', f.sort || f.field))
-      .filter(f => !f.geo || !!validGeoFilter('ref', convertFilter(f).filter));
+      .filter(f => !f.geo || this.geo() && !!validGeoFilter('ref', convertFilter(f).filter));
   });
+
+  /**
+   * Geo filters and distance sorts need the map mod.
+   */
+  readonly geo = computed(() => !!this.getPlugin('plugin/geo'));
 
   readonly refSorts = computed(() => {
     return this.pluginConfigProperty('sorts')
       .flatMap(p => p.config?.sorts!)
-      .filter(s => validSortColumn('ref', s?.sort));
+      .filter(s => validSortColumn('ref', s?.sort))
+      .filter(s => this.geo() || !parseGeoSort(s!.sort));
   });
 
   /**
@@ -741,7 +747,8 @@ export class AdminService {
 
   readonly tagSorts = computed(() => {
     return this.templateConfigProperty('sorts')
-      .flatMap(p => p.config?.sorts!);
+      .flatMap(p => p.config?.sorts!)
+      .filter(s => this.geo() || !parseGeoSort(s?.sort || ''));
   });
 
   addPluginParents(cs: Plugin[]) {

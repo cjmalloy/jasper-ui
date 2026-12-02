@@ -45,4 +45,33 @@ describe('GeoValueComponent', () => {
     type('.geo-lat', '44.5');
     expect(changed).toEqual(['-64;44.5']);
   });
+
+  it('picks a bbox corner on the map', () => {
+    create('bbox', '-1;-1;1;1');
+    fixture.nativeElement.querySelector('.geo-map-toggle').click();
+    fixture.detectChanges();
+    const { picker, points, area } = fixture.componentInstance.map();
+    expect(picker.open).toBe(true);
+    expect(points.map(c => c.value)).toEqual([[-1, -1], [1, 1]]);
+    expect(area.value?.geometry.type).toBe('Polygon');
+    fixture.nativeElement.querySelector('.geo-max-lon').dispatchEvent(new Event('focus'));
+    expect(picker.active).toBe(points[1]);
+    points[1].setValue([2.1234567, 3]);
+    expect(changed).toEqual(['-1;-1;2.123457;3']);
+    // Moving a corner past the other keeps the bbox valid
+    points[0].setValue([5, -1]);
+    expect(changed.at(-1)).toBe('2.123457;-1;5;3');
+  });
+
+  it('previews the radius of a near filter', () => {
+    create('near', '-64;45;50000');
+    const { picker, points, area } = fixture.componentInstance.map();
+    expect(points[0].value).toEqual([-64, 45]);
+    expect(picker.fit?.()?.[3]).toBeCloseTo(45.45, 2);
+    const ring = (area.value?.geometry as any).coordinates[0];
+    expect(ring[0]).toEqual(ring.at(-1));
+    expect(ring[0][1]).toBeCloseTo(45.45, 2);
+    points[0].setValue([-63, 44]);
+    expect(changed).toEqual(['-63;44;50000']);
+  });
 });

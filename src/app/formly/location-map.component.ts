@@ -117,13 +117,14 @@ export class LocationMapComponent {
   }
 
   /**
-   * Fit the map to the locations being edited, or to the Ref's other geo
-   * plugins when no location is set.
+   * Fit the map to the picker's area, the locations being edited, or to the
+   * Ref's other geo plugins when no location is set.
    */
   readonly bounds = computed((): LngLatBounds | undefined => {
     this.picker();
     return untracked(() => {
-      const bbox = locationBounds(this.locations.map(c => c.value))
+      const bbox = this.picker().fit?.()
+        || locationBounds(this.locations.map(c => c.value))
         || locationBounds(this.contextData.features.map(f => (f.geometry as any).coordinates));
       return bbox ? new LngLatBounds([bbox[0], bbox[1]], [bbox[2], bbox[3]]) : undefined;
     });

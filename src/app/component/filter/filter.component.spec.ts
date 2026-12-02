@@ -52,6 +52,8 @@ describe('FilterComponent', () => {
   describe('geo filters', () => {
     const near = 'plugins->plugin/geo/point:geo/near/-64;45;50000';
 
+    beforeEach(() => vi.spyOn(TestBed.inject(AdminService), 'geo').mockReturnValue(true));
+
     it('edits the value and keeps the mod option', () => {
       vi.spyOn(TestBed.inject(AdminService), 'filters').mockReturnValue([{ geo: 'plugins->plugin/geo/point:geo', near: '-64;45;50000', label: '📍️ near' }]);
       fixture.componentRef.setInput('type', 'ref');
@@ -71,6 +73,15 @@ describe('FilterComponent', () => {
       component.filters.set(['plugins->plugin/geo/point:geo/bbox/-1;-1;1;1' as any]);
       expect(component.allFilters().flatMap(g => g.filters).find(i => i.filter === 'plugins->plugin/geo/point:geo/bbox/-1;-1;1;1')?.label)
         .toBe('#plugin/geo/point in area');
+    });
+
+    it('needs the map mod', () => {
+      vi.spyOn(TestBed.inject(AdminService), 'geo').mockReturnValue(false);
+      fixture.componentRef.setInput('type', 'ref');
+      component.filters.set([near as any]);
+      fixture.detectChanges();
+      expect(fixture.nativeElement.querySelector('.geo-value')).toBeNull();
+      expect(component.allFilters().flatMap(g => g.filters).some(i => i.filter === near)).toBe(false);
     });
   });
 

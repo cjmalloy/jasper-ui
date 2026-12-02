@@ -263,7 +263,7 @@ export class FilterComponent {
             load({ ...valueFilterConfig(v, $localize`Filters 🕵️️`), label: this.filterLabel(value) });
           }
         } else if (g) {
-          if (validGeoFilter(this.type() || 'ref', value)) {
+          if (this.admin.geo() && validGeoFilter(this.type() || 'ref', value)) {
             load({ group: $localize`Filters 🕵️️`, geo: g.column as FilterConfig['geo'], [g.op]: g.value, label: this.filterLabel(value) });
           }
         } else if (value.startsWith('scheme/')) {
@@ -349,12 +349,15 @@ export class FilterComponent {
   }
 
   readonly parseValueFilter = parseValueFilter;
-  readonly parseGeoFilter = parseGeoFilter;
   readonly switchFilter = switchFilter;
 
   setValue(index: number, filter: UrlFilter, value: string) {
     const v = parseValueFilter(filter);
     if (v) this.setFilter(index, `${v.column}/${v.dir}/${value}` as UrlFilter);
+  }
+
+  geoFilter(filter: UrlFilter) {
+    return this.admin.geo() ? parseGeoFilter(filter) : undefined;
   }
 
   setGeo(index: number, filter: UrlFilter, value: string) {
