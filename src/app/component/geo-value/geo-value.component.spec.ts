@@ -115,6 +115,19 @@ describe('GeoValueComponent', () => {
       expect(e).toBeCloseTo(180.54, 1);
     });
 
+    it('previews a near circle containing a pole up to the pole', () => {
+      create('near', '0;89;500000');
+      const { picker, area } = fixture.componentInstance.map();
+      const ring: number[][] = (area.value?.geometry as any).coordinates[0];
+      expect(ring[0]).toEqual(ring.at(-1));
+      expect(ring.some(p => p[1] === 90)).toBe(true);
+      expect(ring.every(p => p[0] >= -180 && p[0] <= 180)).toBe(true);
+      const [w, s, e, n] = picker.fit!()!;
+      expect([w, e, n]).toEqual([-180, 180, 90]);
+      expect(s).toBeCloseTo(84.5, 0);
+      expect(geoFeatures(area.value, hasLocation).length).toBe(1);
+    });
+
     it('picks a point at zero zero', () => {
       create('near', '-64;45;50000');
       const { picker, points } = fixture.componentInstance.map();

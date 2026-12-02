@@ -317,20 +317,27 @@ export class FilterComponent {
       this.filters.update(filters => [...filters || [], value]);
       this.create()!.nativeElement.selectedIndex = 0;
       this.setFilters();
-      if (parseGeoFilter(value)) this.locate(value);
+      if (parseGeoFilter(value)) this.locate(this.filters().length - 1, value);
     }
   }
 
   /**
+   * Rows of new geo filters waiting for the user's location.
+   */
+  private readonly locating = new Set<{ index: number }>();
+
+  /**
    * Move a new geo filter to the user's location, if they allow it.
    */
-  private async locate(filter: UrlFilter) {
+  private async locate(index: number, filter: UrlFilter) {
+    const row = { index };
+    this.locating.add(row);
     const location = await currentLocation();
+    if (!this.locating.delete(row)) return;
     const g = parseGeoFilter(filter);
-    const index = this.filters().lastIndexOf(filter);
-    if (!location || !g || index < 0) return;
+    if (!location || !g || this.filters()[row.index] !== filter) return;
     const value = centerGeoValue(g.op, g.value, ...location);
-    if (value) this.setGeo(index, filter, value);
+    if (value) this.setGeo(row.index, filter, value);
   }
 
   setFilter(index: number, value: UrlFilter) {
@@ -379,6 +386,10 @@ export class FilterComponent {
   }
 
   removeFilter(index: number) {
+    for (const row of this.locating) {
+      if (row.index === index) this.locating.delete(row);
+      else if (row.index > index) row.index--;
+    }
     this.filters.update(filters => filters.filter((f, i) => i !== index));
     this.setFilters();
   }

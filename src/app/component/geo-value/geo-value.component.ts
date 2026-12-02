@@ -113,6 +113,9 @@ export class GeoValueComponent {
   private area(n: number[]): Feature | null {
     if (this.op() !== 'near' || !this.valid(n.join(';')) || !(n[2] > 0)) return null;
     const ring = circle(n[0], n[1], n[2]);
+    const r = n[2] / EARTH_RADIUS * 180 / Math.PI;
+    const north = 90 - n[1] < r, south = 90 + n[1] < r;
+    if (north || south) return polar(ring, north, south);
     const bounds = ringBounds(ring);
     const properties = { bounds };
     if (bounds[0] >= -180 && bounds[2] <= 180) return { type: 'Feature', properties, geometry: { type: 'Polygon', coordinates: [ring] } };
@@ -164,6 +167,31 @@ function isEqualPoint(a: any, b: number[]) {
   return Array.isArray(a) && a[0] === b[0] && a[1] === b[1];
 }
 
+const EARTH_RADIUS = 6371008.8;
+
+/**
+ * Preview of a circle containing a pole: the area between the ring and the pole.
+ */
+function polar(ring: number[][], north: boolean, south: boolean): Feature {
+  if (north && south) {
+    const world = [[-180, -90], [180, -90], [180, 90], [-180, 90], [-180, -90]];
+    return { type: 'Feature', properties: { bounds: [-180, -90, 180, 90] }, geometry: { type: 'Polygon', coordinates: [world] } };
+  }
+  const pts = ring.slice(0, -1)
+    .map(([lon, lat]) => [((lon + 540) % 360) - 180, lat])
+    .sort((a, b) => a[0] - b[0]);
+  const first = pts[0], last = pts.at(-1)!;
+  // Latitude where the ring crosses the antimeridian
+  const edge = last[1] + (first[1] - last[1]) * (180 - last[0]) / (first[0] + 360 - last[0]);
+  const pole = north ? 90 : -90;
+  const lats = pts.map(p => p[1]);
+  return {
+    type: 'Feature',
+    properties: { bounds: north ? [-180, Math.min(...lats), 180, 90] : [-180, -90, 180, Math.max(...lats)] },
+    geometry: { type: 'Polygon', coordinates: [[[-180, edge], ...pts, [180, edge], [180, pole], [-180, pole], [-180, edge]]] },
+  };
+}
+
 function ringBounds(ring: number[][]) {
   const lons = ring.map(p => p[0]), lats = ring.map(p => p[1]);
   return [Math.min(...lons), Math.min(...lats), Math.max(...lons), Math.max(...lats)];
@@ -173,7 +201,7 @@ function ringBounds(ring: number[][]) {
  * Ring approximating a circle of a radius in meters around a point.
  */
 function circle(lon: number, lat: number, meters: number, steps = 64) {
-  const r = meters / 6371008.8;
+  const r = meters / EARTH_RADIUS;
   const φ = lat * Math.PI / 180;
   const λ = lon * Math.PI / 180;
   const ring: number[][] = [];
