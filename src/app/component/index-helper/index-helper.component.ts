@@ -53,6 +53,8 @@ export class IndexHelperComponent {
 
   /**
    * The server only adds fuzzy matching to searches when the root `_config/server` enables it.
+   * Server environment overrides are not visible to the client, so the template is treated as authoritative.
+   * Users that can't read the template fall back to the server default.
    */
   private readonly serverConfig = rxResource({
     params: () => this.enabled() && this.root() && fuzzySearch(this.query.args()?.search) ? '_config/server' : undefined,
