@@ -295,4 +295,65 @@ describe('ExtService', () => {
 
     expect((await firstValueFrom(service.getCachedExt('news'))).name).toBe('Local');
   });
+
+  it('should query explicit default origin tags exactly without falling back', async () => {
+    vi.useFakeTimers();
+
+    const p = firstValueFrom(service.getCachedExt('config/home@', '@hint'));
+    vi.advanceTimersByTime(EXT_BATCH_THROTTLE_MS);
+
+    httpMock.expectOne(r => r.params.get('query') === 'config/home@')
+      .flush(pageOf([{ tag: 'config/home', origin: '', name: 'Home' }]));
+
+    expect((await p).name).toBe('Home');
+  });
+
+  it('should return defaults for wildcard origin selectors without querying', async () => {
+    expect(await firstValueFrom(service.getCachedExt('news@*'))).toEqual({ tag: 'news', origin: '@*', name: '' });
+    httpMock.expectNone(() => true);
+  });
+
+  it('should match a default origin hint written as @', async () => {
+    vi.useFakeTimers();
+    store.account.origin.set('@home');
+
+    const p = firstValueFrom(service.getCachedExt('news', '@'));
+    vi.advanceTimersByTime(EXT_BATCH_THROTTLE_MS);
+
+    httpMock.expectOne(r => r.params.get('query') === 'news@home|news@')
+      .flush(pageOf([{ tag: 'news', origin: '', name: 'Default' }]));
+
+    expect((await p).name).toBe('Default');
+  });
+
+  it('should not let a late batch response overwrite a newly created local Ext', async () => {
+    vi.useFakeTimers();
+    store.account.origin.set('@home');
+
+    const p = firstValueFrom(service.getCachedExt('news'));
+    vi.advanceTimersByTime(EXT_BATCH_THROTTLE_MS);
+    httpMock.expectOne(r => r.params.get('query') === 'news@home').flush(pageOf([]));
+
+    service.clearCache('news', { tag: 'news', origin: '@home', name: 'Local' });
+    httpMock.expectOne(r => r.params.get('query') === 'news').flush(pageOf([{ tag: 'news', origin: '@sub', name: 'Sub' }]));
+
+    expect((await p).name).toBe('Sub');
+    expect((await firstValueFrom(service.getCachedExt('news'))).name).toBe('Local');
+  });
+
+  it('should pick up an Ext created remotely after a miss was cached', async () => {
+    vi.useFakeTimers();
+    const updates = new Subject<Ext>();
+    vi.spyOn(service['stomp'], 'watchExt').mockReturnValue(updates);
+
+    const p = firstValueFrom(service.getCachedExt('news'));
+    vi.advanceTimersByTime(EXT_BATCH_THROTTLE_MS);
+    httpMock.expectOne(r => r.params.get('query') === 'news@').flush(pageOf([]));
+    httpMock.expectOne(r => r.params.get('query') === 'news').flush(pageOf([]));
+    expect((await p).name).toBe('');
+
+    updates.next({ tag: 'news', origin: '', name: 'Created' });
+
+    expect((await firstValueFrom(service.getCachedExt('news'))).name).toBe('Created');
+  });
 });

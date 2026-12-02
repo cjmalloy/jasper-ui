@@ -37,6 +37,7 @@ interface BatchItem {
   tag: string;
   origin?: string;
   subject: ReplaySubject<Ext>;
+  value: Observable<Ext>;
 }
 
 @Injectable({
@@ -141,12 +142,19 @@ export class ExtService {
   }
 
   prefillCache(ext: Ext, ...extraKeys: string[]) {
-    let value = of(ext);
     const keys = [ext.tag + (ext.origin || '@') + ':', ...extraKeys];
     // Unqualified lookups prefer the local origin, so only a local Ext can answer them directly
     if ((ext.origin || '') === (this.store.account.origin() || '')) {
       keys.push(ext.tag + ':', ext.tag + ':' + (ext.origin || ''));
     }
+    this.cacheExt(ext, keys);
+  }
+
+  /**
+   * Cache under the given keys, and keep them updated from STOMP (including creation of a missing Ext).
+   */
+  private cacheExt(ext: Ext, keys: string[]) {
+    let value = of(ext);
     for (const key of keys) {
       this._cache.set(key, value);
     }
@@ -181,20 +189,20 @@ export class ExtService {
     // Query each level separately so tags do not also match their child tags
     for (const [lvl, group] of Object.entries(groupBy(batch, item => level(item.tag)))) {
       // Exact tag and origin terms match at most one Ext each, so the page size is bounded
-      const terms = uniq(group.flatMap(item => tagOrigin(item.tag)
+      const terms = uniq(group.flatMap(item => item.tag.includes('@')
         ? [item.tag]
         : [item.tag + (local || '@'), item.tag + ((item.origin ?? local) || '@')]));
       this.page({ query: terms.join('|'), level: +lvl, size: terms.length }).pipe(
         catchError(() => of(Page.of<Ext>([]))),
         takeUntilDestroyed(this.destroyRef),
       ).subscribe(result => {
-        const find = (tag: string, origin?: string) => result.content.find(x => x.tag === tag && x.origin === (origin || ''));
+        const find = (tag: string, origin?: string) => result.content.find(x => x.tag === tag && x.origin === (origin === '@' ? '' : origin || ''));
         const missing: BatchItem[] = [];
         for (const item of group) {
-          const ext = tagOrigin(item.tag)
+          const ext = item.tag.includes('@')
             ? find(localTag(item.tag), tagOrigin(item.tag))
             : find(item.tag, local) || (item.origin !== undefined ? find(item.tag, item.origin) : undefined);
-          if (ext || tagOrigin(item.tag)) {
+          if (ext || item.tag.includes('@')) {
             this.resolveBatchItem(item, ext);
           } else {
             missing.push(item);
@@ -237,8 +245,15 @@ export class ExtService {
   }
 
   private resolveBatchItem(item: BatchItem, ext?: Ext) {
-    if (ext) this.prefillCache(ext, item.key);
-    item.subject.next(ext || this.defaultExt(item.tag, item.origin));
+    // Skip the lookup key if it was invalidated (e.g. by clearCache) while the request was pending
+    const keys = this._cache.get(item.key) === item.value ? [item.key] : [];
+    if (ext) {
+      this.prefillCache(ext, ...keys);
+    } else {
+      ext = this.defaultExt(item.tag, item.origin);
+      if (keys.length) this.cacheExt(ext, keys);
+    }
+    item.subject.next(ext);
     item.subject.complete();
     this.store.local.loadExt([...this._cache.keys()]);
   }
@@ -249,7 +264,7 @@ export class ExtService {
   }
 
   getCachedExt(tag: string, origin?: string) {
-    if (tagOrigin(tag)) origin = undefined;
+    if (tag.includes('@')) origin = undefined;
     const key = tag + ':' + (origin || '');
 
     // Return immediately if cached
@@ -257,8 +272,8 @@ export class ExtService {
       return this._cache.get(key)!;
     }
 
-    // For queries or empty tags, return default immediately
-    if (!tag || isQuery(tag)) {
+    // For queries, wildcard origins or empty tags, return default immediately
+    if (!tag || isQuery(tag) || tagOrigin(tag).endsWith('*')) {
       const value = of(this.defaultExt(tag, origin));
       this._cache.set(key, value);
       this.store.local.loadExt([...this._cache.keys()]);
@@ -273,7 +288,7 @@ export class ExtService {
     this._cache.set(key, value);
 
     // Add to batch queue
-    this._batchQueue.push({ key, tag, origin, subject });
+    this._batchQueue.push({ key, tag, origin, subject, value });
 
     // Schedule batch processing if not already scheduled
     if (!this._batchTimer) {
