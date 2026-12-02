@@ -11,14 +11,6 @@ $tablet-width: 948px;
 
 /* Tablet and Bigger Screens */
 @media (min-width: $mobile-width) {
-  .resize-handle.resize-vertical:before {
-    content: '⬍';
-    background-image: none;
-    text-align: center;
-    line-height: 20px;
-    font-size: 120%;
-  }
-
   .toggle {
     &.actions-toggle, &.view, &.threads, &.comments {
       display: none;

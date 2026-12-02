@@ -10,7 +10,6 @@ import { ResizeStart, resizeStart, resizeToPointer } from '../util/resize';
     '[class.resize-dragging]': 'dragging()',
     '[class.resize-handle]': "enabled()",
     '[class.resized]': 'resized()',
-    '[class.resize-vertical]': 'enabled() && vertical()',
     '(pointerdown)': 'onPointerDown($event)',
     '(window:pointermove)': 'onPointerMove($event)',
     '(window:pointerup)': 'onPointerUp($event)',
