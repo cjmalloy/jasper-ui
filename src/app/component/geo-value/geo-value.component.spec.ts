@@ -4,6 +4,7 @@ import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { AdminService } from '../../service/admin.service';
+import { geoFeatures, hasLocation } from '../../util/geo';
 import { GeoValueComponent } from './geo-value.component';
 
 describe('GeoValueComponent', () => {
@@ -97,11 +98,18 @@ describe('GeoValueComponent', () => {
       expect(fixture.componentInstance.map().picker.open).toBe(true);
     });
 
-    it('previews a near circle across the antimeridian without splitting it', () => {
+    it('splits a near circle preview at the antimeridian', () => {
       create('near', '179.9;45;50000');
       const { picker, area } = fixture.componentInstance.map();
-      const ring: number[][] = (area.value?.geometry as any).coordinates[0];
-      for (let i = 1; i < ring.length; i++) expect(Math.abs(ring[i][0] - ring[i - 1][0])).toBeLessThan(1);
+      const geometry = area.value?.geometry as any;
+      expect(geometry.type).toBe('MultiPolygon');
+      const [west, east] = geometry.coordinates.map((p: number[][][]) => p[0].map(c => c[0]));
+      expect(Math.min(...west)).toBeCloseTo(179.26, 1);
+      expect(Math.max(...west)).toBe(180);
+      expect(Math.min(...east)).toBe(-180);
+      expect(Math.max(...east)).toBeCloseTo(-179.46, 1);
+      // The map keeps every vertex of both pieces
+      expect(geoFeatures(area.value, hasLocation).map(f => (f.geometry as any).coordinates)).toEqual(geometry.coordinates);
       const [w, , e] = picker.fit!()!;
       expect(w).toBeCloseTo(179.26, 1);
       expect(e).toBeCloseTo(180.54, 1);

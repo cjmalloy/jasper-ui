@@ -1,7 +1,7 @@
 import { Component, computed, DestroyRef, effect, inject, input, linkedSignal, output, untracked } from '@angular/core';
 import { FormArray, FormControl, FormGroup } from '@angular/forms';
 import { FormlyFieldConfig } from '@ngx-formly/core';
-import type { Feature, Polygon } from 'geojson';
+import type { Feature } from 'geojson';
 import { Subscription } from 'rxjs';
 import { LocationMapComponent } from '../../formly/location-map.component';
 import { LocationPicker } from '../../formly/location-picker';
@@ -61,7 +61,7 @@ export class GeoValueComponent {
     const group = new FormArray(points);
     const area = new FormControl<Feature | null>({ value: null, disabled: true });
     new FormGroup({ points: group, [AREA]: area });
-    const fit = () => area.value ? ringBounds((area.value.geometry as Polygon).coordinates[0]) : undefined;
+    const fit = () => area.value?.properties?.['bounds'];
     return { points, area, picker: new LocationPicker({ formControl: group } as FormlyFieldConfig, fit, isLonLat) };
   });
 
@@ -112,7 +112,17 @@ export class GeoValueComponent {
    */
   private area(n: number[]): Feature | null {
     if (this.op() !== 'near' || !this.valid(n.join(';')) || !(n[2] > 0)) return null;
-    return { type: 'Feature', properties: {}, geometry: { type: 'Polygon', coordinates: [circle(n[0], n[1], n[2])] } };
+    const ring = circle(n[0], n[1], n[2]);
+    const bounds = ringBounds(ring);
+    const properties = { bounds };
+    if (bounds[0] >= -180 && bounds[2] <= 180) return { type: 'Feature', properties, geometry: { type: 'Polygon', coordinates: [ring] } };
+    // Split a circle crossing the antimeridian into a piece on each side
+    const shift = bounds[2] > 180 ? -360 : 360;
+    const clampLon = (r: number[][]) => r.map(([lon, lat]) => [Math.min(Math.max(lon, -180), 180), lat]);
+    return { type: 'Feature', properties, geometry: { type: 'MultiPolygon', coordinates: [
+      [clampLon(ring)],
+      [clampLon(ring.map(([lon, lat]) => [lon + shift, lat]))],
+    ] } };
   }
 
   set(index: number, value: string) {
@@ -171,7 +181,7 @@ function circle(lon: number, lat: number, meters: number, steps = 64) {
     const θ = 2 * Math.PI * (i % steps) / steps;
     const φ2 = Math.asin(Math.sin(φ) * Math.cos(r) + Math.cos(φ) * Math.sin(r) * Math.cos(θ));
     const λ2 = λ + Math.atan2(Math.sin(θ) * Math.sin(r) * Math.cos(φ), Math.cos(r) - Math.sin(φ) * Math.sin(φ2));
-    // Longitudes stay continuous across the antimeridian, such as 179° to 181°, so the ring isn't split
+    // Continuous longitudes, such as 179° to 181°, so the ring can be split at the antimeridian
     ring.push([λ2 * 180 / Math.PI, φ2 * 180 / Math.PI]);
   }
   return ring;
