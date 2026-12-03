@@ -1,5 +1,5 @@
 import * as FileSaver from 'file-saver';
-import JSZip from 'jszip';
+import type JSZip from 'jszip';
 import { DateTime } from 'luxon';
 import { firstValueFrom } from 'rxjs';
 import { Ext, writeExt } from '../model/ext';
@@ -15,6 +15,7 @@ import { Type } from '../store/view';
 import { CACHE_FOLDER, cacheUrlId, refCacheIds } from './cache';
 import { getEmbeds } from './editor';
 import { getSearchParams } from './http';
+import { newZip } from './zip';
 
 export async function saveAs(file: Blob, defaultFilename: string) {
   defaultFilename = safeFilename(defaultFilename);
@@ -214,7 +215,7 @@ export async function embeddedCacheRefs(refs: Ref[], { fetchRef, wikiPrefix, wik
 }
 
 export async function downloadPage(type: Type, page: Page<any>, exts: Ext[], name: string, search?: string, proxy?: ProxyService, embeds?: EmbedOptions) {
-  const zip = new JSZip();
+  const zip = await newZip();
   let content = page.content!;
   if (type === 'ref' && proxy && embeds) {
     content = [...content, ...await embeddedCacheRefs(content, embeds)];
@@ -229,7 +230,7 @@ export async function downloadPage(type: Type, page: Page<any>, exts: Ext[], nam
 }
 
 export async function downloadSet(ref: Ref[], ext: Ext[], title: string, cache?: Map<string, JSZip.JSZipObject>) {
-  const zip = new JSZip();
+  const zip = await newZip();
   zip.file('ref.json', file(ref.map(writeRef)));
   zip.file('ext.json', file(ext.map(writeExt)));
   if (cache?.size) {
@@ -240,9 +241,9 @@ export async function downloadSet(ref: Ref[], ext: Ext[], title: string, cache?:
     .then(content => saveAs(content, title + '.zip'));
 }
 
-export function downloadPluginExport(plugin: Plugin, html: string) {
+export async function downloadPluginExport(plugin: Plugin, html: string) {
   const title = plugin.name || plugin.tag.replace('/', '_');
-  const zip = new JSZip();
+  const zip = await newZip();
   zip.file(title + '.html', html);
   return zip.generateAsync({ type: 'blob' })
     .then(content => saveAs(content, title + '.zip'));
@@ -290,7 +291,7 @@ export async function downloadUrl(proxy: ProxyService, url: string) {
 
 export async function downloadPlaylist(proxy: ProxyService, urls: string[], filename: string) {
   const files = new Set<string>();
-  const zip = new JSZip();
+  const zip = await newZip();
   const downloadPromises = urls.map(async (url: string) => {
     try {
       const { blob, name } = await fetchUrlAsset(proxy, url);

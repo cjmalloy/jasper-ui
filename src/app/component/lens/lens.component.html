@@ -43,32 +43,48 @@
     <app-loading />
   }
 } @else if (isTemplate('notes')) {
-  <app-notebook #lens
-                [class]="cssClass(ext()?.tag)"
-                [ext]="ext()"
-                [page]="page()"
-                [pageControls]="pageControls()"
-                [plugins]="plugins()"
-                [cols]="cols()" />
+  @defer {
+    <app-notebook #lens
+                  [class]="cssClass(ext()?.tag)"
+                  [ext]="ext()"
+                  [page]="page()"
+                  [pageControls]="pageControls()"
+                  [plugins]="plugins()"
+                  [cols]="cols()" />
+  } @placeholder {
+    <app-loading />
+  }
 } @else if (isTemplate('kanban')) {
-  <app-kanban #lens
-              [query]="tag()"
-              [ext]="ext()!"
-              [fullPage]="fullPage()"
-              [pageControls]="pageControls()"
-              [size]="size()"
-              [sort]="sort()"
-              [filter]="filter()"
-              [search]="search()" />
+  @defer {
+    <app-kanban #lens
+                [query]="tag()"
+                [ext]="ext()!"
+                [fullPage]="fullPage()"
+                [pageControls]="pageControls()"
+                [size]="size()"
+                [sort]="sort()"
+                [filter]="filter()"
+                [search]="search()" />
+  } @placeholder {
+    <app-loading />
+  }
 } @else if (isTemplate('blog')) {
-  <app-blog #lens
-            [ext]="ext()!"
-            [page]="page()"
-            [pageControls]="pageControls()"
-            [cols]="cols()" />
+  @defer {
+    <app-blog #lens
+              [ext]="ext()!"
+              [page]="page()"
+              [pageControls]="pageControls()"
+              [cols]="cols()" />
+  } @placeholder {
+    <app-loading />
+  }
 } @else if (isTemplate('chat')) {
-  <app-chat #lens
-            [query]="tag()" />
+  @defer {
+    <app-chat #lens
+              [query]="tag()" />
+  } @placeholder {
+    <app-loading />
+  }
 } @else if (isTemplate('map')) {
   @defer {
     <app-map #lens

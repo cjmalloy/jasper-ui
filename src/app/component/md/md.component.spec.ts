@@ -36,12 +36,14 @@ describe('MdComponent', () => {
     expect(component).toBeTruthy();
   });
 
-  it('should render a table when the table plugin is added after the text', () => {
+  it('should render a table when the table plugin is added after the text', async () => {
     fixture.componentRef.setInput('text', 'a,b\n1,2');
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('table')).toBeNull();
 
     fixture.componentRef.setInput('plugins', ['plugin/table']);
+    fixture.detectChanges();
+    await fixture.whenStable();
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('table')).toBeTruthy();
     expect(fixture.nativeElement.textContent).not.toContain('a,b');

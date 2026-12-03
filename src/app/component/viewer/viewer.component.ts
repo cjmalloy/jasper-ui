@@ -16,7 +16,6 @@ import {
 } from '@angular/core';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { FormControl } from '@angular/forms';
-import Hls from 'hls.js';
 import { isEqual, pickBy, some, uniq, without } from 'lodash-es';
 import { BehaviorSubject, catchError, firstValueFrom, of, startWith, Subject, switchMap } from 'rxjs';
 import { ImageDirective } from '../../directive/image.directive';
@@ -361,11 +360,13 @@ export class ViewerComponent {
     };
     document.addEventListener('fullscreenchange', this.fullscreenChangeHandler);
     if (video.canPlayType('application/vnd.apple.mpegurl')) return;
-    if (Hls.isSupported() && this.hls()) {
+    if (!this.hls()) return;
+    import('hls.js').then(({ default: Hls }) => {
+      if (this.currentVideo !== video || !Hls.isSupported()) return;
       const hls = new Hls();
       hls.loadSource(this.videoUrl());
       hls.attachMedia(video);
-    }
+    });
   }
 
   private wasFullscreen = false;

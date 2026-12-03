@@ -87,9 +87,13 @@
     </audio>
   }
   @if (qrUrl()) {
-    <app-qr class="zoom qr-expand"
-            [url]="qrUrl()"
-            [appResize]="!disableResize()" />
+    @defer {
+      <app-qr class="zoom qr-expand"
+              [url]="qrUrl()"
+              [appResize]="!disableResize()" />
+    } @placeholder {
+      <app-loading />
+    }
   }
   @if (mapPage(); as mapPage) {
     @defer {
@@ -113,20 +117,28 @@
               (copied)="copied.emit($event)" />
   }
   @if (backgammon()) {
-    <app-backgammon class="no-resize"
-                    [ref]="ref()"
-                    [config]="refOrDefault().plugins?.['plugin/backgammon']"
-                    [text]="text()"
-                    (comment)="comment.emit($event)"
-                    (copied)="copied.emit($event)" />
+    @defer {
+      <app-backgammon class="no-resize"
+                      [ref]="ref()"
+                      [config]="refOrDefault().plugins?.['plugin/backgammon']"
+                      [text]="text()"
+                      (comment)="comment.emit($event)"
+                      (copied)="copied.emit($event)" />
+    } @placeholder {
+      <app-loading />
+    }
   }
   @if (chess()) {
-    <app-chess class="no-resize"
-               [white]="chessWhite()"
-               [ref]="ref()"
-               [text]="text()"
-               (comment)="comment.emit($event)"
-               (copied)="copied.emit($event)" />
+    @defer {
+      <app-chess class="no-resize"
+                 [white]="chessWhite()"
+                 [ref]="ref()"
+                 [text]="text()"
+                 (comment)="comment.emit($event)"
+                 (copied)="copied.emit($event)" />
+    } @placeholder {
+      <app-loading />
+    }
   }
 }
 @if (code()) {
