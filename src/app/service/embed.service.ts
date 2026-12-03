@@ -1,7 +1,7 @@
 import { ElementRef, inject, Injectable, ViewContainerRef } from '@angular/core';
 import { escape, uniq } from 'lodash-es';
 import { marked, MarkedExtension, Renderer, Token, TokenizerAndRendererExtension, Tokens, TokensList } from 'marked';
-import markedKatex from 'marked-katex-extension';
+import type markedKatex from 'marked-katex-extension';
 import { catchError, EMPTY, forkJoin, map, Observable, of, retry, Subscription, switchMap } from 'rxjs';
 import { Ext } from '../model/ext';
 import { Oembed } from '../model/oembed';
@@ -57,8 +57,10 @@ export interface MdRoot {
   islands: MdIslands;
 }
 
-function gatedKatex(): MarkedExtension {
-  const ext = markedKatex({ throwOnError: false, nonStandard: true });
+let katexLoaded: Promise<void> | undefined;
+
+function gatedKatex(katex: typeof markedKatex): MarkedExtension {
+  const ext = katex({ throwOnError: false, nonStandard: true });
   return {
     extensions: ext.extensions!.map((e: any) => ({
       ...e,
@@ -177,7 +179,15 @@ export class EmbedService {
       },
       extensions: this.extensions,
     });
-    marked.use(gatedKatex());
+  }
+
+  /**
+   * Load KaTeX on first use. Until it has loaded LaTeX renders as text.
+   */
+  loadKatex(): Promise<void> {
+    return katexLoaded ??= import('marked-katex-extension').then(m => {
+      marked.use(gatedKatex(m.default));
+    });
   }
 
   /**

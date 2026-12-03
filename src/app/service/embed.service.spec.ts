@@ -74,6 +74,8 @@ describe('EmbedService', () => {
   });
 
   describe('math', () => {
+    beforeEach(() => service.loadKatex());
+
     it('renders inline math inside parentheses with KaTeX', () => {
       const html = service.parse('Let ($X_1$) be a variable', true);
       expect(html).toContain('class="katex"');

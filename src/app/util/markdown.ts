@@ -329,11 +329,25 @@ export const mermaidHydrator: MdHydrator = (host, ctx) => {
   return () => cleanup.forEach(fn => fn());
 };
 
+let prism: Promise<any> | undefined;
+
+/**
+ * Load Prism on first use. Prism is also exposed as a global for mods.
+ */
+export function loadPrism(): Promise<any> {
+  // Stop Prism highlighting the whole document when it loads
+  (globalThis as any).Prism ??= { manual: true };
+  return prism ??= import('./prism').then(() => (globalThis as any).Prism);
+}
+
 export const prismHydrator: MdHydrator = host => {
-  const prism = (globalThis as any).Prism;
-  if (typeof prism?.highlightAllUnder !== 'function') return;
+  if (!host.querySelector('pre code')) return;
   host.querySelectorAll('pre code:not([class*="language-"])').forEach(c => c.classList.add('language-none'));
-  prism.highlightAllUnder(host);
+  let destroyed = false;
+  loadPrism()
+    .then(p => destroyed || p.highlightAllUnder(host))
+    .catch(err => console.error(err));
+  return () => { destroyed = true; };
 };
 
 function execCopy(doc: Document, text: string) {

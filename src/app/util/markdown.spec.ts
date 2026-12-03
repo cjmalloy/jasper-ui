@@ -3,6 +3,7 @@ import {
   bestSrcset,
   copyText,
   escapeHtml,
+  loadPrism,
   markIslands,
   matchBlocks,
   MdIsland,
@@ -12,6 +13,7 @@ import {
   mediaToPlaceholders,
   parseSrcset,
   plainText,
+  prismHydrator,
   sanitizeMarkdown,
   wrapTables
 } from './markdown';
@@ -33,6 +35,34 @@ describe('markdown util', () => {
         { type: 'escape', raw: '\\&', text: '&' },
         { type: 'text', raw: 'copy; &copy; "', text: 'copy; &copy; "' },
       ])).toBe('&amp;copy;&lt;&amp;copy; &copy; &quot;');
+    });
+  });
+
+  describe('prismHydrator', () => {
+    const ctx = {} as any;
+
+    it('does not load Prism without code blocks', () => {
+      const host = document.createElement('div');
+      host.innerHTML = '<p>text</p>';
+      expect(prismHydrator(host, ctx)).toBeUndefined();
+    });
+
+    it('highlights code once Prism loads', async () => {
+      const host = document.createElement('div');
+      host.innerHTML = '<pre><code class="language-typescript">const x: number = 1;</code></pre><pre><code>plain</code></pre>';
+      prismHydrator(host, ctx);
+      expect(host.querySelector('.token')).toBeNull();
+      await loadPrism();
+      expect(host.querySelector('.token.keyword')?.textContent).toBe('const');
+      expect(host.querySelectorAll('pre code')[1].classList).toContain('language-none');
+    });
+
+    it('skips highlighting after cleanup', async () => {
+      const host = document.createElement('div');
+      host.innerHTML = '<pre><code class="language-typescript">const x = 1;</code></pre>';
+      prismHydrator(host, ctx)!();
+      await loadPrism();
+      expect(host.querySelector('.token')).toBeNull();
     });
   });
 

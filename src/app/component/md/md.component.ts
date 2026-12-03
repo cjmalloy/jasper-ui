@@ -64,8 +64,16 @@ export class MdComponent {
     loader: () => import('xlsx'),
   });
 
+  readonly katex = computed(() => !!this.plugins()?.includes('plugin/latex'));
+
+  private readonly katexLoaded = resource({
+    params: () => this.katex() || undefined,
+    loader: () => this.embeds.loadKatex(),
+  });
+
   readonly value = computed(() => {
     const text = this.text() || '';
+    if (this.katex() && this.katexLoaded.isLoading()) return '';
     if (this.plugins()?.includes('plugin/table')) {
       if (!this.xlsx.hasValue()) return '';
       const XLSX = this.xlsx.value();
@@ -79,8 +87,6 @@ export class MdComponent {
     return text;
   });
 
-  readonly katex = computed(() => !!this.plugins()?.includes('plugin/latex'));
-
   private readonly options = computed(() => JSON.stringify([
     this.plugins() || [],
     this.origin() || '',
@@ -89,6 +95,7 @@ export class MdComponent {
     this.disableSanitizer(),
     this.progressive(),
     this.xlsx.hasValue(),
+    this.katexLoaded.status(),
   ]));
 
   private lastText?: string;
