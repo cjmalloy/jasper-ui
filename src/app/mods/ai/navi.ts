@@ -56,11 +56,7 @@ const loadDefaults = async () => (await axios.get(process.env.JASPER_API + '/api
   console.error('Could not load plugin/llm defaults', e.response?.status || e.message);
   return { data: {} };
 })).data?.defaults || {};
-const refConfig = ref.plugins?.['plugin/llm'];
-const config = {
-  ...(!refConfig?.provider ? await loadDefaults() : {}),
-  ...refConfig || {},
-};
+const config = { ...ref.plugins?.['plugin/llm'] || await loadDefaults() };
 config.maxSources ||= 2000;
 config.maxContext ||= 7;
 const existingResponse = (await axios.get(process.env.JASPER_API + '/api/v1/ref/page', {

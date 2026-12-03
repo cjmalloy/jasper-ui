@@ -1267,21 +1267,18 @@ describe('aiQueryPlugin', () => {
     expect(generateContent.mock.calls[0][0].model).toBe('gemini-4-neon');
   });
 
-  it('loads plugin/llm defaults when the placeholder only sets json without a provider', async () => {
+  it('drops Gemini thought parts from the completion', async () => {
     const response = {
       url: 'ai:response',
       title: 'Response',
       comment: '',
       tags: ['+plugin/placeholder'],
       sources: [],
-      plugins: { 'plugin/llm': { json: true } },
+      plugins: { 'plugin/llm': { provider: 'gemini', model: 'gemini-custom', json: true } },
     };
     const axios = {
-      get: vi.fn(async (url: string, options: { params: { query?: string, tag?: string } }) => {
+      get: vi.fn(async (_url: string, options: { params: { query?: string } }) => {
         const query = options.params.query;
-        if (url.endsWith('/api/v1/plugin') && options.params.tag === 'plugin/llm') {
-          return { data: { tag: 'plugin/llm', defaults: { provider: 'gemini', model: 'gemini-custom' } } };
-        }
         if (query?.startsWith('+plugin/placeholder')) return { data: { content: [response] } };
         if (query?.startsWith('+plugin/secret/')) return { data: { content: [{ comment: 'api-key' }] } };
         return { data: { content: [] } };
@@ -1320,11 +1317,6 @@ describe('aiQueryPlugin', () => {
 
     const bundle = JSON.parse(output.mock.calls[0][0]);
     expect(bundle.ref[0].comment).toBe('Default JSON answer');
-    expect(bundle.ref[0].plugins['plugin/llm']).toEqual(expect.objectContaining({
-      provider: 'gemini',
-      model: 'gemini-custom',
-      json: true,
-    }));
   });
 
   it('sends string content for DeepSeek Chat Completions messages', async () => {

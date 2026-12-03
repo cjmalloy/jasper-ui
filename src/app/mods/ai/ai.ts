@@ -72,13 +72,10 @@ const loadDefaults = async () => (await axios.get(process.env.JASPER_API + '/api
   console.error('Could not load plugin/llm defaults', e.response?.status || e.message);
   return { data: {} };
 })).data?.defaults || {};
-const refConfig = ref.plugins?.['plugin/llm'];
-const responseConfig = response.plugins?.['plugin/llm'];
-const config = {
-  ...(!refConfig?.provider && !responseConfig?.provider ? await loadDefaults() : {}),
-  ...refConfig || {},
-  ...responseConfig || {},
-};
+const config = ref.plugins?.['plugin/llm'] || response.plugins?.['plugin/llm'] ? {
+  ...ref.plugins?.['plugin/llm'] || {},
+  ...response.plugins?.['plugin/llm'] || {},
+} : { ...await loadDefaults() };
 config.provider ||= DEFAULT_PROVIDER;
 config.vision ||= hasTag('plugin/image', ref) || hasTag('plugin/video', ref);
 config.audio ||= hasTag('plugin/audio', ref);
