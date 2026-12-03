@@ -58,6 +58,20 @@ export class RefThreadComponent implements HasChanges {
   readonly to = computed<Ref>(() => this.lastRef() || this.store.view.ref()!);
   private destroyRef = inject(DestroyRef);
 
+  private readonly threadKey = computed(() => {
+    const ref = this.store.view.ref();
+    return ref ? ref.origin + ':' + ref.url : '';
+  });
+
+  /**
+   * Thread responses when the thread was opened. Live updates to the count are ignored,
+   * since new responses are appended to the current page instead of reloading it.
+   */
+  private readonly openedResponses = linkedSignal({
+    source: this.threadKey,
+    computation: () => untracked(() => pluginResponses(this.store.view.ref(), 'plugin/thread')),
+  });
+
   /**
    * The route page, or the last page of the thread by default.
    */
@@ -66,7 +80,7 @@ export class RefThreadComponent implements HasChanges {
     if (pageNumber) return pageNumber;
     const pageSize = this.store.view.pageSize();
     if (!pageSize) return this.store.view.pageNumber();
-    return Math.floor(((pluginResponses(this.store.view.ref(), 'plugin/thread') || 1) - 1) / pageSize);
+    return Math.floor(((this.openedResponses() || 1) - 1) / pageSize);
   });
 
   readonly reply = viewChild<CommentReplyComponent>('reply');
