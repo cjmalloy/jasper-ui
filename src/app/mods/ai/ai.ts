@@ -1251,7 +1251,7 @@ export const llmPlugin: Plugin = {
   name: $localize`✨️ LLM Config`,
   config: {
     mod: $localize`✨️ AI Generation`,
-    version: 5,
+    version: 6,
     type: 'tool',
     default: false,
     inherit: true,
@@ -1266,6 +1266,7 @@ export const llmPlugin: Plugin = {
       type: 'select',
       props: {
         label: $localize`Provider:`,
+        resets: ['model', 'apiKeyTag', 'region'],
         options: [
           { value: 'openai', label: $localize`OpenAI` },
           { value: 'anthropic', label: $localize`Anthropic` },

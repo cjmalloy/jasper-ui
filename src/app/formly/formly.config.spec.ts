@@ -91,4 +91,24 @@ describe('provideJasperFormly', () => {
     expect(second.formControl!.errors?.['location']).toBeTruthy();
     expect(getErrorMessage(second, TestBed.inject(FormlyConfig))).toBe('Pick a location.');
   });
+
+  it('clears reset fields when the user changes a field', async () => {
+    const fixture = TestBed.createComponent(FormlyHost);
+    fixture.componentInstance.fields = [{
+      key: 'provider',
+      type: 'select',
+      props: { resets: ['model'], options: [{ value: 'openai', label: 'OpenAI' }, { value: 'gemini', label: 'Gemini' }] },
+    }, {
+      key: 'model',
+    }];
+    fixture.componentInstance.model = { provider: 'openai', model: 'gpt-5.6-sol' };
+    await fixture.whenStable();
+    const form = fixture.componentInstance.form;
+    expect(form.value).toEqual({ provider: 'openai', model: 'gpt-5.6-sol' });
+    const select: HTMLSelectElement = fixture.nativeElement.querySelector('select');
+    select.selectedIndex = [...select.options].findIndex(o => o.textContent === 'Gemini');
+    select.dispatchEvent(new Event('change'));
+    await fixture.whenStable();
+    expect(form.value).toEqual({ provider: 'gemini', model: undefined });
+  });
 });
