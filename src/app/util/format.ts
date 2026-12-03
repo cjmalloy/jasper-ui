@@ -1,4 +1,3 @@
-import * as he from 'he';
 import { filter, sortBy, uniq } from 'lodash-es';
 import { Duration, DurationObjectUnits } from 'luxon';
 import { Ref } from '../model/ref';
@@ -6,6 +5,12 @@ import { Config, ModType } from '../model/tag';
 import { reverseOrigin } from '../mods/mailbox';
 import { config } from '../service/config.service';
 import { hasPrefix, hasTag, publicTag } from './tag';
+
+export function decodeEntities(text: string) {
+  if (!text.includes('&')) return text;
+  // Escape < so only entities are parsed, not tags
+  return new DOMParser().parseFromString(text.replace(/</g, '&lt;'), 'text/html').documentElement.textContent || '';
+}
 
 export const URI_REGEX = /^[^\s:\/?#]+:(\/\/([^\/?#]*))?([^?#]*)(\?([^#]*))?(#(.*))?$/;
 export const TAG_REGEX = /^[_+]?[a-z0-9]+([./][a-z0-9]+)*$/;
@@ -171,7 +176,7 @@ export function getPageTitle(ref: Ref | undefined, top?: Ref): string {
 
 function trimCommentForTitle(comment: string): string {
   if (!comment) return '';
-  comment = he.decode(comment.replace( /<[^>]+>/g, ''));
+  comment = decodeEntities(comment.replace( /<[^>]+>/g, ''));
   if (!comment.includes('\n')) return trimTextForTitle(comment)
   const lines = comment.split('\n').map(t => t.trim()).filter(t => t.length);
   const newText = lines.filter(l => !l.startsWith('>'));
@@ -189,7 +194,7 @@ function trimTextForTitle(comment: string) {
 
 export function hasComment(comment?: string) {
   if (!comment) return false;
-  comment = he.decode(comment.replace( /<[^>]+>/g, ''));
+  comment = decodeEntities(comment.replace( /<[^>]+>/g, ''));
   return trimCommentForTitle(comment) !== comment;
 }
 

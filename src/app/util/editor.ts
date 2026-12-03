@@ -1,9 +1,8 @@
-import * as he from 'he';
 import { difference, uniq } from 'lodash-es';
 import { marked } from 'marked';
 import { getMailbox } from '../mods/mailbox';
 import { wikiUriFormat } from '../mods/org/wiki';
-import { QUALIFIED_USER_REGEX, TAG_REGEX } from './format';
+import { decodeEntities, QUALIFIED_USER_REGEX, TAG_REGEX } from './format';
 import { getPath } from './http';
 
 export function getMailboxes(markdown: string, origin = '') {
@@ -73,7 +72,7 @@ export function getLinks(markdown: string, withText?: RegExp) {
     if (t.type === 'link') {
       if (!t.href) return;
       if (withText && !withText.test(t.text)) return;
-      if (t.href.startsWith('mailto:')) t.href = he.decode(t.href);
+      if (t.href.startsWith('mailto:')) t.href = decodeEntities(t.href);
       result.push(t.href);
     }
     if (withText) return;
