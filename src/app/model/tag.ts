@@ -1,11 +1,11 @@
 import { FormlyFieldConfig } from '@ngx-formly/core';
-import * as d3 from 'd3';
 import * as Handlebars from 'handlebars/dist/cjs/handlebars';
 import { Schema } from 'jtd';
 import { cloneDeep, defer, isEmpty, isEqual, isPlainObject, omitBy, uniqWith } from 'lodash-es';
 import { DateTime, Duration } from 'luxon';
 import { v4 as uuid } from 'uuid';
 import { dedent, formatDuration, interestingTags } from '../util/format';
+import { LibSpec, libProxy, libsReady } from '../util/lib';
 import { hasAnyResponse, hasQuery, hasResponse, hasTag, hasPrefix, prefix, remotePlugins, subOrigin } from '../util/tag';
 import { filterModels } from '../util/zip';
 import { Ext, extSchema } from './ext';
@@ -116,6 +116,11 @@ export interface Config extends Tag {
      * Optional CSS to be added to <head> on load.
      */
     css?: string,
+    /**
+     * Optional libraries to load before snippets run.
+     * Each entry may be a list of fallbacks.
+     */
+    libs?: (LibSpec | LibSpec[])[],
     /**
      * Optional script to be added to <head> on load.
      */
@@ -584,15 +589,16 @@ window.Handlebars = Handlebars as any;
 
 Handlebars.registerHelper('prefix', (p: string, r: string) => prefix(p, r));
 Handlebars.registerHelper('uuid', () => uuid());
-Handlebars.registerHelper('d3', () => d3);
+Handlebars.registerHelper('lib', (name: string) => libProxy(name));
+Handlebars.registerHelper('d3', () => libProxy('d3'));
 Handlebars.registerHelper('defer', (el: Element, fn: () => {}) => {
   // @ts-ignore
   if (el.defered) {
-    fn();
+    libsReady().then(fn);
   } else {
     // @ts-ignore
     el.deferred = true;
-    defer(fn);
+    defer(() => libsReady().then(fn));
   }
 });
 Handlebars.registerHelper('fromNow', (value: string) => DateTime.fromISO(value).toRelative());

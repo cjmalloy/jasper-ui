@@ -195,6 +195,30 @@ each row. Chord lines above and lyrics or other annotations below a staff stay a
 Chord sheets are supported too: chords stay above their lyrics as lines reflow, and section
 headers, chord fingerings and lines wrapped by copy and paste are recognized. Prints cleanly.
 
+### Mod Libraries
+Mods can share libraries without patching the client. Bundled libraries are loaded on demand from
+the client's own lazy chunks: `d3`, `hls.js`, `jsqr`, `jszip`, `katex`, `luxon`, `prismjs` and `xlsx`.
+Mods can also load their own scripts from a Ref (fetched through the API proxy, so no CSP changes are
+needed) or from a URL (which must be allowed by `CSP_CONNECT_SRC`). Scripts are run as CommonJS, where
+`require()` resolves libraries that have already loaded.
+
+```js
+const d3 = await jasper.lib('d3@7'); // optional major version check
+const lodash = await jasper.lib({ ref: 'cache:...', integrity: 'sha384-...', name: 'lodash' });
+const chart = await jasper.lib([{ url: 'https://example.com/chart.js' }, { ref: 'cache:...' }]); // fallbacks
+jasper.libSync('d3'); // undefined if not loaded yet
+jasper.libs(); // { d3: '7.9.2', ... }
+```
+
+In Handlebars templates, `{{lib 'name'}}` (or `{{d3}}`) starts loading a library and returns a
+stand-in that forwards to it once loaded. Use it inside `{{defer}}`, which waits for loading
+libraries. To use a library synchronously, list it in the Plugin or Template `config.libs` to load it
+before snippets run:
+
+```json
+{ "libs": ["d3@7", { "ref": "cache:...", "integrity": "sha384-...", "name": "lodash" }] }
+```
+
 ## Coming Soon
 1. **Voting:** Enables voting and sorting by vote when installed. Requires additions to the user
 template to hold votes. This adds two new sort fields to the UI: Top and Hot. Top sorts by vote
