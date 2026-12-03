@@ -120,23 +120,36 @@
         </div>
       </div>
     }
-    <textarea #editor
-              [disabled]="!!uploads().length"
-              [id]="id()"
-              [formControl]="control()"
-              (focusin)="setEditing(true)"
-              (pointerup)="onSelect($event)"
-              (select)="onSelect()"
-              (selectionchange)="onSelect()"
-              (input)="setText($any($event).target.value)"
-              (blur)="blurText($any($event).target.value)"
-              (focus)="focusText()"
-              [class.dropping]="dropping()"
-              (dragenter)="dropping.set(true)"
-              (dragleave)="dragLeave(editor, $any($event.target))"
-              (drop)="drop($event, $event.dataTransfer?.items)"
-              (paste)="drop($event, $event.clipboardData?.items)"
-              [appAutofocus]="autoFocus()"></textarea>
+    @if (monaco()) {
+      <ngx-monaco-editor class="monaco"
+                         [formControl]="control()"
+                         [options]="monacoOptions()"
+                         (onInit)="monacoInit($event)"
+                         [class.dropping]="dropping()"
+                         (dragenter)="dropping.set(true)"
+                         (dragleave)="dragLeave($any($event.currentTarget), $any($event.target))"
+                         [style.height]="'min(200px, 90vh)'"
+                         appResizeHandle
+                         [hitArea]="config.mobile() ? 48 : 20" />
+    } @else {
+      <textarea #editor
+                [disabled]="!!uploads().length"
+                [id]="id()"
+                [formControl]="control()"
+                (focusin)="setEditing(true)"
+                (pointerup)="onSelect($event)"
+                (select)="onSelect()"
+                (selectionchange)="onSelect()"
+                (input)="setText($any($event).target.value)"
+                (blur)="blurText($any($event).target.value)"
+                (focus)="focusText()"
+                [class.dropping]="dropping()"
+                (dragenter)="dropping.set(true)"
+                (dragleave)="dragLeave(editor, $any($event.target))"
+                (drop)="drop($event, $event.dataTransfer?.items)"
+                (paste)="drop($event, $event.clipboardData?.items)"
+                [appAutofocus]="autoFocus()"></textarea>
+    }
     <div class="floating-toggles">
     </div>
   </div>

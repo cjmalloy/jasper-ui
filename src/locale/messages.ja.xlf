@@ -9437,6 +9437,14 @@ Each response contains the converted Markdown from a specific source format.</so
         <source><x id="PH" equiv-text="columnLabel(geo.column, name, known)"/> distance</source>
         <target><x id="PH" equiv-text="columnLabel(geo.column, name, known)"/> 距離</target>
       </trans-unit>
+      <trans-unit id="7179329096095791900" datatype="html">
+        <source>🧑‍💻️ Monaco Editor</source>
+        <target>🧑‍💻️ Monacoエディタ</target>
+      </trans-unit>
+      <trans-unit id="5156105106265211771" datatype="html">
+        <source>Always use the monaco editor (like vscode) when editing comments.</source>
+        <target>コメントの編集には常にmonacoエディタ（vscodeのような）を使用します。</target>
+      </trans-unit>
     </body>
   </file>
 </xliff>

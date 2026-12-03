@@ -8,10 +8,13 @@
       pointer-events: all;
     }
   }
+  ngx-monaco-editor {
+    pointer-events: all;
+  }
   .text-wrapper {
     height: 100% !important;
   }
-  textarea {
+  textarea, ngx-monaco-editor {
     width: 100% !important;
     height: calc(100% - 42px) !important;
   }
@@ -34,7 +37,7 @@
       }
     }
   }
-  textarea, .preview {
+  textarea, ngx-monaco-editor, .preview {
     box-sizing: border-box;
     resize: none;
     overflow: auto;

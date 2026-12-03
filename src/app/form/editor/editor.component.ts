@@ -22,13 +22,15 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { AbstractControl, FormBuilder, ReactiveFormsModule, UntypedFormArray, UntypedFormControl } from '@angular/forms';
 import { NavigationEnd, Router } from '@angular/router';
 import Europa from 'europa';
-import { debounce, defer, delay, intersection, sortedLastIndex, uniq, without } from 'lodash-es';
+import { debounce, defer, delay, intersection, isEqual, sortedLastIndex, uniq, without } from 'lodash-es';
+import { MonacoEditorModule } from 'ngx-monaco-editor';
 import { catchError, filter, finalize, last, map, Observable, of, Subscription, switchMap, tap } from 'rxjs';
 import { v4 as uuid } from 'uuid';
 import { LoadingComponent } from '../../component/loading/loading.component';
 import { MdComponent } from '../../component/md/md.component';
 import { ViewerComponent } from '../../component/viewer/viewer.component';
 import { AutofocusDirective } from '../../directive/autofocus.directive';
+import { ResizeHandleDirective } from '../../directive/resize-handle.directive';
 import { Ref } from '../../model/ref';
 import { EditorButton, sortOrder } from '../../model/tag';
 import { mimeToCode } from '../../mods/media/code';
@@ -38,6 +40,7 @@ import { ProxyService } from '../../service/api/proxy.service';
 import { RefService } from '../../service/api/ref.service';
 import { TaggingService } from '../../service/api/tagging.service';
 import { AuthzService } from '../../service/authz.service';
+import { ConfigService } from '../../service/config.service';
 import { Store } from '../../store/store';
 import { readFileAsDataURL, readFileAsString } from '../../util/async';
 import { controlValue } from '../../util/form';
@@ -73,6 +76,8 @@ export interface EditorUpload {
     LoadingComponent,
     ReactiveFormsModule,
     AutofocusDirective,
+    MonacoEditorModule,
+    ResizeHandleDirective,
   ],
 })
 export class EditorComponent {
@@ -83,6 +88,7 @@ export class EditorComponent {
   private refs = inject(RefService);
   private ts = inject(TaggingService);
   store = inject(Store);
+  config = inject(ConfigService);
   private overlay = inject(Overlay);
   private router = inject(Router);
   private el = inject(ElementRef);
@@ -103,6 +109,8 @@ export class EditorComponent {
   readonly editor = viewChild<ElementRef<HTMLTextAreaElement>>('editor');
   readonly md = viewChild<MdComponent>('md');
   readonly hiddenMeasure = viewChild<ElementRef<HTMLTextAreaElement>>('hiddenMeasure');
+  /** monaco.editor.IStandaloneCodeEditor when config/monaco is installed. */
+  readonly monacoEditor = signal<any>(undefined);
 
   readonly helpTemplate = viewChild.required<TemplateRef<any>>('help');
   readonly refTemplate = viewChild.required<TemplateRef<any>>('ref');
@@ -171,6 +179,8 @@ export class EditorComponent {
     this.store.eventBus.events.pipe(takeUntilDestroyed()).subscribe(event => {
       this.loadingEvents.update(events => ({ ...events, [event.event]: false }));
     });
+    // Locks Monaco while uploads are in progress
+    effect(() => this.monacoEditor()?.updateOptions({ readOnly: !!this.uploads().length }));
     effect(() => {
       const height = this.store.viewportHeight() - 4;
       if (this.overlayRef) {
@@ -196,6 +206,93 @@ export class EditorComponent {
   });
 
   readonly scraping = input(false);
+
+  readonly monaco = computed(() => !!this.admin.getTemplate('config/monaco'));
+
+  readonly monacoOptions = computed(() => ({
+    language: 'markdown',
+    theme: this.store.darkTheme() ? 'vs-dark' : 'vs',
+    automaticLayout: true,
+    wordWrap: 'on',
+    minimap: { enabled: false },
+  }), { equal: isEqual });
+
+  monacoInit(editor: any) {
+    this.monacoEditor.set(editor);
+    editor.onDidDispose(() => {
+      if (this.monacoEditor() === editor) this.monacoEditor.set(undefined);
+    });
+    editor.onDidFocusEditorText(() => {
+      this.setEditing(true);
+      this.focusText();
+    });
+    editor.onDidBlurEditorText(() => this.blurText(editor.getValue()));
+    editor.onDidChangeModelContent(() => this.setText(editor.getValue()));
+    editor.onDidChangeCursorSelection(() => {
+      const model = editor.getModel();
+      const selection = editor.getSelection();
+      if (!model || !selection) return;
+      this.selectionStart = model.getOffsetAt(selection.getStartPosition());
+      this.selectionEnd = model.getOffsetAt(selection.getEndPosition());
+      if (this.selectionEnd > this.selectionStart) this.onSelectEditor();
+    });
+    // Capture file drops and pastes before Monaco inserts them as text
+    const dom: HTMLElement = editor.getDomNode();
+    dom.addEventListener('drop', (event: DragEvent) => this.drop(event, event.dataTransfer?.items), true);
+    dom.addEventListener('paste', (event: ClipboardEvent) => this.drop(event, event.clipboardData?.items), true);
+    if (this.autoFocus() || this.editing() || this.fullscreen()) editor.focus();
+  }
+
+  focusEditor() {
+    const monaco = this.monacoEditor();
+    if (monaco) {
+      monaco.focus();
+    } else {
+      this.editor()?.nativeElement.focus();
+    }
+  }
+
+  private editorElement(): HTMLElement | undefined {
+    return this.monacoEditor()?.getDomNode() || this.editor()?.nativeElement;
+  }
+
+  private editorValue(): string {
+    return this.monacoEditor()?.getValue() ?? this.editor()?.nativeElement.value ?? '';
+  }
+
+  private getEditorScrollTop(): number {
+    const monaco = this.monacoEditor();
+    if (monaco) return monaco.getScrollTop();
+    return this.editor()?.nativeElement.scrollTop || 0;
+  }
+
+  private setEditorScrollTop(top: number) {
+    const monaco = this.monacoEditor();
+    const editor = this.editor();
+    if (monaco) {
+      monaco.setScrollTop(top);
+    } else if (editor) {
+      editor.nativeElement.scrollTop = top;
+    }
+  }
+
+  private restoreSelection() {
+    const monaco = this.monacoEditor();
+    if (monaco) {
+      const model = monaco.getModel();
+      if (!model) return;
+      const start = model.getPositionAt(this.selectionStart);
+      const end = model.getPositionAt(this.selectionEnd);
+      monaco.setSelection({
+        startLineNumber: start.lineNumber,
+        startColumn: start.column,
+        endLineNumber: end.lineNumber,
+        endColumn: end.column,
+      });
+    } else {
+      this.editor()?.nativeElement.setSelectionRange(this.selectionStart, this.selectionEnd);
+    }
+  }
 
   preventScroll() {
     if (this.overlayRef) {
@@ -240,9 +337,7 @@ export class EditorComponent {
   }
 
   onSelectPreview() {
-    const editor = this.editor();
-    const hiddenMeasure = this.hiddenMeasure();
-    if (!this.preview() || !this.fullscreen() || !hiddenMeasure || !editor) return;
+    if (!this.preview() || !this.fullscreen()) return;
     const sel = window.getSelection();
     if (!sel || sel.isCollapsed) return;
     if (!this.md()?.el.nativeElement?.contains(sel.anchorNode)) return;
@@ -252,6 +347,15 @@ export class EditorComponent {
     const sourceMap = anchorEl!.closest('[aria-posinset]');
     if (!sourceMap) return;
     const start = +sourceMap.getAttribute('aria-posinset')!;
+    const monaco = this.monacoEditor();
+    if (monaco) {
+      const model = monaco.getModel();
+      if (model) monaco.revealLineInCenter(model.getPositionAt(start).lineNumber);
+      return;
+    }
+    const editor = this.editor();
+    const hiddenMeasure = this.hiddenMeasure();
+    if (!hiddenMeasure || !editor) return;
     hiddenMeasure.nativeElement.style.width = editor.nativeElement.clientWidth + 'px';
     hiddenMeasure.nativeElement.value = this.currentText().slice(0, start);
     editor.nativeElement.scrollTop = hiddenMeasure.nativeElement.scrollHeight - editor.nativeElement.clientHeight / 2;
@@ -344,7 +448,7 @@ export class EditorComponent {
       }
     }
     if ('vibrate' in navigator) navigator.vibrate([2, 8, 8]);
-    if (this.focused() !== false) this.editor()?.nativeElement.focus();
+    if (this.focused() !== false) this.focusEditor();
   }
 
   setResponse(tag: string) {
@@ -355,7 +459,7 @@ export class EditorComponent {
       this.updateTags([...without(tags, ...responses), tag]);
     }
     if ('vibrate' in navigator) navigator.vibrate([2, 8, 8]);
-    if (this.focused() !== false) this.editor()?.nativeElement.focus();
+    if (this.focused() !== false) this.focusEditor();
   }
 
   focusText() {
@@ -408,7 +512,7 @@ export class EditorComponent {
       this.preview.set(!this.preview());
       this.store.local.showPreview = this.preview();
     }
-    if (this.focused() !== false) this.editor()?.nativeElement.focus();
+    if (this.focused() !== false) this.focusEditor();
   }
 
   toggleStacked() {
@@ -426,11 +530,11 @@ export class EditorComponent {
       this.stacked.set(true);
       this.store.local.editorStacked = this.stacked();
     }
-    if (this.focused() !== false) this.editor()?.nativeElement.focus();
+    if (this.focused() !== false) this.focusEditor();
   }
 
   toggleFullscreen(override?: boolean) {
-    const editor = this.editor();
+    const editor = this.editorElement();
     if (!editor) return;
     if (override === this.fullscreen()) return;
     this.initialFullscreen.set(true);
@@ -441,7 +545,7 @@ export class EditorComponent {
       this._text.set(this.currentText());
       this.stacked.set(this.store.local.editorStacked);
       this.preview.set(this.store.local.showFullscreenPreview);
-      this.scrollTop = editor.nativeElement.scrollTop;
+      this.scrollTop = this.getEditorScrollTop();
       let height = 'calc(100vh - 4px)';
       if (window.visualViewport?.height) {
         height = (window.visualViewport.height - 4) + 'px';
@@ -463,15 +567,15 @@ export class EditorComponent {
       if (this.preview()) this.md()?.reloadIframes();
       this.overlayRef.backdropClick().subscribe(() => this.toggleFullscreen(false));
       this.overlayRef.keydownEvents().subscribe(event => event.key === 'Escape' && this.toggleFullscreen(false));
-      editor.nativeElement.scrollIntoView({ block: 'end' });
-      editor.nativeElement.focus();
-      editor.nativeElement.setSelectionRange(this.selectionStart, this.selectionEnd);
-      editor.nativeElement.scrollTop = this.scrollTopFullscreen;
+      editor.scrollIntoView({ block: 'end' });
+      this.focusEditor();
+      this.restoreSelection();
+      this.setEditorScrollTop(this.scrollTopFullscreen);
     } else {
       document.documentElement.style.overflowY = 'scroll';
       this.stacked.set(true);
       this.preview.set(this.store.local.showPreview);
-      this.scrollTopFullscreen = editor.nativeElement.scrollTop;
+      this.scrollTopFullscreen = this.getEditorScrollTop();
       this.overlayRef?.detach();
       this.overlayRef?.dispose();
       delete this.overlayRef;
@@ -479,11 +583,11 @@ export class EditorComponent {
       document.body.style.height = '';
       this.el.nativeElement.style.setProperty('--viewport-height', this.store.viewportHeight() + 'px');
       document.body.classList.remove('fullscreen');
-      editor.nativeElement.scrollIntoView({ block: 'center', inline: 'center' });
+      editor.scrollIntoView({ block: 'center', inline: 'center' });
       if (this.focused()) {
-        editor.nativeElement.focus();
-        editor.nativeElement.setSelectionRange(this.selectionStart, this.selectionEnd);
-        editor.nativeElement.scrollTop = this.scrollTop;
+        this.focusEditor();
+        this.restoreSelection();
+        this.setEditorScrollTop(this.scrollTop);
       }
     }
   }
@@ -530,7 +634,7 @@ export class EditorComponent {
         baseUri: this.url(),
         inline: true,
       });
-      const md = this.europa.convert(this.editor()!.nativeElement.value);
+      const md = this.europa.convert(this.editorValue());
       this.syncText(md);
     } else if (event === 'scrape') {
       this.scrape.emit();
@@ -539,12 +643,12 @@ export class EditorComponent {
     } else {
       this.store.eventBus.fire(event);
     }
-    if (this.focused() !== false) this.editor()?.nativeElement.focus();
+    if (this.focused() !== false) this.focusEditor();
   }
 
   addComment() {
     this.setEditing(true);
-    defer(() => this.editor()?.nativeElement?.focus());
+    defer(() => this.focusEditor());
   }
 
   private setButtonOn(b: EditorButton) {
@@ -696,7 +800,7 @@ export class EditorComponent {
       if (!text) this.preview.set(true);
     }
     if (!text) this.preview.set(true);
-    if (this.focused() !== false) this.editor()?.nativeElement.focus();
+    if (this.focused() !== false) this.focusEditor();
   }
 
   checkAllUploadsComplete() {
