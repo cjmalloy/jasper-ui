@@ -590,7 +590,6 @@ window.Handlebars = Handlebars as any;
 Handlebars.registerHelper('prefix', (p: string, r: string) => prefix(p, r));
 Handlebars.registerHelper('uuid', () => uuid());
 Handlebars.registerHelper('lib', (name: string) => libProxy(name));
-Handlebars.registerHelper('d3', () => libProxy('d3'));
 Handlebars.registerHelper('defer', (el: Element, fn: () => {}) => {
   // @ts-ignore
   if (el.defered) {

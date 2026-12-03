@@ -330,22 +330,49 @@ export const mermaidHydrator: MdHydrator = (host, ctx) => {
 };
 
 let prism: Promise<any> | undefined;
+const prismLoaded = new Map<string, Promise<unknown>>();
 
 /**
- * Load Prism on first use. Prism is also exposed as a global for mods.
+ * Load Prism and the given languages on first use, along with their dependencies.
+ * Prism is also exposed as a global for mods.
  */
-export function loadPrism(): Promise<any> {
+export async function loadPrism(...languages: string[]): Promise<any> {
   // Stop Prism highlighting the whole document when it loads
   (globalThis as any).Prism ??= { manual: true };
-  return prism ??= import('./prism').then(() => (globalThis as any).Prism);
+  const Prism = await (prism ??= import('prismjs').then(() => (globalThis as any).Prism));
+  if (!languages.length) return Prism;
+  const { prismLanguages, prismAliases } = await import('./prism-languages');
+  const order: string[] = [];
+  const seen = new Set<string>();
+  const visit = (lang: string) => {
+    const id = prismAliases[lang] || lang;
+    if (seen.has(id) || !prismLanguages[id]) return;
+    seen.add(id);
+    prismLanguages[id].deps?.forEach(visit);
+    order.push(id);
+  };
+  languages.forEach(visit);
+  for (const id of order) {
+    const load = prismLanguages[id].load;
+    if (!load) continue;
+    if (!prismLoaded.has(id)) prismLoaded.set(id, load().catch(err => console.error(err)));
+    await prismLoaded.get(id);
+  }
+  return Prism;
+}
+
+function prismLanguage(el: Element) {
+  return /\blang(?:uage)?-([\w-]+)/i.exec(el.className)?.[1].toLowerCase() || '';
 }
 
 export const prismHydrator: MdHydrator = host => {
-  if (!host.querySelector('pre code')) return;
-  host.querySelectorAll('pre code:not([class*="language-"])').forEach(c => c.classList.add('language-none'));
+  const codes = Array.from(host.querySelectorAll('pre code'));
+  if (!codes.length) return;
+  const languages = codes.map(prismLanguage);
+  codes.forEach((c, i) => languages[i] || c.classList.add('language-none'));
   let destroyed = false;
-  loadPrism()
-    .then(p => destroyed || p.highlightAllUnder(host))
+  loadPrism(...languages.filter(l => l))
+    .then(p => destroyed || codes.forEach(c => p.highlightElement(c)))
     .catch(err => console.error(err));
   return () => { destroyed = true; };
 };

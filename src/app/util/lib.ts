@@ -68,21 +68,22 @@ export function setLibRefFetcher(fn: (ref: string, origin?: string) => Promise<s
 export function lib(spec: LibSpec | LibSpec[]): Promise<any> {
   if (Array.isArray(spec)) return first(spec);
   const key = libKey(spec);
-  if (loaded.has(key)) return Promise.resolve(loaded.get(key));
   if (!loading.has(key)) {
     const p = load(spec).then(m => {
       loaded.set(key, m);
-      if (typeof spec !== 'string' && spec.name) {
-        loaded.set(spec.name, m);
-        versions[spec.name] = m?.version || m?.VERSION || '';
-      }
       return m;
     });
     p.catch(() => loading.delete(key)).finally(() => pending.delete(p));
     pending.add(p);
     loading.set(key, p);
   }
-  return loading.get(key)!;
+  const name = typeof spec !== 'string' && spec.name;
+  if (!name) return loading.get(key)!;
+  return loading.get(key)!.then(m => {
+    loaded.set(name, m);
+    versions[name] = m?.version || m?.VERSION || '';
+    return m;
+  });
 }
 
 /**
@@ -122,7 +123,8 @@ export function libProxy(name: string): any {
     if (!m) throw new Error(`Library ${name} has not loaded yet. Use it inside {{defer}}, or add it to config.libs.`);
     return m;
   };
-  return new Proxy(() => {}, {
+  // A function target so the stand-in can be called or constructed
+  return new Proxy(function () {}, {
     get: (_, p) => get()[p],
     has: (_, p) => p in get(),
     apply: (_, self, args) => get().apply(self, args),

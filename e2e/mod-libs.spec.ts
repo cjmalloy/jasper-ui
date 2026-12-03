@@ -78,4 +78,20 @@ test.describe.serial('Mod Libraries', () => {
     }, { url, origin: localOrigin() });
     expect(rejected).toContain('integrity');
   });
+
+  test('loads only the Prism languages in use', async ({ page, request }) => {
+    const url = 'comment:mod-libs-prism';
+    await request.delete(`${api}/ref`, { headers: await headers(request), params: { url, origin: localOrigin() } });
+    const res = await request.post(`${api}/ref`, {
+      headers: await headers(request),
+      data: { url, origin: localOrigin(), title: 'Prism', tags: ['public'], comment: '```rust\nfn main() {}\n```\n\n```elixir\ndefmodule A do end\n```' },
+    });
+    expect(res.ok(), await res.text()).toBe(true);
+    await page.goto(`/ref/e/${encodeURIComponent(url)}?debug=USER`, { waitUntil: 'networkidle' });
+    await expect(page.locator('code.language-rust .token.keyword').first()).toHaveText('fn');
+    await expect(page.locator('code.language-elixir .token.keyword').first()).toHaveText('defmodule');
+    const languages = await page.evaluate(() => Object.keys((window as any).Prism.languages));
+    expect(languages).toContain('rust');
+    expect(languages).not.toContain('haskell');
+  });
 });

@@ -47,22 +47,38 @@ describe('markdown util', () => {
       expect(prismHydrator(host, ctx)).toBeUndefined();
     });
 
-    it('highlights code once Prism loads', async () => {
+    it('highlights code once Prism and the language load', async () => {
       const host = document.createElement('div');
       host.innerHTML = '<pre><code class="language-typescript">const x: number = 1;</code></pre><pre><code>plain</code></pre>';
       prismHydrator(host, ctx);
       expect(host.querySelector('.token')).toBeNull();
-      await loadPrism();
-      expect(host.querySelector('.token.keyword')?.textContent).toBe('const');
+      await vi.waitFor(() => expect(host.querySelector('.token.builtin')?.textContent).toBe('number'));
       expect(host.querySelectorAll('pre code')[1].classList).toContain('language-none');
+    });
+
+    it('highlights code moved out of the host', async () => {
+      const host = document.createElement('div');
+      host.innerHTML = '<pre><code class="language-py">def f(): pass</code></pre>';
+      const target = document.createElement('div');
+      prismHydrator(host, ctx);
+      target.append(...Array.from(host.childNodes));
+      await vi.waitFor(() => expect(target.querySelector('.token.keyword')?.textContent).toBe('def'));
     });
 
     it('skips highlighting after cleanup', async () => {
       const host = document.createElement('div');
       host.innerHTML = '<pre><code class="language-typescript">const x = 1;</code></pre>';
       prismHydrator(host, ctx)!();
-      await loadPrism();
+      await loadPrism('typescript');
       expect(host.querySelector('.token')).toBeNull();
+    });
+
+    it('loads languages by alias with their dependencies', async () => {
+      const Prism = await loadPrism('tsx', 'rb', 'unknown');
+      expect(Prism.languages.tsx).toBeDefined();
+      expect(Prism.languages.jsx).toBeDefined();
+      expect(Prism.languages.typescript).toBeDefined();
+      expect(Prism.languages.ruby).toBeDefined();
     });
   });
 

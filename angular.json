@@ -45,7 +45,7 @@
               "jszip",
               "qrcode",
               "jsqr",
-              "he"
+              "prismjs"
             ],
             "assets": [
               "src/favicon.ico",

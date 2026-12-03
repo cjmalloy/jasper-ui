@@ -1863,7 +1863,7 @@ If you link to a query you can embed the query results while applying a template
 When editing this will also add the tag by default, but may be removed.
  - Notify users using +user/ or _user/ prefix which will replace with the user Ext name if present.
 When editing this will also all the user's inbox tag by default, but may be removed.
- - Prism.js code highlighting is enabled with a large selection of languages. Code highlighting
+ - Prism.js code highlighting is enabled for all Prism.js languages. Code highlighting
 will automatically switch between light and dark mode following the system theme.
  - Mermaid diagrams are supported. If you include a diagram in your response,
 use mermaid to draw it. Write three backticks and 'mermaid' to open (\`\`\`mermaid) and three backticks

@@ -441,6 +441,7 @@ export class QrScanner {
       try {
         videoToCanvas(this.$video, this._scanRegion, this.$canvas);
         const result = await scanCanvas(this.$canvas);
+        if (!this._active || this._paused || this._destroyed) return;
         if (result) this._onDecode(result);
       } catch (error) {
         if (!this._active) return;

@@ -210,7 +210,7 @@ jasper.libSync('d3'); // undefined if not loaded yet
 jasper.libs(); // { d3: '7.9.2', ... }
 ```
 
-In Handlebars templates, `{{lib 'name'}}` (or `{{d3}}`) starts loading a library and returns a
+In Handlebars templates, `{{lib 'name'}}` starts loading a library and returns a
 stand-in that forwards to it once loaded. Use it inside `{{defer}}`, which waits for loading
 libraries. To use a library synchronously, list it in the Plugin or Template `config.libs` to load it
 before snippets run:

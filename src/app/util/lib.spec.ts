@@ -91,6 +91,24 @@ describe('lib', () => {
     expect(libProxy('later')).toBe(libSync('later'));
   });
 
+  it('should register every name for a shared script', async () => {
+    setLibRefFetcher(async () => 'exports.shared = true;');
+    const [a, b] = await Promise.all([lib({ ref: 'cache:shared', name: 'first' }), lib({ ref: 'cache:shared', name: 'second' })]);
+    expect(a).toBe(b);
+    await lib({ ref: 'cache:shared', name: 'third' });
+    expect(libSync('first')).toBe(a);
+    expect(libSync('second')).toBe(a);
+    expect(libSync('third')).toBe(a);
+  });
+
+  it('should construct with a stand-in', async () => {
+    setLibRefFetcher(async () => 'module.exports = class Point { constructor(x) { this.x = x; } };');
+    const loading = lib({ ref: 'cache:point', name: 'Point' });
+    const Point = libProxy('Point');
+    await loading;
+    expect(new Point(3).x).toBe(3);
+  });
+
   it('should wait for libraries in {{defer}}', async () => {
     const fn = vi.fn();
     setLibRefFetcher(() => new Promise(r => setTimeout(() => r('exports.ready = true;'), 20)));

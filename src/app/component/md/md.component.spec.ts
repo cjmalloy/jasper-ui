@@ -477,7 +477,8 @@ describe('MdComponent', () => {
           full.componentRef.setInput('text', text);
           full.detectChanges();
           fixture.detectChanges();
-          expect(strip(host())).toBe(strip(full.componentInstance.md().nativeElement));
+          // Code highlighting finishes asynchronously
+          await vi.waitFor(() => expect(strip(host())).toBe(strip(full.componentInstance.md().nativeElement)));
         }
       });
 

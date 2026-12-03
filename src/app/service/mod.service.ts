@@ -41,10 +41,11 @@ export class ModService {
     return from(this.loadLibs()).pipe(map(() => this.load()));
   }
 
-  private loadLibs() {
-    return Promise.all(this.admin.configProperty('libs')
-      .flatMap(p => p.config!.libs!)
-      .map(spec => lib(spec).catch(err => console.error(err))));
+  private async loadLibs() {
+    // In order, so scripts can require libraries listed before them
+    for (const spec of this.admin.configProperty('libs').flatMap(p => p.config!.libs!)) {
+      await lib(spec).catch(err => console.error(err));
+    }
   }
 
   private load() {
@@ -160,7 +161,6 @@ export class ModService {
   </script>
   <script>
     window.onload = function() {
-      Handlebars.registerHelper('d3', () => d3);
       Handlebars.registerHelper('lib', name => ({ d3, katex })[name.split('@')[0]]);
       Handlebars.registerHelper('defer', (el, fn) => {
         if (el.defered) {
