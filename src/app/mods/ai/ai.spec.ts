@@ -586,6 +586,8 @@ describe('aiQueryPlugin', () => {
     expect(request.store).toBe(false);
     expect(request.tools).toBeUndefined();
     expect(request.text.format.type).toBe('json_object');
+    expect(request.instructions).toContain('system:json-prompt');
+    expect(request.input.some((m: any) => m.role === 'system')).toBe(false);
     expect(request.input).toContainEqual(expect.objectContaining({
       role: 'assistant',
       content: [expect.objectContaining({ type: 'output_text' })],
@@ -666,7 +668,8 @@ describe('aiQueryPlugin', () => {
     const request = (create.mock.calls[0] as unknown[])[0] as any;
     expect(request.model).toBe('kimi-k3.1-pro');
     expect(request.response_format).toEqual({ type: 'json_object' });
-    expect(request.messages.flatMap((m: any) => m.content)).toContainEqual({
+    expect(request.messages.find((m: any) => m.role === 'system').content).toEqual(expect.any(String));
+    expect(request.messages.find((m: any) => m.role === 'user').content).toContainEqual({
       type: 'image_url',
       image_url: { url: 'data:image/png;base64,' + Buffer.from('png').toString('base64') },
     });
@@ -1262,5 +1265,105 @@ describe('aiQueryPlugin', () => {
 
     expect(axios.get).not.toHaveBeenCalledWith('http://jasper.test/api/v1/plugin', expect.anything());
     expect(generateContent.mock.calls[0][0].model).toBe('gemini-4-neon');
+  });
+
+  it('drops Gemini thought parts from the completion', async () => {
+    const response = {
+      url: 'ai:response',
+      title: 'Response',
+      comment: '',
+      tags: ['+plugin/placeholder'],
+      sources: [],
+      plugins: { 'plugin/llm': { provider: 'gemini', model: 'gemini-custom', json: true } },
+    };
+    const axios = {
+      get: vi.fn(async (_url: string, options: { params: { query?: string } }) => {
+        const query = options.params.query;
+        if (query?.startsWith('+plugin/placeholder')) return { data: { content: [response] } };
+        if (query?.startsWith('+plugin/secret/')) return { data: { content: [{ comment: 'api-key' }] } };
+        return { data: { content: [] } };
+      }),
+    };
+    const generateContent = vi.fn().mockResolvedValueOnce({
+      candidates: [{
+        content: {
+          parts: [
+            { thought: true, text: 'internal reasoning' },
+            { text: '{"ref":[{"comment":"Default JSON answer"}]}' },
+          ],
+        },
+      }],
+      usageMetadata: { promptTokenCount: 2, candidatesTokenCount: 3, totalTokenCount: 5 },
+    });
+    class GoogleGenAI {
+      models = { generateContent };
+    }
+    const require = (module: string) => ({
+      'buffer': { Buffer },
+      'uuid': { v4: () => 'test-id' },
+      'axios': axios,
+      'fs': { readFileSync: () => JSON.stringify({ url: 'spec:question', tags: ['plugin/delta/ai'] }) },
+      '@google/genai': { GoogleGenAI, Modality: { TEXT: 'TEXT', IMAGE: 'IMAGE' } },
+    })[module];
+    const output = vi.fn();
+    const run = new Function(
+      'require',
+      'process',
+      'console',
+      `return (async () => {${aiQueryPlugin.config?.script}})()`,
+    );
+
+    await run(require, { env: { JASPER_API: 'http://jasper.test' } }, { log: output, error: vi.fn() });
+
+    const bundle = JSON.parse(output.mock.calls[0][0]);
+    expect(bundle.ref[0].comment).toBe('Default JSON answer');
+  });
+
+  it('sends string content for DeepSeek Chat Completions messages', async () => {
+    const response = {
+      url: 'ai:response',
+      title: 'Response',
+      comment: '',
+      tags: ['+plugin/placeholder'],
+      sources: ['spec:question'],
+      plugins: { 'plugin/llm': { provider: 'ds', json: true } },
+    };
+    const axios = {
+      get: vi.fn(async (_url: string, options: { params: { query?: string } }) => {
+        const query = options.params.query;
+        if (query?.startsWith('+plugin/placeholder')) return { data: { content: [response] } };
+        if (query?.startsWith('+plugin/secret/')) return { data: { content: [{ comment: 'ds-key' }] } };
+        if (query === '!+system/prompt') return { data: { content: [{ url: 'spec:question', comment: 'Hi', tags: ['public'] }] } };
+        return { data: { content: [] } };
+      }),
+    };
+    const create = vi.fn(async () => ({
+      choices: [{ message: { content: '{"ref":[{"comment":"DeepSeek answer"}]}' } }],
+      usage: { prompt_tokens: 5, completion_tokens: 3, total_tokens: 8 },
+    }));
+    class OpenAi {
+      chat = { completions: { create } };
+    }
+    const require = (module: string) => ({
+      'buffer': { Buffer },
+      'uuid': { v4: () => 'test-id' },
+      'axios': axios,
+      'fs': { readFileSync: () => JSON.stringify({ url: 'spec:question', tags: ['plugin/delta/ai'] }) },
+      'openai': OpenAi,
+    })[module];
+    const output = vi.fn();
+    const run = new Function(
+      'require',
+      'process',
+      'console',
+      `return (async () => {${aiQueryPlugin.config?.script}})()`,
+    );
+
+    await run(require, { env: { JASPER_API: 'http://jasper.test' } }, { log: output, error: vi.fn() });
+
+    const request = (create.mock.calls[0] as unknown[])[0] as any;
+    expect(request.messages.every((m: any) => typeof m.content === 'string')).toBe(true);
+    const bundle = JSON.parse(output.mock.calls[0][0]);
+    expect(bundle.ref[0].comment).toBe('DeepSeek answer');
   });
 });
