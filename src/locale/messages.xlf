@@ -8882,13 +8882,6 @@ Private tags start with an underscore.
           <context context-type="linenumber">163</context>
         </context-group>
       </trans-unit>
-      <trans-unit id="8194399317331529526" datatype="html">
-        <source>Endpoint:</source>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/mods/ai/classify.ts</context>
-          <context context-type="linenumber">190</context>
-        </context-group>
-      </trans-unit>
       <trans-unit id="1109456851904391551" datatype="html">
         <source>Min Confidence:</source>
         <context-group purpose="location">

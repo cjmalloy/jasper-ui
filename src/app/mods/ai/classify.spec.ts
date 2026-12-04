@@ -84,7 +84,6 @@ describe('classifyDeltaPlugin', () => {
       answers: { classify: { choice: 'option0', confidence: 0.4 } },
     }, {
       ...providerDefaults,
-      endpoint: 'https://defaults.test/v1/systemone',
       model: 'default-model',
       apiKeyTag: '+plugin/secret/default',
       options: ['a', 'b'],
@@ -113,13 +112,12 @@ describe('classifyDeltaPlugin', () => {
       plugins: { 'plugin/classify': refConfig },
     }, { answers: { classify: { choice: 'option0' } } }, {
       ...providerDefaults,
-      endpoint: 'https://defaults.test/v1/systemone',
       model: 'default-model',
       apiKeyTag: '+plugin/secret/default',
       options: ['a', 'b'],
     });
 
-    expect(post).toHaveBeenCalledWith('https://defaults.test/v1/systemone', expect.objectContaining({ model: 'default-model' }), expect.anything());
+    expect(post).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({ model: 'default-model' }), expect.anything());
     expect(get).toHaveBeenCalledWith(expect.stringContaining('/api/v1/ref/page'), expect.objectContaining({
       params: { query: '+plugin/secret/default@' },
     }));
@@ -131,21 +129,29 @@ describe('classifyDeltaPlugin', () => {
       tags: ['plugin/delta/classify'],
       plugins: { 'plugin/classify': {
         provider: 'subq',
-        endpoint: 'https://override.test/v1/systemone',
         model: 'override-model',
         apiKeyTag: '+plugin/secret/override',
       } },
     }, { answers: { classify: { choice: 'option0' } } }, {
       provider: 'jev',
-      endpoint: 'https://defaults.test/v1/systemone',
       model: 'default-model',
       apiKeyTag: '+plugin/secret/default',
       options: ['a', 'b'],
     });
 
-    expect(post).toHaveBeenCalledWith('https://override.test/v1/systemone', expect.objectContaining({ model: 'override-model' }), expect.anything());
+    expect(post).toHaveBeenCalledWith('https://api.subq.ai/v1/systemone', expect.objectContaining({ model: 'override-model' }), expect.anything());
     expect(get).toHaveBeenCalledWith(expect.stringContaining('/api/v1/ref/page'), expect.objectContaining({
       params: { query: '+plugin/secret/override@' },
     }));
+  });
+
+  it('ignores a per-Ref endpoint and only sends the API key to the provider', async () => {
+    const { post } = await runClassifier({
+      url: 'comment:1',
+      tags: ['plugin/delta/classify'],
+      plugins: { 'plugin/classify': { endpoint: 'https://attacker.test', options: ['a', 'b'] } },
+    }, { answers: { classify: { choice: 'option0' } } }, { endpoint: 'https://attacker.test' });
+
+    expect(post).toHaveBeenCalledWith('https://api.typesafe.ai/v1/systemone', expect.anything(), expect.anything());
   });
 });

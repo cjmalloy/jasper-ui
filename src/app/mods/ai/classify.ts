@@ -53,7 +53,6 @@ const refConfig = ref.plugins?.['plugin/classify'] || {};
 if (refConfig.provider && refConfig.provider !== (defaults.provider || 'jev')) {
   delete defaults.model;
   delete defaults.apiKeyTag;
-  delete defaults.endpoint;
 }
 const config = { ...defaults, ...refConfig };
 config.provider ||= 'jev';
@@ -93,7 +92,7 @@ if (!apiKey) throw new Error('No API key found in ' + apiKeyTag);
 // Option names are generated so any tag is a valid choice key
 const keys = options.map((t, i) => 'option' + i);
 const state = [ref.title, ref.url, ref.comment].filter(s => s).join('\\n\\n');
-const res = (await axios.post(config.endpoint || provider.endpoint, {
+const res = (await axios.post(provider.endpoint, {
   model: config.model,
   state,
   questions: {
@@ -157,7 +156,7 @@ export const classifyPlugin: Plugin = {
       type: 'select',
       props: {
         label: $localize`Provider:`,
-        resets: ['model', 'apiKeyTag', 'endpoint'],
+        resets: ['model', 'apiKeyTag'],
         options: [
           { value: 'jev', label: $localize`Jev (TypeSafe)` },
           { value: 'subq', label: $localize`SubQ Snap` },
@@ -191,12 +190,6 @@ export const classifyPlugin: Plugin = {
         label: $localize`Model:`,
       },
     }, {
-      key: 'endpoint',
-      type: 'url',
-      props: {
-        label: $localize`Endpoint:`,
-      },
-    }, {
       key: 'minConfidence',
       type: 'number',
       props: {
@@ -215,7 +208,6 @@ export const classifyPlugin: Plugin = {
       provider: { type: 'string' },
       apiKeyTag: { type: 'string' },
       model: { type: 'string' },
-      endpoint: { type: 'string' },
       instructions: { type: 'string' },
       options: { elements: { type: 'string' } },
       minConfidence: { type: 'float64' },
