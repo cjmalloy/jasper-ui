@@ -235,7 +235,7 @@ export class EditorComponent {
     editor.onDidChangeModelContent(() => this.setText(editor.getValue()));
     editor.onDidChangeCursorSelection((event: any) => {
       // Writing the form value resets the caret, so put back the saved selection
-      if (event.reason === 2 /* CursorChangeReason.ContentFlush */) {
+      if (event.reason === 1 /* CursorChangeReason.ContentFlush */) {
         this.restoreSelection();
         return;
       }
@@ -690,6 +690,7 @@ export class EditorComponent {
 
   drop(event: Event, items?: DataTransferItemList) {
     this.dropping.set(false);
+    if (this.control().disabled) return;
     if (!this.admin.getPlugin('plugin/code') && !this.admin.getPlugin('plugin/file')) return;
     if (!items) return;
     const files = [] as any;
