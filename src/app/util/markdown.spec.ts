@@ -3,6 +3,7 @@ import {
   bestSrcset,
   copyText,
   escapeHtml,
+  loadPrism,
   markIslands,
   matchBlocks,
   MdIsland,
@@ -12,6 +13,7 @@ import {
   mediaToPlaceholders,
   parseSrcset,
   plainText,
+  prismHydrator,
   sanitizeMarkdown,
   wrapTables
 } from './markdown';
@@ -33,6 +35,59 @@ describe('markdown util', () => {
         { type: 'escape', raw: '\\&', text: '&' },
         { type: 'text', raw: 'copy; &copy; "', text: 'copy; &copy; "' },
       ])).toBe('&amp;copy;&lt;&amp;copy; &copy; &quot;');
+    });
+  });
+
+  describe('prismHydrator', () => {
+    const ctx = {} as any;
+
+    it('does not load Prism without code blocks', () => {
+      const host = document.createElement('div');
+      host.innerHTML = '<p>text</p>';
+      expect(prismHydrator(host, ctx)).toBeUndefined();
+    });
+
+    it('highlights code once Prism and the language load', async () => {
+      const host = document.createElement('div');
+      host.innerHTML = '<pre><code class="language-typescript">const x: number = 1;</code></pre><pre><code>plain</code></pre>';
+      prismHydrator(host, ctx);
+      expect(host.querySelector('.token')).toBeNull();
+      await vi.waitFor(() => expect(host.querySelector('.token.builtin')?.textContent).toBe('number'));
+      expect(host.querySelectorAll('pre code')[1].classList).toContain('language-none');
+    });
+
+    it('highlights code moved out of the host', async () => {
+      const host = document.createElement('div');
+      host.innerHTML = '<pre><code class="language-py">def f(): pass</code></pre>';
+      const target = document.createElement('div');
+      prismHydrator(host, ctx);
+      target.append(...Array.from(host.childNodes));
+      await vi.waitFor(() => expect(target.querySelector('.token.keyword')?.textContent).toBe('def'));
+    });
+
+    it('highlights inline code with a language', async () => {
+      const host = document.createElement('div');
+      host.innerHTML = '<p><code class="language-rust">fn f() {}</code> <code>plain</code></p><div class="lang-elixir"><code>defmodule A do end</code></div>';
+      prismHydrator(host, ctx);
+      await vi.waitFor(() => expect(host.querySelector('p .token.keyword')?.textContent).toBe('fn'));
+      await vi.waitFor(() => expect(host.querySelector('.lang-elixir .token.keyword')?.textContent).toBe('defmodule'));
+      expect(host.querySelectorAll('p code')[1].className).toBe('');
+    });
+
+    it('skips highlighting after cleanup', async () => {
+      const host = document.createElement('div');
+      host.innerHTML = '<pre><code class="language-typescript">const x = 1;</code></pre>';
+      prismHydrator(host, ctx)!();
+      await loadPrism('typescript');
+      expect(host.querySelector('.token')).toBeNull();
+    });
+
+    it('loads languages by alias with their dependencies', async () => {
+      const Prism = await loadPrism('tsx', 'rb', 'unknown');
+      expect(Prism.languages.tsx).toBeDefined();
+      expect(Prism.languages.jsx).toBeDefined();
+      expect(Prism.languages.typescript).toBeDefined();
+      expect(Prism.languages.ruby).toBeDefined();
     });
   });
 

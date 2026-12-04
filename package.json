@@ -14,7 +14,8 @@
     "pw:open": "(cd e2e; docker compose pull && docker compose up --build -d) && npx playwright test --ui && (cd e2e; docker compose down)",
     "pw:open:sqlite": "(cd e2e; docker compose pull && docker compose -f 'docker-compose.yaml' -f 'docker-compose.sqlite.yaml' up --build -d) && npx playwright test --ui && (cd e2e; docker compose -f 'docker-compose.yaml' -f 'docker-compose.sqlite.yaml' down)",
     "pw:ci": "docker compose --profile ci -f 'e2e/docker-compose.yaml' up --build --exit-code-from playwright",
-    "pw:ci:sqlite": "docker compose --profile ci -f 'e2e/docker-compose.yaml' -f 'e2e/docker-compose.sqlite.yaml' up --build --exit-code-from playwright"
+    "pw:ci:sqlite": "docker compose --profile ci -f 'e2e/docker-compose.yaml' -f 'e2e/docker-compose.sqlite.yaml' up --build --exit-code-from playwright",
+    "prism-languages": "node scripts/prism-languages.mjs"
   },
   "private": true,
   "dependencies": {
@@ -46,7 +47,6 @@
     "file-saver": "^2.0.5",
     "globalthis": "^1.0.4",
     "handlebars": "^4.7.10",
-    "he": "^2.0.0",
     "hls.js": "^1.7.4",
     "jsqr": "^1.4.0",
     "jszip": "^3.10.2",
@@ -77,7 +77,6 @@
     "@types/d3": "^7.4.3",
     "@types/file-saver": "^2.0.7",
     "@types/google.maps": "^3.67.0",
-    "@types/he": "^1.2.3",
     "@types/lodash-es": "^4.17.12",
     "@types/luxon": "^3.7.6",
     "@types/qrcode": "^1.5.6",

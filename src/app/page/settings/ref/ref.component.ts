@@ -84,8 +84,3 @@ export class SettingsRefPage implements HasChanges {
     }
   }
 }
-
-export const getSettings = () => {
-  const auth = inject(AuthzService);
-  return inject(AdminService).settings().find(p => auth.tagReadAccess(p.tag))?.tag || '';
-};

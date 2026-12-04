@@ -1,13 +1,16 @@
 import { DOCUMENT } from '@angular/common';
+import { HttpClient } from '@angular/common/http';
 import { effect, inject, Injectable, untracked } from '@angular/core';
 import { Title } from '@angular/platform-browser';
 import flatten from 'css-flatten';
 import { marked } from 'marked';
-import { of } from 'rxjs';
+import { firstValueFrom, from, map } from 'rxjs';
 import { Plugin } from '../model/plugin';
 import { Store } from '../store/store';
+import { lib, setLibRefFetcher } from '../util/lib';
 import { AccountService } from './account.service';
 import { AdminService } from './admin.service';
+import { ProxyService } from './api/proxy.service';
 import { ConfigService } from './config.service';
 
 @Injectable({
@@ -20,11 +23,14 @@ export class ModService {
   private account = inject(AccountService);
   private store = inject(Store);
   private titleService = inject(Title);
+  private http = inject(HttpClient);
+  private proxy = inject(ProxyService);
 
 
   nesting = CSS && CSS.supports('selector(& > *)');
 
   constructor() {
+    setLibRefFetcher((ref, origin) => firstValueFrom(this.http.get(this.proxy.getFetch(ref, origin, 'lib.js', false, false), { responseType: 'text' })));
     effect(() => {
       const css = this.store.account.config().userTheme ? this.getUserCss() : this.getExtCss();
       untracked(() => this.setCustomCss('custom-css', ...css));
@@ -32,6 +38,17 @@ export class ModService {
   }
 
   get init$() {
+    return from(this.loadLibs()).pipe(map(() => this.load()));
+  }
+
+  private async loadLibs() {
+    // In order, so scripts can require libraries listed before them
+    for (const spec of this.admin.configProperty('libs').flatMap(p => p.config!.libs!)) {
+      await lib(spec).catch(err => console.error(err));
+    }
+  }
+
+  private load() {
     document.documentElement.style.overflowY = 'scroll';
     this.setTheme(localStorage.getItem('theme') || this.systemTheme);
     this.setCustomCss('custom-css', ...(this.store.account.config().userTheme ? this.getUserCss() : this.getExtCss()));
@@ -45,7 +62,7 @@ export class ModService {
         if (!localStorage.getItem('theme')) this.setTheme(e.matches ? 'dark-theme' : 'light-theme');
       });
     }
-    return of(null);
+    return null;
   }
 
   get systemTheme(): string {
@@ -70,7 +87,7 @@ export class ModService {
     }
     if (this.store.theme() === theme) return;
     document.body.classList.add(theme);
-    document.body.classList.remove(this.store.theme());
+    if (this.store.theme() !== 'init-theme') document.body.classList.remove(this.store.theme());
     this.store.theme.set(theme!);
   }
 
@@ -144,7 +161,7 @@ export class ModService {
   </script>
   <script>
     window.onload = function() {
-      Handlebars.registerHelper('d3', () => d3);
+      Handlebars.registerHelper('lib', name => ({ d3, katex })[name.split('@')[0]]);
       Handlebars.registerHelper('defer', (el, fn) => {
         if (el.defered) {
           fn();
