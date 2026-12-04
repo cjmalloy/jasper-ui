@@ -2664,6 +2664,7 @@ ngx-monaco-diff-editor {
     border-radius: 4px;
   }
   .editor-container {
+    display: block !important;
     height: 100% !important;
   }
   .monaco-diff-editor {
