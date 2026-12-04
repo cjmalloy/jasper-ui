@@ -71,7 +71,7 @@ export function lib(spec: LibSpec | LibSpec[]): Promise<any> {
   if (Array.isArray(spec)) return first(spec);
   const name = typeof spec !== 'string' && spec.name;
   if (name && Object.hasOwn(bundledLibs, name)) return Promise.reject(new Error(`Library ${name} is bundled and cannot be replaced`));
-  if (name && splitVersion(name)[1]) return Promise.reject(new Error(`Library name ${name} cannot include a version`));
+  if (name && name.lastIndexOf('@') > 0) return Promise.reject(new Error(`Library name ${name} cannot include a version`));
   const key = libKey(spec);
   if (!loading.has(key)) {
     const p = load(spec).then(m => {

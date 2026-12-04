@@ -170,6 +170,8 @@ describe('lib', () => {
   it('should not register versioned names', async () => {
     setLibRefFetcher(async () => 'exports.version = "8.0.0";');
     await expect(lib({ ref: 'cache:d3v', name: 'd3@7' })).rejects.toThrow('cannot include a version');
+    await expect(lib({ ref: 'cache:d3v', name: 'd3@' })).rejects.toThrow('cannot include a version');
+    expect(libSync('d3@')?.version).not.toBe('8.0.0');
     expect(libSync('d3@7')?.version).not.toBe('8.0.0');
   });
 
