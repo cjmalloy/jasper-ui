@@ -109,6 +109,36 @@ describe('lib', () => {
     expect(new Point(3).x).toBe(3);
   });
 
+  it('should forward writes through a stand-in', async () => {
+    setLibRefFetcher(async () => 'exports.count = 0; exports.increment = function () { this.count++; };');
+    // Unique so a retry can't find it already loaded
+    const name = 'counter' + Math.random();
+    const loading = lib({ ref: 'cache:' + name, name });
+    const counter = libProxy(name);
+    await loading;
+    counter.increment();
+    counter.extra = 1;
+    expect(libSync(name).count).toBe(1);
+    expect(counter.count).toBe(1);
+    expect(libSync(name).extra).toBe(1);
+  });
+
+  it('should not mix up libraries with similar sources', async () => {
+    setLibRefFetcher(async (ref, origin) => `exports.from = ${JSON.stringify([ref, origin || ''])};`);
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('exports.from = "url";'));
+    expect((await lib({ ref: 'https://example.com/lib.js', origin: '@a' })).from).toEqual(['https://example.com/lib.js', '@a']);
+    expect((await lib({ ref: 'https://example.com/lib.js@a' })).from).toEqual(['https://example.com/lib.js@a', '']);
+    expect((await lib({ url: 'https://example.com/lib.js' })).from).toBe('url');
+  });
+
+  it('should load registered libraries by name', async () => {
+    setLibRefFetcher(async () => 'exports.version = "1.2.0";');
+    const m = await lib({ ref: 'cache:custom', name: 'custom' });
+    expect(await lib('custom')).toBe(m);
+    expect(await lib('custom@1')).toBe(m);
+    await expect(lib('custom@2')).rejects.toThrow('custom@2 requested, but 1.2.0 is available');
+  });
+
   it('should wait for libraries in {{defer}}', async () => {
     const fn = vi.fn();
     setLibRefFetcher(() => new Promise(r => setTimeout(() => r('exports.ready = true;'), 20)));

@@ -65,6 +65,15 @@ describe('markdown util', () => {
       await vi.waitFor(() => expect(target.querySelector('.token.keyword')?.textContent).toBe('def'));
     });
 
+    it('highlights inline code with a language', async () => {
+      const host = document.createElement('div');
+      host.innerHTML = '<p><code class="language-rust">fn f() {}</code> <code>plain</code></p><div class="lang-elixir"><code>defmodule A do end</code></div>';
+      prismHydrator(host, ctx);
+      await vi.waitFor(() => expect(host.querySelector('p .token.keyword')?.textContent).toBe('fn'));
+      await vi.waitFor(() => expect(host.querySelector('.lang-elixir .token.keyword')?.textContent).toBe('defmodule'));
+      expect(host.querySelectorAll('p code')[1].className).toBe('');
+    });
+
     it('skips highlighting after cleanup', async () => {
       const host = document.createElement('div');
       host.innerHTML = '<pre><code class="language-typescript">const x = 1;</code></pre>';

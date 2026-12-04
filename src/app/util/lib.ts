@@ -126,6 +126,8 @@ export function libProxy(name: string): any {
   // A function target so the stand-in can be called or constructed
   return new Proxy(function () {}, {
     get: (_, p) => get()[p],
+    set: (_, p, v) => Reflect.set(get(), p, v),
+    deleteProperty: (_, p) => Reflect.deleteProperty(get(), p),
     has: (_, p) => p in get(),
     apply: (_, self, args) => get().apply(self, args),
     construct: (_, args) => new (get())(...args),
@@ -134,7 +136,7 @@ export function libProxy(name: string): any {
 
 function libKey(spec: LibSpec) {
   if (typeof spec === 'string') return spec;
-  return (spec.ref ? spec.ref + (spec.origin || '') : spec.url) + ' ' + (spec.integrity || '') + ' ' + (spec.global || '');
+  return JSON.stringify(spec.ref ? ['ref', spec.ref, spec.origin || '', spec.integrity || '', spec.global || ''] : ['url', spec.url, spec.integrity || '', spec.global || '']);
 }
 
 async function first(specs: LibSpec[]) {
@@ -159,7 +161,11 @@ async function load(spec: LibSpec): Promise<any> {
       return lib(name);
     }
     const bundled = bundledLibs[name];
-    if (!bundled) throw new Error(`Unknown library ${name}`);
+    if (!bundled) {
+      // A Ref or URL library registered under this name
+      if (loaded.has(name)) return loaded.get(name);
+      throw new Error(`Unknown library ${name}`);
+    }
     return bundled.load();
   }
   if (!spec.ref && !spec.url) throw new Error('Library needs a ref or url');

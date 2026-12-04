@@ -1,5 +1,5 @@
 import { Component, computed, DestroyRef, inject, ViewContainerRef } from '@angular/core';
-import { NavigationCancel, NavigationEnd, NavigationError, NavigationSkipped, NavigationStart, Router, RouterOutlet } from '@angular/router';
+import { NavigationCancel, NavigationCancellationCode, NavigationEnd, NavigationError, NavigationSkipped, NavigationStart, Router, RouterOutlet } from '@angular/router';
 import { filter, take } from 'rxjs';
 import { environment } from '../environments/environment';
 import { LoginPopupComponent } from './component/login-popup/login-popup.component';
@@ -120,7 +120,9 @@ export class AppComponent {
     });
     // Keep the splash up until the first page (a lazy chunk) has rendered
     this.router.events.pipe(
-      filter(e => e instanceof NavigationEnd || e instanceof NavigationCancel || e instanceof NavigationError || e instanceof NavigationSkipped),
+      filter(e => e instanceof NavigationEnd || e instanceof NavigationError || e instanceof NavigationSkipped
+        // Redirects and superseded navigations continue in a new navigation
+        || e instanceof NavigationCancel && e.code !== NavigationCancellationCode.Redirect && e.code !== NavigationCancellationCode.SupersededByNewNavigation),
       take(1),
     ).subscribe(() => document.body.classList.remove('init-theme'));
     let currentNavigationId = 0;

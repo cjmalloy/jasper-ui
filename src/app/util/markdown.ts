@@ -361,12 +361,24 @@ export async function loadPrism(...languages: string[]): Promise<any> {
   return Prism;
 }
 
-function prismLanguage(el: Element) {
-  return /\blang(?:uage)?-([\w-]+)/i.exec(el.className)?.[1].toLowerCase() || '';
+/**
+ * Language of an element or its nearest ancestor, as Prism reads it.
+ */
+function prismLanguage(el: Element | null): string {
+  for (; el; el = el.parentElement) {
+    const lang = /\blang(?:uage)?-([\w-]+)/i.exec(el.className)?.[1];
+    if (lang) return lang.toLowerCase();
+  }
+  return '';
 }
 
+/**
+ * Code blocks, plus inline code with an explicit language (same as Prism.highlightAllUnder).
+ */
+const PRISM_SELECTOR = 'pre code, code[class*="language-"], [class*="language-"] code, code[class*="lang-"], [class*="lang-"] code';
+
 export const prismHydrator: MdHydrator = host => {
-  const codes = Array.from(host.querySelectorAll('pre code'));
+  const codes = Array.from(host.querySelectorAll(PRISM_SELECTOR));
   if (!codes.length) return;
   const languages = codes.map(prismLanguage);
   codes.forEach((c, i) => languages[i] || c.classList.add('language-none'));
