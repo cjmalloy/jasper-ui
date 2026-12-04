@@ -128,6 +128,8 @@
                          [class.dropping]="dropping()"
                          (dragenter)="dropping.set(true)"
                          (dragleave)="dragLeave($any($event.currentTarget), $any($event.target))"
+                         (dragover)="dragOver($event)"
+                         (drop)="drop($event, $event.dataTransfer?.items)"
                          [style.height]="'min(200px, 90vh)'"
                          appResizeHandle
                          [hitArea]="config.mobile() ? 48 : 20" />

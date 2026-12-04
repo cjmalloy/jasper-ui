@@ -3,7 +3,7 @@ import { mod, test } from './setup';
 
 test.describe.serial('Monaco Editor', () => {
   test('enable mods', async ({ page }) => {
-    await mod(page, '#mod-config\\/monaco');
+    await mod(page, '#mod-config\\/monaco', '#mod-plugin\\/code');
   });
 
   test('uses monaco to write a comment', async ({ page }) => {
@@ -41,5 +41,33 @@ test.describe.serial('Monaco Editor', () => {
     await page.keyboard.press('Escape');
     await expect(page.locator('.editor.fullscreen')).toHaveCount(0);
     await expect(editor.locator('.monaco .view-lines')).toContainText('Fullscreen typing');
+  });
+
+  test('focuses monaco from the comment label', async ({ page }) => {
+    await page.goto('/submit/text?debug=ADMIN', { waitUntil: 'networkidle' });
+    const input = page.locator('.fill-editor .editor .monaco [role=textbox]');
+    await expect(input).toHaveAttribute('aria-label', 'Comment');
+    await page.locator('[name=title]').focus();
+    await expect(input).not.toBeFocused();
+    await page.locator('label.editor-label').click();
+    await expect(input).toBeFocused();
+  });
+
+  test('attaches a dropped file', async ({ page }) => {
+    await page.goto('/submit/text?debug=ADMIN', { waitUntil: 'networkidle' });
+    const monaco = page.locator('.fill-editor .editor .monaco');
+    await monaco.locator('.view-lines').click();
+    await monaco.evaluate(el => {
+      const dataTransfer = new DataTransfer();
+      dataTransfer.items.add(new File(['dropped text'], 'dropped.txt', { type: 'text/plain' }));
+      el.dispatchEvent(new DragEvent('dragenter', { dataTransfer, bubbles: true, cancelable: true }));
+    });
+    await expect(monaco).toHaveClass(/dropping/);
+    await monaco.evaluate(el => {
+      const dataTransfer = new DataTransfer();
+      dataTransfer.items.add(new File(['dropped text'], 'dropped.txt', { type: 'text/plain' }));
+      el.dispatchEvent(new DragEvent('drop', { dataTransfer, bubbles: true, cancelable: true }));
+    });
+    await expect(monaco.locator('.view-lines')).toContainText('![=](internal:');
   });
 });

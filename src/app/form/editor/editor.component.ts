@@ -43,7 +43,7 @@ import { AuthzService } from '../../service/authz.service';
 import { ConfigService } from '../../service/config.service';
 import { Store } from '../../store/store';
 import { readFileAsDataURL, readFileAsString } from '../../util/async';
-import { controlValue } from '../../util/form';
+import { controlState, controlValue } from '../../util/form';
 import { expandedTagsInclude, hasTag, test } from '../../util/tag';
 
 export interface EditorUpload {
@@ -96,6 +96,7 @@ export class EditorComponent {
   private fb = inject(FormBuilder);
 
   private readonly controlState0 = controlValue(() => this.control());
+  private readonly controlDisabled = controlState(() => this.control(), c => c.disabled);
 
 
   readonly id = input('editor-' + uuid());
@@ -179,8 +180,8 @@ export class EditorComponent {
     this.store.eventBus.events.pipe(takeUntilDestroyed()).subscribe(event => {
       this.loadingEvents.update(events => ({ ...events, [event.event]: false }));
     });
-    // Locks Monaco while uploads are in progress
-    effect(() => this.monacoEditor()?.updateOptions({ readOnly: !!this.uploads().length }));
+    // Locks Monaco while the control is disabled or uploads are in progress
+    effect(() => this.monacoEditor()?.updateOptions({ readOnly: !!this.uploads().length || !!this.controlDisabled() }));
     effect(() => {
       const height = this.store.viewportHeight() - 4;
       if (this.overlayRef) {
@@ -236,10 +237,18 @@ export class EditorComponent {
       this.selectionEnd = model.getOffsetAt(selection.getEndPosition());
       if (this.selectionEnd > this.selectionStart) this.onSelectEditor();
     });
-    // Capture file drops and pastes before Monaco inserts them as text
+    // Capture file pastes before Monaco inserts them as text
     const dom: HTMLElement = editor.getDomNode();
-    dom.addEventListener('drop', (event: DragEvent) => this.drop(event, event.dataTransfer?.items), true);
     dom.addEventListener('paste', (event: ClipboardEvent) => this.drop(event, event.clipboardData?.items), true);
+    // Monaco's input is not labelable, so external labels focus it and name it
+    const label = document.querySelector<HTMLLabelElement>(`label[for="${CSS.escape(this.id())}"]`);
+    if (label) {
+      const name = label.textContent?.trim().replace(/:$/, '');
+      if (name) editor.updateOptions({ ariaLabel: name });
+      const focus = () => editor.focus();
+      label.addEventListener('click', focus);
+      editor.onDidDispose(() => label.removeEventListener('click', focus));
+    }
     if (this.autoFocus() || this.editing() || this.fullscreen()) editor.focus();
   }
 
@@ -654,6 +663,10 @@ export class EditorComponent {
   private setButtonOn(b: EditorButton) {
     b._on = !!b.toggle && hasTag(b.toggle, this.allTags());
     return b;
+  }
+
+  dragOver(event: DragEvent) {
+    if (event.dataTransfer?.types.includes('Files')) event.preventDefault();
   }
 
   drop(event: Event, items?: DataTransferItemList) {
