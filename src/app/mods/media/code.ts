@@ -51,6 +51,33 @@ export function codeLanguage(tags?: string[]) {
   return '';
 }
 
+const MONACO_LANGUAGES: Record<string, string> = {
+  bash: 'shell',
+  sh: 'shell',
+  zsh: 'shell',
+  js: 'javascript',
+  mjs: 'javascript',
+  cjs: 'javascript',
+  jsx: 'javascript',
+  ts: 'typescript',
+  tsx: 'typescript',
+  py: 'python',
+  md: 'markdown',
+  yml: 'yaml',
+  rb: 'ruby',
+  rs: 'rust',
+  kt: 'kotlin',
+  cs: 'csharp',
+  golang: 'go',
+  ps1: 'powershell',
+  htm: 'html',
+  xhtml: 'html',
+};
+
+export function monacoLanguage(lang: string) {
+  return Object.hasOwn(MONACO_LANGUAGES, lang) ? MONACO_LANGUAGES[lang] : lang;
+}
+
 const EXTENSION_TO_CODE: Record<string, string> = { yaml: 'yaml', yml: 'yaml' };
 
 export function mimeToCode(mime: string, filename?: string) {

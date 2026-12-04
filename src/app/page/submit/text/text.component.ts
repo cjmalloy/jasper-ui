@@ -43,7 +43,7 @@ import { addTags, fillTags, TagsFormComponent } from '../../../form/tags/tags.co
 import { HasChanges } from '../../../guard/pending-changes.guard';
 import { Ext } from '../../../model/ext';
 import { Ref } from '../../../model/ref';
-import { codeLanguage } from '../../../mods/media/code';
+import { codeLanguage, monacoLanguage } from '../../../mods/media/code';
 import { wikiTitleFormat, wikiUriFormat } from '../../../mods/org/wiki';
 import { AdminService } from '../../../service/admin.service';
 import { ExtService } from '../../../service/api/ext.service';
@@ -441,7 +441,7 @@ export class SubmitTextPage implements HasChanges {
   });
 
   readonly codeOptions = computed(() => ({
-    language: this.codeLang(),
+    language: monacoLanguage(this.codeLang()),
     theme: this.store.darkTheme() ? 'vs-dark' : 'vs',
     automaticLayout: true,
   }), { equal: isEqual });

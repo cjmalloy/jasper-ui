@@ -40,7 +40,7 @@ import { OembedStore } from '../../store/oembed';
 import { Store } from '../../store/store';
 import { controlState, controlValue } from '../../util/form';
 import { getScheme, getTitleFromFilename } from '../../util/http';
-import { codeLanguage } from '../../mods/media/code';
+import { codeLanguage, monacoLanguage } from '../../mods/media/code';
 import { addAllHierarchicalTags, hasMedia, hasTag } from '../../util/tag';
 import { EditorComponent } from '../editor/editor.component';
 import { LinksFormComponent } from '../links/links.component';
@@ -243,7 +243,7 @@ export class RefFormComponent {
   });
 
   readonly codeOptions = computed(() => ({
-    language: this.codeLang(),
+    language: monacoLanguage(this.codeLang()),
     theme: this.store.darkTheme() ? 'vs-dark' : 'vs',
     automaticLayout: true,
   }), { equal: isEqual });

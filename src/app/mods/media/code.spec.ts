@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { codeLanguage, mimeToCode } from './code';
+import { codeLanguage, mimeToCode, monacoLanguage } from './code';
 
 describe('mimeToCode', () => {
   it('should map YAML MIME types', () => {
@@ -26,5 +26,14 @@ describe('codeLanguage', () => {
   it('should return empty without a language tag', () => {
     expect(codeLanguage(['plugin/code'])).toEqual('');
     expect(codeLanguage(undefined)).toEqual('');
+  });
+});
+
+describe('monacoLanguage', () => {
+  it('should map tag names to monaco language ids', () => {
+    expect(monacoLanguage('bash')).toEqual('shell');
+    expect(monacoLanguage('md')).toEqual('markdown');
+    expect(monacoLanguage('python')).toEqual('python');
+    expect(monacoLanguage('constructor')).toEqual('constructor');
   });
 });
