@@ -26,6 +26,7 @@ import { Page } from '../../model/page';
 import { getPluginScope, PluginApi } from '../../model/plugin';
 import { mapRef, Ref, RefUpdates } from '../../model/ref';
 import { DownloadAction, EmitAction, hydrate } from '../../model/tag';
+import { codeLanguage } from '../../mods/media/code';
 import { pdfEmbedUrl } from '../../mods/media/pdf';
 import { ActionService } from '../../service/action.service';
 import { AdminService } from '../../service/admin.service';
@@ -43,7 +44,7 @@ import { hasComment, templates } from '../../util/format';
 import { getExtension, writeObj } from '../../util/http';
 import { handleMediaKeydown } from '../../util/keyboard';
 import { copyText } from '../../util/markdown';
-import { expandedTagsInclude, hasPrefix, hasTag, pluginResponses } from '../../util/tag';
+import { expandedTagsInclude, hasTag, pluginResponses } from '../../util/tag';
 import { BackgammonComponent } from '../backgammon/backgammon.component';
 import { ChessComponent } from '../chess/chess.component';
 import { LensComponent } from '../lens/lens.component';
@@ -639,12 +640,7 @@ export class ViewerComponent {
 
   readonly codeLang = computed(() => {
     if (!this.code()) return '';
-    for (const t of this.currentTags()) {
-      if (hasPrefix(t, 'plugin/code')) {
-        return t.split('/')[2];
-      }
-    }
-    return '';
+    return codeLanguage(this.currentTags());
   });
 
   readonly qrUrl = computed(() => {
