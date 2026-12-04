@@ -200,7 +200,8 @@ Mods can share libraries without patching the client. Bundled libraries are load
 the client's own lazy chunks: `d3`, `hls.js`, `jsqr`, `jszip`, `katex`, `luxon`, `prismjs` and `xlsx`.
 Mods can also load their own scripts from a Ref (fetched through the API proxy, so no CSP changes are
 needed) or from a URL (which must be allowed by `CSP_CONNECT_SRC`). Scripts are run as CommonJS, where
-`require()` resolves libraries that have already loaded.
+`require()` resolves libraries that have already loaded. A `name` can only be registered once, and
+bundled names cannot be replaced. Names cannot include a version (ex. `d3@7`).
 
 ```js
 const d3 = await jasper.lib('d3@7'); // optional major version check

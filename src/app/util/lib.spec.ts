@@ -139,6 +139,89 @@ describe('lib', () => {
     await expect(lib('custom@2')).rejects.toThrow('custom@2 requested, but 1.2.0 is available');
   });
 
+  it('should check integrity against the fetched bytes', async () => {
+    const bytes = new Uint8Array([0xEF, 0xBB, 0xBF, ...new TextEncoder().encode('exports.bom = true;')]);
+    const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
+    const integrity = 'sha256-' + btoa(String.fromCharCode(...digest));
+    setLibRefFetcher(async () => bytes.slice().buffer);
+    expect((await lib({ ref: 'cache:bom', integrity })).bom).toBe(true);
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(bytes.slice()));
+    expect((await lib({ url: 'https://example.com/bom.js', integrity })).bom).toBe(true);
+  });
+
+  it('should not replace bundled libraries', async () => {
+    setLibRefFetcher(async () => 'exports.version = "8.0.0";');
+    await expect(lib({ ref: 'cache:d3', name: 'd3' })).rejects.toThrow('Library d3 is bundled');
+    expect(libSync('d3')?.version).not.toBe('8.0.0');
+    await expect(lib('d3@8')).rejects.toThrow('d3@8 requested');
+  });
+
+  it('should not replace registered libraries', async () => {
+    const name = 'taken' + Math.random();
+    setLibRefFetcher(async ref => `exports.version = ${JSON.stringify(ref === 'cache:v1' ? '1.0.0' : '2.0.0')};`);
+    const v1 = await lib({ ref: 'cache:v1', name });
+    expect(await lib({ ref: 'cache:v1', name })).toBe(v1);
+    await expect(lib({ ref: 'cache:v2', name })).rejects.toThrow(`Library ${name} is already registered`);
+    expect(libSync(name)).toBe(v1);
+    expect(await lib(name)).toBe(v1);
+    await expect(lib(name + '@2')).rejects.toThrow('requested, but 1.0.0 is available');
+  });
+
+  it('should not run a conflicting script', async () => {
+    const name = 'global' + Math.random();
+    const run = vi.fn();
+    setLibRefFetcher(async ref => {
+      run(ref);
+      return `globalThis[${JSON.stringify(name)}] = ${JSON.stringify(ref)};`;
+    });
+    const [v1, v2] = await Promise.allSettled([
+      lib({ ref: 'cache:g1', name, global: name }),
+      lib({ ref: 'cache:g2', name, global: name }),
+    ]);
+    expect(v1).toEqual({ status: 'fulfilled', value: 'cache:g1' });
+    expect(v2.status).toBe('rejected');
+    expect(run).not.toHaveBeenCalledWith('cache:g2');
+    expect((globalThis as any)[name]).toBe('cache:g1');
+    expect(libSync(name)).toBe('cache:g1');
+  });
+
+  it('should release a name when loading fails', async () => {
+    const name = 'retry' + Math.random();
+    setLibRefFetcher(async ref => {
+      if (ref === 'cache:bad') throw new Error('missing');
+      return 'exports.ok = true;';
+    });
+    await expect(lib({ ref: 'cache:bad', name })).rejects.toThrow('missing');
+    expect((await lib({ ref: 'cache:good', name })).ok).toBe(true);
+  });
+
+  it('should not confuse names with source keys', async () => {
+    setLibRefFetcher(async ref => `exports.ref = ${JSON.stringify(ref)};`);
+    const name = JSON.stringify(['ref', 'cache:b', '', '', '']);
+    const a = await lib({ ref: 'cache:a', name });
+    const b = await lib({ ref: 'cache:b' });
+    expect(b.ref).toBe('cache:b');
+    expect(await lib({ ref: 'cache:a', name })).toBe(a);
+    expect(libSync(name)).toBe(a);
+    expect(await lib(name)).toBe(a);
+  });
+
+    it('should not register versioned names', async () => {
+    setLibRefFetcher(async () => 'exports.version = "8.0.0";');
+    await expect(lib({ ref: 'cache:d3v', name: 'd3@7' })).rejects.toThrow('cannot include a version');
+    await expect(lib({ ref: 'cache:d3v', name: 'd3@' })).rejects.toThrow('cannot include a version');
+    expect(libSync('d3@')?.version).not.toBe('8.0.0');
+    expect(libSync('d3@7')?.version).not.toBe('8.0.0');
+  });
+
+  it('should register names on Object.prototype', async () => {
+    setLibRefFetcher(async () => 'exports.custom = true;');
+    const m = await lib({ ref: 'cache:ctor', name: 'constructor' });
+    expect(m.custom).toBe(true);
+    expect(libSync('constructor')).toBe(m);
+    expect(await lib('constructor')).toBe(m);
+  });
+
   it('should wait for libraries in {{defer}}', async () => {
     const fn = vi.fn();
     setLibRefFetcher(() => new Promise(r => setTimeout(() => r('exports.ready = true;'), 20)));

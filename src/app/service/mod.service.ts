@@ -30,7 +30,7 @@ export class ModService {
   nesting = CSS && CSS.supports('selector(& > *)');
 
   constructor() {
-    setLibRefFetcher((ref, origin) => firstValueFrom(this.http.get(this.proxy.getFetch(ref, origin, 'lib.js', false, false), { responseType: 'text' })));
+    setLibRefFetcher((ref, origin) => firstValueFrom(this.http.get(this.proxy.getFetch(ref, origin, 'lib.js', false, false), { responseType: 'arraybuffer' })));
     effect(() => {
       const css = this.store.account.config().userTheme ? this.getUserCss() : this.getExtCss();
       untracked(() => this.setCustomCss('custom-css', ...css));
