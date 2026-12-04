@@ -52,6 +52,7 @@ const loaded = new Map<string, any>();
 const loading = new Map<string, Promise<any>>();
 const versions: Record<string, string> = {};
 const pending = new Set<Promise<any>>();
+const owners = new Map<string, string>();
 
 type Script = string | ArrayBuffer | Uint8Array<ArrayBuffer>;
 
@@ -73,6 +74,11 @@ export function lib(spec: LibSpec | LibSpec[]): Promise<any> {
   if (name && Object.hasOwn(bundledLibs, name)) return Promise.reject(new Error(`Library ${name} is bundled and cannot be replaced`));
   if (name && name.lastIndexOf('@') > 0) return Promise.reject(new Error(`Library name ${name} cannot include a version`));
   const key = libKey(spec);
+  if (name) {
+    // Reserve the name before loading so a conflicting script never runs
+    if (owners.has(name) && owners.get(name) !== key) return Promise.reject(new Error(`Library ${name} is already registered`));
+    owners.set(name, key);
+  }
   if (!loading.has(key)) {
     const p = load(spec).then(m => {
       loaded.set(key, m);
@@ -84,10 +90,12 @@ export function lib(spec: LibSpec | LibSpec[]): Promise<any> {
   }
   if (!name) return loading.get(key)!;
   return loading.get(key)!.then(m => {
-    if (loaded.has(name) && loaded.get(name) !== m) throw new Error(`Library ${name} is already registered`);
     loaded.set(name, m);
     versions[name] = m?.version || m?.VERSION || '';
     return m;
+  }, err => {
+    if (owners.get(name) === key && !loaded.has(name)) owners.delete(name);
+    throw err;
   });
 }
 

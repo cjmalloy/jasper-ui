@@ -167,6 +167,34 @@ describe('lib', () => {
     await expect(lib(name + '@2')).rejects.toThrow('requested, but 1.0.0 is available');
   });
 
+  it('should not run a conflicting script', async () => {
+    const name = 'global' + Math.random();
+    const run = vi.fn();
+    setLibRefFetcher(async ref => {
+      run(ref);
+      return `globalThis[${JSON.stringify(name)}] = ${JSON.stringify(ref)};`;
+    });
+    const [v1, v2] = await Promise.allSettled([
+      lib({ ref: 'cache:g1', name, global: name }),
+      lib({ ref: 'cache:g2', name, global: name }),
+    ]);
+    expect(v1).toEqual({ status: 'fulfilled', value: 'cache:g1' });
+    expect(v2.status).toBe('rejected');
+    expect(run).not.toHaveBeenCalledWith('cache:g2');
+    expect((globalThis as any)[name]).toBe('cache:g1');
+    expect(libSync(name)).toBe('cache:g1');
+  });
+
+  it('should release a name when loading fails', async () => {
+    const name = 'retry' + Math.random();
+    setLibRefFetcher(async ref => {
+      if (ref === 'cache:bad') throw new Error('missing');
+      return 'exports.ok = true;';
+    });
+    await expect(lib({ ref: 'cache:bad', name })).rejects.toThrow('missing');
+    expect((await lib({ ref: 'cache:good', name })).ok).toBe(true);
+  });
+
   it('should not register versioned names', async () => {
     setLibRefFetcher(async () => 'exports.version = "8.0.0";');
     await expect(lib({ ref: 'cache:d3v', name: 'd3@7' })).rejects.toThrow('cannot include a version');
