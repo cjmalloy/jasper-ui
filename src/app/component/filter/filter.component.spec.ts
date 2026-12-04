@@ -7,6 +7,7 @@ import { of } from 'rxjs';
 
 import { AdminService } from '../../service/admin.service';
 import { EditorService } from '../../service/editor.service';
+import { Store } from '../../store/store';
 import { FilterComponent } from './filter.component';
 
 describe('FilterComponent', () => {
@@ -88,6 +89,21 @@ describe('FilterComponent', () => {
       vi.stubGlobal('navigator', { ...navigator, geolocation: { getCurrentPosition } });
       component.addFilter(near as any);
       await vi.waitFor(() => expect(component.filters()).toEqual(['plugins->plugin/geo/point:geo/near/-63.5;44.6;50000']));
+    });
+
+    it('moves a new filter to the map being viewed without asking for location', () => {
+      const getCurrentPosition = vi.fn();
+      vi.stubGlobal('navigator', { ...navigator, geolocation: { getCurrentPosition } });
+      const view = TestBed.inject(Store).view;
+      view.liveMapView.set('-63.5,44.6,10');
+      view.liveMapBounds.set([-64, 44, -63, 45.2]);
+      component.addFilter('plugins->plugin/geo/point:geo/bbox/-66.5;43.4;-59.7;47.1' as any);
+      component.addFilter(near as any);
+      expect(component.filters()).toEqual([
+        'plugins->plugin/geo/point:geo/bbox/-64;44;-63;45.2',
+        'plugins->plugin/geo/point:geo/near/-63.5;44.6;50000',
+      ]);
+      expect(getCurrentPosition).not.toHaveBeenCalled();
     });
 
     it('cancels the location of a new filter removed while waiting', async () => {

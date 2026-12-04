@@ -83,6 +83,10 @@ export class ViewStore {
    * Current map center and zoom, updated as the map is panned.
    */
   readonly liveMapView = signal('');
+  /**
+   * Current map bounds as `[west, south, east, north]`, updated as the map is panned.
+   */
+  readonly liveMapBounds = signal<number[] | undefined>(undefined);
 
   defaultPageSize = 24;
   defaultKanbanLoadSize = 8;

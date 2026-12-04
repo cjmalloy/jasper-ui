@@ -71,6 +71,15 @@ describe('MapComponent', () => {
   });
 
   describe('page', () => {
+    it('keeps the map while the next page loads', () => {
+      const page = Page.of<Ref>([]);
+      fixture.componentRef.setInput('page', page);
+      fixture.detectChanges();
+      fixture.componentRef.setInput('page', undefined);
+      fixture.detectChanges();
+      expect(component.shownPage()).toBe(page);
+    });
+
     it('should fetch source refs for bare repost map data', () => {
       const repostRef: Ref = {
         url: 'tag:/repost/1',

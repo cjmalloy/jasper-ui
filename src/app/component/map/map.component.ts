@@ -1,7 +1,7 @@
 import { Location } from '@angular/common';
-import { Component, computed, DestroyRef, effect, inject, input, untracked, ViewEncapsulation } from '@angular/core';
+import { Component, computed, DestroyRef, effect, inject, input, linkedSignal, untracked, ViewEncapsulation } from '@angular/core';
 import { takeUntilDestroyed, toObservable, toSignal } from '@angular/core/rxjs-interop';
-import { NavigationEnd, Router } from '@angular/router';
+import { NavigationEnd, NavigationStart, Router } from '@angular/router';
 import {
   ControlComponent,
   MapComponent as MglComponent,
@@ -30,7 +30,7 @@ import { GeocodeService } from '../../service/geocode.service';
 import { Store } from '../../store/store';
 import { getAddTags } from '../../util/add-tags';
 import { getTitle } from '../../util/format';
-import { formatMapView, geoFeatures, hasLocation, MapView, minimalLngInterval, parseMapView } from '../../util/geo';
+import { formatMapView, geoFeatures, hasLocation, mapBbox, MapView, minimalLngInterval, parseMapView } from '../../util/geo';
 import { addGeoLayers } from '../../util/geo-style';
 import { GeocoderPosition, isConfigured } from '../../util/geocode';
 import { hasPrefix, hasTag, repost } from '../../util/tag';
@@ -88,10 +88,18 @@ export class MapComponent implements HasChanges {
   readonly saveView = input(false);
   readonly page = input<Page<Ref> | undefined>(undefined);
 
+  /**
+   * The page shown, keeping the previous page while the next one loads so the map isn't recreated.
+   */
+  readonly shownPage = linkedSignal<Page<Ref> | undefined, Page<Ref> | undefined>({
+    source: this.page,
+    computation: (page, previous) => page || previous?.value,
+  });
+
   private map?: Map;
   private geocoderMap?: Map;
   private markers: Marker[] = [];
-  readonly mapData = toSignal(toObservable(computed(() => this.page()?.content || [])).pipe(
+  readonly mapData = toSignal(toObservable(computed(() => this.shownPage()?.content || [])).pipe(
     switchMap(content => !content.some(ref => this.isBareRepost(ref))
       ? of(content.map(ref => [ref] as MapEntry)) : forkJoin(content.map(ref => this.getBareRepost(ref)))),
   ), { initialValue: [] as MapEntry[] });
@@ -146,18 +154,27 @@ export class MapComponent implements HasChanges {
         });
       }
     });
+    let popstate = false;
     this.router.events.pipe(
-      filter(e => e instanceof NavigationEnd),
+      filter(e => e instanceof NavigationStart || e instanceof NavigationEnd),
       takeUntilDestroyed(),
-    ).subscribe(() => this.restoreView());
+    ).subscribe(e => {
+      if (e instanceof NavigationStart) {
+        popstate = e.navigationTrigger === 'popstate';
+      } else {
+        this.restoreView(popstate);
+      }
+    });
   }
 
   /**
    * Back and forward within the same page move the map to the saved view.
+   * Other navigations, such as changing a filter, keep the current view.
    */
-  private restoreView() {
+  private restoreView(popstate: boolean) {
     if (!this.saveView() || !this.map) return;
-    const view = parseMapView(this.store.view.mapView());
+    // The router doesn't see the view written with replaceState, so it may navigate with an old one
+    const view = popstate ? parseMapView(this.store.view.mapView()) : undefined;
     if (!view) {
       this.writeView();
     } else if (formatMapView(view) !== formatMapView(this.currentView)) {
@@ -178,6 +195,8 @@ export class MapComponent implements HasChanges {
     const url = this.router.parseUrl(this.location.path());
     const value = formatMapView(view);
     this.store.view.liveMapView.set(value);
+    const b = this.map!.getBounds();
+    this.store.view.liveMapBounds.set(mapBbox(b.getWest(), b.getSouth(), b.getEast(), b.getNorth()));
     if (url.queryParams['map'] === value) return;
     url.queryParams = { ...url.queryParams, map: value };
     this.location.replaceState(this.router.serializeUrl(url), '', this.location.getState());
@@ -314,7 +333,10 @@ export class MapComponent implements HasChanges {
     this.removeClick?.();
     this.removeClick = undefined;
     this.map?.off('moveend', this.writeView);
-    if (this.saveView()) this.store.view.liveMapView.set('');
+    if (this.saveView()) {
+      this.store.view.liveMapView.set('');
+      this.store.view.liveMapBounds.set(undefined);
+    }
     this.removeGeocoder?.();
     this.removeGeocoder = undefined;
     this.geocoderMap = undefined;
@@ -409,7 +431,7 @@ export class MapComponent implements HasChanges {
     const mapData = this.mapData();
     (mapData.length
       ? mapData.map(([ref]) => ref)
-      : (this.page()?.content || []).filter(ref => hasTag('plugin/geo', ref)))
+      : (this.shownPage()?.content || []).filter(ref => hasTag('plugin/geo', ref)))
       .flatMap(ref => features(ref))
       .flatMap(f => geoFeatures(f, hasLocation))
       .forEach(f => extend((f.geometry as any).coordinates));
