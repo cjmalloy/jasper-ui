@@ -87,7 +87,7 @@ export class ModService {
     }
     if (this.store.theme() === theme) return;
     document.body.classList.add(theme);
-    document.body.classList.remove(this.store.theme());
+    if (this.store.theme() !== 'init-theme') document.body.classList.remove(this.store.theme());
     this.store.theme.set(theme!);
   }
 

@@ -1,6 +1,6 @@
 import { Component, computed, DestroyRef, inject, ViewContainerRef } from '@angular/core';
-import { NavigationStart, Router, RouterOutlet } from '@angular/router';
-import { filter } from 'rxjs';
+import { NavigationCancel, NavigationEnd, NavigationError, NavigationSkipped, NavigationStart, Router, RouterOutlet } from '@angular/router';
+import { filter, take } from 'rxjs';
 import { environment } from '../environments/environment';
 import { LoginPopupComponent } from './component/login-popup/login-popup.component';
 import { SubscriptionBarComponent } from './component/subscription-bar/subscription-bar.component';
@@ -118,6 +118,11 @@ export class AppComponent {
       const vv = event?.target as VisualViewport;
       this.store.viewportHeight.set(vv.height);
     });
+    // Keep the splash up until the first page (a lazy chunk) has rendered
+    this.router.events.pipe(
+      filter(e => e instanceof NavigationEnd || e instanceof NavigationCancel || e instanceof NavigationError || e instanceof NavigationSkipped),
+      take(1),
+    ).subscribe(() => document.body.classList.remove('init-theme'));
     let currentNavigationId = 0;
     this.router.events.pipe(
       filter(event => event instanceof NavigationStart)
