@@ -26,7 +26,7 @@ export const graphConfig: Template = {
   name: $localize`🎇️ Graph`,
   config: {
     mod: $localize`🎇️ Graph`,
-    version: 1,
+    version: 2,
     type: 'lens',
     experimental: true,
     global: true,
@@ -650,7 +650,7 @@ export const graphConfig: Template = {
         <label class="graph-selected no-select"></label>
         <div class="graph-selection"></div>
       </div>
-      {{defer el (forceDirected page actions el (d3))}}
+      {{defer el (forceDirected page actions el (lib 'd3'))}}
     `,
   },
 };

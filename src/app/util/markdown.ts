@@ -329,11 +329,64 @@ export const mermaidHydrator: MdHydrator = (host, ctx) => {
   return () => cleanup.forEach(fn => fn());
 };
 
+let prism: Promise<any> | undefined;
+const prismLoaded = new Map<string, Promise<unknown>>();
+
+/**
+ * Load Prism and the given languages on first use, along with their dependencies.
+ * Prism is also exposed as a global for mods.
+ */
+export async function loadPrism(...languages: string[]): Promise<any> {
+  // Stop Prism highlighting the whole document when it loads
+  (globalThis as any).Prism ??= { manual: true };
+  const Prism = await (prism ??= import('prismjs').then(() => (globalThis as any).Prism));
+  if (!languages.length) return Prism;
+  const { prismLanguages, prismAliases } = await import('./prism-languages');
+  const order: string[] = [];
+  const seen = new Set<string>();
+  const visit = (lang: string) => {
+    const id = prismAliases[lang] || lang;
+    if (seen.has(id) || !prismLanguages[id]) return;
+    seen.add(id);
+    prismLanguages[id].deps?.forEach(visit);
+    order.push(id);
+  };
+  languages.forEach(visit);
+  for (const id of order) {
+    const load = prismLanguages[id].load;
+    if (!load) continue;
+    if (!prismLoaded.has(id)) prismLoaded.set(id, load().catch(err => console.error(err)));
+    await prismLoaded.get(id);
+  }
+  return Prism;
+}
+
+/**
+ * Language of an element or its nearest ancestor, as Prism reads it.
+ */
+function prismLanguage(el: Element | null): string {
+  for (; el; el = el.parentElement) {
+    const lang = /\blang(?:uage)?-([\w-]+)/i.exec(el.className)?.[1];
+    if (lang) return lang.toLowerCase();
+  }
+  return '';
+}
+
+/**
+ * Code blocks, plus inline code with an explicit language (same as Prism.highlightAllUnder).
+ */
+const PRISM_SELECTOR = 'pre code, code[class*="language-"], [class*="language-"] code, code[class*="lang-"], [class*="lang-"] code';
+
 export const prismHydrator: MdHydrator = host => {
-  const prism = (globalThis as any).Prism;
-  if (typeof prism?.highlightAllUnder !== 'function') return;
-  host.querySelectorAll('pre code:not([class*="language-"])').forEach(c => c.classList.add('language-none'));
-  prism.highlightAllUnder(host);
+  const codes = Array.from(host.querySelectorAll(PRISM_SELECTOR));
+  if (!codes.length) return;
+  const languages = codes.map(prismLanguage);
+  codes.forEach((c, i) => languages[i] || c.classList.add('language-none'));
+  let destroyed = false;
+  loadPrism(...languages.filter(l => l))
+    .then(p => destroyed || codes.forEach(c => p.highlightElement(c)))
+    .catch(err => console.error(err));
+  return () => { destroyed = true; };
 };
 
 function execCopy(doc: Document, text: string) {

@@ -183,7 +183,7 @@ least $k$ red circles.
     `,
     // language=Handlebars
     ui: `
-      <svg class="japanese-triangle">{{defer el (ninjaTriangle ref actions el (d3))}}</svg>
+      <svg class="japanese-triangle">{{defer el (ninjaTriangle ref actions el (lib 'd3'))}}</svg>
     `,
   },
 };

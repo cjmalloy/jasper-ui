@@ -1,4 +1,4 @@
-import JSZip from 'jszip';
+import type JSZip from 'jszip';
 import { isArray } from 'lodash-es';
 import { v4 as uuid } from 'uuid';
 import { Ext, mapExt } from '../model/ext';
@@ -6,7 +6,13 @@ import { mapRef, Ref } from '../model/ref';
 import { Cursor } from '../model/tag';
 import { CACHE_FOLDER, isCacheId } from './cache';
 
-export function unzip(file: File) {
+export async function newZip() {
+  const { default: JSZip } = await import('jszip');
+  return new JSZip();
+}
+
+export async function unzip(file: File) {
+  const { default: JSZip } = await import('jszip');
   return JSZip.loadAsync(file).catch(() => {
     throw 'Could not read ZIP file.';
   });

@@ -1,0 +1,153 @@
+import * as Handlebars from 'handlebars/dist/cjs/handlebars';
+import '../model/tag';
+import { bundledLibs, checkIntegrity, lib, libProxy, libs, libsReady, libSync, setLibRefFetcher } from './lib';
+
+async function sri(alg: string, code: string) {
+  const digest = new Uint8Array(await crypto.subtle.digest(alg, new TextEncoder().encode(code)));
+  return btoa(String.fromCharCode(...digest));
+}
+
+describe('lib', () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it('should load bundled libraries once', async () => {
+    const d3 = await lib('d3');
+    expect(d3.select).toBeTypeOf('function');
+    expect(await lib('d3')).toBe(d3);
+    expect(libSync('d3')).toBe(d3);
+  });
+
+  it('should match bundled versions', async () => {
+    expect((await lib('d3')).version).toBe(bundledLibs['d3'].version);
+    expect((await lib('katex')).version).toBe(bundledLibs['katex'].version);
+    expect((await lib('jszip')).version).toBe(bundledLibs['jszip'].version);
+    expect((await lib('luxon')).VERSION).toBe(bundledLibs['luxon'].version);
+    expect((await lib('xlsx')).version).toBe(bundledLibs['xlsx'].version);
+    expect((await lib('hls.js')).version).toBe(bundledLibs['hls.js'].version);
+  });
+
+  it('should check major version', async () => {
+    expect(await lib('d3@7')).toBe(await lib('d3'));
+    await expect(lib('d3@6')).rejects.toThrow('d3@6 requested, but 7.9.2 is available');
+  });
+
+  it('should reject unknown libraries', async () => {
+    await expect(lib('nope')).rejects.toThrow('Unknown library nope');
+    expect(libSync('nope')).toBeUndefined();
+  });
+
+  it('should use the first library that loads', async () => {
+    expect(await lib(['nope', 'd3@6', 'd3'])).toBe(await lib('d3'));
+    await expect(lib(['nope', 'd3@6'])).rejects.toThrow('No library could be loaded');
+  });
+
+  it('should run Ref scripts as CommonJS', async () => {
+    const code = 'module.exports = { twice: x => require("d3").max([x, x * 2]) };';
+    setLibRefFetcher(async ref => ref === 'cache:twice' ? code : '');
+    await lib('d3');
+    const m = await lib({ ref: 'cache:twice', name: 'twice', integrity: 'sha256-' + await sri('SHA-256', code) });
+    expect(m.twice(3)).toBe(6);
+    expect(libSync('twice')).toBe(m);
+  });
+
+  it('should read a global', async () => {
+    setLibRefFetcher(async () => 'window.testGlobalLib = { ok: true };');
+    expect(await lib({ ref: 'cache:global', global: 'testGlobalLib' })).toEqual({ ok: true });
+  });
+
+  it('should load URL scripts', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('exports.a = 1;'));
+    expect((await lib({ url: 'https://example.com/a.js' })).a).toBe(1);
+  });
+
+  it('should reject scripts that fail integrity', async () => {
+    const run = vi.fn();
+    (window as any).integrityRun = run;
+    setLibRefFetcher(async () => 'window.integrityRun();');
+    await expect(lib({ ref: 'cache:bad', integrity: 'sha384-' + await sri('SHA-384', 'other') }))
+      .rejects.toThrow('integrity');
+    expect(run).not.toHaveBeenCalled();
+  });
+
+  it('should accept any matching integrity hash', async () => {
+    const code = 'x';
+    await expect(checkIntegrity(code, 'sha256-wrong sha512-' + await sri('SHA-512', code))).resolves.toBeUndefined();
+    await expect(checkIntegrity(code, 'md5-abc')).rejects.toThrow('Unsupported integrity');
+  });
+
+  it('should list versions', () => {
+    expect(libs()['d3']).toBe('7.9.2');
+    expect((window as any).jasper.lib).toBe(lib);
+  });
+
+  it('should return a stand-in that throws until loaded', async () => {
+    setLibRefFetcher(async () => 'exports.value = 42;');
+    const spec = { ref: 'cache:later', name: 'later' };
+    const loading = lib(spec);
+    const standIn = libProxy('later');
+    expect(() => standIn.value).toThrow('Library later has not loaded yet');
+    await loading;
+    expect(standIn.value).toBe(42);
+    expect(libProxy('later')).toBe(libSync('later'));
+  });
+
+  it('should register every name for a shared script', async () => {
+    setLibRefFetcher(async () => 'exports.shared = true;');
+    const [a, b] = await Promise.all([lib({ ref: 'cache:shared', name: 'first' }), lib({ ref: 'cache:shared', name: 'second' })]);
+    expect(a).toBe(b);
+    await lib({ ref: 'cache:shared', name: 'third' });
+    expect(libSync('first')).toBe(a);
+    expect(libSync('second')).toBe(a);
+    expect(libSync('third')).toBe(a);
+  });
+
+  it('should construct with a stand-in', async () => {
+    setLibRefFetcher(async () => 'module.exports = class Point { constructor(x) { this.x = x; } };');
+    const loading = lib({ ref: 'cache:point', name: 'Point' });
+    const Point = libProxy('Point');
+    await loading;
+    expect(new Point(3).x).toBe(3);
+  });
+
+  it('should forward writes through a stand-in', async () => {
+    setLibRefFetcher(async () => 'exports.count = 0; exports.increment = function () { this.count++; };');
+    // Unique so a retry can't find it already loaded
+    const name = 'counter' + Math.random();
+    const loading = lib({ ref: 'cache:' + name, name });
+    const counter = libProxy(name);
+    await loading;
+    counter.increment();
+    counter.extra = 1;
+    expect(libSync(name).count).toBe(1);
+    expect(counter.count).toBe(1);
+    expect(libSync(name).extra).toBe(1);
+  });
+
+  it('should not mix up libraries with similar sources', async () => {
+    setLibRefFetcher(async (ref, origin) => `exports.from = ${JSON.stringify([ref, origin || ''])};`);
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('exports.from = "url";'));
+    expect((await lib({ ref: 'https://example.com/lib.js', origin: '@a' })).from).toEqual(['https://example.com/lib.js', '@a']);
+    expect((await lib({ ref: 'https://example.com/lib.js@a' })).from).toEqual(['https://example.com/lib.js@a', '']);
+    expect((await lib({ url: 'https://example.com/lib.js' })).from).toBe('url');
+  });
+
+  it('should load registered libraries by name', async () => {
+    setLibRefFetcher(async () => 'exports.version = "1.2.0";');
+    const m = await lib({ ref: 'cache:custom', name: 'custom' });
+    expect(await lib('custom')).toBe(m);
+    expect(await lib('custom@1')).toBe(m);
+    await expect(lib('custom@2')).rejects.toThrow('custom@2 requested, but 1.2.0 is available');
+  });
+
+  it('should wait for libraries in {{defer}}', async () => {
+    const fn = vi.fn();
+    setLibRefFetcher(() => new Promise(r => setTimeout(() => r('exports.ready = true;'), 20)));
+    lib({ ref: 'cache:slow', name: 'slow' });
+    (Handlebars as any).helpers['defer'](document.createElement('div'), () => fn(libSync('slow').ready));
+    await new Promise(r => setTimeout(r, 5));
+    expect(fn).not.toHaveBeenCalled();
+    await libsReady();
+    await new Promise(r => setTimeout(r));
+    expect(fn).toHaveBeenCalledWith(true);
+  });
+});

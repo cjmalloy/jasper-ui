@@ -9437,6 +9437,67 @@ Each response contains the converted Markdown from a specific source format.</so
         <source><x id="PH" equiv-text="columnLabel(geo.column, name, known)"/> distance</source>
         <target><x id="PH" equiv-text="columnLabel(geo.column, name, known)"/> 距離</target>
       </trans-unit>
+      <trans-unit id="7179329096095791900" datatype="html">
+        <source>🧑‍💻️ Monaco Editor</source>
+        <target>🧑‍💻️ Monacoエディタ</target>
+      </trans-unit>
+      <trans-unit id="198681707133335296" datatype="html">
+        <source>Monaco Editor</source>
+        <target>Monacoエディタ</target>
+      </trans-unit>
+      <trans-unit id="4267478145798600483" datatype="html">
+        <source>Adds an editor toggle to edit comments with the monaco editor (like vscode).</source>
+        <target>monacoエディタ（vscodeのような）でコメントを編集するエディタトグルを追加します。</target>
+      </trans-unit>
+      <trans-unit id="5369752807766101112" datatype="html">
+        <source>🧑‍💻️</source>
+      </trans-unit>
+      <trans-unit id="5857801638787120280" datatype="html">
+        <source>Choose the editor toggles that are on by default, such as plugin/monaco or plugin/latex. Users can still turn them off while editing.</source>
+        <target>plugin/monacoやplugin/latexなど、デフォルトでオンにするエディタトグルを選択します。ユーザーは編集中にオフにできます。</target>
+      </trans-unit>
+      <trans-unit id="9194456514168467803" datatype="html">
+        <source>📝️ Default Editors</source>
+        <target>📝️ デフォルトエディタ</target>
+      </trans-unit>
+      <trans-unit id="1109456851904391551" datatype="html">
+        <source>Min Confidence:</source>
+        <target>最小信頼度:</target>
+      </trans-unit>
+      <trans-unit id="1278985937413172848" datatype="html">
+        <source>🏷️💭️ Classify</source>
+        <target>🏷️💭️ 分類</target>
+      </trans-unit>
+      <trans-unit id="1447699841333733978" datatype="html">
+        <source>SubQ Snap</source>
+      </trans-unit>
+      <trans-unit id="3577612446329308346" datatype="html">
+        <source>🏷️ Classifier</source>
+        <target>🏷️ 分類器</target>
+      </trans-unit>
+      <trans-unit id="4861275102331353638" datatype="html">
+        <source>Instructions:</source>
+        <target>指示:</target>
+      </trans-unit>
+      <trans-unit id="5540095616128942627" datatype="html">
+        <source>Send this Ref to a decision model (Jev or SubQ Snap) to pick one tag from a fixed list.</source>
+        <target>このRefを判定モデル（JevまたはSubQ Snap）に送信し、固定リストから1つのタグを選択します。</target>
+      </trans-unit>
+      <trans-unit id="6975285592480680314" datatype="html">
+        <source>🏷️ Classifier Config</source>
+        <target>🏷️ 分類器設定</target>
+      </trans-unit>
+      <trans-unit id="7935675608908891014" datatype="html">
+        <source>classify</source>
+        <target>分類</target>
+      </trans-unit>
+      <trans-unit id="8745027626262369080" datatype="html">
+        <source>Jev (TypeSafe)</source>
+      </trans-unit>
+      <trans-unit id="878588629250690226" datatype="html">
+        <source>Configure the classifier and store its decision. Set plugin defaults to classify without per-Ref config.</source>
+        <target>分類器を設定し、その判定を保存します。プラグインのデフォルトを設定すると、Refごとの設定なしで分類できます。</target>
+      </trans-unit>
     </body>
   </file>
 </xliff>

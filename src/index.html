@@ -13,7 +13,8 @@
   <meta name="theme-color" media="(prefers-color-scheme: light)" content="#44b" />
   <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#222" />
   <style>
-    body.init-theme {
+    /* html prefix outranks the theme, which is applied before the first page loads */
+    html body.init-theme {
       /* Prevent bright flash while loading */
       background-color: black;
       background-image: url("assets/jasper-dark.png");
@@ -24,6 +25,9 @@
       animation-iteration-count: infinite;
       height: 100vh;
       overflow: hidden;
+    }
+    body.init-theme app-root {
+      visibility: hidden;
     }
     @keyframes loading {
       from {

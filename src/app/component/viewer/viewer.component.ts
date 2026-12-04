@@ -16,7 +16,6 @@ import {
 } from '@angular/core';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { FormControl } from '@angular/forms';
-import Hls from 'hls.js';
 import { isEqual, pickBy, some, uniq, without } from 'lodash-es';
 import { BehaviorSubject, catchError, firstValueFrom, of, startWith, Subject, switchMap } from 'rxjs';
 import { ImageDirective } from '../../directive/image.directive';
@@ -27,6 +26,7 @@ import { Page } from '../../model/page';
 import { getPluginScope, PluginApi } from '../../model/plugin';
 import { mapRef, Ref, RefUpdates } from '../../model/ref';
 import { DownloadAction, EmitAction, hydrate } from '../../model/tag';
+import { codeLanguage } from '../../mods/media/code';
 import { pdfEmbedUrl } from '../../mods/media/pdf';
 import { ActionService } from '../../service/action.service';
 import { AdminService } from '../../service/admin.service';
@@ -44,7 +44,7 @@ import { hasComment, templates } from '../../util/format';
 import { getExtension, writeObj } from '../../util/http';
 import { handleMediaKeydown } from '../../util/keyboard';
 import { copyText } from '../../util/markdown';
-import { expandedTagsInclude, hasPrefix, hasTag, pluginResponses } from '../../util/tag';
+import { expandedTagsInclude, hasTag, pluginResponses } from '../../util/tag';
 import { BackgammonComponent } from '../backgammon/backgammon.component';
 import { ChessComponent } from '../chess/chess.component';
 import { LensComponent } from '../lens/lens.component';
@@ -361,11 +361,13 @@ export class ViewerComponent {
     };
     document.addEventListener('fullscreenchange', this.fullscreenChangeHandler);
     if (video.canPlayType('application/vnd.apple.mpegurl')) return;
-    if (Hls.isSupported() && this.hls()) {
+    if (!this.hls()) return;
+    import('hls.js').then(({ default: Hls }) => {
+      if (this.currentVideo !== video || !Hls.isSupported()) return;
       const hls = new Hls();
       hls.loadSource(this.videoUrl());
       hls.attachMedia(video);
-    }
+    });
   }
 
   private wasFullscreen = false;
@@ -638,12 +640,7 @@ export class ViewerComponent {
 
   readonly codeLang = computed(() => {
     if (!this.code()) return '';
-    for (const t of this.currentTags()) {
-      if (hasPrefix(t, 'plugin/code')) {
-        return t.split('/')[2];
-      }
-    }
-    return '';
+    return codeLanguage(this.currentTags());
   });
 
   readonly qrUrl = computed(() => {
