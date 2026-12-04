@@ -155,6 +155,9 @@ export class MapComponent implements HasChanges {
       }
     });
     let popstate = false;
+    // The router doesn't see the view written with replaceState, so merging
+    // query params navigates with the view it last navigated to
+    let routerView = this.store.view.mapView();
     this.router.events.pipe(
       filter(e => e instanceof NavigationStart || e instanceof NavigationEnd),
       takeUntilDestroyed(),
@@ -162,19 +165,21 @@ export class MapComponent implements HasChanges {
       if (e instanceof NavigationStart) {
         popstate = e.navigationTrigger === 'popstate';
       } else {
-        this.restoreView(popstate);
+        const next = this.router.parseUrl(e.urlAfterRedirects).queryParams['map'];
+        const changed = popstate || next !== routerView;
+        routerView = next;
+        this.restoreView(changed ? next : undefined);
       }
     });
   }
 
   /**
-   * Back and forward within the same page move the map to the saved view.
+   * Back and forward, or a link to a saved view, move the map to that view.
    * Other navigations, such as changing a filter, keep the current view.
    */
-  private restoreView(popstate: boolean) {
+  private restoreView(value?: string) {
     if (!this.saveView() || !this.map) return;
-    // The router doesn't see the view written with replaceState, so it may navigate with an old one
-    const view = popstate ? parseMapView(this.store.view.mapView()) : undefined;
+    const view = parseMapView(value);
     if (!view) {
       this.writeView();
     } else if (formatMapView(view) !== formatMapView(this.currentView)) {
