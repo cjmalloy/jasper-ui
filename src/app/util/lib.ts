@@ -70,7 +70,8 @@ export function setLibRefFetcher(fn: (ref: string, origin?: string) => Promise<S
 export function lib(spec: LibSpec | LibSpec[]): Promise<any> {
   if (Array.isArray(spec)) return first(spec);
   const name = typeof spec !== 'string' && spec.name;
-  if (name && bundledLibs[name]) return Promise.reject(new Error(`Library ${name} is bundled and cannot be replaced`));
+  if (name && Object.hasOwn(bundledLibs, name)) return Promise.reject(new Error(`Library ${name} is bundled and cannot be replaced`));
+  if (name && splitVersion(name)[1]) return Promise.reject(new Error(`Library name ${name} cannot include a version`));
   const key = libKey(spec);
   if (!loading.has(key)) {
     const p = load(spec).then(m => {
@@ -164,7 +165,7 @@ async function load(spec: LibSpec): Promise<any> {
       checkMajor(name, version, libs()[name]);
       return lib(name);
     }
-    const bundled = bundledLibs[name];
+    const bundled = Object.hasOwn(bundledLibs, name) ? bundledLibs[name] : undefined;
     if (!bundled) {
       // A Ref or URL library registered under this name
       if (loaded.has(name)) return loaded.get(name);

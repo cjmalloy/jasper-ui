@@ -167,6 +167,20 @@ describe('lib', () => {
     await expect(lib(name + '@2')).rejects.toThrow('requested, but 1.0.0 is available');
   });
 
+  it('should not register versioned names', async () => {
+    setLibRefFetcher(async () => 'exports.version = "8.0.0";');
+    await expect(lib({ ref: 'cache:d3v', name: 'd3@7' })).rejects.toThrow('cannot include a version');
+    expect(libSync('d3@7')?.version).not.toBe('8.0.0');
+  });
+
+  it('should register names on Object.prototype', async () => {
+    setLibRefFetcher(async () => 'exports.custom = true;');
+    const m = await lib({ ref: 'cache:ctor', name: 'constructor' });
+    expect(m.custom).toBe(true);
+    expect(libSync('constructor')).toBe(m);
+    expect(await lib('constructor')).toBe(m);
+  });
+
   it('should wait for libraries in {{defer}}', async () => {
     const fn = vi.fn();
     setLibRefFetcher(() => new Promise(r => setTimeout(() => r('exports.ready = true;'), 20)));
