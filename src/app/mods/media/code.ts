@@ -7,7 +7,7 @@ export const codePlugin: Plugin = {
   name: $localize`🗒️ Code`,
   config: {
     type: 'editor',
-    version: 4,
+    version: 5,
     default: true,
     add: true,
     submit: $localize`🗒️ code`,
@@ -24,19 +24,32 @@ export const codePlugin: Plugin = {
     }],
     aiInstructions: `# plugin/code
 The plugin/code tag indicates that a Ref's entire comment is raw source code.
-Use a child tag such as plugin/code/json to identify the language or format.
+Tag code Refs with exactly one language tag, such as plugin/code/json or
+plugin/code/shell, and do not also add the bare plugin/code tag.
 Put each requested file in a separate Ref after the first response Ref, using
 a temporary URL such as add:code1. Do not put code in the first response Ref.
 Embed the code Ref from the first response comment with ![=](add:code1), or
 link to it with [filename](/ref/add:code1).
 Never wrap the code Ref's comment in triple backticks or add explanatory text
-to it. Markdown fences and explanations belong only in the first response Ref.`,
+to it. Markdown fences and explanations belong only in the first response Ref.
+Each code Ref is either an attachment or a message, never both. When it is
+embedded or linked from your response it is an attachment: never tag it plugin/thread,
+plugin/comment, dm, or a mailbox tag such as plugin/inbox/... or
+plugin/outbox/... Otherwise it will be shown a second time as a separate
+reply in the thread or chat after your message.`,
     icons: [{ label: $localize`🗒️`, order: 2 }],
     filters: [
       { query: 'plugin/code', label: $localize`🗒️ code`, title: $localize`Code`, group: $localize`Media 🎬️` },
     ],
   },
 };
+
+export function codeLanguage(tags?: string[]) {
+  for (const t of tags || []) {
+    if (t.startsWith('plugin/code/')) return t.split('/')[2];
+  }
+  return '';
+}
 
 const EXTENSION_TO_CODE: Record<string, string> = { yaml: 'yaml', yml: 'yaml' };
 

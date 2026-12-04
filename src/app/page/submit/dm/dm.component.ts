@@ -47,6 +47,7 @@ import { PluginsFormComponent, writePlugins } from '../../../form/plugins/plugin
 import { fillTags, TagsFormComponent } from '../../../form/tags/tags.component';
 import { HasChanges } from '../../../guard/pending-changes.guard';
 import { Ref } from '../../../model/ref';
+import { codeLanguage } from '../../../mods/media/code';
 import { addressedTo, getMailbox, mapRemoteOrigin, notifications } from '../../../mods/mailbox';
 import { AdminService } from '../../../service/admin.service';
 import { ExtService } from '../../../service/api/ext.service';
@@ -389,12 +390,7 @@ export class SubmitDmPage implements HasChanges {
   }
 
   readonly codeLang = computed(() => {
-    for (const t of this.tagsValue() || []) {
-      if (hasPrefix(t, 'plugin/code')) {
-        return t.split('/')[2];
-      }
-    }
-    return '';
+    return codeLanguage(this.tagsValue());
   });
 
   readonly codeOptions = computed(() => ({

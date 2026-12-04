@@ -43,6 +43,7 @@ import { addTags, fillTags, TagsFormComponent } from '../../../form/tags/tags.co
 import { HasChanges } from '../../../guard/pending-changes.guard';
 import { Ext } from '../../../model/ext';
 import { Ref } from '../../../model/ref';
+import { codeLanguage } from '../../../mods/media/code';
 import { wikiTitleFormat, wikiUriFormat } from '../../../mods/org/wiki';
 import { AdminService } from '../../../service/admin.service';
 import { ExtService } from '../../../service/api/ext.service';
@@ -67,7 +68,7 @@ import {
   parseInputTag,
   partialInputTag
 } from '../../../util/input-tag';
-import { getVisibilityTags, hasPrefix, hasTag, notPublicSecret } from '../../../util/tag';
+import { getVisibilityTags, hasTag, notPublicSecret } from '../../../util/tag';
 
 @Component({
   selector: 'app-submit-text',
@@ -436,12 +437,7 @@ export class SubmitTextPage implements HasChanges {
   }
 
   readonly codeLang = computed(() => {
-    for (const t of this.tagsValue() || []) {
-      if (hasPrefix(t, 'plugin/code')) {
-        return t.split('/')[2];
-      }
-    }
-    return '';
+    return codeLanguage(this.tagsValue());
   });
 
   readonly codeOptions = computed(() => ({

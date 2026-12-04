@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { mimeToCode } from './code';
+import { codeLanguage, mimeToCode } from './code';
 
 describe('mimeToCode', () => {
   it('should map YAML MIME types', () => {
@@ -15,5 +15,16 @@ describe('mimeToCode', () => {
   it('should ignore unknown extensions', () => {
     expect(mimeToCode('application/octet-stream', 'a.__proto__')).toEqual([]);
     expect(mimeToCode('', 'a.unknown')).toEqual(['plugin/code']);
+  });
+});
+
+describe('codeLanguage', () => {
+  it('should skip the bare plugin/code tag', () => {
+    expect(codeLanguage(['public', 'plugin/code', 'plugin/code/bash'])).toEqual('bash');
+  });
+
+  it('should return empty without a language tag', () => {
+    expect(codeLanguage(['plugin/code'])).toEqual('');
+    expect(codeLanguage(undefined)).toEqual('');
   });
 });
