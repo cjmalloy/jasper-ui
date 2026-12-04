@@ -24,16 +24,24 @@ test.describe.serial('Monaco Editor', () => {
     await expect(textarea).toBeVisible();
     await expect(monaco).toHaveCount(0);
     await textarea.fill('Switch editors');
+    await textarea.press('End');
+    for (let i = 0; i < ' editors'.length; i++) await textarea.press('ArrowLeft');
 
     await ribbon.click();
     await expect(ribbon).toHaveClass(/on/);
     await expect(textarea).toHaveCount(0);
     await expect(monaco.locator('.view-lines')).toContainText('Switch editors');
+    await expect(monaco.locator('[role=textbox]')).toBeFocused();
+    await page.keyboard.type('ing');
+    await expect(monaco.locator('.view-lines')).toContainText('Switching editors');
 
     await ribbon.click();
     await expect(ribbon).not.toHaveClass(/on/);
     await expect(monaco).toHaveCount(0);
-    await expect(textarea).toHaveValue('Switch editors');
+    await expect(textarea).toHaveValue('Switching editors');
+    await expect(textarea).toBeFocused();
+    await page.keyboard.type(' between');
+    await expect(textarea).toHaveValue('Switching between editors');
   });
 
   test('defaults to monaco from config/editor', async ({ request }) => {

@@ -108,7 +108,7 @@ export class ChatComponent implements HasChanges {
 
   cursors = new Map<string, string | undefined>();
   readonly loadingPrev = linkedSignal(() => { this.query(); this.responseUrl(); return false; });
-  readonly plugins = linkedSignal(() => this.admin.defaultEditors(['plugin/latex']));
+  readonly plugins = linkedSignal(() => untracked(() => this.admin.defaultEditors(['plugin/latex'])));
   readonly lastPoll = signal<DateTime>(DateTime.now());
   initialSize = 50;
   readonly messages = linkedSignal<Ref[] | undefined>(() => { this.query(); this.responseUrl(); return undefined; });
@@ -123,7 +123,9 @@ export class ChatComponent implements HasChanges {
   readonly tags = linkedSignal(() => {
     this.query();
     this.responseUrl();
-    return this.admin.defaultEditors(this.editors());
+    const editors = this.editors();
+    // Toggling a remembered editor updates the user config, which should not reseed this session
+    return untracked(() => this.admin.defaultEditors(editors));
   });
 
   private timeoutId?: number;
@@ -349,7 +351,7 @@ export class ChatComponent implements HasChanges {
       ...this.plugins(),
       ...(this.latex() ? ['plugin/latex'] : []),
       ...(this.store.account.localTag() ? [this.store.account.localTag()] : []),
-    ]).filter(t => !!t);
+    ]).filter(t => !!t && (t !== 'plugin/latex' || this.latex()));
     if (URI_REGEX.test(text)) {
       const url = this.editor.getRefUrl(text);
       newTags.push(...this.admin.getPluginsForExtension(url).map(p => p.tag).filter(t => !newTags.includes(t)));

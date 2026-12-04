@@ -150,7 +150,7 @@
                 (dragleave)="dragLeave(editor, $any($event.target))"
                 (drop)="drop($event, $event.dataTransfer?.items)"
                 (paste)="drop($event, $event.clipboardData?.items)"
-                [appAutofocus]="autoFocus()"></textarea>
+                [appAutofocus]="autoFocus() && !editorSwitched()"></textarea>
     }
     <div class="floating-toggles">
     </div>

@@ -3,6 +3,7 @@ import { DomPortal, TemplatePortal } from '@angular/cdk/portal';
 import { HttpEventType } from '@angular/common/http';
 import {
   afterNextRender,
+  afterRenderEffect,
   Component,
   computed,
   DestroyRef,
@@ -15,6 +16,7 @@ import {
   output,
   signal,
   TemplateRef,
+  untracked,
   viewChild,
   ViewContainerRef
 } from '@angular/core';
@@ -167,6 +169,8 @@ export class EditorComponent {
   private scrollTop = 0;
   private scrollTopFullscreen = 0;
   private selectionStart = 0;
+  /** Monaco was shown, so a new textarea should keep the selection instead of autofocusing. */
+  readonly editorSwitched = signal(false);
   private selectionEnd = 0;
   private blurTimeout = 0;
 
@@ -229,7 +233,12 @@ export class EditorComponent {
     });
     editor.onDidBlurEditorText(() => this.blurText(editor.getValue()));
     editor.onDidChangeModelContent(() => this.setText(editor.getValue()));
-    editor.onDidChangeCursorSelection(() => {
+    editor.onDidChangeCursorSelection((event: any) => {
+      // Writing the form value resets the caret, so put back the saved selection
+      if (event.reason === 2 /* CursorChangeReason.ContentFlush */) {
+        this.restoreSelection();
+        return;
+      }
       const model = editor.getModel();
       const selection = editor.getSelection();
       if (!model || !selection) return;
@@ -249,8 +258,18 @@ export class EditorComponent {
       label.addEventListener('click', focus);
       editor.onDidDispose(() => label.removeEventListener('click', focus));
     }
+    this.editorSwitched.set(true);
+    this.restoreSelection();
     if (this.autoFocus() || this.editing() || this.fullscreen()) editor.focus();
   }
+
+  // Syncs the saved selection and focus into the textarea when switching back from monaco
+  private readonly restoreTextarea = afterRenderEffect(() => {
+    const textarea = this.editor()?.nativeElement;
+    if (!textarea || !untracked(() => this.editorSwitched())) return;
+    textarea.setSelectionRange(this.selectionStart, this.selectionEnd);
+    if (untracked(() => this.editing())) textarea.focus();
+  });
 
   focusEditor() {
     const monaco = this.monacoEditor();
@@ -508,7 +527,7 @@ export class EditorComponent {
   }
 
   syncTextThrottled = debounce((value: string) => {
-    if (this._text() === value) return;
+    if (!value) return;
     this._text.set(value);
     this.syncEditor.emit(this._text());
   }, 400);
