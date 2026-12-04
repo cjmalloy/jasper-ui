@@ -6,7 +6,7 @@ export const threadPlugin: Plugin = {
   tag: 'plugin/thread',
   name: $localize`🧵️ Threads`,
   config: {
-    version: 2,
+    version: 3,
     type: 'plugin',
     default: true,
     genId: true,
@@ -27,7 +27,13 @@ The plugin/thread tag indicates the Ref represents a comment in a threaded discu
 The first source (sources[0]) should be the immediate parent.
 The second source (sources[1]) should be the top of the thread.
 For top posts and first responses, including the top of the thread as both sources (sources[0] and sources[1])
-is recommended, as this will allow adding additional sources to be added without breaking threading.`,
+is recommended, as this will allow adding additional sources to be added without breaking threading.
+Any Ref tagged plugin/thread whose sources point into the thread is shown as a reply: with the
+top of the thread as a source it is a reply in the thread, and with another message as sources[0]
+it is a reply to that message.
+Only tag the Refs that are messages in the thread with plugin/thread. Supporting Refs that are
+embedded or linked from a message, such as code files, images or data, are attachments and must
+not be tagged plugin/thread, or they will appear as extra replies after the message.`,
     icons: [{ thumbnail: $localize`🧵️`, order: -1 }],
     filters: [
       { query: 'plugin/thread', label: $localize`🧵️ threads`, title: $localize`Discussion Threads or DMs`, group: $localize`Plugins 🧰️` },
