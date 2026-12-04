@@ -115,7 +115,7 @@ export class LocationMapComponent {
     const location = this.center;
     if (location) {
       style.center = location;
-      style.zoom = Math.max(style.zoom ?? 0, 10);
+      style.zoom = this.picker().zoom?.() ?? Math.max(style.zoom ?? 0, 10);
     }
     return style;
   }
@@ -127,10 +127,12 @@ export class LocationMapComponent {
   readonly bounds = computed((): LngLatBounds | undefined => {
     this.picker();
     return untracked(() => {
-      const bbox = this.picker().fit?.()
-        || locationBounds(this.locations.map(c => c.value))
+      const bbox = this.picker().fit?.();
+      if (bbox) return new LngLatBounds([bbox[0], bbox[1]], [bbox[2], bbox[3]]);
+      if (this.center && this.picker().zoom?.() !== undefined) return undefined;
+      const fit = locationBounds(this.locations.map(c => c.value))
         || locationBounds(this.contextData.features.map(f => (f.geometry as any).coordinates));
-      return bbox ? new LngLatBounds([bbox[0], bbox[1]], [bbox[2], bbox[3]]) : undefined;
+      return fit ? new LngLatBounds([fit[0], fit[1]], [fit[2], fit[3]]) : undefined;
     });
   });
 
@@ -410,7 +412,7 @@ export class LocationMapComponent {
     if (!this.map || !changed || !this.picker().isSet(value)) return;
     // Keep the view steady while the location is already visible
     if (this.map.getBounds().contains([value[0], value[1]])) return;
-    this.map.easeTo({ center: [value[0], value[1]], zoom: Math.max(this.map.getZoom(), 10) });
+    this.map.easeTo({ center: [value[0], value[1]], zoom: this.picker().zoom?.() !== undefined ? this.map.getZoom() : Math.max(this.map.getZoom(), 10) });
   }
 
   /**

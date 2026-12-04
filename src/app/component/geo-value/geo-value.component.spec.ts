@@ -4,6 +4,7 @@ import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { AdminService } from '../../service/admin.service';
+import { Store } from '../../store/store';
 import { geoFeatures, hasLocation } from '../../util/geo';
 import { GeoValueComponent } from './geo-value.component';
 
@@ -96,6 +97,16 @@ describe('GeoValueComponent', () => {
       create('point', '-64;45');
       expect(fixture.nativeElement.querySelector('input')).toBeNull();
       expect(fixture.componentInstance.map().picker.open).toBe(true);
+    });
+
+    it('opens a point at the zoom of the map being viewed', () => {
+      const store = TestBed.inject(Store);
+      vi.spyOn(store.view, 'mapView').mockReturnValue('-64,45,5');
+      create('point', '-64;45');
+      const { picker } = fixture.componentInstance.map();
+      expect(picker.zoom?.()).toBe(5);
+      store.view.liveMapView.set('-64,45,7.5');
+      expect(picker.zoom?.()).toBe(7.5);
     });
 
     it('splits a near circle preview at the antimeridian', () => {

@@ -36,6 +36,10 @@ export class LocationPicker {
      * [0, 0] as unset, while queries accept it.
      */
     readonly isSet: (v: any) => v is [number, number] = hasLocation,
+    /**
+     * Zoom to open the map at, centred on the location, instead of fitting the locations.
+     */
+    readonly zoom?: () => number | undefined,
   ) { }
 
   get open() {
