@@ -19,7 +19,7 @@ const runClassifier = async (ref: any, answer: any, defaults: any = {}) => {
   const output = vi.fn();
   const run = new Function('require', 'process', 'console', `return (async () => {${classifyDeltaPlugin.config?.script}})()`);
   await run(require, { env: { JASPER_API: 'http://jasper.test' } }, { log: output, error: vi.fn() });
-  return { post, bundle: JSON.parse(output.mock.calls[0][0]) };
+  return { post, get: axios.get, bundle: JSON.parse(output.mock.calls[0][0]) };
 };
 
 describe('classifyDeltaPlugin', () => {
@@ -69,5 +69,83 @@ describe('classifyDeltaPlugin', () => {
     }), expect.anything());
     expect(bundle.ref[0].tags).toEqual(['plugin/classify']);
     expect(bundle.ref[0].plugins['plugin/classify'].choice).toBe('a');
+  });
+
+  it.each([
+    [{ provider: 'jev' }, 'subq', 'https://api.subq.ai/v1/systemone', 'subq-snap-latest'],
+    [{}, 'subq', 'https://api.subq.ai/v1/systemone', 'subq-snap-latest'],
+    [{ provider: 'subq' }, 'jev', 'https://api.typesafe.ai/v1/systemone', 'jev-latest'],
+  ])('does not inherit provider-specific defaults when switching providers', async (providerDefaults, provider, endpoint, model) => {
+    const { post, get, bundle } = await runClassifier({
+      url: 'comment:1',
+      tags: ['plugin/delta/classify'],
+      plugins: { 'plugin/classify': { provider } },
+    }, {
+      answers: { classify: { choice: 'option0', confidence: 0.4 } },
+    }, {
+      ...providerDefaults,
+      endpoint: 'https://defaults.test/v1/systemone',
+      model: 'default-model',
+      apiKeyTag: '+plugin/secret/default',
+      options: ['a', 'b'],
+      instructions: 'Choose a tag',
+      minConfidence: 0.5,
+    });
+
+    expect(post).toHaveBeenCalledWith(endpoint, expect.objectContaining({
+      model,
+      questions: { classify: expect.objectContaining({ instructions: 'Choose a tag', criteria: { option0: 'a', option1: 'b' } }) },
+    }), expect.anything());
+    expect(get).toHaveBeenCalledWith(expect.stringContaining('/api/v1/ref/page'), expect.objectContaining({
+      params: { query: '+plugin/secret/' + provider + '@' },
+    }));
+    expect(bundle.ref[0].tags).toEqual(['plugin/classify']);
+  });
+
+  it.each([
+    [{ provider: 'subq' }, { provider: 'subq' }],
+    [{ provider: 'subq' }, {}],
+    [{}, { provider: 'jev' }],
+  ])('retains provider-specific defaults when the provider is unchanged', async (providerDefaults, refConfig) => {
+    const { post, get } = await runClassifier({
+      url: 'comment:1',
+      tags: ['plugin/delta/classify'],
+      plugins: { 'plugin/classify': refConfig },
+    }, { answers: { classify: { choice: 'option0' } } }, {
+      ...providerDefaults,
+      endpoint: 'https://defaults.test/v1/systemone',
+      model: 'default-model',
+      apiKeyTag: '+plugin/secret/default',
+      options: ['a', 'b'],
+    });
+
+    expect(post).toHaveBeenCalledWith('https://defaults.test/v1/systemone', expect.objectContaining({ model: 'default-model' }), expect.anything());
+    expect(get).toHaveBeenCalledWith(expect.stringContaining('/api/v1/ref/page'), expect.objectContaining({
+      params: { query: '+plugin/secret/default@' },
+    }));
+  });
+
+  it('retains explicit provider-specific Ref overrides when switching providers', async () => {
+    const { post, get } = await runClassifier({
+      url: 'comment:1',
+      tags: ['plugin/delta/classify'],
+      plugins: { 'plugin/classify': {
+        provider: 'subq',
+        endpoint: 'https://override.test/v1/systemone',
+        model: 'override-model',
+        apiKeyTag: '+plugin/secret/override',
+      } },
+    }, { answers: { classify: { choice: 'option0' } } }, {
+      provider: 'jev',
+      endpoint: 'https://defaults.test/v1/systemone',
+      model: 'default-model',
+      apiKeyTag: '+plugin/secret/default',
+      options: ['a', 'b'],
+    });
+
+    expect(post).toHaveBeenCalledWith('https://override.test/v1/systemone', expect.objectContaining({ model: 'override-model' }), expect.anything());
+    expect(get).toHaveBeenCalledWith(expect.stringContaining('/api/v1/ref/page'), expect.objectContaining({
+      params: { query: '+plugin/secret/override@' },
+    }));
   });
 });
