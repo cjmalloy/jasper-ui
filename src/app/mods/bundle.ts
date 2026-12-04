@@ -1,5 +1,6 @@
 import { Mod } from '../model/tag';
 import { aiMod } from './ai/ai';
+import { classifyMod } from './ai/classify';
 import { dalleMod } from './ai/dalle';
 import { naviMod } from './ai/navi';
 import { neoMod } from './ai/neo-banana';
@@ -155,6 +156,7 @@ export const mods: Mod[] = [
   neoMod,
   summaryMod,
   translateMod,
+  classifyMod,
   pdfMod,
   archiveMod,
   latexMod,
