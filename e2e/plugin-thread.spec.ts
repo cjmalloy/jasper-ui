@@ -119,6 +119,77 @@ test.describe.serial('Thread Plugin', () => {
     await expect(reply).toHaveCount(0);
   });
 
+  test('keeps the page when new responses fill it', async ({ request }) => {
+    const api = (process.env.MAIN_API || 'http://localhost:8081') + '/api/v1';
+    const headers = async () => {
+      await request.get(`${api}/plugin/page`);
+      const { cookies } = await request.storageState();
+      const xsrf = cookies.find(c => c.name === 'XSRF-TOKEN')?.value || '';
+      return { Authorization: 'Bearer ' + adminHeaders.jwt, 'X-XSRF-TOKEN': xsrf };
+    };
+    const topUrl = 'comment:thread-full-top-' + Date.now();
+    const respond = async (i: number) => {
+      const res = await request.post(`${api}/ref`, { headers: await headers(), data: {
+        url: `comment:thread-full-reply-${i}-${Date.now()}`, comment: `Full Reply ${i}`, sources: [topUrl], tags: ['public', 'plugin/thread'], origin: localOrigin(),
+      } });
+      expect(res.ok(), await res.text()).toBeTruthy();
+    };
+    const res = await request.post(`${api}/ref`, { headers: await headers(), data: {
+      url: topUrl, title: 'Full Thread', tags: ['public', 'plugin/thread'], origin: localOrigin(),
+    } });
+    expect(res.ok(), await res.text()).toBeTruthy();
+    for (let i = 1; i <= 23; i++) await respond(i);
+
+    const subscribed = page.waitForEvent('websocket').then(ws => ws.waitForEvent('framesent', {
+      predicate: frame => String(frame.payload).includes('/topic/response/'),
+    }));
+    await page.goto(`/ref/thread/e/${encodeURIComponent(topUrl)}?debug=USER`, { waitUntil: 'networkidle' });
+    await subscribed;
+    const rows = page.locator('.ref-list .ref');
+    await expect(rows).toHaveCount(23);
+    const first = await rows.first().elementHandle();
+
+    // The 25th response would start a new page, but the open page keeps streaming instead of reloading
+    await respond(24);
+    await expect(rows.filter({ hasText: 'Full Reply 24' })).toBeVisible();
+    await respond(25);
+    await expect(rows.filter({ hasText: 'Full Reply 25' })).toBeVisible();
+    await expect(rows).toHaveCount(25);
+    expect(await first!.evaluate(el => el.isConnected)).toBe(true);
+    await expect(rows.first()).toContainText('Full Reply 1');
+  });
+
+  test('keeps the top markdown when the top is retagged', async ({ request }) => {
+    const api = (process.env.MAIN_API || 'http://localhost:8081') + '/api/v1';
+    const headers = async () => {
+      await request.get(`${api}/plugin/page`);
+      const { cookies } = await request.storageState();
+      const xsrf = cookies.find(c => c.name === 'XSRF-TOKEN')?.value || '';
+      return { Authorization: 'Bearer ' + adminHeaders.jwt, 'X-XSRF-TOKEN': xsrf };
+    };
+    const topUrl = 'comment:thread-retag-top-' + Date.now();
+    let res = await request.post(`${api}/ref`, { headers: await headers(), data: {
+      url: topUrl, title: 'Retag Thread', comment: 'Top Markdown', tags: ['public', 'plugin/thread'], origin: localOrigin(),
+    } });
+    expect(res.ok(), await res.text()).toBeTruthy();
+
+    const subscribed = page.waitForEvent('websocket').then(ws => ws.waitForEvent('framesent', {
+      predicate: frame => String(frame.payload).includes('/topic/ref/'),
+    }));
+    await page.goto(`/ref/thread/e/${encodeURIComponent(topUrl)}?debug=USER`, { waitUntil: 'networkidle' });
+    await subscribed;
+    const top = page.locator('.full-page.ref');
+    const md = top.locator('.md p', { hasText: 'Top Markdown' });
+    await expect(md).toBeVisible();
+    const paragraph = await md.elementHandle();
+
+    // Tags that don't affect rendering must not re-render the markdown, which would reload embedded images
+    res = await request.post(`${api}/tags`, { headers: await headers(), params: { url: topUrl, tag: 'retagged', origin: localOrigin() } });
+    expect(res.ok(), await res.text()).toBeTruthy();
+    await expect(top.locator('.info .tag', { hasText: 'retagged' })).toBeVisible();
+    expect(await paragraph!.evaluate(el => el.isConnected)).toBe(true);
+  });
+
   test('shows the parent placeholder when the parent is not accessible', async ({ request }) => {
     const api = (process.env.MAIN_API || 'http://localhost:8081') + '/api/v1';
     const headers = async () => {

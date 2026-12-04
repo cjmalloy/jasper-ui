@@ -95,6 +95,20 @@ describe('MdComponent', () => {
     expect(render).toHaveBeenCalledTimes(2);
   });
 
+  it('should not re-render when tags that do not affect rendering change', () => {
+    const embeds = TestBed.inject(EmbedService);
+    const render = vi.spyOn(embeds, 'render');
+    fixture.componentRef.setInput('text', 'Hello');
+    fixture.componentRef.setInput('plugins', ['plugin/thread', '+plugin/error']);
+    fixture.detectChanges();
+    const p = fixture.nativeElement.querySelector('p');
+
+    fixture.componentRef.setInput('plugins', ['plugin/thread']);
+    fixture.detectChanges();
+    expect(render).toHaveBeenCalledTimes(1);
+    expect(fixture.nativeElement.querySelector('p')).toBe(p);
+  });
+
   it('should never attach images to the live DOM before hydration', () => {
     const embeds = TestBed.inject(EmbedService);
     const imageSpy = vi.spyOn(window, 'Image');
