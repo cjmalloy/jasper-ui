@@ -27,6 +27,8 @@ import {
   centerGeoValue,
   filterLabel,
   filterTags,
+  GeoOp,
+  geoNumber,
   negatable,
   parseGeoFilter,
   parseValueFilter,
@@ -38,7 +40,7 @@ import {
   validGeoFilter,
   valueFilterConfig
 } from '../../util/query';
-import { currentLocation } from '../../util/geo';
+import { currentLocation, parseMapView } from '../../util/geo';
 import { hasPrefix } from '../../util/tag';
 import { GeoValueComponent } from '../geo-value/geo-value.component';
 import { RelativeDateComponent } from '../relative-date/relative-date.component';
@@ -314,11 +316,26 @@ export class FilterComponent {
 
   addFilter(value: UrlFilter) {
     if (value) {
+      const g = parseGeoFilter(value);
+      const atMap = g && this.mapGeoValue(g.op, g.value);
+      if (g && atMap) value = `${g.column}/${g.op}/${atMap}` as UrlFilter;
       this.filters.update(filters => [...filters || [], value]);
       this.create()!.nativeElement.selectedIndex = 0;
       this.setFilters();
-      if (parseGeoFilter(value)) this.locate(this.filters().length - 1, value);
+      if (g && !atMap) this.locate(this.filters().length - 1, value);
     }
+  }
+
+  /**
+   * Value of a new geo filter for the map being viewed: the visible area, or
+   * near its center. Undefined if no map is shown.
+   */
+  private mapGeoValue(op: GeoOp, value: string) {
+    const bounds = this.store.view.liveMapBounds();
+    if (!bounds) return undefined;
+    if (op === 'bbox') return bounds.map(geoNumber).join(';');
+    const center = parseMapView(this.store.view.liveMapView())?.center;
+    return center && centerGeoValue(op, value, ...center);
   }
 
   /**

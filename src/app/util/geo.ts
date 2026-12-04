@@ -334,6 +334,17 @@ export function parseLocation(value?: string | null): [number, number] | undefin
 }
 
 /**
+ * Bounding box `[west, south, east, north]` of a map view, kept within WGS84.
+ * A view crossing the antimeridian is cut at it.
+ */
+export function mapBbox(west: number, south: number, east: number, north: number): number[] {
+  const clamp = (n: number, max: number) => Math.min(Math.max(n, -max), max);
+  if (east - west >= 360) return [-180, clamp(south, 90), 180, clamp(north, 90)];
+  const shift = 360 * Math.round(((west + east) / 2) / 360);
+  return [clamp(west - shift, 180), clamp(south, 90), clamp(east - shift, 180), clamp(north, 90)];
+}
+
+/**
  * The user's location, or undefined if unavailable or permission was not given.
  */
 export function currentLocation(): Promise<[number, number] | undefined> {

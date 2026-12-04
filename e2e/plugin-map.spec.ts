@@ -824,6 +824,43 @@ test.describe.serial('Map Plugin', () => {
     expect(s).toBeLessThan(43.4);
   });
 
+  test('in area filter starts at the map view and keeps the map', async ({ page }) => {
+    await page.addInitScript(() => {
+      navigator.geolocation.getCurrentPosition = () => (window as any).askedLocation = true;
+    });
+    await page.goto('/tag/public:plugin/geo/point?debug=ADMIN&view=map&map=-63.5,44.6,9', { waitUntil: 'networkidle' });
+    await closeSidebar(page);
+    const canvas = page.locator('.map.ext .maplibregl-canvas');
+    await expect(canvas).toBeVisible({ timeout: 15_000 });
+    await page.waitForTimeout(1000);
+    await canvas.evaluate(el => el.classList.add('kept'));
+
+    const box = (await canvas.boundingBox())!;
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width / 2 - 200, box.y + box.height / 2, { steps: 10 });
+    await page.mouse.up();
+    await expect(page).not.toHaveURL(/[?&]map=-63\.5,44\.6,9(&|$)/);
+    const moved = new globalThis.URL(page.url()).searchParams.get('map')!;
+    const [lng, lat] = moved.split(',').map(Number);
+
+    await openSidebar(page);
+    await page.locator('.sidebar .filter select.big').selectOption({ label: '🗺️ in area' });
+    await expect.poll(() => bboxFilter(page).length).toBe(4);
+    const [w, s, e, n] = bboxFilter(page);
+    expect(w).toBeLessThan(lng);
+    expect(e).toBeGreaterThan(lng);
+    expect(s).toBeLessThan(lat);
+    expect(n).toBeGreaterThan(lat);
+    expect(e - w).toBeLessThan(6.8);
+    await page.waitForLoadState('networkidle');
+    await page.waitForTimeout(500);
+    expect(await page.evaluate(() => (window as any).askedLocation)).toBeUndefined();
+    // The map isn't recreated and keeps its view
+    await expect(page.locator('.map.ext .maplibregl-canvas.kept')).toBeVisible();
+    expect(new globalThis.URL(page.url()).searchParams.get('map')).toBe(moved);
+  });
+
   test('location input map picker starts with a collapsed attribution', async ({ page }) => {
     await page.goto('/submit/web?debug=ADMIN&url=' + encodeURIComponent(URL)
       + '&tag=plugin/geo/point', { waitUntil: 'networkidle' });
