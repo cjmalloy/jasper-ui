@@ -1,4 +1,4 @@
-@if (page()) {
+@if (shownPage()) {
   <mgl-map [mapStyle]="mapStyle()"
            [bounds]="view() ? undefined : bounds()"
            [center]="view()?.center"
@@ -20,7 +20,7 @@
                  [showZoom]="true" />
   </mgl-map>
   @if (pageControls()) {
-    <app-page-controls [page]="page()" />
+    <app-page-controls [page]="shownPage()" />
   }
 } @else {
   <app-loading />

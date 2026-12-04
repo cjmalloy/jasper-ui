@@ -343,7 +343,8 @@ export class BboxMapComponent {
   private get data(): FeatureCollection {
     const [w, s, e, n] = ordered(this.box || [0, 0, 0, 0]);
     const ring = [[w, s], [e, s], [e, n], [w, n], [w, s]];
-    const world = [[-540, -90], [540, -90], [540, 90], [-540, 90], [-540, -90]];
+    // GeoJSON sources wrap anything past the antimeridian onto the world, which would cover the hole
+    const world = [[-180, -90], [180, -90], [180, 90], [-180, 90], [-180, -90]];
     return {
       type: 'FeatureCollection',
       features: [{

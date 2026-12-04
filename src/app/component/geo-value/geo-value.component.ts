@@ -6,7 +6,8 @@ import { Subscription } from 'rxjs';
 import { LocationMapComponent } from '../../formly/location-map.component';
 import { LocationPicker } from '../../formly/location-picker';
 import { AdminService } from '../../service/admin.service';
-import { isLonLat } from '../../util/geo';
+import { Store } from '../../store/store';
+import { isLonLat, parseMapView } from '../../util/geo';
 import { GeoOp, geoNumber, parseGeoValue } from '../../util/query';
 import { BboxMapComponent } from '../../formly/bbox-map.component';
 
@@ -30,6 +31,7 @@ const AREA = 'plugin/geo/polygon';
 })
 export class GeoValueComponent {
   readonly admin = inject(AdminService);
+  private store = inject(Store);
 
   readonly op = input.required<GeoOp | 'point'>();
   readonly value = input.required<string>();
@@ -62,7 +64,11 @@ export class GeoValueComponent {
     const area = new FormControl<Feature | null>({ value: null, disabled: true });
     new FormGroup({ points: group, [AREA]: area });
     const fit = () => area.value?.properties?.['bounds'];
-    return { points, area, picker: new LocationPicker({ formControl: group } as FormlyFieldConfig, fit, isLonLat) };
+    // A point has no area to fit, so open at the zoom of the map being viewed
+    const zoom = this.op() === 'point'
+      ? () => parseMapView(this.store.view.liveMapView() || this.store.view.mapView())?.zoom
+      : undefined;
+    return { points, area, picker: new LocationPicker({ formControl: group } as FormlyFieldConfig, fit, isLonLat, zoom) };
   });
 
   private syncing = false;
