@@ -59,8 +59,10 @@ export class MdComponent {
   readonly md = viewChild.required<ElementRef<HTMLDivElement>>('md');
   readonly vc = viewChild.required('md', { read: ViewContainerRef });
 
+  readonly table = computed(() => !!this.plugins()?.includes('plugin/table'));
+
   private readonly xlsx = resource({
-    params: () => this.plugins()?.includes('plugin/table') || undefined,
+    params: () => this.table() || undefined,
     loader: () => import('xlsx'),
   });
 
@@ -74,7 +76,7 @@ export class MdComponent {
   readonly value = computed(() => {
     const text = this.text() || '';
     if (this.katex() && this.katexLoaded.isLoading()) return '';
-    if (this.plugins()?.includes('plugin/table')) {
+    if (this.table()) {
       if (!this.xlsx.hasValue()) return '';
       const XLSX = this.xlsx.value();
       try {
@@ -88,7 +90,8 @@ export class MdComponent {
   });
 
   private readonly options = computed(() => JSON.stringify([
-    this.plugins() || [],
+    this.table(),
+    this.katex(),
     this.origin() || '',
     this.mermaid(),
     this.clipboard(),
