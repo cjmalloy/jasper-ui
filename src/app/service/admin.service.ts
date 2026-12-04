@@ -1,7 +1,7 @@
 import { computed, inject, Injectable, signal } from '@angular/core';
 import { FormlyFieldConfig } from '@ngx-formly/core';
 import { Schema, validate } from 'jtd';
-import { identity, isEqual, reduce, uniq } from 'lodash-es';
+import { identity, intersection, isEqual, reduce, uniq } from 'lodash-es';
 import { catchError, concat, defer, EMPTY, expand, finalize, forkJoin, last, map, Observable, of, retry, share, shareReplay, switchMap, throwError, toArray } from 'rxjs';
 import { tap } from 'rxjs/operators';
 import { v4 as uuid } from 'uuid';
@@ -842,6 +842,17 @@ export class AdminService {
           return i;
         }))
       .filter(i => !i.role || this.auth.hasRole(i.role));
+  }
+
+  /**
+   * Editor toggles that start on: the config/editor defaults plus the
+   * toggles the user remembered.
+   */
+  defaultEditors(editors: string[]) {
+    return intersection(uniq([
+      ...this.getTemplate('config/editor')?.config?.editors || [],
+      ...this.store.account.config()?.editors || [],
+    ]), editors);
   }
 
   getEditorButtons(tags?: string[], scheme?: string): EditorButton[] {

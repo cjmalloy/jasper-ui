@@ -11,7 +11,7 @@ import { clipboardMod } from './clipboard';
 import { commentMod } from './comment';
 import { deleteMod } from './delete';
 import { draftMod } from './draft';
-import { htmlMod, latexMod, monacoMod } from './editor';
+import { editorConfigMod, htmlMod, latexMod, monacoMod } from './editor';
 import { experimentsMod } from './experiments';
 import { backgammonMod } from './games/backgammon';
 import { chessMod } from './games/chess';
@@ -120,7 +120,7 @@ export const mods: Mod[] = [
   htmlToMarkdownMod,
   thanksMod,
   gdprMod,
-  monacoMod,
+  editorConfigMod,
 
   // Plugins
   storeMod,
@@ -160,6 +160,7 @@ export const mods: Mod[] = [
   latexMod,
   codeMod,
   htmlMod,
+  monacoMod,
   personMod,
   repostMod,
   queueMod,

@@ -22,7 +22,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { AbstractControl, FormBuilder, ReactiveFormsModule, UntypedFormArray, UntypedFormControl } from '@angular/forms';
 import { NavigationEnd, Router } from '@angular/router';
 import Europa from 'europa';
-import { debounce, defer, delay, intersection, isEqual, sortedLastIndex, uniq, without } from 'lodash-es';
+import { debounce, defer, delay, isEqual, sortedLastIndex, uniq, without } from 'lodash-es';
 import { MonacoEditorModule } from 'ngx-monaco-editor';
 import { catchError, filter, finalize, last, map, Observable, of, Subscription, switchMap, tap } from 'rxjs';
 import { v4 as uuid } from 'uuid';
@@ -110,7 +110,7 @@ export class EditorComponent {
   readonly editor = viewChild<ElementRef<HTMLTextAreaElement>>('editor');
   readonly md = viewChild<MdComponent>('md');
   readonly hiddenMeasure = viewChild<ElementRef<HTMLTextAreaElement>>('hiddenMeasure');
-  /** monaco.editor.IStandaloneCodeEditor when config/monaco is installed. */
+  /** monaco.editor.IStandaloneCodeEditor when the plugin/monaco toggle is on. */
   readonly monacoEditor = signal<any>(undefined);
 
   readonly helpTemplate = viewChild.required<TemplateRef<any>>('help');
@@ -208,7 +208,7 @@ export class EditorComponent {
 
   readonly scraping = input(false);
 
-  readonly monaco = computed(() => !!this.admin.getTemplate('config/monaco'));
+  readonly monaco = computed(() => !!this.admin.getPlugin('plugin/monaco') && hasTag('plugin/monaco', this.allTags()));
 
   readonly monacoOptions = computed(() => ({
     language: 'markdown',
@@ -390,7 +390,7 @@ export class EditorComponent {
   });
 
   readonly initTags = computed(() => [
-    ...without(intersection(this.store.account.defaultEditors(this.editors()), this.editorButtons().filter(b => this.visible(b)).map(b => b.toggle!)), ...this.allTags()),
+    ...without(this.admin.defaultEditors(this.editorButtons().filter(b => this.visible(b)).map(b => b.toggle!)), ...this.allTags()),
     ...this.allTags(),
   ]);
 

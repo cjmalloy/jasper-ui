@@ -108,7 +108,7 @@ export class ChatComponent implements HasChanges {
 
   cursors = new Map<string, string | undefined>();
   readonly loadingPrev = linkedSignal(() => { this.query(); this.responseUrl(); return false; });
-  readonly plugins = linkedSignal(() => this.store.account.defaultEditors(['plugin/latex']));
+  readonly plugins = linkedSignal(() => this.admin.defaultEditors(['plugin/latex']));
   readonly lastPoll = signal<DateTime>(DateTime.now());
   initialSize = 50;
   readonly messages = linkedSignal<Ref[] | undefined>(() => { this.query(); this.responseUrl(); return undefined; });
@@ -123,7 +123,7 @@ export class ChatComponent implements HasChanges {
   readonly tags = linkedSignal(() => {
     this.query();
     this.responseUrl();
-    return this.store.account.defaultEditors(this.editors());
+    return this.admin.defaultEditors(this.editors());
   });
 
   private timeoutId?: number;

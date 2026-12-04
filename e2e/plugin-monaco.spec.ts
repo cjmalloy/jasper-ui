@@ -1,9 +1,45 @@
-import { expect } from '@playwright/test';
-import { mod, test } from './setup';
+import { type APIRequestContext, expect } from '@playwright/test';
+import { adminHeaders, localOrigin, mod, test } from './setup';
 
 test.describe.serial('Monaco Editor', () => {
+  const api = (process.env.MAIN_API || 'http://localhost:8081') + '/api/v1';
+
+  async function headers(request: APIRequestContext) {
+    await request.get(`${api}/template/page`);
+    const { cookies } = await request.storageState();
+    const xsrf = cookies.find(c => c.name === 'XSRF-TOKEN')?.value || '';
+    return { Authorization: 'Bearer ' + adminHeaders.jwt, 'X-XSRF-TOKEN': xsrf };
+  }
+
   test('enable mods', async ({ page }) => {
-    await mod(page, '#mod-config\\/monaco', '#mod-plugin\\/code');
+    await mod(page, '#mod-plugin\\/monaco', '#mod-config\\/editor', '#mod-plugin\\/code');
+  });
+
+  test('toggles monaco from the editor ribbon', async ({ page }) => {
+    await page.goto('/submit/text?debug=ADMIN', { waitUntil: 'networkidle' });
+    const editor = page.locator('.fill-editor .editor');
+    const textarea = editor.locator('.text-wrapper > textarea');
+    const monaco = editor.locator('.text-wrapper > .monaco .monaco-editor');
+    const ribbon = editor.locator('.editor-toggle label[title="Monaco Editor"]');
+    await expect(textarea).toBeVisible();
+    await expect(monaco).toHaveCount(0);
+    await textarea.fill('Switch editors');
+
+    await ribbon.click();
+    await expect(ribbon).toHaveClass(/on/);
+    await expect(textarea).toHaveCount(0);
+    await expect(monaco.locator('.view-lines')).toContainText('Switch editors');
+
+    await ribbon.click();
+    await expect(ribbon).not.toHaveClass(/on/);
+    await expect(monaco).toHaveCount(0);
+    await expect(textarea).toHaveValue('Switch editors');
+  });
+
+  test('defaults to monaco from config/editor', async ({ request }) => {
+    const template = await (await request.get(`${api}/template`, { headers: await headers(request), params: { tag: 'config/editor' + localOrigin() } })).json();
+    const res = await request.put(`${api}/template`, { headers: await headers(request), data: { ...template, config: { ...template.config, editors: ['plugin/monaco'] } } });
+    expect(res.ok(), await res.text()).toBeTruthy();
   });
 
   test('uses monaco to write a comment', async ({ page }) => {
@@ -26,6 +62,7 @@ test.describe.serial('Monaco Editor', () => {
     const response = await published;
     expect(response.ok()).toBe(true);
     expect(response.request().postDataJSON().comment).toBe('Hello **monaco**');
+    expect(response.request().postDataJSON().tags).toContain('plugin/monaco');
   });
 
   test('opens monaco fullscreen', async ({ page }) => {

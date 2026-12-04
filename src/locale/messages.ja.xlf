@@ -9441,9 +9441,24 @@ Each response contains the converted Markdown from a specific source format.</so
         <source>🧑‍💻️ Monaco Editor</source>
         <target>🧑‍💻️ Monacoエディタ</target>
       </trans-unit>
-      <trans-unit id="5156105106265211771" datatype="html">
-        <source>Always use the monaco editor (like vscode) when editing comments.</source>
-        <target>コメントの編集には常にmonacoエディタ（vscodeのような）を使用します。</target>
+      <trans-unit id="198681707133335296" datatype="html">
+        <source>Monaco Editor</source>
+        <target>Monacoエディタ</target>
+      </trans-unit>
+      <trans-unit id="4267478145798600483" datatype="html">
+        <source>Adds an editor toggle to edit comments with the monaco editor (like vscode).</source>
+        <target>monacoエディタ（vscodeのような）でコメントを編集するエディタトグルを追加します。</target>
+      </trans-unit>
+      <trans-unit id="5369752807766101112" datatype="html">
+        <source>🧑‍💻️</source>
+      </trans-unit>
+      <trans-unit id="5857801638787120280" datatype="html">
+        <source>Choose the editor toggles that are on by default, such as plugin/monaco or plugin/latex. Users can still turn them off while editing.</source>
+        <target>plugin/monacoやplugin/latexなど、デフォルトでオンにするエディタトグルを選択します。ユーザーは編集中にオフにできます。</target>
+      </trans-unit>
+      <trans-unit id="9194456514168467803" datatype="html">
+        <source>📝️ Default Editors</source>
+        <target>📝️ デフォルトエディタ</target>
       </trans-unit>
     </body>
   </file>

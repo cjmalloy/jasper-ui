@@ -1,5 +1,5 @@
 import { computed, signal } from '@angular/core';
-import { intersection, uniq } from 'lodash-es';
+import { uniq } from 'lodash-es';
 import { Ext } from '../model/ext';
 import { Roles, User } from '../model/user';
 import { getMailbox } from '../mods/mailbox';
@@ -303,10 +303,5 @@ export class AccountStore {
     this.user = roles.user;
     this.viewer = roles.viewer;
     this.banned = roles.banned;
-  }
-
-  defaultEditors(plugins: string[]) {
-    if (!this.config()?.editors) return [];
-    return intersection(this.config().editors, plugins);
   }
 }
