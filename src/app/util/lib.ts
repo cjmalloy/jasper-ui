@@ -53,12 +53,14 @@ const loading = new Map<string, Promise<any>>();
 const versions: Record<string, string> = {};
 const pending = new Set<Promise<any>>();
 
-let fetchRef = (ref: string, origin = ''): Promise<string> => Promise.reject(new Error(`Cannot load Ref ${ref}${origin}`));
+type Script = string | ArrayBuffer | Uint8Array<ArrayBuffer>;
+
+let fetchRef = (ref: string, origin = ''): Promise<Script> => Promise.reject(new Error(`Cannot load Ref ${ref}${origin}`));
 
 /**
  * Set how Ref scripts are fetched. The app fetches them through the API proxy.
  */
-export function setLibRefFetcher(fn: (ref: string, origin?: string) => Promise<string>) {
+export function setLibRefFetcher(fn: (ref: string, origin?: string) => Promise<Script>) {
   fetchRef = fn;
 }
 
@@ -67,6 +69,8 @@ export function setLibRefFetcher(fn: (ref: string, origin?: string) => Promise<s
  */
 export function lib(spec: LibSpec | LibSpec[]): Promise<any> {
   if (Array.isArray(spec)) return first(spec);
+  const name = typeof spec !== 'string' && spec.name;
+  if (name && bundledLibs[name]) return Promise.reject(new Error(`Library ${name} is bundled and cannot be replaced`));
   const key = libKey(spec);
   if (!loading.has(key)) {
     const p = load(spec).then(m => {
@@ -77,9 +81,9 @@ export function lib(spec: LibSpec | LibSpec[]): Promise<any> {
     pending.add(p);
     loading.set(key, p);
   }
-  const name = typeof spec !== 'string' && spec.name;
   if (!name) return loading.get(key)!;
   return loading.get(key)!.then(m => {
+    if (loaded.has(name) && loaded.get(name) !== m) throw new Error(`Library ${name} is already registered`);
     loaded.set(name, m);
     versions[name] = m?.version || m?.VERSION || '';
     return m;
@@ -169,14 +173,16 @@ async function load(spec: LibSpec): Promise<any> {
     return bundled.load();
   }
   if (!spec.ref && !spec.url) throw new Error('Library needs a ref or url');
-  const code = spec.ref
+  const script = spec.ref
     ? await fetchRef(spec.ref, spec.origin)
     : await fetch(spec.url!).then(res => {
       if (!res.ok) throw new Error(`Failed to load ${spec.url}: ${res.status}`);
-      return res.text();
+      return res.arrayBuffer();
     });
-  if (spec.integrity) await checkIntegrity(code, spec.integrity);
-  return evalLib(code, spec.global);
+  // Hash the raw bytes: decoding strips a UTF-8 BOM, which would change the hash
+  const data = typeof script === 'string' ? new TextEncoder().encode(script) : script;
+  if (spec.integrity) await checkIntegrity(data, spec.integrity);
+  return evalLib(typeof script === 'string' ? script : new TextDecoder().decode(data), spec.global);
 }
 
 function splitVersion(spec: string): [string, string] {
@@ -195,8 +201,8 @@ function checkMajor(name: string, want: string, have?: string) {
 /**
  * Check a script against subresource integrity hashes. Any matching hash passes.
  */
-export async function checkIntegrity(code: string, integrity: string) {
-  const data = new TextEncoder().encode(code);
+export async function checkIntegrity(code: string | ArrayBuffer | Uint8Array<ArrayBuffer>, integrity: string) {
+  const data = typeof code === 'string' ? new TextEncoder().encode(code) : code;
   const algorithms: Record<string, string> = { sha256: 'SHA-256', sha384: 'SHA-384', sha512: 'SHA-512' };
   let checked = false;
   for (const h of integrity.trim().split(/\s+/)) {

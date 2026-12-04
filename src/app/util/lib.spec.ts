@@ -139,6 +139,34 @@ describe('lib', () => {
     await expect(lib('custom@2')).rejects.toThrow('custom@2 requested, but 1.2.0 is available');
   });
 
+  it('should check integrity against the fetched bytes', async () => {
+    const bytes = new Uint8Array([0xEF, 0xBB, 0xBF, ...new TextEncoder().encode('exports.bom = true;')]);
+    const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
+    const integrity = 'sha256-' + btoa(String.fromCharCode(...digest));
+    setLibRefFetcher(async () => bytes.slice().buffer);
+    expect((await lib({ ref: 'cache:bom', integrity })).bom).toBe(true);
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(bytes.slice()));
+    expect((await lib({ url: 'https://example.com/bom.js', integrity })).bom).toBe(true);
+  });
+
+  it('should not replace bundled libraries', async () => {
+    setLibRefFetcher(async () => 'exports.version = "8.0.0";');
+    await expect(lib({ ref: 'cache:d3', name: 'd3' })).rejects.toThrow('Library d3 is bundled');
+    expect(libSync('d3')?.version).not.toBe('8.0.0');
+    await expect(lib('d3@8')).rejects.toThrow('d3@8 requested');
+  });
+
+  it('should not replace registered libraries', async () => {
+    const name = 'taken' + Math.random();
+    setLibRefFetcher(async ref => `exports.version = ${JSON.stringify(ref === 'cache:v1' ? '1.0.0' : '2.0.0')};`);
+    const v1 = await lib({ ref: 'cache:v1', name });
+    expect(await lib({ ref: 'cache:v1', name })).toBe(v1);
+    await expect(lib({ ref: 'cache:v2', name })).rejects.toThrow(`Library ${name} is already registered`);
+    expect(libSync(name)).toBe(v1);
+    expect(await lib(name)).toBe(v1);
+    await expect(lib(name + '@2')).rejects.toThrow('requested, but 1.0.0 is available');
+  });
+
   it('should wait for libraries in {{defer}}', async () => {
     const fn = vi.fn();
     setLibRefFetcher(() => new Promise(r => setTimeout(() => r('exports.ready = true;'), 20)));
