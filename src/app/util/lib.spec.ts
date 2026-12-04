@@ -195,7 +195,18 @@ describe('lib', () => {
     expect((await lib({ ref: 'cache:good', name })).ok).toBe(true);
   });
 
-  it('should not register versioned names', async () => {
+  it('should not confuse names with source keys', async () => {
+    setLibRefFetcher(async ref => `exports.ref = ${JSON.stringify(ref)};`);
+    const name = JSON.stringify(['ref', 'cache:b', '', '', '']);
+    const a = await lib({ ref: 'cache:a', name });
+    const b = await lib({ ref: 'cache:b' });
+    expect(b.ref).toBe('cache:b');
+    expect(await lib({ ref: 'cache:a', name })).toBe(a);
+    expect(libSync(name)).toBe(a);
+    expect(await lib(name)).toBe(a);
+  });
+
+    it('should not register versioned names', async () => {
     setLibRefFetcher(async () => 'exports.version = "8.0.0";');
     await expect(lib({ ref: 'cache:d3v', name: 'd3@7' })).rejects.toThrow('cannot include a version');
     await expect(lib({ ref: 'cache:d3v', name: 'd3@' })).rejects.toThrow('cannot include a version');

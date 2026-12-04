@@ -81,7 +81,8 @@ export function lib(spec: LibSpec | LibSpec[]): Promise<any> {
   }
   if (!loading.has(key)) {
     const p = load(spec).then(m => {
-      loaded.set(key, m);
+      // Only names are public; scripts loaded from a source are cached in loading
+      if (typeof spec === 'string') loaded.set(spec, m);
       return m;
     });
     p.catch(() => loading.delete(key)).finally(() => pending.delete(p));
@@ -103,7 +104,7 @@ export function lib(spec: LibSpec | LibSpec[]): Promise<any> {
  * Get a library if it has already loaded.
  */
 export function libSync(name: string): any {
-  return loaded.get(libKey(name));
+  return loaded.get(name);
 }
 
 /**
@@ -148,8 +149,9 @@ export function libProxy(name: string): any {
 }
 
 function libKey(spec: LibSpec) {
-  if (typeof spec === 'string') return spec;
-  return JSON.stringify(spec.ref ? ['ref', spec.ref, spec.origin || '', spec.integrity || '', spec.global || ''] : ['url', spec.url, spec.integrity || '', spec.global || '']);
+  // Prefixed so a name can never match a source key
+  if (typeof spec === 'string') return 'name:' + spec;
+  return 'src:' + JSON.stringify(spec.ref ? ['ref', spec.ref, spec.origin || '', spec.integrity || '', spec.global || ''] : ['url', spec.url, spec.integrity || '', spec.global || '']);
 }
 
 async function first(specs: LibSpec[]) {
