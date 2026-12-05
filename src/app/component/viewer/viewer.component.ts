@@ -39,7 +39,7 @@ import { EmbedService, followHeight } from '../../service/embed.service';
 import { OembedStore } from '../../store/oembed';
 import { Store } from '../../store/store';
 import { CLIPBOARD_COPY_EVENT, copyImage } from '../../util/clipboard';
-import { embedUrl, setIframeSrc } from '../../util/embed';
+import { embedUrl, pdfIframeUrl, setIframeSrc } from '../../util/embed';
 import { hasComment, templates } from '../../util/format';
 import { getExtension, writeObj } from '../../util/http';
 import { handleMediaKeydown } from '../../util/keyboard';
@@ -407,7 +407,7 @@ export class ViewerComponent {
     iframe.style.height ||= this.embedHeight();
     // Frame our own cache directly so the PDF viewer can stream it with range requests.
     // The server sandboxes cache responses (opaque origin).
-    setIframeSrc(iframe, this.proxy.getFetch(url, this.currentOrigin(), this.getFilename()));
+    setIframeSrc(iframe, this.proxy.getFetch(url, this.currentOrigin(), this.getFilename()), pdfIframeUrl);
   }
 
   setOembed(oembed: Oembed | null) {

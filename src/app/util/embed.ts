@@ -52,10 +52,31 @@ export function parseSrc(html: string) {
 
 /**
  * Only allow URLs that cannot run with the app origin in an embed iframe:
- * http(s) pages get the origin of their server, and data: URLs get an opaque origin.
- * javascript:, blob: and about: URLs would run with the origin of the app.
+ * cross-origin http(s) pages get the origin of their server, and data: URLs get an opaque origin.
+ * Relative and same-origin URLs, javascript:, blob: and about: URLs would run with the origin of the app,
+ * which the embed iframe sandbox allows (allow-same-origin allow-scripts).
  */
 export function iframeUrl(url: string) {
+  url = url?.trim();
+  if (!url) return 'about:blank';
+  if (url.startsWith('//')) url = location.protocol + url;
+  try {
+    const u = new URL(url);
+    if (u.protocol === 'data:') return u.href;
+    if (!['http:', 'https:'].includes(u.protocol)) return 'about:blank';
+    if (u.origin === location.origin || u.origin === new URL(document.baseURI).origin) return 'about:blank';
+    return u.href;
+  } catch (e) {
+    // Invalid or relative URL
+  }
+  return 'about:blank';
+}
+
+/**
+ * Allow our own cache URLs, which may be same-origin, for the PDF iframe.
+ * The server sandboxes cache responses (opaque origin), so they cannot reach the app.
+ */
+export function pdfIframeUrl(url: string) {
   if (!url?.trim()) return 'about:blank';
   try {
     const u = new URL(url, document.baseURI);
@@ -97,8 +118,8 @@ export function listenToIframe(iframe: HTMLIFrameElement, listener: (event: Mess
  * Navigate an iframe without adding an entry to the browser history.
  * Setting iframe.src on an already loaded iframe pushes to the joint session history.
  */
-export function setIframeSrc(iframe: HTMLIFrameElement, url: string) {
-  url = iframeUrl(url);
+export function setIframeSrc(iframe: HTMLIFrameElement, url: string, safeUrl = iframeUrl) {
+  url = safeUrl(url);
   if (url && iframe.isConnected && iframe.contentWindow) {
     try {
       iframe.contentWindow.location.replace(url);

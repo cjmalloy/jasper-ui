@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dataUrl, embedUrl, iframeUrl, listenToIframe } from './embed';
+import { dataUrl, embedUrl, iframeUrl, listenToIframe, pdfIframeUrl } from './embed';
 
 describe('embedUrl', () => {
   const embed = 'https://www.youtube-nocookie.com/embed/abc123';
@@ -54,6 +54,29 @@ describe('iframeUrl', () => {
   it('should not resolve an empty URL to the app', () => {
     expect(iframeUrl('')).toBe('about:blank');
     expect(iframeUrl(' ')).toBe('about:blank');
+  });
+
+  it('should block relative and same-origin URLs', () => {
+    expect(iframeUrl('/api/v1/ref')).toBe('about:blank');
+    expect(iframeUrl('index.html')).toBe('about:blank');
+    expect(iframeUrl('?url=x')).toBe('about:blank');
+    expect(iframeUrl(window.location.origin + '/test')).toBe('about:blank');
+    expect(iframeUrl('//' + window.location.host + '/test')).toBe('about:blank');
+  });
+
+  it('should allow protocol relative cross-origin URLs', () => {
+    expect(iframeUrl('//example.com/embed')).toBe(window.location.protocol + '//example.com/embed');
+  });
+});
+
+describe('pdfIframeUrl', () => {
+  it('should allow our own cache URLs', () => {
+    expect(pdfIframeUrl('/api/v1/proxy/file.pdf?url=cache:1')).toBe(window.location.origin + '/api/v1/proxy/file.pdf?url=cache:1');
+  });
+
+  it('should block URLs that run with the app origin', () => {
+    expect(pdfIframeUrl('javascript:alert(1)')).toBe('about:blank');
+    expect(pdfIframeUrl('blob:https://example.com/123')).toBe('about:blank');
   });
 });
 
