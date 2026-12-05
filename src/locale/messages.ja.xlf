@@ -2172,6 +2172,14 @@ Private tags start with an underscore.
         <source>Meta</source>
         <target>Meta</target>
       </trans-unit>
+      <trans-unit id="8605325202344852367" datatype="html">
+        <source>Amazon Bedrock</source>
+        <target>Amazon Bedrock</target>
+      </trans-unit>
+      <trans-unit id="817305488060295352" datatype="html">
+        <source>Kimi</source>
+        <target>Kimi</target>
+      </trans-unit>
       <trans-unit id="347407180135731058" datatype="html">
         <source>Audio</source>
         <target>音声</target>
@@ -2187,6 +2195,10 @@ Private tags start with an underscore.
       <trans-unit id="8941575280647936895" datatype="html">
         <source>Model:</source>
         <target>モデル:</target>
+      </trans-unit>
+      <trans-unit id="9045403869878239024" datatype="html">
+        <source>Region:</source>
+        <target>リージョン:</target>
       </trans-unit>
       <trans-unit id="6344192487971915707" datatype="html">
         <source>System Prompt:</source>
@@ -8074,6 +8086,14 @@ Each response contains the converted Markdown from a specific source format.</so
         <source>Full Text:</source>
         <target>全文:</target>
       </trans-unit>
+      <trans-unit id="7237326088396804041" datatype="html">
+        <source>Fuzzy:</source>
+        <target>あいまい:</target>
+      </trans-unit>
+      <trans-unit id="5371954126460761697" datatype="html">
+        <source>Fuzzy Search:</source>
+        <target>あいまい検索:</target>
+      </trans-unit>
       <trans-unit id="2816699011146502167" datatype="html">
         <source>Web Origins:</source>
         <target>Webオリジン:</target>
@@ -9369,6 +9389,130 @@ Each response contains the converted Markdown from a specific source format.</so
       <trans-unit id="332267088348725885" datatype="html">
         <source>🔑️ Image API Key Tag:</source>
         <target>🔑️ 画像APIキータグ:</target>
+      </trans-unit>
+      <trans-unit id="1524038601797438205" datatype="html">
+        <source>Maximum longitude</source>
+        <target>最大経度</target>
+      </trans-unit>
+      <trans-unit id="2450964676958937769" datatype="html">
+        <source>Minimum latitude</source>
+        <target>最小緯度</target>
+      </trans-unit>
+      <trans-unit id="2798637561539437515" datatype="html">
+        <source>Located inside a bounding box (needs PostGIS)</source>
+        <target>範囲内にある場所（PostGISが必要）</target>
+      </trans-unit>
+      <trans-unit id="2913328317961741034" datatype="html">
+        <source>Use my location</source>
+        <target>現在地を使用</target>
+      </trans-unit>
+      <trans-unit id="3542332894221028502" datatype="html">
+        <source>Distance from a point (needs PostGIS)</source>
+        <target>地点からの距離（PostGISが必要）</target>
+      </trans-unit>
+      <trans-unit id="4782189637901714596" datatype="html">
+        <source>🗺️ in area</source>
+        <target>🗺️ 範囲内</target>
+      </trans-unit>
+      <trans-unit id="5100857379491689168" datatype="html">
+        <source>Minimum longitude</source>
+        <target>最小経度</target>
+      </trans-unit>
+      <trans-unit id="6011551026059872878" datatype="html">
+        <source><x id="PH" equiv-text="columnLabel(g.column, name, known)"/> in area</source>
+        <target><x id="PH" equiv-text="columnLabel(g.column, name, known)"/> 範囲内</target>
+      </trans-unit>
+      <trans-unit id="6044256456943348938" datatype="html">
+        <source>km</source>
+      </trans-unit>
+      <trans-unit id="6634361826906795188" datatype="html">
+        <source>Located within a distance of a point (needs PostGIS)</source>
+        <target>地点から一定距離内にある場所（PostGISが必要）</target>
+      </trans-unit>
+      <trans-unit id="7022322710285951198" datatype="html">
+        <source>Maximum latitude</source>
+        <target>最大緯度</target>
+      </trans-unit>
+      <trans-unit id="7243027391109407403" datatype="html">
+        <source><x id="PH" equiv-text="columnLabel(g.column, name, known)"/> near</source>
+        <target><x id="PH" equiv-text="columnLabel(g.column, name, known)"/> 付近</target>
+      </trans-unit>
+      <trans-unit id="7269036678748381807" datatype="html">
+        <source>Radius in km</source>
+        <target>半径（km）</target>
+      </trans-unit>
+      <trans-unit id="7368505591910720421" datatype="html">
+        <source>📍️ near</source>
+        <target>📍️ 付近</target>
+      </trans-unit>
+      <trans-unit id="8038860704644196709" datatype="html">
+        <source>📍️ distance</source>
+        <target>📍️ 距離</target>
+      </trans-unit>
+      <trans-unit id="8286056162605744736" datatype="html">
+        <source><x id="PH" equiv-text="columnLabel(geo.column, name, known)"/> distance</source>
+        <target><x id="PH" equiv-text="columnLabel(geo.column, name, known)"/> 距離</target>
+      </trans-unit>
+      <trans-unit id="7179329096095791900" datatype="html">
+        <source>🧑‍💻️ Monaco Editor</source>
+        <target>🧑‍💻️ Monacoエディタ</target>
+      </trans-unit>
+      <trans-unit id="198681707133335296" datatype="html">
+        <source>Monaco Editor</source>
+        <target>Monacoエディタ</target>
+      </trans-unit>
+      <trans-unit id="4267478145798600483" datatype="html">
+        <source>Adds an editor toggle to edit comments with the monaco editor (like vscode).</source>
+        <target>monacoエディタ（vscodeのような）でコメントを編集するエディタトグルを追加します。</target>
+      </trans-unit>
+      <trans-unit id="5369752807766101112" datatype="html">
+        <source>🧑‍💻️</source>
+      </trans-unit>
+      <trans-unit id="5857801638787120280" datatype="html">
+        <source>Choose the editor toggles that are on by default, such as plugin/monaco or plugin/latex. Users can still turn them off while editing.</source>
+        <target>plugin/monacoやplugin/latexなど、デフォルトでオンにするエディタトグルを選択します。ユーザーは編集中にオフにできます。</target>
+      </trans-unit>
+      <trans-unit id="9194456514168467803" datatype="html">
+        <source>📝️ Default Editors</source>
+        <target>📝️ デフォルトエディタ</target>
+      </trans-unit>
+      <trans-unit id="1109456851904391551" datatype="html">
+        <source>Min Confidence:</source>
+        <target>最小信頼度:</target>
+      </trans-unit>
+      <trans-unit id="1278985937413172848" datatype="html">
+        <source>🏷️💭️ Classify</source>
+        <target>🏷️💭️ 分類</target>
+      </trans-unit>
+      <trans-unit id="1447699841333733978" datatype="html">
+        <source>SubQ Snap</source>
+      </trans-unit>
+      <trans-unit id="3577612446329308346" datatype="html">
+        <source>🏷️ Classifier</source>
+        <target>🏷️ 分類器</target>
+      </trans-unit>
+      <trans-unit id="4861275102331353638" datatype="html">
+        <source>Instructions:</source>
+        <target>指示:</target>
+      </trans-unit>
+      <trans-unit id="5540095616128942627" datatype="html">
+        <source>Send this Ref to a decision model (Jev or SubQ Snap) to pick one tag from a fixed list.</source>
+        <target>このRefを判定モデル（JevまたはSubQ Snap）に送信し、固定リストから1つのタグを選択します。</target>
+      </trans-unit>
+      <trans-unit id="6975285592480680314" datatype="html">
+        <source>🏷️ Classifier Config</source>
+        <target>🏷️ 分類器設定</target>
+      </trans-unit>
+      <trans-unit id="7935675608908891014" datatype="html">
+        <source>classify</source>
+        <target>分類</target>
+      </trans-unit>
+      <trans-unit id="8745027626262369080" datatype="html">
+        <source>Jev (TypeSafe)</source>
+      </trans-unit>
+      <trans-unit id="878588629250690226" datatype="html">
+        <source>Configure the classifier and store its decision. Set plugin defaults to classify without per-Ref config.</source>
+        <target>分類器を設定し、その判定を保存します。プラグインのデフォルトを設定すると、Refごとの設定なしで分類できます。</target>
       </trans-unit>
     </body>
   </file>

@@ -3,6 +3,9 @@ import { provideHttpClient, withInterceptorsFromDi, withXhr } from '@angular/com
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
+import { firstValueFrom } from 'rxjs';
+import { libSync, setLibRefFetcher } from '../util/lib';
+import { AdminService } from './admin.service';
 
 import { ModService } from './mod.service';
 
@@ -23,5 +26,20 @@ describe('ModService', () => {
 
   it('should be created', () => {
     expect(service).toBeTruthy();
+  });
+
+  it('should load config.libs in order before snippets', async () => {
+    vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener: () => {} }));
+    const admin = TestBed.inject(AdminService);
+    const dep = 'dep' + Math.random();
+    vi.spyOn(admin, 'configProperty').mockImplementation((name: string) => name === 'libs'
+      ? [{ tag: 'plugin/a', config: { libs: [{ ref: 'cache:' + dep, name: dep }] } }, { tag: 'plugin/b', config: { libs: [{ ref: 'cache:user' + dep, name: 'user' + dep }] } }] as any
+      : [] as any);
+    setLibRefFetcher(ref => ref === 'cache:' + dep
+      ? new Promise(r => setTimeout(() => r('exports.x = 2;'), 20))
+      : Promise.resolve(`exports.y = require("${dep}").x * 3;`));
+    await firstValueFrom(service.init$);
+    expect(libSync('user' + dep).y).toBe(6);
+    vi.unstubAllGlobals();
   });
 });

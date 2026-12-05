@@ -1,7 +1,7 @@
 import { computed, inject, Injectable, signal } from '@angular/core';
 import { FormlyFieldConfig } from '@ngx-formly/core';
 import { Schema, validate } from 'jtd';
-import { identity, isEqual, reduce, uniq } from 'lodash-es';
+import { identity, intersection, isEqual, reduce, uniq } from 'lodash-es';
 import { catchError, concat, defer, EMPTY, expand, finalize, forkJoin, last, map, Observable, of, retry, share, shareReplay, switchMap, throwError, toArray } from 'rxjs';
 import { tap } from 'rxjs/operators';
 import { v4 as uuid } from 'uuid';
@@ -20,7 +20,7 @@ import { Store } from '../store/store';
 import { equalBundle } from '../util/diff';
 import { modId } from '../util/format';
 import { getExtension, getHost } from '../util/http';
-import { validFilterColumn, validSortColumn } from '../util/query';
+import { convertFilter, validFilterColumn, validGeoFilter, validSortColumn } from '../util/query';
 import { addHierarchicalTags, directChild, hasPrefix, hasTag, localTag, tagIntersection, tagOrigin, test } from '../util/tag';
 import { ExtService } from './api/ext.service';
 import { PluginService } from './api/plugin.service';
@@ -701,8 +701,14 @@ export class AdminService {
     return this.configProperty('filters')
       .flatMap(p => p.config?.filters!)
       .filter(f => !f.user || this.auth.hasRole('ROLE_USER'))
-      .filter(f => !f.sort && !f.field || validFilterColumn('ref', f.sort || f.field));
+      .filter(f => !f.sort && !f.field || validFilterColumn('ref', f.sort || f.field))
+      .filter(f => !f.geo || !!validGeoFilter('ref', convertFilter(f).filter));
   });
+
+  /**
+   * The map mod is installed, so geo filters and distance sorts are picked on a map.
+   */
+  readonly geo = computed(() => !!this.getPlugin('plugin/geo'));
 
   readonly refSorts = computed(() => {
     return this.pluginConfigProperty('sorts')
@@ -836,6 +842,17 @@ export class AdminService {
           return i;
         }))
       .filter(i => !i.role || this.auth.hasRole(i.role));
+  }
+
+  /**
+   * Editor toggles that start on: the config/editor defaults plus the
+   * toggles the user remembered.
+   */
+  defaultEditors(editors: string[]) {
+    return intersection(uniq([
+      ...this.getTemplate('config/editor')?.config?.editors || [],
+      ...this.store.account.config()?.editors || [],
+    ]), editors);
   }
 
   getEditorButtons(tags?: string[], scheme?: string): EditorButton[] {
@@ -1404,6 +1421,7 @@ const indexConfigAdminForm: FormlyFieldConfig[] = [
   { key: 'responses', type: 'boolean', defaultValue: true, props: { label: $localize`Responses:` } },
   { key: 'internalResponses', type: 'boolean', defaultValue: true, props: { label: $localize`Internal Responses:` } },
   { key: 'fulltext', type: 'boolean', defaultValue: true, props: { label: $localize`Full Text:` } },
+  { key: 'fuzzy', type: 'boolean', defaultValue: true, props: { label: $localize`Fuzzy:` } },
   { key: 'published', type: 'boolean', defaultValue: true, props: { label: $localize`Published:` } },
   { key: 'modified', type: 'boolean', defaultValue: true, props: { label: $localize`Modified:` } },
   { key: 'created', type: 'boolean', defaultValue: true, props: { label: $localize`Created:` } },
@@ -1475,6 +1493,7 @@ const securityConfigAdminForm: FormlyFieldConfig[] = [
 const serverConfigAdminForm: FormlyFieldConfig[] = [
   { key: 'emailHost', type: 'string', props: { label: $localize`Email Host:` } },
   { key: 'maxSources', type: 'integer', props: { label: $localize`Max Sources:` } },
+  { key: 'fuzzySearch', type: 'boolean', defaultValue: true, props: { label: $localize`Fuzzy Search:` } },
   { key: 'modSeals', type: 'tags', props: { label: $localize`Mod Seals:` } },
   { key: 'editorSeals', type: 'tags', props: { label: $localize`Editor Seals:` } },
   { key: 'webOrigins', type: 'originSelectorList', props: { label: $localize`Web Origins:` } },

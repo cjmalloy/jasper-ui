@@ -2,6 +2,7 @@
 import { Ref } from '../model/ref';
 import {
   authors,
+  decodeEntities,
   dedent,
   formatAuthor,
   getNiceTitle,
@@ -258,6 +259,11 @@ describe('Format Utils', () => {
       expect(getTitle(ref)).toBe('Test comment');
     });
 
+    it('should strip tags and decode entities in comment titles', () => {
+      const ref: Ref = { url: 'http://test.com', comment: '<b>Tom &amp; Jerry</b> &mdash; x < 5', origin: '' };
+      expect(getTitle(ref)).toBe('Tom & Jerry — x < 5');
+    });
+
     it('should return tag URL formatted', () => {
       const ref: Ref = { url: 'tag:/science', origin: '' };
       expect(getTitle(ref)).toBe('#science');
@@ -442,6 +448,17 @@ describe('Format Utils', () => {
     it('should leave unindented text unchanged', () => {
       expect(dedent('a\n    b')).toBe('a\n    b');
       expect(dedent('')).toBe('');
+    });
+  });
+
+  describe('decodeEntities', () => {
+    it('should decode named and numeric entities', () => {
+      expect(decodeEntities('Tom &amp; Jerry &mdash; &eacute;&#8212;&#x41;')).toBe('Tom & Jerry — é—A');
+    });
+
+    it('should keep stray less than signs as text', () => {
+      expect(decodeEntities('x &amp; y <z and more')).toBe('x & y <z and more');
+      expect(decodeEntities('&lt;b&gt;')).toBe('<b>');
     });
   });
 });

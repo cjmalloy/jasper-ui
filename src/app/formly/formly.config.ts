@@ -70,6 +70,26 @@ export class RangeDefaultExtension implements FormlyExtension {
   }
 }
 
+/**
+ * Clear the sibling fields listed in props.resets when the user changes this field,
+ * such as a model name that only makes sense for the previous provider.
+ */
+export class ResetsExtension implements FormlyExtension {
+  prePopulate(field: FormlyFieldConfig) {
+    const resets: string[] | undefined = field.props?.resets;
+    if (!resets?.length || (field.props as any).resetsChange) return;
+    const change = field.props!.change;
+    (field.props as any).resetsChange = true;
+    field.props!.change = (f: FormlyFieldConfig, event?: any) => {
+      change?.(f, event);
+      for (const key of resets) {
+        if (f.model) delete f.model[key];
+        f.form?.get(key)?.setValue(undefined);
+      }
+    };
+  }
+}
+
 const formlyFieldExpressionConfig = withFormlyFieldExpression();
 
 export function provideJasperFormly() {
@@ -78,6 +98,7 @@ export function provideJasperFormly() {
       ...(formlyFieldExpressionConfig.extensions || []),
       { name: 'id-prefix', extension: new IdPrefixExtension() },
       { name: 'range-default', extension: new RangeDefaultExtension() },
+      { name: 'resets', extension: new ResetsExtension() },
     ],
     validationMessages: [
       { name: 'required', message: $localize`This field is required` },

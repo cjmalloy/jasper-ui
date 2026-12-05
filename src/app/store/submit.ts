@@ -1,5 +1,5 @@
 import { computed, signal, untracked } from '@angular/core';
-import JSZip from 'jszip';
+import type JSZip from 'jszip';
 import { flatten, isArray, isEqual, without } from 'lodash-es';
 import { Ext } from '../model/ext';
 import { Plugin } from '../model/plugin';

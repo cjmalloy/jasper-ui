@@ -37,6 +37,7 @@ test.describe.serial('Wiki Plugin', () => {
     await page.goto(url);
     await expect(page.locator('.error-404').first()).toContainText('Not Found');
     await page.locator('.submit-button', { hasText: 'Submit Wiki' }).click();
+    await expect(page).toHaveURL(/\/submit/);
     await expect(page.locator('h5')).toContainText('Submit');
     await expect(page.locator('[name=title]')).toHaveValue('Other wiki');
   });

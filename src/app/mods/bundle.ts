@@ -1,5 +1,6 @@
 import { Mod } from '../model/tag';
 import { aiMod } from './ai/ai';
+import { classifyMod } from './ai/classify';
 import { dalleMod } from './ai/dalle';
 import { naviMod } from './ai/navi';
 import { neoMod } from './ai/neo-banana';
@@ -11,7 +12,7 @@ import { clipboardMod } from './clipboard';
 import { commentMod } from './comment';
 import { deleteMod } from './delete';
 import { draftMod } from './draft';
-import { htmlMod, latexMod } from './editor';
+import { editorConfigMod, htmlMod, latexMod, monacoMod } from './editor';
 import { experimentsMod } from './experiments';
 import { backgammonMod } from './games/backgammon';
 import { chessMod } from './games/chess';
@@ -120,6 +121,7 @@ export const mods: Mod[] = [
   htmlToMarkdownMod,
   thanksMod,
   gdprMod,
+  editorConfigMod,
 
   // Plugins
   storeMod,
@@ -154,11 +156,13 @@ export const mods: Mod[] = [
   neoMod,
   summaryMod,
   translateMod,
+  classifyMod,
   pdfMod,
   archiveMod,
   latexMod,
   codeMod,
   htmlMod,
+  monacoMod,
   personMod,
   repostMod,
   queueMod,

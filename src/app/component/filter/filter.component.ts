@@ -24,18 +24,25 @@ import {
   filterColumnTag,
   FilterGroup,
   FilterItem,
+  centerGeoValue,
   filterLabel,
   filterTags,
+  GeoOp,
+  geoNumber,
   negatable,
+  parseGeoFilter,
   parseValueFilter,
   switchFilter,
   toggle,
   UrlFilter,
   validColumnFilter,
   validFilterColumn,
+  validGeoFilter,
   valueFilterConfig
 } from '../../util/query';
+import { currentLocation, parseMapView } from '../../util/geo';
 import { hasPrefix } from '../../util/tag';
+import { GeoValueComponent } from '../geo-value/geo-value.component';
 import { RelativeDateComponent } from '../relative-date/relative-date.component';
 import { ValueFilterComponent } from '../value-filter/value-filter.component';
 
@@ -44,7 +51,7 @@ import { ValueFilterComponent } from '../value-filter/value-filter.component';
   templateUrl: './filter.component.html',
   styleUrls: ['./filter.component.scss'],
   host: { 'class': 'filter form-group' },
-  imports: [ReactiveFormsModule, FormsModule, ValueFilterComponent, RelativeDateComponent]
+  imports: [ReactiveFormsModule, FormsModule, ValueFilterComponent, RelativeDateComponent, GeoValueComponent]
 })
 export class FilterComponent {
   router = inject(Router);
@@ -226,15 +233,21 @@ export class FilterComponent {
     for (const value of this.filters()) {
       const datePrefix = dates.flatMap(date => [`${date}/before/`, `${date}/after/`]).find(prefix => value.startsWith(prefix));
       const v = parseValueFilter(value);
+      const g = parseGeoFilter(value);
+      const bound = (f: string) => {
+        const p = parseValueFilter(f) || parseGeoFilter(f);
+        return p && { column: p.column, dir: 'dir' in p ? p.dir : p.op };
+      };
+      const b = bound(value);
       // Show the value in an unused option for the same bound, so repeated bounds each keep an option
       const sameValueFilter = (item: FilterItem) => {
-        const i = parseValueFilter(item.filter);
-        return i?.column === v?.column && i?.dir === v?.dir && !this.filters().includes(item.filter);
+        const i = bound(item.filter);
+        return !!b && i?.column === b.column && i?.dir === b.dir && !this.filters().includes(item.filter);
       };
       if (datePrefix) {
         groups = groups.map(group => ({ ...group, filters: group.filters.map(item =>
           item.filter.startsWith(datePrefix) ? { ...item, filter: value } : item) }));
-      } else if (v && !groups.some(group => group.filters.some(item => item.filter === value)) && groups.some(group => group.filters.some(sameValueFilter))) {
+      } else if (b && !groups.some(group => group.filters.some(item => item.filter === value)) && groups.some(group => group.filters.some(sameValueFilter))) {
         let replaced = false;
         groups = groups.map(group => ({ ...group, filters: group.filters.map(item => {
           if (replaced || !sameValueFilter(item)) return item;
@@ -252,6 +265,10 @@ export class FilterComponent {
         } else if (v) {
           if (validFilterColumn(this.type() || 'ref', v.column) || validColumnFilter(this.type() || 'ref', value)) {
             load({ ...valueFilterConfig(v, $localize`Filters 🕵️️`), label: this.filterLabel(value) });
+          }
+        } else if (g) {
+          if (validGeoFilter(this.type() || 'ref', value)) {
+            load({ group: $localize`Filters 🕵️️`, geo: g.column as FilterConfig['geo'], [g.op]: g.value, label: this.filterLabel(value) });
           }
         } else if (value.startsWith('scheme/')) {
           load({ group: $localize`Schemes 🏳️️`, scheme: value.substring('scheme/'.length) });
@@ -299,10 +316,45 @@ export class FilterComponent {
 
   addFilter(value: UrlFilter) {
     if (value) {
+      const g = parseGeoFilter(value);
+      const atMap = g && this.mapGeoValue(g.op, g.value);
+      if (g && atMap) value = `${g.column}/${g.op}/${atMap}` as UrlFilter;
       this.filters.update(filters => [...filters || [], value]);
       this.create()!.nativeElement.selectedIndex = 0;
       this.setFilters();
+      if (g && !atMap) this.locate(this.filters().length - 1, value);
     }
+  }
+
+  /**
+   * Value of a new geo filter for the map being viewed: the visible area, or
+   * near its center. Undefined if no map is shown.
+   */
+  private mapGeoValue(op: GeoOp, value: string) {
+    const bounds = this.store.view.liveMapBounds();
+    if (!bounds) return undefined;
+    if (op === 'bbox') return bounds.map(geoNumber).join(';');
+    const center = parseMapView(this.store.view.liveMapView())?.center;
+    return center && centerGeoValue(op, value, ...center);
+  }
+
+  /**
+   * Rows of new geo filters waiting for the user's location.
+   */
+  private readonly locating = new Set<{ index: number }>();
+
+  /**
+   * Move a new geo filter to the user's location, if they allow it.
+   */
+  private async locate(index: number, filter: UrlFilter) {
+    const row = { index };
+    this.locating.add(row);
+    const location = await currentLocation();
+    if (!this.locating.delete(row)) return;
+    const g = parseGeoFilter(filter);
+    if (!location || !g || this.filters()[row.index] !== filter) return;
+    const value = centerGeoValue(g.op, g.value, ...location);
+    if (value) this.setGeo(row.index, filter, value);
   }
 
   setFilter(index: number, value: UrlFilter) {
@@ -343,7 +395,18 @@ export class FilterComponent {
     if (v) this.setFilter(index, `${v.column}/${v.dir}/${value}` as UrlFilter);
   }
 
+  readonly parseGeoFilter = parseGeoFilter;
+
+  setGeo(index: number, filter: UrlFilter, value: string) {
+    const g = parseGeoFilter(filter);
+    if (g) this.setFilter(index, `${g.column}/${g.op}/${value}` as UrlFilter);
+  }
+
   removeFilter(index: number) {
+    for (const row of this.locating) {
+      if (row.index === index) this.locating.delete(row);
+      else if (row.index > index) row.index--;
+    }
     this.filters.update(filters => filters.filter((f, i) => i !== index));
     this.setFilters();
   }

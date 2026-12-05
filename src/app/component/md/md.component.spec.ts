@@ -36,12 +36,14 @@ describe('MdComponent', () => {
     expect(component).toBeTruthy();
   });
 
-  it('should render a table when the table plugin is added after the text', () => {
+  it('should render a table when the table plugin is added after the text', async () => {
     fixture.componentRef.setInput('text', 'a,b\n1,2');
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('table')).toBeNull();
 
     fixture.componentRef.setInput('plugins', ['plugin/table']);
+    fixture.detectChanges();
+    await fixture.whenStable();
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('table')).toBeTruthy();
     expect(fixture.nativeElement.textContent).not.toContain('a,b');
@@ -53,11 +55,12 @@ describe('MdComponent', () => {
   });
 
   it('should render KaTeX when the LaTeX plugin is enabled', async () => {
-    const ready = firstValueFrom(outputToObservable(component.postProcessMarkdown));
     fixture.componentRef.setInput('plugins', ['plugin/latex']);
     fixture.componentRef.setInput('text', '$x^2$');
     fixture.detectChanges();
-    await ready;
+    expect(fixture.nativeElement.textContent).not.toContain('$x^2$');
+    await fixture.whenStable();
+    fixture.detectChanges();
 
     expect(fixture.nativeElement.querySelector('.katex')).toBeTruthy();
   });
@@ -93,6 +96,20 @@ describe('MdComponent', () => {
     fixture.componentRef.setInput('origin', '@other');
     fixture.detectChanges();
     expect(render).toHaveBeenCalledTimes(2);
+  });
+
+  it('should not re-render when tags that do not affect rendering change', () => {
+    const embeds = TestBed.inject(EmbedService);
+    const render = vi.spyOn(embeds, 'render');
+    fixture.componentRef.setInput('text', 'Hello');
+    fixture.componentRef.setInput('plugins', ['plugin/thread', '+plugin/error']);
+    fixture.detectChanges();
+    const p = fixture.nativeElement.querySelector('p');
+
+    fixture.componentRef.setInput('plugins', ['plugin/thread']);
+    fixture.detectChanges();
+    expect(render).toHaveBeenCalledTimes(1);
+    expect(fixture.nativeElement.querySelector('p')).toBe(p);
   });
 
   it('should never attach images to the live DOM before hydration', () => {
@@ -474,7 +491,8 @@ describe('MdComponent', () => {
           full.componentRef.setInput('text', text);
           full.detectChanges();
           fixture.detectChanges();
-          expect(strip(host())).toBe(strip(full.componentInstance.md().nativeElement));
+          // Code highlighting finishes asynchronously
+          await vi.waitFor(() => expect(strip(host())).toBe(strip(full.componentInstance.md().nativeElement)));
         }
       });
 
@@ -534,12 +552,14 @@ describe('MdComponent', () => {
       expect(children()[0].textContent).toBe('Keep');
     });
 
-    it('should fully re-render when other inputs change', () => {
+    it('should fully re-render when other inputs change', async () => {
       fixture.componentRef.setInput('text', 'Keep\n\n<span onclick="x">a</span>');
       fixture.detectChanges();
       let keep = children()[0];
 
       fixture.componentRef.setInput('plugins', ['plugin/latex']);
+      fixture.detectChanges();
+      await fixture.whenStable();
       fixture.detectChanges();
       expect(children()[0]).not.toBe(keep);
       keep = children()[0];

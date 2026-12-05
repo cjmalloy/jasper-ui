@@ -3,7 +3,8 @@ import { provideHttpClient, withInterceptorsFromDi, withXhr } from '@angular/com
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { forwardRef } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { Location } from '@angular/common';
+import { provideRouter, Router } from '@angular/router';
 
 import { Page } from '../../model/page';
 import { Ref } from '../../model/ref';
@@ -70,7 +71,47 @@ describe('MapComponent', () => {
     });
   });
 
+  describe('saved view', () => {
+    let jumpTo: ReturnType<typeof vi.fn>;
+    let router: Router;
+
+    beforeEach(async () => {
+      router = TestBed.inject(Router);
+      await router.navigateByUrl('/?map=1,2,3');
+      fixture.componentRef.setInput('saveView', true);
+      jumpTo = vi.fn();
+      (component as any).map = {
+        jumpTo,
+        off: vi.fn(),
+        remove: vi.fn(),
+        getCenter: () => ({ wrap: () => ({ lng: 10, lat: 20 }) }),
+        getZoom: () => 5,
+        getBounds: () => ({ getWest: () => 0, getSouth: () => 0, getEast: () => 1, getNorth: () => 1 }),
+      };
+    });
+
+    it('keeps the current view when navigating with the old view', async () => {
+      await router.navigate([], { queryParams: { filter: 'x' }, queryParamsHandling: 'merge' });
+      expect(jumpTo).not.toHaveBeenCalled();
+      expect(TestBed.inject(Location).path()).toContain('map=10,20,5');
+    });
+
+    it('moves to the view of a link', async () => {
+      await router.navigateByUrl('/?map=4,5,6');
+      expect(jumpTo).toHaveBeenCalledWith({ center: [4, 5], zoom: 6 });
+    });
+  });
+
   describe('page', () => {
+    it('keeps the map while the next page loads', () => {
+      const page = Page.of<Ref>([]);
+      fixture.componentRef.setInput('page', page);
+      fixture.detectChanges();
+      fixture.componentRef.setInput('page', undefined);
+      fixture.detectChanges();
+      expect(component.shownPage()).toBe(page);
+    });
+
     it('should fetch source refs for bare repost map data', () => {
       const repostRef: Ref = {
         url: 'tag:/repost/1',

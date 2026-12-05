@@ -7,11 +7,11 @@ import {
   inject,
   input,
   output,
+  resource,
   untracked,
   viewChild,
   ViewContainerRef
 } from '@angular/core';
-import * as XLSX from 'xlsx';
 import { AdminService } from '../../service/admin.service';
 import { EmbedService, MdRoot } from '../../service/embed.service';
 import { Store } from '../../store/store';
@@ -59,9 +59,26 @@ export class MdComponent {
   readonly md = viewChild.required<ElementRef<HTMLDivElement>>('md');
   readonly vc = viewChild.required('md', { read: ViewContainerRef });
 
+  readonly table = computed(() => !!this.plugins()?.includes('plugin/table'));
+
+  private readonly xlsx = resource({
+    params: () => this.table() || undefined,
+    loader: () => import('xlsx'),
+  });
+
+  readonly katex = computed(() => !!this.plugins()?.includes('plugin/latex'));
+
+  private readonly katexLoaded = resource({
+    params: () => this.katex() || undefined,
+    loader: () => this.embeds.loadKatex(),
+  });
+
   readonly value = computed(() => {
     const text = this.text() || '';
-    if (this.plugins()?.includes('plugin/table')) {
+    if (this.katex() && this.katexLoaded.isLoading()) return '';
+    if (this.table()) {
+      if (!this.xlsx.hasValue()) return '';
+      const XLSX = this.xlsx.value();
       try {
         const wb = XLSX.read(text, {type: 'string'});
         return XLSX.utils.sheet_to_html(wb.Sheets[wb.SheetNames[0]], {header: ''});
@@ -72,15 +89,16 @@ export class MdComponent {
     return text;
   });
 
-  readonly katex = computed(() => !!this.plugins()?.includes('plugin/latex'));
-
   private readonly options = computed(() => JSON.stringify([
-    this.plugins() || [],
+    this.table(),
+    this.katex(),
     this.origin() || '',
     this.mermaid(),
     this.clipboard(),
     this.disableSanitizer(),
     this.progressive(),
+    this.xlsx.hasValue(),
+    this.katexLoaded.status(),
   ]));
 
   private lastText?: string;

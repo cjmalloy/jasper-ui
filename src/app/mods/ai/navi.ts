@@ -8,7 +8,7 @@ export const naviQueryPlugin: Plugin = {
   name: $localize`👻️💭️ Ask Navi`,
   config: {
     mod: $localize`👻️ Navi Chat`,
-    version: 6,
+    version: 7,
     type: 'tool',
     default: false,
     add: true,
@@ -392,6 +392,7 @@ database schema changes.
 - Use \`->\` as the path separator to navigate fields
 - Append \`:num\` suffix for numeric sorting (otherwise values sort as strings)
 - Append \`:len\` suffix to sort by array length, origin nesting level, or tag levels
+- Append \`:geo(lon;lat)\` suffix to sort by distance from a WGS84 point (ascending puts nearest first and missing/invalid values last)
 - Use \`[index]\` notation for array element access (e.g., \`external->ids[0]\`)
 
 The \`:num\` and \`:len\` suffixes are automatically applied to metadata fields, so you can use
@@ -448,6 +449,13 @@ For example:
 - \`filter=plugins->_plugin/cache->contentLength:num/after/1000\`: Refs with a cached file over 1000 bytes
 - \`filter=plugins->plugin/test->ids:len/before/3\`: Refs with fewer than three \`ids\`
 - \`filter=plugins->plugin/test->name/equals/kiwi\`: Refs named \`kiwi\`
+- \`filter=plugins->plugin/geo/point:geo/bbox/-74.1;40.6;-73.8;40.9\`: Refs whose geometry intersects the bounding box (\`minLon;minLat;maxLon;maxLat\`)
+- \`filter=plugins->plugin/place->location:geo/near/-73.9857;40.7484;5000\`: Refs within 5000 meters of a WGS84 point (\`lon;lat;meters\`)
+
+Spatial columns (\`:geo\`) read GeoJSON geometries, \`Feature\` and \`FeatureCollection\` objects (such as the
+\`plugin/geo/*\` plugins), or \`{lat, lng}\` / \`{lat, lon}\` / \`{latitude, longitude}\` objects (WGS84, SRID 4326).
+A \`Point\` at \`[0, 0]\` is treated as unset. On PostgreSQL, spatial queries need PostGIS (without it they return
+\`400 Bad Request\`). SQLite uses approximate unindexed functions instead.
 
 Filters and sorts on private plugins or tags (\`_plugin/...\`) need read access, otherwise filters are rejected with
 \`403 Forbidden\` and sorts are ignored.
@@ -456,7 +464,7 @@ Filters and sorts on private plugins or tags (\`_plugin/...\`) need read access,
 (or has not) responded to with that plugin, for example \`noUserResponse=plugin/user/read\` for unread Refs.
 
 Exts, Users, Plugins and Templates take the same filters on their sort columns: \`modified\`, \`origin:len\`,
-\`tag:len\` and \`{field}->{path}[:num|:len]\`, where \`{field}\` is \`config\` for Exts, \`external\` for Users, and
+\`tag:len\` and \`{field}->{path}[:num|:len|:geo]\`, where \`{field}\` is \`config\` for Exts, \`external\` for Users, and
 \`config\`, \`defaults\` and \`schema\` for Plugins and Templates. For example, \`filter=config->pinned:len/after/0\`
 matches Exts with pinned Refs. Only mods can filter or sort Users by \`external\`. These filters are not indexed.
 
@@ -466,7 +474,8 @@ A filter and a sort on the same column use the same index. To index them on Post
 - \`hotTags\` for tag values, for example \`{"hotTags": ["plugin/progress:num", "plugin/duration:dur"]}\`
   (the \`tags->\` prefix is optional).
 - \`hotPlugins\` for plugin data, for example \`{"hotPlugins": ["plugin/test->size:num", "plugin/test->ids:len"]}\`
-  (the \`plugins->\` prefix is optional).
+  (the \`plugins->\` prefix is optional). Add \`:geo\` spatial columns, such as \`"plugin/geo/point:geo"\`, to build
+  GiST indexes for \`bbox\` and \`near\` filters and \`:geo(lon;lat)\` distance sorts (needs PostGIS).
 - \`hotResponses\` for counts of responses from the same origin (\`metadata->plugins->{plugin}\`), and
   \`hotRemoteResponses\` for counts of responses from all origins (\`metadata->remotePlugins->{plugin}\`),
   for example \`{"hotRemoteResponses": ["plugin/user/read"]}\`.
@@ -993,6 +1002,7 @@ different nodes to run different workloads.
 |----------------------------|-------------------------------------------------------------------------------------------------|--------------------------------------------|
 | \`emailHost\`                | Email host used for sending emails.                                                             | \`jasper.local\`                             |
 | \`maxSources\`               | Maximum number of sources allowed per Ref.                                                      | \`1000\`                                     |
+| \`fuzzySearch\`              | Fuzzy and substring matching in Ref search.                                                     | \`true\`                                     |
 | \`modSeals\`                 | List of tags that act as mod seals (protected tags that only mods can add/remove).              | \`["seal", "+seal", "_seal", "_moderated"]\` |
 | \`editorSeals\`              | List of tags that act as editor seals.                                                          | \`["plugin/qc"]\`                            |
 | \`webOrigins\`               | Whitelist of origins allowed web access. Supports wildcards.                                    | \`[""]\` (root origin only)                  |
@@ -1069,6 +1079,7 @@ and each disabled index is dropped.
 | \`responses\`         | GIN index on responses metadata (PostgreSQL only).                               | \`true\`        |
 | \`internalResponses\` | GIN index on internal responses metadata (PostgreSQL only).                      | \`true\`        |
 | \`fulltext\`          | Full text search index.                                                          | \`true\`        |
+| \`fuzzy\`             | Fuzzy and substring search indices: \`pg_trgm\` GIN on Ref title/comment/URL and Ext/User/Plugin/Template tag/name (PostgreSQL only). | \`true\` |
 | \`published\`         | Index on the published date.                                                     | \`true\`        |
 | \`modified\`          | Index on the modified date.                                                      | \`true\`        |
 | \`created\`           | Index on the created date.                                                       | \`true\`        |
@@ -1852,7 +1863,7 @@ If you link to a query you can embed the query results while applying a template
 When editing this will also add the tag by default, but may be removed.
  - Notify users using +user/ or _user/ prefix which will replace with the user Ext name if present.
 When editing this will also all the user's inbox tag by default, but may be removed.
- - Prism.js code highlighting is enabled with a large selection of languages. Code highlighting
+ - Prism.js code highlighting is enabled for all Prism.js languages. Code highlighting
 will automatically switch between light and dark mode following the system theme.
  - Mermaid diagrams are supported. If you include a diagram in your response,
 use mermaid to draw it. Write three backticks and 'mermaid' to open (\`\`\`mermaid) and three backticks

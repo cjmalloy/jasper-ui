@@ -7,7 +7,6 @@ import { uniq, without } from 'lodash-es';
 import { DateTime } from 'luxon';
 import { catchError, concat, last, lastValueFrom, map, of, switchMap, tap, throwError } from 'rxjs';
 import { v4 as uuid } from 'uuid';
-import * as XLSX from 'xlsx';
 import { ExtComponent } from '../../../component/ext/ext.component';
 import { LoadingComponent } from '../../../component/loading/loading.component';
 import { RefComponent } from '../../../component/ref/ref.component';
@@ -314,7 +313,8 @@ export class UploadPage {
     for (let i = 0; i < files?.length; i++) {
       const file = files[i];
       const reader = new FileReader();
-      reader.onload = () => {
+      reader.onload = async () => {
+        const XLSX = await import('xlsx');
         const wb = XLSX.read(reader.result);
         for (const sheet of wb.SheetNames) {
           const title = wb.SheetNames.length === 1 ? file.name : `${file.name} [${sheet}]`;

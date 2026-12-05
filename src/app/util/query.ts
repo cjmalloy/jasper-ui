@@ -50,6 +50,14 @@ const SORT_ENTITIES: SortEntity[] = ['ref', 'ext', 'user', 'plugin', 'template']
 const TAG_REGEX = '[_+]?[a-z0-9]+(?:[./][a-z0-9]+)*';
 const PLUGIN_REGEX = '[_+]?plugin(?:/[a-z0-9]+(?:[./][a-z0-9]+)*)?';
 const FIELD_REGEX = '(?:[A-Za-z0-9_$-]+(?:\\[[0-9]{1,9}\\])?|\\[[0-9]{1,9}\\])';
+/**
+ * Number in a geo filter or sort. Same as `SortSpec.Filter.NUM_REGEX` in the server, so no exponents.
+ */
+const GEO_NUM_REGEX = '-?[0-9]{1,30}(?:\\.[0-9]{1,30})?';
+/**
+ * Distance sort suffix `:geo({lon};{lat})`.
+ */
+const GEO_SORT_REGEX = ':geo\\((' + GEO_NUM_REGEX + ');(' + GEO_NUM_REGEX + ')\\)';
 
 /**
  * Ref columns the server can filter on, which are also its computed sort columns.
@@ -95,7 +103,96 @@ const SORT_FIELD_REGEX = '(?:(?!->)[^:,])+';
  */
 function jsonSortColumn(entity: SortEntity) {
   const root = entity === 'ref' ? 'plugins->' + PLUGIN_REGEX + '(?:->' + SORT_FIELD_REGEX + ')*' : '(?:' + TAG_FIELDS[entity] + ')(?:->' + SORT_FIELD_REGEX + ')+';
-  return new RegExp('^' + root + '(?::num|:len)?$');
+  return new RegExp('^' + root + '(?::num|:len|' + GEO_SORT_REGEX + ')?$');
+}
+
+/**
+ * Spatial columns each entity can filter with `{column}:geo/{bbox|near}/{value}`.
+ * Same as `SortSpec.PLUGIN_GEO_COLUMN_REGEX` and `SortSpec.Filter.TAG_GEO_COLUMN_REGEX` in the server.
+ */
+function geoFilterColumn(entity: SortEntity) {
+  const root = entity === 'ref' ? 'plugins->' + PLUGIN_REGEX + '(?:->' + FIELD_REGEX + ')*' : '(?:' + TAG_FIELDS[entity] + ')(?:->' + FIELD_REGEX + ')+';
+  return new RegExp('^' + root + ':geo$');
+}
+
+export type GeoOp = 'bbox' | 'near';
+
+function validLonLat(lon: number, lat: number) {
+  return isFinite(lon) && isFinite(lat) && lon >= -180 && lon <= 180 && lat >= -90 && lat <= 90;
+}
+
+/**
+ * Format a coordinate or distance for a geo filter or sort, which can't use exponents.
+ */
+export function geoNumber(n: number) {
+  return String(+n.toFixed(6));
+}
+
+/**
+ * Numbers of a geo filter value: `{minLon};{minLat};{maxLon};{maxLat}` for bbox or `{lon};{lat};{meters}` for near.
+ * Undefined if the server would reject the value.
+ */
+export function parseGeoValue(op: GeoOp, value: string): number[] | undefined {
+  const parts = value.split(';');
+  if (parts.length !== (op === 'bbox' ? 4 : 3)) return undefined;
+  if (!parts.every(p => new RegExp('^' + GEO_NUM_REGEX + '$').test(p))) return undefined;
+  const n = parts.map(p => +p);
+  if (op === 'bbox') {
+    if (!validLonLat(n[0], n[1]) || !validLonLat(n[2], n[3]) || n[0] > n[2] || n[1] > n[3]) return undefined;
+  } else {
+    if (!validLonLat(n[0], n[1]) || n[2] < 0) return undefined;
+  }
+  return n;
+}
+
+/**
+ * Move a geo filter value to a point: the center of near, or the center of
+ * bbox keeping its size. Undefined if the value is invalid.
+ */
+export function centerGeoValue(op: GeoOp, value: string, lon: number, lat: number): string | undefined {
+  const n = parseGeoValue(op, value);
+  if (!n || !validLonLat(lon, lat)) return undefined;
+  if (op === 'near') return [lon, lat, n[2]].map(geoNumber).join(';');
+  const w = Math.min(n[2] - n[0], 360) / 2;
+  const h = Math.min(n[3] - n[1], 180) / 2;
+  const x = Math.min(Math.max(lon, -180 + w), 180 - w);
+  const y = Math.min(Math.max(lat, -90 + h), 90 - h);
+  return [x - w, y - h, x + w, y + h].map(geoNumber).join(';');
+}
+
+/**
+ * Parse a spatial `{column}:geo/{bbox|near}/{value}` filter on any entity, such as
+ * `plugins->plugin/geo/point:geo/near/-63.57;44.65;5000`. The column includes the `:geo` suffix.
+ */
+export function parseGeoFilter(filter: string) {
+  const match = filter.match(/^(.+:geo)\/(bbox|near)\/([^/]*)$/);
+  if (!match || !SORT_ENTITIES.some(entity => geoFilterColumn(entity).test(match[1]))) return undefined;
+  return { column: match[1], op: match[2] as GeoOp, value: match[3] };
+}
+
+/**
+ * A spatial filter the server accepts for this entity, or undefined.
+ */
+export function validGeoFilter(entity: SortEntity, f: string) {
+  const g = parseGeoFilter(f);
+  if (!g || !geoFilterColumn(entity).test(g.column) || !parseGeoValue(g.op, g.value)) return undefined;
+  return g;
+}
+
+/**
+ * Parse a `{column}:geo({lon};{lat})` distance sort column. The column includes the `:geo` suffix.
+ */
+export function parseGeoSort(sort: string) {
+  const match = sortColumn(sort).match(new RegExp('^(.+:geo)\\((' + GEO_NUM_REGEX + ');(' + GEO_NUM_REGEX + ')\\)$'));
+  if (!match) return undefined;
+  return { column: match[1], lon: +match[2], lat: +match[3] };
+}
+
+/**
+ * Distance sort column on a `{column}:geo` spatial column from a point.
+ */
+export function geoSort(column: string, lon: number, lat: number) {
+  return column + '(' + geoNumber(lon) + ';' + geoNumber(lat) + ')';
 }
 
 /**
@@ -129,6 +226,8 @@ export function validFilterColumn(entity: SortEntity, column?: string) {
  */
 export function validSortColumn(entity: SortEntity, column?: string) {
   if (!column) return false;
+  const geo = parseGeoSort(column);
+  if (geo && !validLonLat(geo.lon, geo.lat)) return false;
   return SORT_ONLY_COLUMNS[entity].includes(column) || validFilterColumn(entity, column) || jsonSortColumn(entity).test(column);
 }
 
@@ -175,7 +274,7 @@ export function valueFilterConfig(v: NonNullable<ReturnType<typeof parseValueFil
  * The tag a sort or field filter reads, used to check read access.
  */
 export function filterColumnTag(config: FilterConfig) {
-  return (config.field || config.sort)?.replace(/^(tags|plugins)->/, '').split(/->|:/)[0];
+  return (config.field || config.sort || config.geo)?.replace(/^(tags|plugins)->/, '').split(/->|:/)[0];
 }
 
 /**
@@ -207,7 +306,7 @@ export function filterTags(filter: string): string[] {
   if (filter.startsWith('query/')) return queryTags(filter.substring('query/'.length));
   if (filter.startsWith('user/')) return queryTags(filter.substring('user/'.length));
   if (filter.startsWith('!') || hasPrefix(filter, 'plugin')) return queryTags(filter);
-  const v = parseValueFilter(filter);
+  const v = parseValueFilter(filter) || parseGeoFilter(filter);
   return v ? columnTags(v.column) : [];
 }
 
@@ -235,6 +334,12 @@ function baseColumnLabel(column: string): string | undefined {
 export function columnLabel(column: string, name: TagName = () => undefined, known: SortItem[] = []): string {
   const label = known.find(s => s.value === column)?.label;
   if (label) return label;
+  const geo = parseGeoSort(column);
+  if (geo) {
+    // A distance sort from another point keeps the label of the known sort
+    const knownGeo = known.find(s => parseGeoSort(s.value)?.column === geo.column)?.label;
+    return knownGeo || $localize`${columnLabel(geo.column, name, known)} distance`;
+  }
   const tagLabel = (tag: string) => name(tag) || '#' + tag;
   const tag = columnTags(column)[0];
   if (!tag) return baseColumnLabel(column) || column;
@@ -245,7 +350,7 @@ export function columnLabel(column: string, name: TagName = () => undefined, kno
   const fields = path.split('->').filter(f => !!f);
   const fieldsLabel = [tagLabel(tag), ...fields].join(' ');
   if (suffix === 'len') return $localize`${fieldsLabel} count`;
-  if (suffix && suffix !== 'num') return fieldsLabel + ' ' + suffix;
+  if (suffix && suffix !== 'num' && suffix !== 'geo') return fieldsLabel + ' ' + suffix;
   return fieldsLabel;
 }
 
@@ -257,6 +362,10 @@ export function filterLabel(filter: string, name: TagName = () => undefined, kno
   if (filter.startsWith('query/')) return tagsLabel(filter.substring('query/'.length));
   if (filter.startsWith('user/')) return tagsLabel(filter.substring('user/'.length));
   if (filter.startsWith('!') || hasPrefix(filter, 'plugin')) return tagsLabel(filter);
+  const g = parseGeoFilter(filter);
+  if (g) return g.op === 'near'
+    ? $localize`${columnLabel(g.column, name, known)} near`
+    : $localize`${columnLabel(g.column, name, known)} in area`;
   const v = parseValueFilter(filter);
   if (!v) return undefined;
   return columnLabel(v.column, name, known) + ' ' + { before: '<', after: '>', equals: '=' }[v.dir];
@@ -323,6 +432,9 @@ export function convertFilter(filter: FilterConfig): FilterItem {
   } else if (filter.sort) {
     const dir = filter.before !== undefined ? 'before' : 'after';
     return { filter: `${filter.sort}/${dir}/${filter[dir] ?? ''}`, label: filter.label || `${filter.sort} ${dir}`, title: filter.title };
+  } else if (filter.geo) {
+    const op = filter.near !== undefined ? 'near' : 'bbox';
+    return { filter: `${filter.geo}/${op}/${filter[op] ?? ''}`, label: filter.label || `${filter.geo} ${op}`, title: filter.title };
   }
   throw 'Can\'t convert filter';
 }
@@ -431,14 +543,18 @@ export function parseArgs(params: any): RefPageArgs {
 function getRefFilter(filter?: UrlFilter[]): RefFilter {
   if (!filter) return {};
   let result: RefFilter = {};
-  const add = (column: string, dir: 'before' | 'after' | 'equals', value: string) =>
+  const add = (column: string, dir: 'before' | 'after' | 'equals' | GeoOp, value: string) =>
     result.filter = [...result.filter || [], column + '/' + dir + '/' + value];
   for (const f of filter) {
     if (f.startsWith('query/')) continue;
     const date = dateFilter(f);
     const v = columnFilter(f);
     const valid = validColumnFilter('ref', f);
-    if (date) {
+    const geo = parseGeoFilter(f);
+    if (geo) {
+      if (validGeoFilter('ref', f)) add(geo.column, geo.op, geo.value);
+      else console.warn('Invalid geo filter', f);
+    } else if (date) {
       if (date.value) add(date.column, date.dir, date.value);
       else console.warn('Invalid date filter', f);
     } else if (f.startsWith('sources/')) {
@@ -627,7 +743,10 @@ export function getTagFilter(filter?: UrlFilter[], entity: Exclude<SortEntity, '
   for (const f of filter) {
     const date = f.startsWith('modified/') && dateFilter(f);
     const column = validColumnFilter(entity, f);
-    if (date) {
+    const geo = validGeoFilter(entity, f);
+    if (geo) {
+      result.filter = [...result.filter || [], geo.column + '/' + geo.op + '/' + geo.value];
+    } else if (date) {
       if (date.value) result.filter = [...result.filter || [], date.column + '/' + date.dir + '/' + date.value];
       else console.warn('Invalid date filter', f);
     } else if (f == 'plugin/delete') {

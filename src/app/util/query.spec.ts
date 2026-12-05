@@ -16,13 +16,19 @@ import {
   getFiltersQuery,
   getTagFilter,
   validColumnFilter,
+  geoSort,
   negatable,
+  centerGeoValue,
   negate,
+  parseGeoFilter,
+  parseGeoSort,
+  parseGeoValue,
   parseValueFilter,
   switchFilter,
   toggle,
   UrlFilter,
   validFilterColumn,
+  validGeoFilter,
   validSortColumn,
   valueFilterConfig,
   withStableDateSort,
@@ -834,6 +840,15 @@ describe('Query Utils', () => {
       expect(columnLabel('alternateUrls:len', name)).toBe('alternateUrls:len');
     });
 
+    it('labels geo filters and distance sorts', () => {
+      const names2 = (tag: string) => tag === 'plugin/geo/point' ? '📍️ Point' : undefined;
+      expect(filterLabel('plugins->plugin/geo/point:geo/near/-64;45;5000', names2)).toBe('📍️ Point near');
+      expect(filterLabel('plugins->plugin/geo/point:geo/bbox/-1;-1;1;1', names2)).toBe('📍️ Point in area');
+      expect(columnLabel('plugins->plugin/geo/point:geo(-64;45)', names2)).toBe('📍️ Point distance');
+      expect(columnLabel('plugins->plugin/geo/point:geo(1;2)', names2, [{ value: 'plugins->plugin/geo/point:geo(-64;45)', label: '📍️ distance' }])).toBe('📍️ distance');
+      expect(filterTags('plugins->plugin/geo/point:geo/near/-64;45;5000')).toEqual(['plugin/geo/point']);
+    });
+
     it('labels a filter', () => {
       expect(filterLabel('tags->plugin/duration:dur/before/pt5m', name)).toBe('⏱️ Duration <');
       expect(filterLabel('plugins->plugin/user/vote:top/after/3', name)).toBe('👍️ Vote top >');
@@ -845,6 +860,67 @@ describe('Query Utils', () => {
       expect(filterLabel('user/plugin/user/vote', name)).toBe('👍️ Vote');
       expect(filterLabel('modified/before/2020-01-01', name)).toBeUndefined();
       expect(filterLabel('scheme/https:', name)).toBeUndefined();
+    });
+  });
+
+  describe('geo', () => {
+    it('parses geo filters on Refs and tags', () => {
+      expect(parseGeoFilter('plugins->plugin/geo/point:geo/near/-64;45;5000')).toEqual({ column: 'plugins->plugin/geo/point:geo', op: 'near', value: '-64;45;5000' });
+      expect(parseGeoFilter('config->location:geo/bbox/-1;-2;3;4')).toEqual({ column: 'config->location:geo', op: 'bbox', value: '-1;-2;3;4' });
+      expect(parseGeoFilter('plugins->plugin/geo/point:geo/before/3')).toBeUndefined();
+      expect(parseGeoFilter('tags->plugin/geo:geo/near/1;2;3')).toBeUndefined();
+      expect(parseValueFilter('plugins->plugin/geo/point:geo/near/-64;45;5000')).toBeUndefined();
+    });
+
+    it('validates geo values like the server', () => {
+      expect(parseGeoValue('near', '-64;45;5000')).toEqual([-64, 45, 5000]);
+      expect(parseGeoValue('near', '-64;45')).toBeUndefined();
+      expect(parseGeoValue('near', '-64;95;10')).toBeUndefined();
+      expect(parseGeoValue('near', '-64;45;-1')).toBeUndefined();
+      expect(parseGeoValue('near', '1e2;45;10')).toBeUndefined();
+      expect(parseGeoValue('bbox', '-74.1;40.6;-73.8;40.9')).toEqual([-74.1, 40.6, -73.8, 40.9]);
+      expect(parseGeoValue('bbox', '-73.8;40.6;-74.1;40.9')).toBeUndefined();
+      expect(parseGeoValue('bbox', '-181;40.6;-73.8;40.9')).toBeUndefined();
+    });
+
+    it('centers geo values on a point', () => {
+      expect(centerGeoValue('near', '-64;45;5000', -63.5, 44.6)).toBe('-63.5;44.6;5000');
+      expect(centerGeoValue('bbox', '-1;-1;1;3', 10, 20)).toBe('9;18;11;22');
+      // The box stays on the map
+      expect(centerGeoValue('bbox', '-1;-1;1;3', 179.5, 89)).toBe('178;86;180;90');
+      expect(centerGeoValue('near', '-64;45', 0, 0)).toBeUndefined();
+    });
+
+    it('checks the entity of geo filters', () => {
+      expect(validGeoFilter('ref', 'plugins->plugin/geo/point:geo/near/-64;45;5000')).toBeTruthy();
+      expect(validGeoFilter('ext', 'plugins->plugin/geo/point:geo/near/-64;45;5000')).toBeUndefined();
+      expect(validGeoFilter('ext', 'config->location:geo/near/-64;45;5000')).toBeTruthy();
+      expect(validGeoFilter('ext', 'schema->location:geo/near/-64;45;5000')).toBeUndefined();
+      expect(validGeoFilter('plugin', 'schema->location:geo/near/-64;45;5000')).toBeTruthy();
+      expect(validGeoFilter('ref', 'plugins->plugin/geo/point:geo/near/-64;45')).toBeUndefined();
+    });
+
+    it('passes valid geo filters to the server', () => {
+      expect(getArgs('map', undefined, ['plugins->plugin/geo/point:geo/near/-64;45;5000', 'plugins->plugin/geo/point:geo/bbox/1;1;0;0']).filter)
+        .toEqual(['plugins->plugin/geo/point:geo/near/-64;45;5000']);
+      expect(getTagFilter(['config->location:geo/bbox/-1;-2;3;4' as UrlFilter]).filter).toEqual(['config->location:geo/bbox/-1;-2;3;4']);
+    });
+
+    it('accepts distance sorts', () => {
+      expect(validSortColumn('ref', 'plugins->plugin/geo/point:geo(-63.57;44.65)')).toBe(true);
+      expect(validSortColumn('ref', 'plugins->plugin/geo/point:geo(-63.57;94.65)')).toBe(false);
+      expect(validSortColumn('ref', 'plugins->plugin/geo/point:geo')).toBe(false);
+      expect(validSortColumn('ext', 'config->location:geo(1;2)')).toBe(true);
+      expect(defaultDesc('plugins->plugin/geo/point:geo(1;2)')).toBe(false);
+      expect(getArgs('map', 'plugins->plugin/geo/point:geo(1;2)' as any).sort).toEqual(['plugins->plugin/geo/point:geo(1;2)']);
+      expect(parseGeoSort('plugins->plugin/geo/point:geo(-1.5;2),DESC')).toEqual({ column: 'plugins->plugin/geo/point:geo', lon: -1.5, lat: 2 });
+      expect(geoSort('plugins->plugin/geo/point:geo', -63.123456789, 1e-9)).toBe('plugins->plugin/geo/point:geo(-63.123457;0)');
+    });
+
+    it('converts geo filter configs', () => {
+      expect(convertFilter({ geo: 'plugins->plugin/geo/point:geo', near: '-64;45;50000', label: 'near' }).filter).toBe('plugins->plugin/geo/point:geo/near/-64;45;50000');
+      expect(convertFilter({ geo: 'plugins->plugin/geo/point:geo', bbox: '-1;-1;1;1', label: 'area' }).filter).toBe('plugins->plugin/geo/point:geo/bbox/-1;-1;1;1');
+      expect(filterColumnTag({ geo: 'plugins->plugin/geo/point:geo', near: '' })).toBe('plugin/geo/point');
     });
   });
 });

@@ -1,5 +1,6 @@
 import { uniq } from 'lodash-es';
 import { RefPageArgs } from '../model/ref';
+import { parseGeoSort } from './query';
 
 /**
  * Config of the `_config/index` template. Missing flags default to true.
@@ -15,6 +16,7 @@ export interface IndexConfig {
   responses?: boolean;
   internalResponses?: boolean;
   fulltext?: boolean;
+  fuzzy?: boolean;
   published?: boolean;
   modified?: boolean;
   created?: boolean;
@@ -31,7 +33,7 @@ export interface IndexConfig {
   hotRemoteResponses?: string[];
 }
 
-export type IndexFlag = 'tags' | 'sources' | 'alts' | 'responses' | 'internalResponses' | 'fulltext' | 'published' | 'modified' | 'created' | 'title' | 'origin' | 'newResponse' | 'newReaction';
+export type IndexFlag = 'tags' | 'sources' | 'alts' | 'responses' | 'internalResponses' | 'fulltext' | 'fuzzy' | 'published' | 'modified' | 'created' | 'title' | 'origin' | 'newResponse' | 'newReaction';
 
 /**
  * Indices used by a Ref query.
@@ -100,15 +102,19 @@ function column(value: string, prefix: string) {
 }
 
 /**
- * Column of a `{column}/{before|after|equals}/{value}` filter.
+ * Column of a `{column}/{before|after|equals|bbox|near}/{value}` filter.
  */
 function filterColumn(filter: string) {
   const column = filter.substring(0, filter.lastIndexOf('/'));
   return column.substring(0, column.lastIndexOf('/'));
 }
 
+/**
+ * Sort column, with a `:geo({lon};{lat})` distance sort mapped to its `:geo` spatial column.
+ */
 function sortColumn(sort: string) {
-  return sort.replace(/,(ASC|DESC)$/i, '');
+  const c = sort.replace(/,(ASC|DESC)$/i, '');
+  return parseGeoSort(c)?.column || c;
 }
 
 /**
@@ -118,7 +124,7 @@ const PLUGIN_REGEX = '[_+]?plugin(?:/[a-z0-9]+(?:[./][a-z0-9]+)*)?';
 /**
  * Plugin column pattern the server accepts for hot plugins.
  */
-const PLUGIN_COLUMN_REGEX = new RegExp('^' + PLUGIN_REGEX + '(?:->(?:[A-Za-z0-9_$-]+(?:\\[[0-9]{1,9}\\])?|\\[[0-9]{1,9}\\]))*(?::num|:len)?$');
+const PLUGIN_COLUMN_REGEX = new RegExp('^' + PLUGIN_REGEX + '(?:->(?:[A-Za-z0-9_$-]+(?:\\[[0-9]{1,9}\\])?|\\[[0-9]{1,9}\\]))*(?::num|:len|:geo)?$');
 
 /**
  * Plugin of a response count sort, or undefined if the sort is a deeper path.
@@ -146,9 +152,18 @@ function queryHasOrigins(query?: string) {
 }
 
 /**
- * Work out which `_config/index` indices a Ref page query uses.
+ * Whether the server adds fuzzy (trigram) matching to a search.
+ * Searches shorter than 3 characters or with websearch operators (`-`, `"`, `or`) only use full text search.
  */
-export function indexNeeds(args?: RefPageArgs): IndexNeeds {
+export function fuzzySearch(search?: string) {
+  return !!search && search.trim().length >= 3 && !/(^|\s)-|"|(^|\s)or(\s|$)/i.test(search);
+}
+
+/**
+ * Work out which `_config/index` indices a Ref page query uses.
+ * @param fuzzy the effective `fuzzySearch` setting of the root `_config/server`
+ */
+export function indexNeeds(args?: RefPageArgs, fuzzy = true): IndexNeeds {
   const flags: IndexFlag[] = [];
   const hotTags: string[] = [];
   const hotPlugins: string[] = [];
@@ -161,6 +176,7 @@ export function indexNeeds(args?: RefPageArgs): IndexNeeds {
   if (args.nesting !== undefined && args.nesting !== null) flags.push('origin');
   // Search also matches the URL or alternate URLs
   if (args.search) flags.push('fulltext', 'alts');
+  if (fuzzy && fuzzySearch(args.search)) flags.push('fuzzy');
   // URL filters also match alternate URLs
   if (args.url) flags.push('alts');
   // Sources filters look up the responses of the source, and responses filters look up the sources of the response

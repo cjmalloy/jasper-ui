@@ -1,10 +1,20 @@
-import { expect } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 import { closeSidebar, deleteRef, mod, openSidebar, test } from './setup';
 
 const URL = 'https://jasperkm.info/plugin-map-test';
 const POLYGON_URL = 'https://jasperkm.info/plugin-map-polygon-test';
 const GEO_URL = 'geo:44.65,-63.57';
 const CORS = { 'Access-Control-Allow-Origin': '*' };
+const BBOX_FILTER = 'plugins->plugin/geo/point:geo/bbox/';
+const BBOX_PAGE = '/tag/plugin/geo/point?debug=USER&filter=' + encodeURIComponent(BBOX_FILTER + '-66.5;43.4;-59.7;47.1');
+
+/**
+ * Numbers of the bbox filter in the page url.
+ */
+function bboxFilter(page: Page) {
+  const filter = new globalThis.URL(page.url()).searchParams.getAll('filter').find(f => f.startsWith(BBOX_FILTER));
+  return filter?.substring(BBOX_FILTER.length).split(';').map(Number) || [];
+}
 
 test.describe.serial('Map Plugin', () => {
 
@@ -763,6 +773,92 @@ test.describe.serial('Map Plugin', () => {
     const after = (await marker.boundingBox())!;
     expect(Math.abs(after.x - dropped.x)).toBeLessThan(2);
     await expect(point.locator('input[type=number]').nth(0)).toHaveValue(lng);
+  });
+
+  test('bbox filter map moves the box and ends the drag on release outside the map', async ({ page }) => {
+    await page.goto(BBOX_PAGE, { waitUntil: 'networkidle' });
+    await openSidebar(page);
+    const map = page.locator('.filter .bbox-map');
+    const canvas = map.locator('.maplibregl-canvas');
+    await expect(canvas).toBeVisible({ timeout: 15_000 });
+    await expect(map.locator('.bbox-handle-se')).toBeVisible({ timeout: 15_000 });
+
+    // Drag inside the box to move it, and release below the map
+    const box = (await canvas.boundingBox())!;
+    const cx = box.x + box.width / 2, cy = box.y + box.height / 2;
+    await page.mouse.move(cx, cy);
+    await page.mouse.down();
+    await page.mouse.move(cx + 40, cy, { steps: 10 });
+    await page.mouse.move(cx + 40, box.y + box.height + 40, { steps: 10 });
+    await page.mouse.up();
+    await expect.poll(() => bboxFilter(page)[0]).toBeGreaterThan(-66.5);
+    const [w, s, e, n] = bboxFilter(page);
+    expect(e - w).toBeCloseTo(6.8, 4);
+    expect(n - s).toBeCloseTo(3.7, 4);
+    expect(s).toBeLessThan(43.4);
+
+    // The box no longer follows the mouse
+    await page.mouse.move(cx - 60, cy, { steps: 10 });
+    await page.waitForTimeout(500);
+    expect(bboxFilter(page)).toEqual([w, s, e, n]);
+  });
+
+  test('bbox filter map resizes the box from a handle', async ({ page }) => {
+    await page.goto(BBOX_PAGE, { waitUntil: 'networkidle' });
+    await openSidebar(page);
+    const map = page.locator('.filter .bbox-map');
+    await expect(map.locator('.maplibregl-canvas')).toBeVisible({ timeout: 15_000 });
+    const handle = map.locator('.bbox-handle-se');
+    await expect(handle).toBeVisible({ timeout: 15_000 });
+
+    const h = (await handle.boundingBox())!;
+    await page.mouse.move(h.x + h.width / 2, h.y + h.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(h.x + h.width / 2 + 30, h.y + h.height / 2 + 20, { steps: 10 });
+    await page.mouse.up();
+    await expect.poll(() => bboxFilter(page)[2]).toBeGreaterThan(-59.7);
+    const [w, s, , n] = bboxFilter(page);
+    // Only the south east corner moves
+    expect(w).toBe(-66.5);
+    expect(n).toBe(47.1);
+    expect(s).toBeLessThan(43.4);
+  });
+
+  test('in area filter starts at the map view and keeps the map', async ({ page }) => {
+    await page.addInitScript(() => {
+      navigator.geolocation.getCurrentPosition = () => (window as any).askedLocation = true;
+    });
+    await page.goto('/tag/public:plugin/geo/point?debug=ADMIN&view=map&map=-63.5,44.6,9', { waitUntil: 'networkidle' });
+    await closeSidebar(page);
+    const canvas = page.locator('.map.ext .maplibregl-canvas');
+    await expect(canvas).toBeVisible({ timeout: 15_000 });
+    await page.waitForTimeout(1000);
+    await canvas.evaluate(el => el.classList.add('kept'));
+
+    const box = (await canvas.boundingBox())!;
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width / 2 - 200, box.y + box.height / 2, { steps: 10 });
+    await page.mouse.up();
+    await expect(page).not.toHaveURL(/[?&]map=-63\.5,44\.6,9(&|$)/);
+    const moved = new globalThis.URL(page.url()).searchParams.get('map')!;
+    const [lng, lat] = moved.split(',').map(Number);
+
+    await openSidebar(page);
+    await page.locator('.sidebar .filter select.big').selectOption({ label: '🗺️ in area' });
+    await expect.poll(() => bboxFilter(page).length).toBe(4);
+    const [w, s, e, n] = bboxFilter(page);
+    expect(w).toBeLessThan(lng);
+    expect(e).toBeGreaterThan(lng);
+    expect(s).toBeLessThan(lat);
+    expect(n).toBeGreaterThan(lat);
+    expect(e - w).toBeLessThan(6.8);
+    await page.waitForLoadState('networkidle');
+    await page.waitForTimeout(500);
+    expect(await page.evaluate(() => (window as any).askedLocation)).toBeUndefined();
+    // The map isn't recreated and keeps its view
+    await expect(page.locator('.map.ext .maplibregl-canvas.kept')).toBeVisible();
+    expect(new globalThis.URL(page.url()).searchParams.get('map')).toBe(moved);
   });
 
   test('location input map picker starts with a collapsed attribution', async ({ page }) => {

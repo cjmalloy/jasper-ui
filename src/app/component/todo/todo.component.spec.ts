@@ -38,4 +38,13 @@ describe('TodoComponent', () => {
     expect(comments).toEqual(['- [ ] milk', '- [ ] milk\n- [ ] eggs']);
     expect(component.pushText()).toEqual([]);
   });
+
+  it('keeps typed text when the synced text arrives', () => {
+    component.addText.set('milk');
+    component.add();
+    component.addText.set('eggs');
+    fixture.componentRef.setInput('text', '- [ ] milk');
+    fixture.detectChanges();
+    expect(component.addText()).toBe('eggs');
+  });
 });

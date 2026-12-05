@@ -14,6 +14,7 @@ import { printError } from '../../util/http';
 import { withStableDateSort } from '../../util/query';
 import {
   fixIndexConfig,
+  fuzzySearch,
   hasFixable,
   hasIndexes,
   IndexConfig,
@@ -44,19 +45,31 @@ export class IndexHelperComponent {
   readonly serverError = signal<string[]>([]);
 
   readonly enabled = computed(() => !!this.admin.getTemplate('_index.helper'));
-  /**
-   * Indices used by the request {@link QueryStore} sends.
-   */
-  readonly needs = computed(() => {
-    const args = this.query.args();
-    return indexNeeds(args && withStableDateSort(args));
-  }, { equal: isEqual });
-  readonly show = computed(() => this.enabled() && hasIndexes(this.needs()));
 
   /**
    * `_config/index` only exists in the root origin. In other origins the helper can only ask for indices.
    */
   readonly root = computed(() => !this.store.account.origin());
+
+  /**
+   * The server only adds fuzzy matching to searches when the root `_config/server` enables it.
+   * Server environment overrides are not visible to the client, so the template is treated as authoritative.
+   * Users that can't read the template fall back to the server default.
+   */
+  private readonly serverConfig = rxResource({
+    params: () => this.enabled() && this.root() && fuzzySearch(this.query.args()?.search) ? '_config/server' : undefined,
+    stream: ({ params }) => this.templates.get(params).pipe(catchError(() => of(null))),
+  });
+  readonly fuzzy = computed(() => !this.serverConfig.hasValue() || this.serverConfig.value()?.config?.fuzzySearch !== false);
+
+  /**
+   * Indices used by the request {@link QueryStore} sends.
+   */
+  readonly needs = computed(() => {
+    const args = this.query.args();
+    return indexNeeds(args && withStableDateSort(args), this.fuzzy());
+  }, { equal: isEqual });
+  readonly show = computed(() => this.enabled() && hasIndexes(this.needs()));
 
   /**
    * Only load the index config once a query uses an index.
@@ -65,7 +78,7 @@ export class IndexHelperComponent {
     params: () => this.show() && this.root() && hasFixable(this.needs()) ? '_config/index' : undefined,
     stream: ({ params }) => this.templates.get(params).pipe(catchError(() => of(null))),
   });
-  readonly loading = computed(() => this.indexConfig.isLoading());
+  readonly loading = computed(() => this.serverConfig.isLoading() || this.indexConfig.isLoading());
   readonly index = computed(() => this.indexConfig.hasValue() ? this.indexConfig.value() : undefined);
 
   /**

@@ -1,7 +1,8 @@
 /// <reference types="vitest/globals" />
-import { mermaidMath } from './mermaid';
+import { loadMermaidMath, mermaidMath } from './mermaid';
 
 describe('mermaidMath', () => {
+  beforeAll(() => loadMermaidMath());
   afterEach(() => vi.restoreAllMocks());
 
   it('should render KaTeX html with measured size', () => {
