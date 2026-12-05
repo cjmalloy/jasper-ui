@@ -257,15 +257,19 @@ test.describe.serial('Embed iframe origin', () => {
     await expect(page.locator('body')).not.toHaveAttribute('data-js-probe');
   });
 
-  test('cached HTML from our own cache gets an opaque origin in an iframe', async ({ page, request }) => {
+  test('pages on our own origin are not embedded', async ({ page, request }) => {
     const url = `${app}/api/v1/proxy/probe.html?url=${encodeURIComponent(await cache(request, 'probe.html', 'text/html', probeHtml('cacheProbe')))}&origin=${encodeURIComponent(localOrigin())}`;
     await createRef(request, url);
+    const loads: string[] = [];
+    page.on('request', r => {
+      if (r.resourceType() === 'document' && r.url().startsWith(`${app}/api/`)) loads.push(r.url());
+    });
     await open(page, url);
     await expectSandbox(page);
-    const result = await probe(page.frameLocator('.full-page.ref .embed-expand'));
-    expect(result.protocol).toBe('http:');
-    expect(result.origin).toBe('null');
-    expectIsolated(result);
+    await expect(embed(page)).toHaveClass(/ready/);
+    const frame = (await (await embed(page).elementHandle())!.contentFrame())!;
+    expect(frame.url()).toBe('about:blank');
+    expect(loads).toEqual([]);
     await expect(page.locator('body')).not.toHaveAttribute('data-cache-probe');
   });
 
