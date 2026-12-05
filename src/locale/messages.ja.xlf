@@ -9374,6 +9374,22 @@ Each response contains the converted Markdown from a specific source format.</so
         <source>🔒️ no access</source>
         <target>🔒️ アクセス権なし</target>
       </trans-unit>
+      <trans-unit id="7824424093816492185" datatype="html">
+        <source>Image Provider:</source>
+        <target>画像プロバイダー:</target>
+      </trans-unit>
+      <trans-unit id="5769292297914455214" datatype="html">
+        <source>Disabled</source>
+        <target>無効</target>
+      </trans-unit>
+      <trans-unit id="5162392946009723418" datatype="html">
+        <source>Image Model:</source>
+        <target>画像モデル:</target>
+      </trans-unit>
+      <trans-unit id="332267088348725885" datatype="html">
+        <source>🔑️ Image API Key Tag:</source>
+        <target>🔑️ 画像APIキータグ:</target>
+      </trans-unit>
       <trans-unit id="1524038601797438205" datatype="html">
         <source>Maximum longitude</source>
         <target>最大経度</target>
