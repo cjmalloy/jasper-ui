@@ -1,10 +1,10 @@
 /// <reference types="vitest/globals" />
 import { HttpErrorResponse, provideHttpClient, withInterceptorsFromDi, withXhr } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
-import { signal, WritableSignal } from '@angular/core';
+import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { Subject, throwError } from 'rxjs';
+import { of, Subject, throwError } from 'rxjs';
 import { Ext } from '../../model/ext';
 import { Page } from '../../model/page';
 import { Ref } from '../../model/ref';
@@ -16,6 +16,8 @@ import { BulkComponent } from './bulk.component';
 describe('BulkComponent', () => {
   let component: BulkComponent;
   let fixture: ComponentFixture<BulkComponent>;
+  let refPage: ReturnType<typeof signal<Page<Ref> | undefined>>;
+  let extPage: ReturnType<typeof signal<Page<Ext> | undefined>>;
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
@@ -24,10 +26,15 @@ describe('BulkComponent', () => {
         provideHttpClient(withXhr(), withInterceptorsFromDi()),
         provideHttpClientTesting(),
         provideRouter([]),
-        { provide: QueryStore, useValue: { page: signal<Page<Ref> | undefined>(undefined), refresh: vi.fn() } },
-        { provide: ExtStore, useValue: { page: signal<Page<Ext> | undefined>(undefined), refresh: vi.fn() } },
       ],
     }).compileComponents();
+
+    refPage = signal<Page<Ref> | undefined>(undefined);
+    extPage = signal<Page<Ext> | undefined>(undefined);
+    TestBed.runInInjectionContext(() => {
+      TestBed.inject(QueryStore).show(refPage);
+      TestBed.inject(ExtStore).show(extPage);
+    });
 
     fixture = TestBed.createComponent(BulkComponent);
     component = fixture.componentInstance;
@@ -70,12 +77,91 @@ describe('BulkComponent', () => {
 
   it('derives common action tags from the selected store', () => {
     const actions = vi.spyOn(component.admin, 'getActions').mockReturnValue([]);
-    (component.query.page as WritableSignal<Page<Ref> | undefined>).set(Page.of([{ url: 'https://example.com', tags: ['ref-topic'] }]));
+    refPage.set(Page.of([{ url: 'https://example.com', tags: ['ref-topic'] }]));
     component.actions();
     expect(actions).toHaveBeenLastCalledWith(['ref-topic']);
-    (component.ext.page as WritableSignal<Page<Ext> | undefined>).set(Page.of([{ tag: 'ext-topic' }]));
+    extPage.set(Page.of([{ tag: 'ext-topic' }]));
     fixture.componentRef.setInput('type', 'ext');
     component.actions();
     expect(actions).toHaveBeenLastCalledWith([]);
+  });
+
+  it('uses only checked refs for bulk urls', () => {
+    const checked = { url: 'checked', origin: 'origin' } as Ref;
+    const unchecked = { url: 'unchecked', origin: 'origin' } as Ref;
+    refPage.set(Page.of([checked, unchecked]));
+    component.query.setBulkToolsOpen(true);
+    component.query.setBulkSelected(unchecked, false);
+
+    expect(component.urls()).toEqual(['checked']);
+  });
+
+  it('runs batch actions only on checked refs', () => {
+    const checked = { url: 'checked', origin: 'origin' } as Ref;
+    const unchecked = { url: 'unchecked', origin: 'origin' } as Ref;
+    const urls: string[] = [];
+    refPage.set(Page.of([checked, unchecked]));
+    component.query.setBulkToolsOpen(true);
+    component.query.setBulkSelected(unchecked, false);
+
+    component.batch$<Ref>(ref => {
+      urls.push(ref.url);
+      return of(null);
+    }).subscribe();
+
+    expect(urls).toEqual(['checked']);
+  });
+
+  it('is empty when all refs are unchecked', () => {
+    const ref = { url: 'unchecked', origin: 'origin' } as Ref;
+    refPage.set(Page.of([ref]));
+    component.query.setBulkToolsOpen(true);
+    component.query.setBulkSelected(ref, false);
+
+    expect(component.empty()).toBe(true);
+  });
+
+  it('synchronizes open bulk tools when type changes to ref', () => {
+    fixture.componentRef.setInput('type', 'ext');
+    fixture.detectChanges();
+    const details = fixture.nativeElement.querySelector('details') as HTMLDetailsElement;
+    details.open = true;
+    details.dispatchEvent(new Event('toggle'));
+
+    fixture.componentRef.setInput('type', 'ref');
+    fixture.detectChanges();
+
+    expect(component.query.bulkToolsOpen()).toBe(true);
+    expect(component.ext.bulkToolsOpen()).toBe(false);
+  });
+
+  it('runs Ext batch actions only on checked Exts', () => {
+    const checked = { tag: 'checked', origin: '' } as Ext;
+    const unchecked = { tag: 'unchecked', origin: '' } as Ext;
+    const tags: string[] = [];
+    fixture.componentRef.setInput('type', 'ext');
+    fixture.detectChanges();
+    extPage.set(Page.of([checked, unchecked]));
+    component.ext.setBulkToolsOpen(true);
+    component.ext.setBulkSelected(unchecked, false);
+
+    component.batch$<Ext>(ext => {
+      tags.push(ext.tag);
+      return of(null);
+    }).subscribe();
+
+    expect(tags).toEqual(['checked']);
+  });
+
+  it('closes bulk selection when destroyed', () => {
+    const details = fixture.nativeElement.querySelector('details') as HTMLDetailsElement;
+    details.open = true;
+    details.dispatchEvent(new Event('toggle'));
+    fixture.detectChanges();
+    expect(component.query.bulkToolsOpen()).toBe(true);
+
+    fixture.destroy();
+
+    expect(component.query.bulkToolsOpen()).toBe(false);
   });
 });

@@ -55,6 +55,29 @@ export abstract class PageStore<A, T> {
   });
   readonly error = computed(() => this.resource.error() as HttpErrorResponse | undefined);
 
+  /**
+   * When bulk tools are open, items in {@link page} can be unchecked to exclude them from bulk actions.
+   */
+  readonly bulkToolsOpen = signal(false);
+
+  /**
+   * Keys of unchecked items, reset when the page changes or bulk tools are toggled.
+   */
+  private readonly bulkDeselected = linkedSignal<unknown, Set<string>>({
+    source: () => [this.page(), this.bulkToolsOpen()],
+    computation: () => new Set<string>(),
+  });
+
+  /**
+   * Items in {@link page} that bulk actions apply to.
+   */
+  readonly bulkSelectedContent = computed(() => {
+    const content = this.page()?.content || [];
+    if (!this.bulkToolsOpen()) return content;
+    const deselected = this.bulkDeselected();
+    return content.filter(item => !deselected.has(this.bulkKey(item)));
+  });
+
   protected abstract load(args: A): Observable<Page<T>>;
 
   /**
@@ -82,5 +105,31 @@ export abstract class PageStore<A, T> {
 
   refresh() {
     this.resource.reload();
+  }
+
+  setBulkToolsOpen(open: boolean) {
+    this.bulkToolsOpen.set(open);
+  }
+
+  isBulkSelected(item: T) {
+    return !this.bulkDeselected().has(this.bulkKey(item));
+  }
+
+  setBulkSelected(item: T, selected: boolean) {
+    const key = this.bulkKey(item);
+    this.bulkDeselected.update(keys => {
+      const result = new Set(keys);
+      if (selected) {
+        result.delete(key);
+      } else {
+        result.add(key);
+      }
+      return result;
+    });
+  }
+
+  protected bulkKey(item: T) {
+    const i = item as { origin?: string, url?: string, tag?: string };
+    return (i.origin || '') + '@' + (i.url ?? i.tag);
   }
 }

@@ -1,7 +1,7 @@
 /// <reference types="vitest/globals" />
 import { provideHttpClient, withInterceptorsFromDi, withXhr } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
-import { forwardRef } from '@angular/core';
+import { forwardRef, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { Subject, of } from 'rxjs';
@@ -35,6 +35,33 @@ describe('RefListComponent', () => {
 
   it('should create', () => {
     expect(component).toBeTruthy();
+  });
+
+  it('shows bulk-selection checkboxes when bulk tools are open without configured columns', () => {
+    const page = Page.of([{ url: 'https://example.com', origin: '' } as Ref]);
+    TestBed.runInInjectionContext(() => component.query.show(signal(page)));
+    fixture.componentRef.setInput('page', page);
+    component.query.setBulkToolsOpen(true);
+    fixture.detectChanges();
+
+    expect(component.bulkSelectable()).toBe(true);
+    expect(component.gridTemplateColumns()).toBe('min-content min-content auto');
+    const checkbox = fixture.nativeElement.querySelector('.bulk-select') as HTMLInputElement;
+    expect(checkbox.checked).toBe(true);
+    checkbox.click();
+    expect(component.query.bulkSelectedContent()).toEqual([]);
+  });
+
+  it('disables bulk-selection checkboxes when columns are configured', () => {
+    const page = Page.of([{ url: 'https://example.com', origin: '' } as Ref]);
+    TestBed.runInInjectionContext(() => component.query.show(signal(page)));
+    fixture.componentRef.setInput('page', page);
+    fixture.componentRef.setInput('ext', { tag: 'test', config: { defaultCols: 0 } });
+    component.query.setBulkToolsOpen(true);
+
+    expect(component.hasConfiguredColumns()).toBe(true);
+    expect(component.bulkSelectable()).toBe(false);
+    expect(component.gridTemplateColumns()).toBe('');
   });
 
   describe('infinite scroll', () => {

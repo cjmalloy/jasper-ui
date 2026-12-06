@@ -1,6 +1,6 @@
 import { KeyValuePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import { afterNextRender, Component, computed, ElementRef, inject, input, signal } from '@angular/core';
+import { afterNextRender, Component, computed, DestroyRef, effect, ElementRef, inject, input, signal, untracked } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { groupBy, intersection, isEqual, pick, uniq } from 'lodash-es';
@@ -92,7 +92,7 @@ export class BulkComponent {
   });
   readonly forms = computed(() => this.admin.bulkForm());
   readonly actions = computed(() => {
-    const content = this.queryStore().page()?.content ?? [];
+    const content = this.bulkSelectedContent();
     const commonTags = intersection(...content.map(ref => 'tags' in ref ? ref.tags || [] : []));
     return uniqueConfigs([
       ...sortOrder(this.admin.getActions(commonTags).filter(a => !('tag' in a) || this.auth.canAddTag(a.tag))),
@@ -106,21 +106,44 @@ export class BulkComponent {
   readonly serverError = signal<string[]>([]);
 
   toggled = false;
+  private readonly open = signal(false);
+
+  /**
+   * Items bulk actions apply to. Refs and Exts can be unchecked in the list when bulk tools are open.
+   */
+  readonly bulkSelectedContent = computed<Array<Ref | Ext | User | Plugin | Template>>(() => this.queryStore().bulkSelectedContent());
+
+  constructor() {
+    effect(() => {
+      const type = this.type();
+      const open = this.open();
+      untracked(() => {
+        this.query.setBulkToolsOpen(type === 'ref' && open);
+        this.ext.setBulkToolsOpen(type === 'ext' && open);
+      });
+    });
+    inject(DestroyRef).onDestroy(() => {
+      this.query.setBulkToolsOpen(false);
+      this.ext.setBulkToolsOpen(false);
+    });
+  }
+
+  setBulkToolsOpen(event: Event) {
+    this.open.set((event.target as HTMLDetailsElement).open);
+  }
 
   private readonly afterViewInit = afterNextRender(() => {
     this.help.pushStep(this.el?.nativeElement, $localize`Bulk actions will only affect all Refs in the current page.`);
   });
 
-  readonly urls = computed(() => {
-    if (!this.query.page()?.content.length) return [];
-    return uniq(this.query.page()!.content.map(ref => ref.url));
-  });
+  readonly urls = computed(() => uniq(this.query.bulkSelectedContent().map(ref => ref.url)));
 
   batch$<T>(fn: (e: T) => Observable<any> | void) {
     if (this.batchRunning()) return of(null);
+    const content = this.bulkSelectedContent();
+    if (!content.length) return of(null);
     this.serverError.set([]);
     this.batchRunning.set(true);
-    const content = this.queryStore().page()!.content;
     this.batchProgress.set(0);
     this.batchTotal.set(content.length);
     return concat(...content.map(c => defer(() => fn(c as T) || of(null)).pipe(
@@ -176,7 +199,7 @@ export class BulkComponent {
     }
   });
 
-  readonly empty = computed(() => !this.queryStore().page()?.content?.length);
+  readonly empty = computed(() => !this.bulkSelectedContent().length);
 
   readonly name = computed(() => {
     const tag = this.store.view.tag();
@@ -210,10 +233,9 @@ export class BulkComponent {
 
   readonly items = computed(() => {
     const result = this.queryStore().page()!;
+    const content = this.bulkSelectedContent();
     const ref = this.store.view.ref();
-    return this.type() === 'ref' && ref
-      ? { ...result, content: [ref, ...result.content] } as typeof result
-      : result;
+    return { ...result, content: this.type() === 'ref' && ref ? [ref, ...content] : content } as typeof result;
   });
 
   plugin$ = (value: any) => {
