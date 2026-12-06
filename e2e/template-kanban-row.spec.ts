@@ -1,5 +1,5 @@
-import { expect, type Page, test } from '@playwright/test';
-import { clearAll, closeSidebar, mod, openSidebar } from './setup';
+import { expect, type Page } from '@playwright/test';
+import { closeSidebar, mod, openSidebar, test } from './setup';
 import { addToBoard, dragCol } from './template-kanban';
 
 async function loadBoard(page: Page) {
@@ -11,10 +11,6 @@ async function loadBoard(page: Page) {
 }
 
 test.describe.serial('Kanban Template No Swimlanes', () => {
-
-  test('clear all', async ({ page }) => {
-    await clearAll(page);
-  });
 
   test('turn on kanban', async ({ page }) => {
     await mod(page, '#mod-root', '#mod-experiments', '#mod-kanban', '#mod-graph');
@@ -68,7 +64,7 @@ test.describe.serial('Kanban Template No Swimlanes', () => {
 
     await page.goto('/ext/kanban/test?debug=MOD', { waitUntil: 'networkidle' });
     await page.getByRole('button', { name: '+ Add another pinned link' }).click();
-    await page.getByText('Pinned:', { exact: true }).locator('..').locator('input').fill(pinnedUrl);
+    await page.getByRole('combobox', { name: '📌️' }).fill(pinnedUrl);
     const saveExt = page.waitForResponse(resp =>
       resp.url().includes('/api/v1/ext') && resp.request().method() === 'PUT' && resp.ok()
     );

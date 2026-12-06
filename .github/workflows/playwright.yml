@@ -12,12 +12,16 @@ permissions:
   pull-requests: write
 
 jobs:
-  playwright-run:
-    runs-on: ubuntu-latest
+  playwright:
+    runs-on: ubuntu-24.04-arm
     strategy:
       fail-fast: false
       matrix:
         database: [postgres, sqlite]
+    env:
+      PW_WORKERS: 4
+      # Record every test on master, only failures on PRs
+      PW_VIDEO: ${{ github.ref == 'refs/heads/master' && 'on' || 'failure' }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -34,9 +38,10 @@ jobs:
           else
             npm run pw:ci
           fi
-      - name: Patch HTML Report (merge files by default)
+      - name: Patch HTML Report (translate shared theme setting)
         if: always()
-        run: sudo sed -i 's/mergeFiles",!1/mergeFiles",!0/g' e2e/reports/html/index.html
+        # Reports share the GitHub Pages origin with the Gatling reports, which store localStorage.theme as dark/light.
+        run: sudo sed -i "0,/<head>/s//<head><script>try{var t=localStorage.theme;if(t==='dark'||t==='light')localStorage.theme=t+'-mode';else if(!['dark-mode','light-mode','system'].includes(t))localStorage.removeItem('theme')}catch(e){}<\\/script>/" e2e/reports/html/index.html
       - name: Generate Test Summary
         if: always()
         uses: actions/github-script@v9
@@ -186,14 +191,15 @@ jobs:
             }
 
   clean:
-    needs: playwright-run
+    needs: playwright
     if: always()
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04-arm
     permissions:
       actions: write
     steps:
       - name: Cleanup old artifacts
         if: github.event_name != 'pull_request'
+        continue-on-error: true
         uses: actions/github-script@v9
         with:
           # language=JavaScript
@@ -221,6 +227,7 @@ jobs:
             }
       - name: Cleanup old PR artifacts
         if: github.event_name == 'pull_request'
+        continue-on-error: true
         uses: actions/github-script@v9
         with:
           # language=JavaScript
@@ -246,3 +253,10 @@ jobs:
                 });
               }
             }
+      # Pages workflow_run runs triggered by Copilot need their own approval, so publish reports explicitly
+      - name: Publish reports to Pages
+        if: github.actor == 'Copilot'
+        # language=bash
+        run: gh workflow run pages.yml --repo "$GITHUB_REPOSITORY" --ref "${{ github.event.repository.default_branch }}"
+        env:
+          GH_TOKEN: ${{ github.token }}

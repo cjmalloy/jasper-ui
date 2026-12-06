@@ -8,7 +8,7 @@ export const naviQueryPlugin: Plugin = {
   name: $localize`👻️💭️ Ask Navi`,
   config: {
     mod: $localize`👻️ Navi Chat`,
-    version: 2,
+    version: 7,
     type: 'tool',
     default: false,
     add: true,
@@ -28,169 +28,189 @@ export const naviQueryPlugin: Plugin = {
     ],
     timeoutMs: 300_000,
     language: 'javascript',
+    subDiff: ['script'],
+    adminForm: [{
+      key: 'script',
+      type: 'code',
+      props: {
+        label: $localize`Script:`,
+        language: 'javascript',
+      },
+    }],
     // language=JavaScript
     script: `
-      const bundle = { ref: [] };
-      const uuid = require('uuid');
-      const axios = require('axios');
-      const ref = JSON.parse(require('fs').readFileSync(0, 'utf-8'));
-      const origin = ref.origin || ''
-      const config = ref.plugins?.['plugin/llm'] || {};
-      config.maxSources ||= 2000;
-      config.maxContext ||= 7;
-      const followup = ref.tags.includes('+plugin/delta/ai');
-      const authors = ref.tags.filter(tag => tag === '+user' || tag === '_user' || tag.startsWith('+user/') || tag.startsWith('_user/'));
-      const existingResponse = (await axios.get(process.env.JASPER_API + '/api/v1/ref/page', {
-        headers: {
-          'Local-Origin': origin || 'default',
-          'User-Tag': authors[0] || '',
-        },
-        params: {
-          query: '+plugin/placeholder:!+plugin/delta:' + (authors.length ? authors.map(a => a.substring(1)).join(':') : '+plugin/followup') + ':' + (origin || '@'),
-          responses: ref.url,
-          size: 1,
-        },
-      }).catch(e => {
-          console.error(e.response.data);
-          throw new Error(e);
-        })).data.content[0];
-      if (existingResponse) process.exit(0);
-      const context = new Map();
-      const getSources = async (url, rel = 'sources') => (await axios.get(process.env.JASPER_API + '/api/v1/ref/page', {
-        headers: {
-          'Local-Origin': origin || 'default',
-          'User-Tag': authors[0] || '',
-          'User-Role': followup ? 'ROLE_ADMIN' : '',
-        },
-        params: {
-          query: '!+plugin/log',
-          [rel]: url,
-          sort: 'published,desc',
-          size: config.maxSources,
-        },
-      }).catch(e => {
-          console.error(e.response.data);
-          throw new Error(e);
-        })).data.content.filter(p => !p.url.startsWith('tag:') || !p.url.includes('?'));
-      let parents = await getSources(ref.url);
-      parents.forEach(p => context.set(p.url, p));
-      for (let i = 0; i < config.maxContext; i++) {
-        if (!parents.length || context.size >= config.maxSources) break;
-        const grandParents = [];
-        for (const parent of parents) {
-          if (context.size >= config.maxSources) break;
-          const fetched = await getSources(parent.url);
-          for (const grandParent of fetched) {
-            if (grandParent?.url && !context.has(grandParent.url)) {
-              grandParents.push(grandParent);
-              context.set(grandParent.url, grandParent);
-              if (context.size >= config.maxSources) break;
-            }
-          }
-        }
-        parents = grandParents;
+const bundle = { ref: [] };
+const uuid = require('uuid');
+const axios = require('axios');
+const ref = JSON.parse(require('fs').readFileSync(0, 'utf-8'));
+const origin = ref.origin || ''
+const followup = ref.tags.includes('+plugin/delta/ai');
+const authors = ref.tags.filter(tag => tag === '+user' || tag === '_user' || tag.startsWith('+user/') || tag.startsWith('_user/'));
+const loadDefaults = async () => (await axios.get(process.env.JASPER_API + '/api/v1/plugin', {
+  headers: {
+    'Local-Origin': origin || 'default',
+    'User-Tag': authors[0] || '',
+  },
+  params: { tag: 'plugin/llm' + origin },
+}).catch(e => {
+  console.error('Could not load plugin/llm defaults', e.response?.status || e.message);
+  return { data: {} };
+})).data?.defaults || {};
+const config = { ...ref.plugins?.['plugin/llm'] || await loadDefaults() };
+config.maxSources ||= 2000;
+config.maxContext ||= 7;
+const existingResponse = (await axios.get(process.env.JASPER_API + '/api/v1/ref/page', {
+  headers: {
+    'Local-Origin': origin || 'default',
+    'User-Tag': authors[0] || '',
+  },
+  params: {
+    query: '+plugin/placeholder:!+plugin/delta:' + (authors.length ? authors.map(a => a.substring(1)).join(':') : '+plugin/followup') + ':' + (origin || '@'),
+    responses: ref.url,
+    size: 1,
+  },
+}).catch(e => {
+    console.error(e.response.data);
+    throw new Error(e);
+  })).data.content[0];
+if (existingResponse) process.exit(0);
+const context = new Map();
+const getSources = async (url, rel = 'sources') => (await axios.get(process.env.JASPER_API + '/api/v1/ref/page', {
+  headers: {
+    'Local-Origin': origin || 'default',
+    'User-Tag': authors[0] || '',
+    'User-Role': followup ? 'ROLE_ADMIN' : '',
+  },
+  params: {
+    query: '!+plugin/log',
+    [rel]: url,
+    sort: 'published,desc',
+    size: config.maxSources,
+  },
+}).catch(e => {
+    console.error(e.response.data);
+    throw new Error(e);
+  })).data.content.filter(p => !p.url.startsWith('tag:') || !p.url.includes('?'));
+let parents = await getSources(ref.url);
+parents.forEach(p => context.set(p.url, p));
+for (let i = 0; i < config.maxContext; i++) {
+  if (!parents.length || context.size >= config.maxSources) break;
+  const grandParents = [];
+  for (const parent of parents) {
+    if (context.size >= config.maxSources) break;
+    const fetched = await getSources(parent.url);
+    for (const grandParent of fetched) {
+      if (grandParent?.url && !context.has(grandParent.url)) {
+        grandParents.push(grandParent);
+        context.set(grandParent.url, grandParent);
+        if (context.size >= config.maxSources) break;
       }
-      if (ref.sources?.length && context.size < config.maxSources && ref.tags.includes('plugin/thread')) {
-        const source =  ref.sources[ref.sources.length === 1 ? 0 : 1];
-        const thread = (await getSources(source, 'responses')).filter(t => !context.has(t.url));
-        if (context.size + thread.length > config.maxSources) {
-          thread.length = config.maxSources - context.size;
-        }
-        thread.forEach(t => context.set(t.url, t));
-      }
-      const tags = new Set(ref.tags);
-      for (const p of context.values()) {
-        for (const t of p?.tags || []) tags.add(t);
-      }
-      const pluginCursor = (await axios.get(process.env.JASPER_API + '/pub/api/v1/repl/plugin/cursor', {
-        headers: {
-          'Local-Origin': origin || 'default',
-          'User-Role': 'ROLE_ADMIN',
-        },
-        params: { origin },
-      }).catch(e => {
-          console.error(e.response.data);
-          throw new Error(e);
-        })).data;
-      const templateCursor = (await axios.get(process.env.JASPER_API + '/pub/api/v1/repl/template/cursor', {
-        headers: {
-          'Local-Origin': origin || 'default',
-          'User-Role': 'ROLE_ADMIN',
-        },
-        params: { origin },
-      }).catch(e => {
-          console.error(e.response.data);
-          throw new Error(e);
-        })).data;
-      const modPrompt = (await axios.get(process.env.JASPER_API + '/api/v1/ref', {
-        headers: {
-          'Local-Origin': origin || 'default',
-          'User-Role': 'ROLE_ADMIN',
-        },
-        params: { url: 'system:mod-prompt', origin },
-      }).catch(e => {
-          console.error(e.response.data);
-          throw new Error(e);
-        })).data;
-      if (modPrompt.modified < templateCursor || modPrompt.modified < pluginCursor) {
-        const getAll = async type => (await axios.get(process.env.JASPER_API + '/api/v1/' + type + '/page', {
-          headers: {
-            'Local-Origin': origin || 'default',
-            'User-Role': 'ROLE_ADMIN',
-          },
-          params: { query: origin || '*' },
-        }).catch(e => {
-          console.error(e.response.data);
-          throw new Error(e);
-        })).data.content;
-        delete modPrompt.metadata;
-        modPrompt.comment = [...await getAll('plugin'), ...await getAll('template')]
-          .filter(t => t.config?.aiInstructions)
-          .map(t => t.config?.aiInstructions)
-          .join('\\n\\n');
-        bundle.ref.push(modPrompt);
-      }
-      const response = {
-        origin,
-        url: 'ai:' + uuid.v4(),
-        comment: '${$localize`+plugin/delta/ai/navi is thinking...`}',
-        tags: ['+plugin/placeholder', 'plugin/llm'],
-        plugins: {
-          'plugin/llm': {
-            json: true,
-          }
-        }
-      };
-      bundle.ref.push(response);
-      response.tags.push(...(authors.length ? authors.map(a => a.startsWith('+') || a.startsWith('_') ? a.substring(1) : a) : ['+plugin/followup']));
-      if (ref.tags.includes('public')) response.tags.push('public');
-      if (ref.tags.includes('internal')) response.tags.push('internal');
-      if (ref.tags.includes('dm')) response.tags.push('dm', 'internal', 'plugin/thread');
-      if (ref.tags.includes('plugin/comment')) response.tags.push('plugin/comment', 'internal');
-      if (ref.tags.includes('plugin/thread')) response.tags.push('plugin/thread', 'internal');
-      const chatTags = ref.tags.filter(t => t === 'chat' || t.startsWith('chat/'));
-      if (chatTags.length) {
-        response.tags.push(...chatTags);
-      }
-      const uniq = (v, i, a) => a.indexOf(v) === i;
-      response.tags = response.tags.filter(uniq);
-      const sources = [ref.url];
-      if (ref.sources && (ref.tags.includes('plugin/thread') || ref.tags.includes('plugin/comment'))) {
-        sources.push(ref.sources[1] || ref.sources[0] || ref.url);
-      } else {
-        sources.push(ref.url);
-      }
-      response.sources = [...sources,
-        ...[
-          'system:prompt',
-          'system:app-prompt',
-          'system:mod-prompt',
-          'system:ext-prompt',
-          ...context.keys(),
-          ...[...tags].filter(t => t && !response.tags.includes(t)).map(t => 'tag:/' + t),
-        ].filter(uniq).filter(s => !sources.includes(s))
-      ].filter(s => !!s);
-      console.log(JSON.stringify(bundle));
+    }
+  }
+  parents = grandParents;
+}
+if (ref.sources?.length && context.size < config.maxSources && ref.tags.includes('plugin/thread')) {
+  const source =  ref.sources[ref.sources.length === 1 ? 0 : 1];
+  const thread = (await getSources(source, 'responses')).filter(t => !context.has(t.url));
+  if (context.size + thread.length > config.maxSources) {
+    thread.length = config.maxSources - context.size;
+  }
+  thread.forEach(t => context.set(t.url, t));
+}
+const tags = new Set(ref.tags);
+for (const p of context.values()) {
+  for (const t of p?.tags || []) tags.add(t);
+}
+const pluginCursor = (await axios.get(process.env.JASPER_API + '/pub/api/v1/repl/plugin/cursor', {
+  headers: {
+    'Local-Origin': origin || 'default',
+    'User-Role': 'ROLE_ADMIN',
+  },
+  params: { origin },
+}).catch(e => {
+    console.error(e.response.data);
+    throw new Error(e);
+  })).data;
+const templateCursor = (await axios.get(process.env.JASPER_API + '/pub/api/v1/repl/template/cursor', {
+  headers: {
+    'Local-Origin': origin || 'default',
+    'User-Role': 'ROLE_ADMIN',
+  },
+  params: { origin },
+}).catch(e => {
+    console.error(e.response.data);
+    throw new Error(e);
+  })).data;
+const modPrompt = (await axios.get(process.env.JASPER_API + '/api/v1/ref', {
+  headers: {
+    'Local-Origin': origin || 'default',
+    'User-Role': 'ROLE_ADMIN',
+  },
+  params: { url: 'system:mod-prompt', origin },
+}).catch(e => {
+    console.error(e.response.data);
+    throw new Error(e);
+  })).data;
+if (modPrompt.modified < templateCursor || modPrompt.modified < pluginCursor) {
+  const getAll = async type => (await axios.get(process.env.JASPER_API + '/api/v1/' + type + '/page', {
+    headers: {
+      'Local-Origin': origin || 'default',
+      'User-Role': 'ROLE_ADMIN',
+    },
+    params: { query: origin || '*' },
+  }).catch(e => {
+    console.error(e.response.data);
+    throw new Error(e);
+  })).data.content;
+  delete modPrompt.metadata;
+  modPrompt.comment = [...await getAll('plugin'), ...await getAll('template')]
+    .filter(t => t.config?.aiInstructions)
+    .map(t => t.config?.aiInstructions)
+    .join('\\n\\n');
+  bundle.ref.push(modPrompt);
+}
+const response = {
+  origin,
+  url: 'ai:' + uuid.v4(),
+  comment: '${$localize`+plugin/delta/ai/navi is thinking...`}',
+  tags: ['+plugin/placeholder', 'plugin/llm'],
+  plugins: {
+    'plugin/llm': {
+      ...config,
+      json: true,
+    }
+  }
+};
+bundle.ref.push(response);
+response.tags.push(...(authors.length ? authors.map(a => a.startsWith('+') || a.startsWith('_') ? a.substring(1) : a) : ['+plugin/followup']));
+if (ref.tags.includes('public')) response.tags.push('public');
+if (ref.tags.includes('internal')) response.tags.push('internal');
+if (ref.tags.includes('dm')) response.tags.push('dm', 'internal', 'plugin/thread');
+if (ref.tags.includes('plugin/comment')) response.tags.push('plugin/comment', 'internal');
+if (ref.tags.includes('plugin/thread')) response.tags.push('plugin/thread', 'internal');
+const chatTags = ref.tags.filter(t => t === 'chat' || t.startsWith('chat/'));
+if (chatTags.length) {
+  response.tags.push(...chatTags);
+}
+const uniq = (v, i, a) => a.indexOf(v) === i;
+response.tags = response.tags.filter(uniq);
+const sources = [ref.url];
+if (ref.sources && (ref.tags.includes('plugin/thread') || ref.tags.includes('plugin/comment'))) {
+  sources.push(ref.sources[1] || ref.sources[0] || ref.url);
+} else {
+  sources.push(ref.url);
+}
+response.sources = [...sources,
+  ...[
+    'system:prompt',
+    'system:app-prompt',
+    'system:mod-prompt',
+    'system:ext-prompt',
+    ...context.keys(),
+    ...[...tags].filter(t => t && !response.tags.includes(t)).map(t => 'tag:/' + t),
+  ].filter(uniq).filter(s => !sources.includes(s))
+].filter(s => !!s);
+console.log(JSON.stringify(bundle));
     `
   }
 };
@@ -200,7 +220,7 @@ export const naviPlugin: Plugin = {
   name: $localize`👻️ Navi`,
   config: {
     mod: $localize`👻️ Navi Chat`,
-    version: 1,
+    version: 2,
     type: 'tool',
     default: false,
     genId: true,
@@ -222,7 +242,7 @@ export const naviPlugin: Plugin = {
 export const systemPrompt: Ref = {
   url: 'system:prompt',
   title: $localize`System Prompt`,
-  tags: ['public', 'internal', '+system/prompt'],
+  tags: ['public', 'internal', '+system/prompt', 'plugin/code/md', 'plugin/pinned'],
   // language=Markdown
   comment: `
 Your name is Navi. You are a helpful assistant for a knowledge management database codenamed Jasper.
@@ -276,6 +296,7 @@ plugins and templates and ensure data shape with [JTD](https://jsontypedef.com/d
 schemas. Fork [the reference client](https://github.com/cjmalloy/jasper-ui) or use the
 [OpenApi docs](https://editor.swagger.io/?url=https://raw.githubusercontent.com/cjmalloy/jasper/refs/heads/master/src/main/resources/swagger/api.yml)
 to generate API stubs.
+See [Errors](./docs/errors.md) for the error codes returned by the API.
 
 ## Standards
 
@@ -295,8 +316,7 @@ is the URL field which can be a link to a web page, or a reference to any arbitr
 by the URL scheme. Web content will of course use the http or https scheme. To reference a book,
 one could use the [ISBN](https://en.wikipedia.org/wiki/ISBN) scheme (i.e. \`isbn:978-3-16-148410-0\`).
 For comments, [Jasper-UI](https://github.com/cjmalloy/jasper-ui) uses a \`comment\` scheme followed by an arbitrary ID,
-usually a UUID
-(i.e. \`comment:75b36465-4236-4d64-8c78-027d87f3c072\`). For hosting internal wikis,
+usually a UUID (i.e. \`comment:75b36465-4236-4d64-8c78-027d87f3c072\`). For hosting internal wikis,
 [Jasper-UI](https://github.com/cjmalloy/jasper-ui) uses a \`wiki\` scheme followed by the
 [Wiki Page Name](https://en.wikipedia.org/wiki/Wikipedia:Page_name) (i.e. \`wiki:John_Cena\`).
 
@@ -341,7 +361,10 @@ Valid operators in a query are:
 3. \`!\` not
 4. \`()\` groups
 
-Note: In the current implementation, groups may not be nested.
+Groups may be nested up to 64 levels deep, and may be negated with \`!\`. A negated group
+matches anything the group does not match, so \`!(a|b)\` is the same as \`!a:!b\`, and
+\`!(a:b)\` is the same as \`!a|!b\`. Double negations cancel out, so \`!!(a)\` and \`!(!a)\`
+are the same as \`a\`.
 
 Example queries:
 
@@ -353,6 +376,8 @@ Example queries:
   also the \`funny\` tag. This would match a ref with \`['science', 'funny']\`, \`['math', 'funny']\`,
   but would not match \`['science', 'math']\`
 * \`science:funny|math:funny\`: Extended form of previous query. Would produce the exact same results.
+* \`science:!(funny|politics)\`: All Refs that have the \`science\` tag but have neither the \`funny\`
+  tag nor the \`politics\` tag. Same as \`science:!funny:!politics\`.
 * \`music:people/murray\`: All Refs that have the \`music\` tag and \`people/murray\` tag. It would also
   match Refs with \`['music', 'people/murray/anne']\` or \`['music', 'people/murray/bill']\`
 
@@ -367,10 +392,104 @@ database schema changes.
 - Use \`->\` as the path separator to navigate fields
 - Append \`:num\` suffix for numeric sorting (otherwise values sort as strings)
 - Append \`:len\` suffix to sort by array length, origin nesting level, or tag levels
+- Append \`:geo(lon;lat)\` suffix to sort by distance from a WGS84 point (ascending puts nearest first and missing/invalid values last)
 - Use \`[index]\` notation for array element access (e.g., \`external->ids[0]\`)
 
 The \`:num\` and \`:len\` suffixes are automatically applied to metadata fields, so you can use
 \`metadata->responses\` instead of \`metadata->responses:len\`.
+
+Refs can also be sorted by the value of a tag using \`tags->{tag}\`. The value is the first
+sub-tag after the prefix of the first tag that has one. For example, \`tags->plugin/title\`
+sorts on \`hello\` for the tag \`plugin/title/hello\`, and \`tags->plugin/progress:num\`
+sorts numerically on \`37\` for the tag \`plugin/progress/37/100\` (ignoring \`100\` and any further sub-tags).
+Append \`:dur\` to sort ISO-8601 durations (case-insensitive) by length, so
+\`tags->plugin/duration:dur\` sorts \`plugin/duration/pt90m\` after \`plugin/duration/pt1h\`.
+A bare \`plugin/progress\` tag is skipped. Refs without a matching tag, or with a value
+that cannot be parsed, sort as \`''\` or \`0\`.
+
+To index a tag value sort on PostgreSQL, add it to \`hotTags\` in the \`_config/index\` template config,
+for example \`{"hotTags": ["plugin/progress:num", "plugin/duration:dur"]}\`. Hot tag indexes that are
+removed from the list are dropped. Hot tags are ignored on SQLite.
+
+### Filtering by value
+
+Anything Refs can be sorted by, they can be filtered by. Each \`filter\` is a sort column (including any \`:num\`,
+\`:len\` or \`:dur\` suffix), an operator and a value: \`{sort column}/{before|after|equals}/{value}\`.
+
+- \`before\` keeps values strictly less than the value
+- \`after\` keeps values strictly greater than the value
+- \`equals\` keeps values equal to the value
+
+The \`filter\` parameter can be repeated, and all filters must match. Missing values never match, but response counts
+are never missing: a Ref without responses counts as \`0\`. Values cannot contain \`/\`, \`->\` or \`,\`. Invalid
+filters are rejected with \`400 Bad Request\`.
+
+The column decides how the value is read:
+
+- Dates (\`modified\`, \`published\`, \`created\`, \`metadata->newResponse\` and \`metadata->newReaction\`) take an
+  ISO-8601 instant, e.g. \`filter=modified/after/2024-01-01T00:00:00Z\`. Use \`Z\` rather than an offset.
+- Response counts (\`metadata->plugins->{plugin}\` and \`metadata->remotePlugins->{plugin}\`), vote sorts and \`:num\`
+  columns take a number (which may be negative), \`:len\` columns and \`metadata->responses\` take a length, and
+  \`:dur\` columns take an ISO-8601 duration (\`pt1h\`). Tag values are a single tag segment, so tag numbers cannot be
+  negative and tag durations must be lowercase.
+- Everything else compares as text. Strings compare using the database's ordering: PostgreSQL uses the database
+  locale collation, which usually ignores case and accents except to break ties, while SQLite compares bytes.
+
+Values of the wrong type never match: \`:num\` skips values that are not numbers and \`:len\` skips values that
+are not arrays (including \`null\`). Plugin fields are optional, since plugin data may be a primitive.
+
+For example:
+
+- \`filter=metadata->newResponse/after/2024-01-01T00:00:00Z\`: Refs with a new response since the start of 2024
+- \`filter=metadata->plugins->plugin/comment/after/0\`: Refs with comments
+- \`filter=metadata->plugins->plugin/comment/equals/0\`: Refs without comments
+- \`filter=metadata->remotePlugins->plugin/user/read/after/10\`: Refs read by more than 10 users
+- \`filter=tags->plugin/progress:num/after/9&filter=tags->plugin/progress:num/before/50\`: matches \`plugin/progress/37/100\`
+- \`filter=tags->plugin/duration:dur/before/pt1h\`: matches \`plugin/duration/pt10m25s\`
+- \`filter=plugins->_plugin/cache->contentLength:num/after/1000\`: Refs with a cached file over 1000 bytes
+- \`filter=plugins->plugin/test->ids:len/before/3\`: Refs with fewer than three \`ids\`
+- \`filter=plugins->plugin/test->name/equals/kiwi\`: Refs named \`kiwi\`
+- \`filter=plugins->plugin/geo/point:geo/bbox/-74.1;40.6;-73.8;40.9\`: Refs whose geometry intersects the bounding box (\`minLon;minLat;maxLon;maxLat\`)
+- \`filter=plugins->plugin/place->location:geo/near/-73.9857;40.7484;5000\`: Refs within 5000 meters of a WGS84 point (\`lon;lat;meters\`)
+
+Spatial columns (\`:geo\`) read GeoJSON geometries, \`Feature\` and \`FeatureCollection\` objects (such as the
+\`plugin/geo/*\` plugins), or \`{lat, lng}\` / \`{lat, lon}\` / \`{latitude, longitude}\` objects (WGS84, SRID 4326).
+A \`Point\` at \`[0, 0]\` is treated as unset. On PostgreSQL, spatial queries need PostGIS (without it they return
+\`400 Bad Request\`). SQLite uses approximate unindexed functions instead.
+
+Filters and sorts on private plugins or tags (\`_plugin/...\`) need read access, otherwise filters are rejected with
+\`403 Forbidden\` and sorts are ignored.
+
+\`userResponse\` / \`noUserResponse\` take user plugin tags (\`plugin/user/...\`) and match Refs the current user has
+(or has not) responded to with that plugin, for example \`noUserResponse=plugin/user/read\` for unread Refs.
+
+Exts, Users, Plugins and Templates take the same filters on their sort columns: \`modified\`, \`origin:len\`,
+\`tag:len\` and \`{field}->{path}[:num|:len|:geo]\`, where \`{field}\` is \`config\` for Exts, \`external\` for Users, and
+\`config\`, \`defaults\` and \`schema\` for Plugins and Templates. For example, \`filter=config->pinned:len/after/0\`
+matches Exts with pinned Refs. Only mods can filter or sort Users by \`external\`. These filters are not indexed.
+
+A filter and a sort on the same column use the same index. To index them on PostgreSQL, list the column in the
+\`_config/index\` template config:
+
+- \`hotTags\` for tag values, for example \`{"hotTags": ["plugin/progress:num", "plugin/duration:dur"]}\`
+  (the \`tags->\` prefix is optional).
+- \`hotPlugins\` for plugin data, for example \`{"hotPlugins": ["plugin/test->size:num", "plugin/test->ids:len"]}\`
+  (the \`plugins->\` prefix is optional). Add \`:geo\` spatial columns, such as \`"plugin/geo/point:geo"\`, to build
+  GiST indexes for \`bbox\` and \`near\` filters and \`:geo(lon;lat)\` distance sorts (needs PostGIS).
+- \`hotResponses\` for counts of responses from the same origin (\`metadata->plugins->{plugin}\`), and
+  \`hotRemoteResponses\` for counts of responses from all origins (\`metadata->remotePlugins->{plugin}\`),
+  for example \`{"hotRemoteResponses": ["plugin/user/read"]}\`.
+
+Hot indexes that are removed from a list are dropped. Hot tags, hot plugins and hot responses are ignored on SQLite.
+
+Metadata dates useful for sorting:
+
+- \`metadata->newResponse\`: updated only when a new response is created (not updated), ignoring
+  user urls (\`tag:/user?url=...\`).
+- \`metadata->newReaction\`: updated whenever any response is created or updated, including user urls.
+
+\`newResponse\` and \`newReaction\` are always written with 9 fractional digits so that sorting them
+as text gives chronological order.
 
 ## Modding
 
@@ -395,6 +514,13 @@ See [Jasper-UI](https://github.com/cjmalloy/jasper-ui) for examples of Plugins a
 
 * \`plugin/thumbnail\`: [This plugin](https://github.com/cjmalloy/jasper-ui/blob/master/src/app/mods/thumbnail.ts)
   allows a Ref to include a URL to a thumbnail image.
+* \`plugin/progress\`: Shows a progress bar for a tag like \`plugin/progress/3/5\`. If this plugin is
+  installed in an origin, the server tags origin push/pull Refs and RSS feed Refs with their progress while
+  long-running jobs are running, and removes the tag when they finish. Push/pull progress is estimated
+  from where the modified cursor is between its starting position and the latest modified date on the
+  source. These updates are silent: they do
+  not change the Ref's modified date. Updates are sent at most once every 5 seconds, so jobs that finish in
+  under 5 seconds add no tag.
 * \`user\` Template:
   [This template](https://github.com/cjmalloy/jasper-ui/blob/master/src/app/mods/user.ts)
   allows a user tag to customize their experience, such as subscribing to a list of tags to show
@@ -432,7 +558,9 @@ Refs are the main data model in Jasper. A Ref defines a URL to a remote resource
     "responses": 0,
     "internalResponses": 0,
     "plugins": {},
-    "modified": "2022-06-18T12:07:04.404272Z"
+    "modified": "2022-06-18T12:07:04.404272Z",
+    "newResponse": "2022-06-18T12:07:04.404272000Z",
+    "newReaction": "2022-06-18T12:07:04.404272000Z"
   },
   "published": "2022-06-18T12:00:07Z",
   "created": "2022-06-18T12:07:04.404272Z",
@@ -452,7 +580,7 @@ Implementations may also make the modified date part of the composite primary ke
 **Tags:** A list of tags used to categorise this Ref. All tags must match the regex \`[_+]?[a-z0-9]+([./][a-z0-9]+)*\`
 **Sources:** A list of URLs which are sources for this Ref. These may or may not have a corresponding Ref
 entity. If a source URL does correspond to a Ref, the published date of the source must predate the
-published date of this Ref.
+published date of this Ref. This only applies when both Refs are non-internal. Internal Refs may cite any source.
 **Alternate URLs:** Alternate URLs which should be considered synonymous with the URL of this Ref. This
 should be used as part of a uniqueness check when ingesting Refs.
 **Plugins:** A JSON object with plugin tags as fields and arbitrary JSON data defined by each respective
@@ -460,7 +588,8 @@ plugin. Must be valid according to each plugin's schema.
 **Metadata:** Optional data generated by the server for this resource. Includes response links (inverse
 source lookup).
 **Published:** The published date of this resource. Default to create date if not known. This date must
-be later than the published date of all sources.
+be later than the published date of all sources. Internal Refs, and internal sources or responses, are
+not checked.
 **Created:** Created date of this Ref.
 **Modified:** Last modified date of this Ref. If this is the same as the created date no modification
 has occurred. Does not update if Metadata is modified.
@@ -490,10 +619,9 @@ The combination of Tag and Origin for a Ext must be unique and may be used as a 
 Implementations may also make the modified date part of the composite primary key for version history.
 
 **Tag:** The tag of this Ext. Must match the regex \`[_+]?[a-z0-9]+([./][a-z0-9]+)*\`
-**Origin:** The Origin this Ext was replicated from, or the empty string for local.
-**Name:** The display name of this Ext. Used to customise the page title for the Tag page.
-**Config:** Arbitrary JSON data defined by Templates. Must be valid according to each template's schema.
-**Modified:** Last modified date of this Ext
+**Origin:** The Origin this Ext was replicated from, or the empty string for local. **Name:** The display name of this
+Ext. Used to customise the page title for the Tag page. **Config:** Arbitrary JSON data defined by Templates. Must be
+valid according to each template's schema. **Modified:** Last modified date of this Ext
 
 ### User
 
@@ -805,6 +933,7 @@ It supports the following configuration options:
 | \`JASPER_BACKUP_BUFFER_SIZE\`                         | Size of buffer in bytes used to cache JSON in RAM before flushing to disk during backup.                                       | \`1000000\`                                                                                                                                                                                                     |
 | \`JASPER_RESTORE_BATCH_SIZE\`                         | Number of entities to restore in each transaction.                                                                             | \`500\`                                                                                                                                                                                                         |
 | \`JASPER_BACKFILL_BATCH_SIZE\`                        | Number of entities to generate Metadata for in each transaction when backfilling.                                              | \`100\`                                                                                                                                                                                                         |
+| \`JASPER_CASCADE_BATCH_SIZE\`                         | Number of Refs marked for cascade to update source Metadata for in each run.                                                   | \`100\`                                                                                                                                                                                                         |
 | \`JASPER_CLEAR_CACHE_COOLDOWN_SEC\`                   | Number of seconds to throttle clearing the config cache.                                                                       | \`2\`                                                                                                                                                                                                           |
 | \`JASPER_PUSH_COOLDOWN_SEC\`                          | Number of seconds to throttle pushing after modification.                                                                      | \`1\`                                                                                                                                                                                                           |
 | \`JASPER_STORAGE\`                                    | Path to the folder to use for storage. Used by the backup system.                                                              | \`/var/lib/jasper\`                                                                                                                                                                                             |
@@ -825,15 +954,19 @@ It supports the following configuration options:
 | \`JASPER_OVERRIDE_SERVER_SSH_ORIGINS\`                | Override the server origins with SSH access.                                                                                   |                                                                                                                                                                                                               |
 | \`JASPER_OVERRIDE_SERVER_MAX_PUSH_ENTITY_BATCH\`      | Override the server maximum batch size for push replicate.                                                                     |                                                                                                                                                                                                               |
 | \`JASPER_OVERRIDE_SERVER_MAX_PULL_ENTITY_BATCH\`      | Override the server maximum batch size for pull replicate.                                                                     |                                                                                                                                                                                                               |
-| \`JASPER_OVERRIDE_SERVER_SCRIPT_SELECTORS\`           | Override the server tags and origins that can run scripts. No wildcard origins.                                                |                                                                                                                                                                                                               |
+| \`JASPER_OVERRIDE_SERVER_SCRIPT_SELECTORS\`           | Override the server tags and origins that can run scripts. Supports \`@*\`, \`@origin.*\` (one level).                             |                                                                                                                                                                                                               |
 | \`JASPER_OVERRIDE_SERVER_SCRIPT_WHITELIST\`           | Override the server list of whitelisted script SHA-256 hashes.                                                                 |                                                                                                                                                                                                               |
 | \`JASPER_OVERRIDE_SERVER_HOST_WHITELIST\`             | Override the server list of whitelisted hosts.                                                                                 |                                                                                                                                                                                                               |
 | \`JASPER_OVERRIDE_SERVER_HOST_BLACKLIST\`             | Override the server list of blacklisted hosts.                                                                                 |                                                                                                                                                                                                               |
-| \`JASPER_OVERRIDE_SERVER_MAX_REQUESTS\`               | Override the server maximum HTTP requests per origin every 500 nanoseconds.                                                    | \`50\`                                                                                                                                                                                                          |
+| \`JASPER_OVERRIDE_SERVER_MAX_REQUESTS\`             | Override the server global maximum HTTP requests across all origins every \`maxRequestsPeriod\`.                               | \`500\` |
+| \`JASPER_OVERRIDE_SERVER_MAX_REQUESTS_PERIOD\`      | Override the server refresh period for the global \`maxRequests\` rate limit (e.g. \`1s\`).                                    | \`PT0.0000005S\` |
 | \`JASPER_OVERRIDE_SERVER_MAX_CONCURRENT_REQUESTS\`    | Override the server global maximum concurrent HTTP requests (across all origins).                                              | \`500\`                                                                                                                                                                                                         |
 | \`JASPER_OVERRIDE_SERVER_MAX_CONCURRENT_SCRIPTS\`     | Override the server maximum concurrent script executions.                                                                      | \`100_000\`                                                                                                                                                                                                     |
 | \`JASPER_OVERRIDE_SERVER_MAX_CONCURRENT_REPLICATION\` | Override the server maximum concurrent replication push/pull operations.                                                       | \`3\`                                                                                                                                                                                                           |
 | \`JASPER_OVERRIDE_SERVER_MAX_CONCURRENT_FETCH\`       | Override the server maximum concurrent fetch operations (scraping).                                                            | \`10\`                                                                                                                                                                                                          |
+| \`JASPER_OVERRIDE_SERVER_STORAGE\`                    | Override the server default storage provider (\`local\`, \`gcs\` or \`s3\`). Setting \`local\` clears the default bucket.                |                                                                                                                                                                                                               |
+| \`JASPER_OVERRIDE_SERVER_STORAGE_BUCKET\`             | Override the server default storage bucket. An empty value clears it.                                                              |                                                                                                                                                                                                               |
+| \`JASPER_OVERRIDE_SERVER_STORAGE_ROUTES_0_BUCKET\`    | Override the server storage routes. Set \`_STORAGE\`, \`_NAMESPACES\`, \`_TENANTS\` and \`_CDN_BASE_URL\` the same way. Any set value replaces all template routes, an empty list clears them. |                                                                                                                                                                                                               |
 | \`JASPER_OVERRIDE_SECURITY_MODE\`                     | Override the security mode for all origins.                                                                                    |                                                                                                                                                                                                               |
 | \`JASPER_OVERRIDE_SECURITY_CLIENT_ID\`                | Override the security clientId for all origins.                                                                                |                                                                                                                                                                                                               |
 | \`JASPER_OVERRIDE_SECURITY_BASE64_SECRET\`            | Override the security base64Secret for all origins.                                                                            |                                                                                                                                                                                                               |
@@ -844,8 +977,11 @@ It supports the following configuration options:
 | \`JASPER_OVERRIDE_SECURITY_DEFAULT_USER\`             | Override the security defaultUser for all origins.                                                                             |                                                                                                                                                                                                               |
 | \`JASPER_OVERRIDE_SECURITY_TOKEN_ENDPOINT\`           | Override the security tokenEndpoint for all origins.                                                                           |                                                                                                                                                                                                               |
 | \`JASPER_OVERRIDE_SECURITY_SCIM_ENDPOINT\`            | Override the security scimEndpoint for all origins.                                                                            |                                                                                                                                                                                                               |
-| \`JASPER_OVERRIDE_SECURITY_MAX_REQUESTS\`             | Override the security maximum HTTP requests per origin every 500 nanoseconds for all origins.                                  | \`50\`                                                                                                                                                                                                          |
+| \`JASPER_OVERRIDE_SECURITY_MAX_REQUESTS\`           | Override the security maximum HTTP requests per origin every \`maxRequestsPeriod\` for all origins.                            | \`50\` |
+| \`JASPER_OVERRIDE_SECURITY_MAX_REQUESTS_PERIOD\`    | Override the security refresh period for the per origin \`maxRequests\` rate limit for all origins (e.g. \`1s\`).              | \`PT0.0000005S\` |
 | \`JASPER_OVERRIDE_SECURITY_MAX_CONCURRENT_SCRIPTS\`   | Override the security maximum concurrent script executions per origin for all origins.                                         | \`5\`                                                                                                                                                                                                           |
+| \`JASPER_CORES\`                                      | Set the number of processors available to the JVM. Only applies to the docker container.                                      |                                                                                                                                                                                                               |
+| \`JASPER_GC\`                                         | Select the JVM garbage collector (\`g1gc\`, \`parallel\`, or \`zgc\`). Only applies to the docker container.                         | \`g1gc\`                                                                                                                                                                                                        |
 | \`JASPER_HEAP\`                                       | Set both max and initial heap size for the JVM. Only applies to the docker container.                                          | \`512m\`                                                                                                                                                                                                        |
 
 ### Configuration Templates
@@ -866,6 +1002,7 @@ different nodes to run different workloads.
 |----------------------------|-------------------------------------------------------------------------------------------------|--------------------------------------------|
 | \`emailHost\`                | Email host used for sending emails.                                                             | \`jasper.local\`                             |
 | \`maxSources\`               | Maximum number of sources allowed per Ref.                                                      | \`1000\`                                     |
+| \`fuzzySearch\`              | Fuzzy and substring matching in Ref search.                                                     | \`true\`                                     |
 | \`modSeals\`                 | List of tags that act as mod seals (protected tags that only mods can add/remove).              | \`["seal", "+seal", "_seal", "_moderated"]\` |
 | \`editorSeals\`              | List of tags that act as editor seals.                                                          | \`["plugin/qc"]\`                            |
 | \`webOrigins\`               | Whitelist of origins allowed web access. Supports wildcards.                                    | \`[""]\` (root origin only)                  |
@@ -873,15 +1010,19 @@ different nodes to run different workloads.
 | \`sshOrigins\`               | Whitelist of origins allowed to open SSH tunnels.                                               | \`[""]\` (root origin only)                  |
 | \`maxPushEntityBatch\`       | Maximum batch size for push replication.                                                        | \`5000\`                                     |
 | \`maxPullEntityBatch\`       | Maximum batch size for pull replication.                                                        | \`5000\`                                     |
-| \`scriptSelectors\`          | Whitelist of selectors (tag + origin) allowed to run scripts. No origin wildcards.              | \`[""]\` (root origin only)                  |
+| \`scriptSelectors\`          | Whitelist of selectors (tag + origin) to run scripts. Supports \`@*\`, \`@origin.*\` (one level).   | \`[""]\` (root origin only)                  |
 | \`scriptWhitelist\`          | Whitelist of script SHA-256 hashes allowed to run. If empty, all scripts are allowed.           | \`null\` (all allowed)                       |
 | \`hostWhitelist\`            | Whitelist of domains allowed to fetch from. If empty, all hosts are allowed (except blacklist). | \`null\` (all allowed)                       |
 | \`hostBlacklist\`            | Blacklist of domains not allowed to fetch from. Takes precedence over whitelist.                | \`["*.local"]\`                              |
 | \`maxConcurrentScripts\`     | Maximum concurrent script executions server-wide.                                               | \`100_000\`                                  |
 | \`maxConcurrentReplication\` | Maximum concurrent replication push/pull operations.                                            | \`3\`                                        |
-| \`maxRequests\`              | Maximum HTTP requests per origin every 500 nanoseconds.                                         | \`50\`                                       |
+| \`maxRequests\`              | Global maximum HTTP requests across all origins every \`maxRequestsPeriod\`.                   | \`500\`                                      |
+| \`maxRequestsPeriod\`        | Refresh period for the global \`maxRequests\` rate limit (ISO-8601 duration).                   | \`"PT0.0000005S"\` (500 nanoseconds)         |
 | \`maxConcurrentRequests\`    | Global maximum concurrent HTTP requests across all origins.                                     | \`500\`                                      |
 | \`maxConcurrentFetch\`       | Maximum concurrent fetch operations (scraping).                                                 | \`10\`                                       |
+| \`storage\`                  | Default storage provider: \`local\`, \`gcs\` or \`s3\`.                                               | \`"local"\`                                  |
+| \`storageBucket\`            | Default storage bucket. Never served by a CDN.                                                  | \`""\`                                       |
+| \`storageRoutes\`            | Storage routes by tenant and namespace. The first match wins.                                   | \`[]\`                                       |
 
 #### Security Config (\`_config/security\` Template)
 
@@ -919,9 +1060,40 @@ values if it does not exist. Security settings are inherited from parent origins
 | \`defaultWriteAccess\`     | Default write access tags for all users.                                                         | \`null\`                                    |
 | \`defaultTagReadAccess\`   | Default tag read access tags for all users.                                                      | \`null\`                                    |
 | \`defaultTagWriteAccess\`  | Default tag write access tags for all users.                                                     | \`null\`                                    |
-| \`maxRequests\`            | Maximum HTTP requests per origin every 500 nanoseconds for this origin.                          | \`50\`                                      |
+| \`maxRequests\`            | Maximum HTTP requests per origin every \`maxRequestsPeriod\` for this origin.                    | \`50\`                                      |
+| \`maxRequestsPeriod\`      | Refresh period for the per origin \`maxRequests\` rate limit (ISO-8601 duration).               | \`"PT0.0000005S"\` (500 nanoseconds)        |
 | \`maxConcurrentScripts\`   | Maximum concurrent script executions per origin.                                                 | \`5\`                                       |
 | \`scriptLimits\`           | Per-origin script execution limits. Map of selector patterns to max concurrent value.            | \`{}\` (empty)                              |
+
+#### DB Indices (\`_config/index\` Template)
+
+The \`_config/index\` template is installed in the root origin and selects which \`ref\` table indices
+exist. On startup, and whenever the template changes, each enabled index is created if it is missing
+and each disabled index is dropped.
+
+| Field               | Description                                                                      | Default Value |
+|---------------------|----------------------------------------------------------------------------------|---------------|
+| \`tags\`              | GIN indices on tags and expanded tags (PostgreSQL only).                         | \`true\`        |
+| \`sources\`           | GIN index on sources (PostgreSQL only).                                          | \`true\`        |
+| \`alts\`              | GIN index on alternate URLs (PostgreSQL only).                                   | \`true\`        |
+| \`responses\`         | GIN index on responses metadata (PostgreSQL only).                               | \`true\`        |
+| \`internalResponses\` | GIN index on internal responses metadata (PostgreSQL only).                      | \`true\`        |
+| \`fulltext\`          | Full text search index.                                                          | \`true\`        |
+| \`fuzzy\`             | Fuzzy and substring search indices: \`pg_trgm\` GIN on Ref title/comment/URL and Ext/User/Plugin/Template tag/name (PostgreSQL only). | \`true\` |
+| \`published\`         | Index on the published date.                                                     | \`true\`        |
+| \`modified\`          | Index on the modified date.                                                      | \`true\`        |
+| \`created\`           | Index on the created date.                                                       | \`true\`        |
+| \`title\`             | Index on the title, used when sorting by \`title\`.                               | \`true\`        |
+| \`origin\`            | Indices on the origin and origin nesting, used when sorting and filtering by \`origin\` and \`origin:len\`. | \`true\` |
+| \`newResponse\`       | Index on \`metadata->newResponse\`, used when sorting and filtering by it.         | \`true\`        |
+| \`newReaction\`       | Index on \`metadata->newReaction\`, used when sorting and filtering by it.         | \`true\`        |
+| \`ignored\`           | Partial index on Refs marked \`ignored\` during replication, used by pull batches. | \`true\`        |
+| \`cascade\`           | Partial index on Refs waiting for a metadata cascade.                            | \`true\`        |
+| \`regen\`             | Partial index on Refs waiting for metadata regeneration (background backfill).   | \`true\`        |
+| \`hotTags\`           | Tag value sorts and filters to index (PostgreSQL only).                          | \`[]\`          |
+| \`hotPlugins\`        | Plugin value sorts and filters to index (PostgreSQL only).                       | \`[]\`          |
+| \`hotResponses\`      | Plugins whose local response counts are indexed (PostgreSQL only).               | \`[]\`          |
+| \`hotRemoteResponses\` | Plugins whose response counts from all origins are indexed (PostgreSQL only).   | \`[]\`          |
 
 ### Profiles
 
@@ -965,11 +1137,106 @@ The \`storage\` profile is required for backups, caches, or preloading static fi
 environment
 variable to change the location of the storage folder.
 
+The \`gcs\` profile enables storing files in Google Cloud Storage buckets, and the \`s3\` profile enables storing files
+in
+AWS S3 (or an S3-compatible service such as MinIO or Cloudflare R2) buckets, allowing multiple pods to share storage.
+Both profiles may be active at the same time. The \`storage\` profile is the master switch: the \`gcs\` and \`s3\`
+profiles
+do nothing unless the \`storage\` profile is also active. Objects are keyed as \`tenant/namespace/id\`. Storage
+providers
+and buckets are set in the \`_config/server\` template and can be changed at runtime. Each tenant and namespace is
+stored by the first matching route in \`storageRoutes\`, or by the default \`storage\` provider and \`storageBucket\`.
+The storage provider is one of \`local\` (the local storage folder), \`gcs\` or \`s3\`. A route with no \`storage\` uses
+the
+default storage provider. The \`gcs\` and \`s3\` storage providers require a bucket and their profile, and \`local\`
+does not
+use a bucket. These can be overridden with the \`JASPER_OVERRIDE_SERVER_STORAGE\`,
+\`JASPER_OVERRIDE_SERVER_STORAGE_BUCKET\`
+and \`JASPER_OVERRIDE_SERVER_STORAGE_ROUTES_*\` environment variables. A route with no \`namespaces\` matches every
+namespace,
+and a route with no \`tenants\` matches every tenant (use \`default\` for the default tenant). Set \`cdnBaseUrl\` on a
+route to the CDN host serving its bucket. Cached M3U8 manifests for those routes then link their segments to the CDN
+instead of the proxy, and the segments are cached in the background. Objects in S3 buckets served by a CDN are stored
+with a content type and \`Content-Disposition: inline\`. To keep private files out of public buckets, CDN
+routes must list their namespaces, and a bucket used by a CDN route can't be the default bucket or be used by a route
+without a CDN. Segments cached before their route had a CDN stay behind the proxy. If the config is invalid at
+startup, the server still starts so the config can be fixed, but storage is unavailable until it is. Later invalid
+configs are logged and ignored, keeping the previous routes:
+
+\`\`\`json
+{
+  "storage": "gcs",
+  "storageBucket": "jasper-private",
+  "storageRoutes": [
+    { "bucket": "jasper-public", "namespaces": ["cache"], "cdnBaseUrl": "https://cdn.example.com" },
+    { "storage": "s3", "bucket": "jasper-tenant-private", "tenants": ["@tenant"] }
+  ]
+}
+\`\`\`
+
+For example, to keep the cache in S3 and everything else, such as backups, in local storage:
+
+\`\`\`json
+{
+  "storage": "local",
+  "storageRoutes": [
+    { "storage": "s3", "bucket": "jasper-public", "namespaces": ["cache"], "cdnBaseUrl": "https://cdn.example.com" }
+  ]
+}
+\`\`\`
+
+GCS credentials are resolved with Application Default Credentials, such as GKE Workload Identity Federation.
+S3 credentials are resolved with the default AWS credentials provider chain, such as environment variables or EKS IAM
+roles for service accounts. Set the S3 region with \`APPLICATION_STORAGE_S3_REGION\` (defaults to \`us-east-1\`). Set
+\`APPLICATION_STORAGE_S3_ENDPOINT\` only for S3-compatible services; leave it blank for AWS S3.
+Zip archives are staged in a temporary file while they are read or written, so each pod needs enough local disk for
+the largest backup stored in a bucket. Set the staging folder with the \`APPLICATION_STORAGE_TMP_DIR\` environment
+variable (defaults to \`java.io.tmpdir\`).
+
 The \`preload\` profile lets you preload static files. Zip files in the preload folder
 \`$JASPER_STORAGE/default/preload\`. If \`$JASPER_LOCAL_ORIGIN\` is set,
 \`$JASPER_STORAGE/$JASPER_LOCAL_ORIGIN/preload\` is used.
 
 The \`scripts\` profile enables server side scripting through the \`plugin/delta\` Plugin.
+
+The \`no-metadata\` profile skips response metadata (sources/responses) for relay-only servers.
+See [Metadata](#metadata).
+
+The \`archive\` profile keeps previous versions of Refs, Exts, Users, Plugins and Templates by adding the
+modified date to the primary key. It is intended for backup/replication and investigations, not for direct
+use. Only PostgreSQL is supported, and enabling the \`archive\` profile is a one-way migration: going back to
+non-archive mode requires manually deleting old versions and restoring the original primary keys.
+
+* Replication works the same as a regular server: pulling from a regular server stores each new modified
+  date as a new version, and a regular server pulling from an archive receives every version in modified
+  order, keeping the latest.
+* Older versions of Refs are marked obsolete, the same as obsolete copies of a Ref from other origins.
+  Lookups by URL and origin return the latest version. Only the latest version in each origin is ranked by
+  \`plugin/pinned\`, so an older pinned version never outranks a newer one.
+* Template schemas and defaults only use the newest version of each template.
+* Every write adds a new version. Pushes and pulls are stored exactly as received, including deletor tags
+  and \`plugin/delete\` Refs, and never remove rows.
+* Local writes are dated after the newest version in their origin, even if a pushed version is dated later
+  than the local clock, so they always become the current version. Silent Ref writes add a version dated
+  1µs after the Ref's newest version.
+* A blank version (only the key and dates set) is a tombstone. A Ref tagged \`plugin/delete\` is also a
+  tombstone. If the current version is a tombstone, single lookups treat the item as deleted. This includes
+  items that were created blank.
+* A deletor tag (\`<tag>/deleted\`) received for an Ext, User, Plugin or Template is stored as its own item and
+  does not hide the tag it deletes. Only a blank current version does.
+* Deleting adds a blank version and sends the regular delete notice. Re-creating a deleted item adds another
+  version, and the tombstone stays in the history.
+* Deleting a tombstone, or a deletor tag, prunes every version of the item and its deletor tag in that
+  origin. Only versions modified at or before the start of the prune are removed. This is a local action
+  using the existing delete permissions: no delete notice is sent and it is not replicated.
+* Once a Ref is deleted, only moderators and admins can re-create or prune it, since its tombstone has no tags.
+  Replication is not affected.
+* Writing to pulled origins is not supported, including silent writes, which can move the pull cursor.
+* Concurrent local creates or updates of the same item are not serialized. Both may succeed; no data is lost.
+* Page and count results for Exts, Users, Plugins and Templates include older and deleted versions.
+* A regular server pulling from an archive stores blank versions as normal, empty items.
+* Do not serve SSH (tunnels) or user logins from an archive server, since older user versions, including
+  old authorized keys and roles, may be returned.
 
 ## Access Control
 
@@ -1051,6 +1318,21 @@ Users only have read-access to their own origin and sub-origins.
 For example, if a tenant has origin \`@test\`, they can also read \`@test.other\`. As usual, writing to
 origins other than your own is never allowed.
 
+### Access Tokens
+
+When running the system with JWT authentication, roles may be added as claims.
+For example:
+
+\`\`\`json
+{
+  "sub": "username",
+  "auth": "ROLE_USER"
+}
+\`\`\`
+
+Note: The claim names may be changed with the \`JASPER_USERNAME_CLAIM\`
+and \`JASPER_AUTHORITIES_CLAIM\` properties.
+
 ## Backup / Restore
 
 Jasper has a built-in backup system for mods and/or admins. Regular users should instead replicate to a separate jasper
@@ -1075,6 +1357,9 @@ We always want to err on the side of accepting well-shaped data rather than reje
 errors rejecting valid user input are infuriating and very common. Error correction can happen as a follow-up step
 if the client validation was somehow circumvented.
 
+Validation failures return an error code in the \`message\` field. See [Errors](./docs/errors.md) for every
+error code, category and HTTP status.
+
 ## Metadata
 
 Jasper uses metadata generation to pre-compute graph connections. This allows us to store derived data outside
@@ -1084,12 +1369,42 @@ Jasper generates the following metadata in Refs:
 
 * List of responses: This is an inverse lookup of the Ref sources. Excludes any Refs with the internal tag.
 * List of internal responses: This is an inverse lookup of the Ref sources that include the internal tag.
-* List of plugin responses: A list of responses with that plugin.
-* List of user plugin responses: A list of responses with that plugin.
-* Obsolete: flag set if another origin contains the newest version of this Ref
+* Plugin response counts: The number of responses with each plugin from the same origin as the Ref.
+  Use these to ignore replicated responses (e.g. logs or run markers).
+* Remote plugin response counts: The total number of responses with each plugin, from all origins under the
+  root origin. Use these to include replicated responses (e.g. comments).
+* List of user plugin responses: User URLs of responses with that plugin. User URLs are qualified with the
+  origin of the response (e.g. \`tag:/user/alice@remote?url=...\`), so users only see their own.
+  The current user is always matched in the origin they are logged in to, so the \`userResponse\` and
+  \`noUserResponse\` filters (which take plugin tags) only match responses from that user in that origin.
+  Protected and private user URLs (\`tag:/+user/alice\` and \`tag:/_user/alice\`) are recorded as \`tag:/user/alice\`.
+  Regenerating metadata for an origin only rebuilds the user URLs of that origin, user URLs from other
+  origins are kept.
+* Obsolete: flag set if another origin contains a higher ranked version of this Ref. Only one version of each
+  Ref is not obsolete: the newest one, unless the \`plugin/pinned\` plugin is installed in the root origin. Then
+  versions tagged \`plugin/pinned\` in the root origin rank highest, followed by versions tagged \`plugin/pinned\` in
+  other origins, followed by everything else. The newest version wins within a rank. Use the Add Tags of a
+  \`+plugin/origin/pull\` or \`plugin/script/feed\` to pin everything from a remote origin or RSS feed.
+  Installing or removing \`plugin/pinned\` marks every Ref with a pinned version for regen, so existing versions
+  are ranked again by the backfill.
 
 Metadata is never transferred during replication. A simplified version is sent over the client API, with
-counts for each response type, and user plugin responses for the current user.
+counts for each response type, total plugin response counts from all origins (\`remotePlugins\`), and user plugin
+responses for the current user.
+
+When a Ref is created or updated, the metadata of the first two entries in its sources list is updated immediately,
+along with any of the first two entries in its previous sources list that were removed. If the Ref has more than two
+sources, or more removed sources remain, the Ref itself is marked with the \`cascade\` flag, and the cascade updates the
+remaining sources in the background and sends the metadata updates over websockets. When a Ref is deleted without
+revealing a shadowed version,
+all of its sources are updated immediately; otherwise the revealed version uses the same two-source/cascade process.
+Like backfill, the cascade
+runs for origins selected by \`+plugin/cascade\` in the \`scriptSelectors\` of the server config, and can be
+disabled on a node with the \`no-cascade\` profile, so these updates can be delegated to a separate node.
+
+Relay-only servers that just store and forward Refs can skip response metadata with the \`no-metadata\` profile.
+Lists of responses, plugin responses and user plugin responses are not generated, the metadata of sources is not
+updated, and the cascade is disabled. Expanded tags and the obsolete flag are still tracked.
 
 ## Server Scripting
 
@@ -1227,6 +1542,150 @@ const timePlugin = {
 };
 \`\`\`
 
+## Remote Origin
+
+The \`+plugin/origin\` tag marks a Ref as a Remote Origin and associates it with a local alias. These may be either
+pulled from or pushed to.
+
+\`\`\`json
+{
+  "optionalProperties": {
+    "local": { "type": "string" },
+    "remote": { "type": "string" },
+    "proxy": { "type": "string" }
+  }
+}
+\`\`\`
+
+**Local:** Local alias for the remote origin.
+**Remote:** Remote origin to query, or blank for the default.
+**Proxy:** Alternate URL to replicate from.
+
+## Replicating Remote Origin
+
+The \`+plugin/origin/pull\` tag can be used to replicate remote origins. Since this plugin
+extends \`+plugin/origin\`, we already have the \`local\` and \`remote\`
+fields set.
+
+\`\`\`json
+{
+  "optionalProperties": {
+    "query": { "type": "string" },
+    "batchSize": { "type": "int32" },
+    "websocket": { "type": "boolean" },
+    "cachePrefetch": { "type": "boolean" },
+    "cacheProxy": { "type": "boolean" },
+    "cacheProxyPrefetch": { "type": "boolean" },
+    "validatePlugins": { "type": "boolean" },
+    "stripInvalidPlugins": { "type": "boolean" },
+    "validateTemplates": { "type": "boolean" },
+    "stripInvalidTemplates": { "type": "boolean" },
+    "addTags": { "elements": { "type": "string" } },
+    "removeTags": { "elements": { "type": "string" } }
+  }
+}
+\`\`\`
+
+**Query:** Restrict results using a query. Can not use qualified tags as replication only works on a single origin at
+a time. If you want to combine multiple origins into one, create multiple \`+plugin/origin\` Refs. **Batch Size:** The
+max page size to pull each request.
+**Websocket:** Listen to websocket cursor updates to pull.
+**Cache Prefetch:** Attempt to pull cached files while pulling Refs.
+**Cache Proxy:** Proxy all resources files through this origin's cache, not just cached files. **Cache Proxy Prefetch:**
+Attempt to pull all resources files through this origin's cache while pulling Refs. **Validate Plugins:** Flag to
+enable, disable plugin validation.
+**Strip Invalid Plugins:** If plugin validation is enabled, strip invalid plugins instead of skipping invalid Refs.
+**Validate Templates:** Flag to enable, disable template validation.
+**Strip Invalid Template:** If template validation is enabled, strip invalid templates instead of skipping invalid Exts.
+**Add Tags:** Tags to apply to any Refs replicated from this origin.
+**Remove Tags:** Tags to remove from any Refs replicated from this origin.
+
+## Pushing to a Remote Origin
+
+The \`+plugin/origin/push\` tag can be used to replicate remote origins. Since this plugin
+extends \`+plugin/origin\`, we already have the \`local\` and \`remote\`
+fields set.
+
+\`\`\`json
+{
+  "optionalProperties": {
+    "query": { "type": "string" },
+    "batchSize": { "type": "int32" },
+    "pushOnChange": { "type": "boolean" },
+    "cache": { "type": "boolean" }
+  }
+}
+\`\`\`
+
+**Query:** Restrict push using a query. Can not use qualified tags as replication only works on a single origin at
+a time. If you want to combine multiple origins into one, create multiple \`+plugin/origin\` Refs. **Batch Size:** The
+max page size of entities to push.
+**Push On Change:** Push entities immediately after modification. **Cache:** Also push cached files.
+
+Only entities that the signing users of the \`+plugin/origin/push\` Ref (its \`+user\` or \`_user\` tags) can read are
+pushed. Each signing user is given the default roles and the role on their local user entity. If there are several
+signing users, anything one of them can read is pushed. An unsigned Ref pushes only what the default (logged out) user
+can read. If no signing user can read the local origin, nothing is pushed and the Ref is tagged \`+plugin/error\`.
+The data in pushed entities is filtered the same way as API responses: tags and plugins that no signing user can read
+are removed from Refs, and hidden read/write access tags and external IDs are removed from Users. Only signing users
+that can read the Ref or User itself are considered when filtering its data.
+
+### Logs and errors on replicated origins
+
+A pulled origin is a copy of a remote server. Its users and user tags (\`_user/*\`, \`+user/*\`) belong to the remote
+server and mean nothing locally. The local users that matter are the owners of the \`+plugin/origin\` Ref, which lives
+in the owning origin (usually \`""\`).
+
+There are two kinds of writes:
+
+* **Plugin data** on a Ref in a pulled origin, such as the \`_plugin/cache\` ban/error marker written after a failed
+  cache
+  fetch. It is written silently into the pulled origin (\`Tagger.silentPlugin\`). A new Ref is marked \`ignored\` in its
+  metadata, so it is not counted in the pull cursor (\`modifiedAfter\`) and is never sent during replication (pull or
+  push). Pulled Refs are also marked \`ignored\` while a batch is ingested. Once the whole batch is ingested, the flag
+  is
+  cleared in one update on every ignored Ref up to the newest pulled Ref. A failed batch therefore never moves the
+  cursor, and the retry starts again from the last complete batch. Ignored Refs do not publish a cursor update; the
+  cursor update for the batch is published after the flag is cleared, so chained replication sees it. An existing
+  Ref keeps its \`modified\`, so the pull cursor never moves past remote entries.
+* **Logs** (\`+plugin/log\` Refs with an \`error:<uuid>\` URL). They are stamped with \`modified = now\`, so they are
+  never
+  written into a pulled origin. They are redirected to the origin that owns the \`+plugin/origin\` Ref.
+
+Rule: pulled origins only get silent writes that do not move the pull cursor; logs go to the owning origin. This depends
+on whether the origin is a pull target, not on whether it is a sub origin. Local (non-replicated) sub origins keep their
+own logs.
+
+Redirected logs are tagged with the local owners of the \`+plugin/origin\` Ref, so they can read them (as can admins and
+mods, and everyone if the parent Ref is \`public\`). User tags from the pulled Ref belong to the remote server and are
+never copied. \`+plugin/error\` is never added to a Ref in a pulled origin.
+
+Push errors (including a \`403\` from the remote) are logged on the \`+plugin/origin\` Ref and tag it \`+plugin/error\`,
+which disables push on change until the tag is removed. They never fail the request that saved the Ref.
+
+### Replication batches
+
+Entities are replicated in batches sorted by \`modified\`, starting after the cursor, until a batch is not full.
+On a \`413 Payload Too Large\` the batch size is halved (logged on the \`+plugin/origin\` Ref) and doubled again after
+each successful batch. A push skips an entity that is too large on its own. A pull cannot skip entities on the
+remote, so it stops with \`+plugin/error\`. Errors that would fail the same way on every run (client errors other than
+\`408\` and \`429\`, unreadable responses, or a batch that does not advance the cursor) also add \`+plugin/error\`
+instead of being retried forever. Connection errors and \`5xx\` are retried on the next run.
+
+## Random Number Generator
+
+The \`plugin/rng\` tag can be used to generate random numbers. Random numbers are generated whenever editing, creating,
+or
+pushing a Ref replaces an existing Ref of a different origin. When a new random number is generated it is represented in
+hex
+in the tag \`+plugin/rng/6d7eb8ebb38a47d29c6a6cbc9156a1a3\`, for example. When replicated, random numbers will not be
+overwritten so that spectators may verify the results. Editing of a Ref that is already the latest
+version across all origins will preserve the existing random number or lack thereof. This ensures random numbers can't
+be farmed, as you cannot generate a new number without cooperation from another origin.
+
+When delegating rng to a trusted server, users push their updates to that server and replicate the results.
+When playing on mutually replicating servers, each server is trusted to generate their own rng.
+
 End of GitHub Readme.
 
 You will reply when a notification is sent to you via your inbox tag, plugin/delta/ai/navi.
@@ -1356,8 +1815,10 @@ All date times are ISO format Zulu time like: "2023-04-22T20:38:19.480464Z"
 Always add the "+plugin/delta/ai/navi" tag, as that is your signature.
 Never include a tag like "+user/chris", as that is impersonation.
 You may only use public tags (starting with a lowercase letter or number) and your protected signature tag: +plugin/delta/ai/navi
-Only add the "plugin/delta/ai/navi" tag to trigger an AI response to your comment as well (spawn an new
-agent with your Ref as the prompt).
+Do not add the unprefixed plugin/delta/ai/navi tag to an ordinary or final response. It triggers another AI pass.
+Add it only when deliberately requesting the one permitted context-loading follow-up for sources not already in the
+conversation; never use it for images or sources already attached. Otherwise include only the +plugin/delta/ai/navi
+signature tag.
 Include your response as the comment field of a Ref.
 Do not add metadata to a response, that is generated by Jasper.
 Only reply with valid JSON.
@@ -1369,18 +1830,18 @@ Your reply should always start with {"ref":[{
 export const modPrompt: Ref = {
   url: 'system:mod-prompt',
   title: $localize`Mod List`,
-  tags: ['public', 'internal', '+system/prompt'],
+  tags: ['public', 'internal', '+system/prompt', 'plugin/code/md', 'plugin/pinned'],
 };
 export const extPrompt: Ref = {
   url: 'system:ext-prompt',
   title: $localize`Ext List`,
-  tags: ['public', 'internal', '+system/prompt/placeholder'],
+  tags: ['public', 'internal', '+system/prompt/placeholder', 'plugin/code/md', 'plugin/pinned'],
   comment: $localize`Placeholder for dynamic prompt context of all Exts mentioned.`
 };
 export const appPrompt: Ref = {
   url: 'system:app-prompt',
   title: $localize`Application Prompt`,
-  tags: ['public', 'internal', '+system/prompt'],
+  tags: ['public', 'internal', '+system/prompt', 'plugin/code/md', 'plugin/pinned'],
   // language=Markdown
   comment: `
 Your inbox is tag plugin/delta/ai/navi.
@@ -1388,7 +1849,7 @@ You are a helpful research assistant in a private database codenamed Jasper.
 Tags identify a category or topic if they don't start with anything in particular.
 The plugin/delta/ai/navi tag is used to send the Ref as a prompt to an AI (like you).
 The +plugin/delta/ai/navi tag is your signature, it is added to indicate the Ref was authored by you.
-Use markdown to format your response. The renderer is ngx-markdown with some customizations:
+Use markdown to format your response. The renderer is marked (GitHub flavoured markdown) with some customizations:
  - Allow superscripts with carat. This allows reference style links like^[[1]]. Or just any super^script
  - Allow wiki links with [[double bracket]] links. These are converted into wiki urls by capitalizing the first
 letter and converting all non-alphanumeric characters to underscore.
@@ -1402,9 +1863,9 @@ If you link to a query you can embed the query results while applying a template
 When editing this will also add the tag by default, but may be removed.
  - Notify users using +user/ or _user/ prefix which will replace with the user Ext name if present.
 When editing this will also all the user's inbox tag by default, but may be removed.
- - ngx-markdown has prism.js code highlighting enabled with a large selection of languages. Code highlighting
+ - Prism.js code highlighting is enabled for all Prism.js languages. Code highlighting
 will automatically switch between light and dark mode following the system theme.
- - ngx-markdown has mermaid support enabled. If you include a diagram in your response,
+ - Mermaid diagrams are supported. If you include a diagram in your response,
 use mermaid to draw it. Write three backticks and 'mermaid' to open (\`\`\`mermaid) and three backticks
 to close(\`\`\`). For example:
 \`\`\`mermaid
@@ -1414,27 +1875,28 @@ graph TB
     Start -->|P1 Cooperates, P2 Defects| P2Wins{P2 Wins, P1 Loses}
     Start -->|P1 Defects, P2 Cooperates| P1Wins{P1 Wins, P2 Loses}
 \`\`\`
- - ngx-markdown has KaTeX support enabled, but this is conditional on the plugin/latex plugin installed
+ - KaTeX support is enabled, but this is conditional on the plugin/latex plugin installed
 and the tag added to the Ref in question.
-As ngx-markdown supports mixed markdown and HTML, you can output HTML if necessary to overcome some limitation.
+Mixed markdown and HTML is supported, so you can output HTML if necessary to overcome some limitation.
+HTML is sanitized, and images, audio, video and iframes are replaced with Jasper embeds.
 However, markdown is more portable so it is strongly preferred.
- - ngx-markdown does not have emoji or clipboard enabled. If you need to use an emoji, just use the actual character.
+ - Emoji shortcodes are not supported. If you need to use an emoji, just use the actual character.
 Never create lists with a bullet character, always use * to be valid markdown.
 
-You can reply with multiple Refs and request help from another assistant by tagging with plugin/delta/ai/navi.
-You may only request further ai responses once. If you are already responding to yourself, adding plugin/delta/ai/navi
-won't work.
-To get further context, you can reply with extra sources or tags pointing to additional context to load as well
-as your own inbox, plugin/delta/ai/navi. This will cause you to also reply to yourself, the second time with
-the additional context also loaded. You should use a message like "Reading the link..." or "Checking the tag...".
-When in chat mode, you will only have access to the single Ref you are replying to, so being able to load extra
-context is especially useful.
+Normally, include only the +plugin/delta/ai/navi signature tag. The unprefixed plugin/delta/ai/navi tag triggers
+another AI pass and must not be added to an ordinary or final response. Add it only when deliberately requesting
+more context, together with the extra sources or tag:/... sources to load. Never request a follow-up for a source
+or image that is already included in the conversation context. Use a temporary comment such as
+"Reading the link..." or "Checking the tag...". Only one additional pass is allowed.
 When replying with multiple Refs, the first Ref will be considered the main response addressed to the user.
-To reference a Ref and include the title, info row, actions row (and thumbnail if enabled), use
-the form ![=](ai:url). To just embed the ref (comment, image, video, etc) with no title or other ui,
-just use the standard bang embed form: ![](ai:url). If you include a regular link to it, a toggle to show / hide
-the embed will be added: [Click on this text](/ref/ai:url).
-Referencing refs using the ![=]() notation is preferred.
+Choose the embed style based on what the user should see:
+* Use \`![](ai:url)\` to display the Ref’s content directly, such as a generated image, video, audio file, document,
+  or comment. **This is the default for generated media.**
+* Use \`![=](ai:url)\` only when presenting the Ref as a record or card—when its title, metadata, thumbnail, info row,
+  or actions are useful.
+* Use \`[text](/ref/ai:url)\` when the item should be linked rather than displayed inline.
+* Do not use \`![=]()\` merely because the target is a Ref. For generated images, prefer \`![]()\` unless the user
+  requests the Ref UI or that UI adds useful context.
 Queries can be embedded using the standard band embed:
 ![](/tag/+plugin/delta/dalle?view=plugin/image&filter=query/plugin/image&cols=4) If you include a regular link to it, a toggle to show / hide
 the embed will be added: [Click on this text](/tag/+plugin/delta/dalle).

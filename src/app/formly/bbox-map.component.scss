@@ -1,0 +1,24 @@
+.bbox-map {
+  .maplibregl-canvas-container.maplibregl-interactive {
+    cursor: grab;
+  }
+
+  .bbox-handle {
+    width: 10px;
+    height: 10px;
+    box-sizing: border-box;
+    background: #fff;
+    border: 2px solid #000;
+    // Larger touch target than the visible handle
+    &::before {
+      content: '';
+      position: absolute;
+      inset: -8px;
+    }
+  }
+
+  .bbox-handle-nw, .bbox-handle-se { cursor: nwse-resize; }
+  .bbox-handle-ne, .bbox-handle-sw { cursor: nesw-resize; }
+  .bbox-handle-n, .bbox-handle-s { cursor: ns-resize; }
+  .bbox-handle-e, .bbox-handle-w { cursor: ew-resize; }
+}

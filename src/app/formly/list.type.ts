@@ -1,16 +1,21 @@
 import { CdkDrag, CdkDragDrop, CdkDragHandle, CdkDropList } from '@angular/cdk/drag-drop';
 import { CdkScrollable } from '@angular/cdk/scrolling';
-import { Component, HostBinding, ChangeDetectionStrategy } from '@angular/core';
-import { FieldArrayType, FormlyField } from '@ngx-formly/core';
-import { defer } from 'lodash-es';
+import { Component, inject, signal } from '@angular/core';
+import { FormlyField } from '@ngx-formly/core';
+import { cloneDeep, defer, isEqual } from 'lodash-es';
+import { Subscription } from 'rxjs';
 import { Store } from '../store/store';
 import { clipboardPasteValues } from '../util/clipboard';
+import { hasLocation } from '../util/geo';
 import { getPath } from '../util/http';
+import { JasperFieldArrayType } from './field-array.type';
+import { closedRings, locationLists, locationPicker } from './location-picker';
 
 @Component({
   selector: 'formly-list-section',
   host: {
     '(jasper-clipboard-paste)': 'clipboardPaste($any($event))',
+    '[title]': 'title',
   },
   template: `
     <label [class.no-margin]="props.showLabel === false">{{ props.showLabel !== false && props.label || '' }}</label>
@@ -20,31 +25,34 @@ import { getPath } from '../util/http';
          cdkScrollable
          [cdkDropListData]="this"
          (cdkDropListDropped)="drop($any($event))"
-         [class.dropping]="dropping"
+         [class.dropping]="dropping()"
          (drop)="dnd($event)"
-         (dragenter)="dropping = true"
+         (dragenter)="dropping.set(true)"
          (dragleave)="dragLeave(fg, $any($event.target))">
       @if (props.showAdd !== false) {
         <button type="button" (click)="add()">{{ props.addText }}</button>
       }
       @for (field of field.fieldGroup; track field.id; let i = $index) {
+        @if (i < size) {
         <div class="form-array list-drag"
              cdkDrag
              [cdkDragData]="model[i]"
-             cdkDragRootElement="formly-wrapper-form-field label">
+             cdkDragRootElement="formly-wrapper-form-field label"
+             (cdkDragStarted)="dragEvent(fg, 'jasper-drag-start')"
+             (cdkDragEnded)="dragEvent(fg, 'jasper-drag-end')">
           @if (groupArray) {
             <div cdkDragHandle class="drag-handle"></div>
           }
           <formly-field class="grow"
                         [field]="field"
                         (focusout)="maybeRemove($event, i)"
-                        (keydown)="keydown($event, i)"></formly-field>
+                        (keydown)="keydown($event, i)" />
           <button type="button" (click)="remove(i)" i18n>&ndash;</button>
         </div>
+        }
       }
     </div>
   `,
-  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
     CdkDropList,
     CdkScrollable,
@@ -53,19 +61,86 @@ import { getPath } from '../util/http';
     FormlyField,
   ],
 })
-export class ListTypeComponent extends FieldArrayType {
+export class ListTypeComponent extends JasperFieldArrayType {
+  private store = inject(Store);
 
-  dropping = false;
 
-  constructor(
-    private store: Store,
-  ) {
-    super();
-  }
+  readonly dropping = signal(false);
+  private ringWatch?: Subscription;
+  private closing?: any;
 
-  @HostBinding('title')
   get title() {
     return this.props.title || '';
+  }
+
+  ngOnInit() {
+    if (this.depth) locationLists.set(this.formControl, this);
+    if (!this.props.ring) return;
+    const value = this.formControl.value;
+    if (value?.length >= 4 && isEqual(value[0], value[value.length - 1])) {
+      closedRings.add(this.formControl);
+      this.closing = cloneDeep(value[value.length - 1]);
+    }
+    defer(() => this.closeRing());
+    this.ringWatch = this.formControl.valueChanges.subscribe(() => defer(() => this.closeRing()));
+  }
+
+  ngOnDestroy() {
+    if (locationLists.get(this.formControl) === this) locationLists.delete(this.formControl);
+    this.ringWatch?.unsubscribe();
+  }
+
+  /**
+   * Number of nested lists down to locations, or 0 if this is not a list
+   * of locations.
+   */
+  get depth() {
+    let depth = 1;
+    for (let f: any = this.field.fieldArray; f; f = f.fieldArray, depth++) {
+      if (f.type === 'location') return depth;
+      if (f.type !== 'list') return 0;
+    }
+    return 0;
+  }
+
+  /**
+   * Number of visible items. A closed ring hides its closing position.
+   */
+  get size() {
+    const length = this.field.fieldGroup?.length || 0;
+    return closedRings.has(this.formControl) ? length - 1 : length;
+  }
+
+  /**
+   * Keep rings closed (RFC 7946 3.1.6) by mirroring the first position
+   * into a hidden closing position once there are three or more positions.
+   * The closing position is hidden, so if it changed the whole ring was
+   * replaced and closure must be detected again.
+   */
+  private closeRing() {
+    if (this.ringWatch?.closed) return;
+    const arr = this.formControl;
+    if (closedRings.has(arr) && !isEqual(arr.at(arr.length - 1)?.value, this.closing)) {
+      closedRings.delete(arr);
+    }
+    const closed = closedRings.has(arr);
+    const points = arr.length - (closed ? 1 : 0);
+    const first = arr.length ? arr.at(0).value : undefined;
+    if (points >= 3) {
+      if (!closed) {
+        closedRings.add(arr);
+        if (arr.length < 4 || !isEqual(arr.at(arr.length - 1).value, first)) {
+          super.add(arr.length, first, { markAsDirty: false });
+        }
+      } else if (!isEqual(arr.at(arr.length - 1).value, first)) {
+        this.model[arr.length - 1] = cloneDeep(first);
+        arr.at(arr.length - 1).setValue(cloneDeep(first));
+      }
+    } else if (closed) {
+      closedRings.delete(arr);
+      super.remove(arr.length - 1, { markAsDirty: false });
+    }
+    this.closing = closedRings.has(arr) ? cloneDeep(arr.at(arr.length - 1).value) : undefined;
   }
 
   get groupArray() {
@@ -99,16 +174,54 @@ export class ListTypeComponent extends FieldArrayType {
     return this.field.fieldArray?.type;
   }
 
-  override add(index?: number, initialModel?: any) {
+  override add(index?: number, initialModel?: any, options?: { markAsDirty: boolean }) {
     // @ts-ignore
     this.field.fieldArray.focus = index === undefined && !initialModel;
-    super.add(...arguments);
+    if (index === undefined && closedRings.has(this.formControl)) index = this.size;
+    // @ts-ignore
+    if (initialModel === undefined && this.field.fieldArray?.type === 'location') {
+      initialModel = this.seedLocation(index ?? this.size);
+    }
+    const i = index ?? this.field.fieldGroup?.length ?? 0;
+    super.add(index, initialModel, options);
+    const depth = this.depth;
+    if (!depth) return;
+    const added = this.field.fieldGroup?.[i];
+    const picker = added && locationPicker(added);
+    if (!picker?.open || !added?.formControl) return;
+    if (depth === 1) {
+      // Select the new location so clicking the map places it
+      picker.select(added.formControl);
+    } else {
+      // Right clicking the map adds points to the new list
+      picker.target = added.formControl;
+    }
+  }
+
+  /**
+   * Start a new location next to its neighbours instead of at [0, 0].
+   * In a closed ring use the midpoint of the edge being split, otherwise
+   * copy the previous (or next) location.
+   */
+  private seedLocation(index: number): [number, number] | undefined {
+    const values: any[] = (this.formControl.value || []).slice(0, this.size);
+    if (closedRings.has(this.formControl) && values.length) {
+      const prev = values[(index - 1 + values.length) % values.length];
+      const next = values[index % values.length];
+      if (hasLocation(prev) && hasLocation(next)) {
+        const deltaLng = ((next[0] - prev[0] + 540) % 360) - 180;
+        const lng = ((prev[0] + deltaLng / 2 + 540) % 360) - 180;
+        return [lng, (prev[1] + next[1]) / 2];
+      }
+    }
+    const neighbour = [values[index - 1], values[index]].find(hasLocation);
+    return neighbour && [neighbour[0], neighbour[1]];
   }
 
   keydown(event: KeyboardEvent, index: number) {
     if (this.groupArray) return;
     if (event.repeat) return;
-    const len = this.formControl.length;
+    const len = this.size;
     if (!event.shiftKey) {
       if (event.key === 'Enter' || event.key === 'Tab' && len - 1 === index) {
         if (!this.model[index]) {
@@ -141,6 +254,7 @@ export class ListTypeComponent extends FieldArrayType {
         }
         event.preventDefault();
         this.add(index);
+        this.focus(index);
       }
     }
     if (!this.model[index] && event.key === 'Backspace') {
@@ -148,15 +262,21 @@ export class ListTypeComponent extends FieldArrayType {
       if (index === 0) {
         this.remove(index);
         this.focus(index);
+      } else if (this.props.keepBlank) {
+        this.remove(index);
+        this.focus(index - 1, true);
       } else {
         this.focus(index - 1, true);
       }
     }
     if (!this.model[index] && event.key === 'Delete') {
       event.preventDefault();
-      if (index === this.field.fieldGroup!.length - 1) {
+      if (index === len - 1) {
         this.remove(index);
         this.focus(index - 1);
+      } else if (this.props.keepBlank) {
+        this.remove(index);
+        this.focus(index, true);
       } else {
         this.focus(index + 1, true);
       }
@@ -168,6 +288,9 @@ export class ListTypeComponent extends FieldArrayType {
    */
   maybeRemove(event: FocusEvent, i: number) {
     if (this.groupArray) return;
+    if (this.props.keepBlank) return;
+    // A new location is placed by clicking the map, which blurs the input
+    if (this.depth) return;
     const input = event.target as HTMLInputElement;
     if (input.tagName !== 'INPUT') return;
     if (input.classList.contains('preview')) return;
@@ -177,7 +300,7 @@ export class ListTypeComponent extends FieldArrayType {
   focus(index?: number, select = false) {
     if (this.groupArray) return;
     if (this.field.fieldGroup?.length === 0) return;
-    if (index === undefined || index >= this.field.fieldGroup!.length) index = this.field.fieldGroup!.length - 1;
+    if (index === undefined || index >= this.size) index = this.size - 1;
     if (index < 0) index = 0;
     defer(() => {
       const selector = '#' + this.field.fieldGroup![index].id;
@@ -205,8 +328,16 @@ export class ListTypeComponent extends FieldArrayType {
     }
   }
 
+  /**
+   * Notify parent forms when a list item drag starts or ends so they can
+   * show empty drop lists before the drop list positions are cached.
+   */
+  dragEvent(list: HTMLElement, type: 'jasper-drag-start' | 'jasper-drag-end') {
+    list.dispatchEvent(new CustomEvent(type, { bubbles: true }));
+  }
+
   drop(event: CdkDragDrop<ListTypeComponent>) {
-    if (!this.store.hotkey || event.previousContainer === event.container) {
+    if (!this.store.hotkey() || event.previousContainer === event.container) {
       event.previousContainer.data.remove(event.previousIndex);
     }
     let value = event.item.data;
@@ -231,7 +362,7 @@ export class ListTypeComponent extends FieldArrayType {
   }
 
   dnd(event: DragEvent) {
-    this.dropping = false;
+    this.dropping.set(false);
     event.preventDefault();
     event.stopPropagation();
     const items = event.dataTransfer?.items;
@@ -275,8 +406,8 @@ export class ListTypeComponent extends FieldArrayType {
   }
 
   dragLeave(parent: HTMLElement, target: HTMLElement) {
-    if (this.dropping && parent === target || !parent.contains(target)) {
-      this.dropping = false;
+    if (this.dropping() && parent === target || !parent.contains(target)) {
+      this.dropping.set(false);
     }
   }
 }

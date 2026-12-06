@@ -1,50 +1,58 @@
-import { AsyncPipe } from '@angular/common';
-import { FakeLinkDirective } from '../../directive/fake-link.directive';
+import { HttpErrorResponse } from '@angular/common/http';
 import {
-  AfterViewInit,
+  afterNextRender,
   Component,
+  computed,
+  DestroyRef,
+  effect,
   ElementRef,
   forwardRef,
-  HostBinding,
-  Input,
-  OnChanges,
-  OnDestroy,
-  OnInit,
-  SimpleChanges,
-  ChangeDetectionStrategy
+  inject,
+  input,
+  linkedSignal,
+  signal,
+  untracked
 } from '@angular/core';
+import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive } from '@angular/router';
 import { uniq, uniqBy } from 'lodash-es';
-import { autorun, IReactionDisposer, runInAction } from 'mobx';
-import { MobxAngularModule } from 'mobx-angular';
-import { catchError, filter, finalize, forkJoin, map, of, Subject } from 'rxjs';
+import { catchError, filter, finalize, forkJoin, map, of, Subject, switchMap, throwError } from 'rxjs';
 import { v4 as uuid } from 'uuid';
+import { FakeLinkDirective } from '../../directive/fake-link.directive';
 import { Ext } from '../../model/ext';
-import { Plugin } from '../../model/plugin';
+import { mapPlugin, Plugin } from '../../model/plugin';
 import { hydrate } from '../../model/tag';
-import { getTemplateScope, Template } from '../../model/template';
+import { getTemplateScope, mapTemplate, Template } from '../../model/template';
 import { getMailbox } from '../../mods/mailbox';
 import { RootConfig } from '../../mods/root';
 import { UserConfig } from '../../mods/user';
 import { AccountService } from '../../service/account.service';
 import { AdminService } from '../../service/admin.service';
 import { ExtService } from '../../service/api/ext.service';
+import { PluginService } from '../../service/api/plugin.service';
 import { TaggingService } from '../../service/api/tagging.service';
 import { TemplateService } from '../../service/api/template.service';
 import { AuthzService } from '../../service/authz.service';
 import { ConfigService } from '../../service/config.service';
 import { HelpService } from '../../service/help.service';
+import { PluginStore } from '../../store/plugin';
 import { QueryStore } from '../../store/query';
 import { Store } from '../../store/store';
-import { encodeBookmarkParams } from '../../util/http';
-import { memo, MemoCache } from '../../util/memo';
-import { hasPrefix, hasTag, isQuery, localTag, setProtected, setPublic, topAnds } from '../../util/tag';
+import { TemplateStore } from '../../store/template';
+import { getAddTags } from '../../util/add-tags';
+import { parseMapView } from '../../util/geo';
+import { encodeBookmarkParams, printError } from '../../util/http';
+import { getModels, getZipOrTextFile } from '../../util/zip';
+import { parseInputTag } from '../../util/input-tag';
+import { hasPrefix, hasTag, isQuery, localTag, setProtected, setPublic } from '../../util/tag';
 import { BulkComponent } from '../bulk/bulk.component';
+import { LoadingComponent } from '../loading/loading.component';
 import { ChatVideoComponent } from '../chat/chat-video/chat-video.component';
 import { ChatComponent } from '../chat/chat.component';
 import { DebugComponent } from '../debug/debug.component';
 import { ExtComponent } from '../ext/ext.component';
 import { FilterComponent } from '../filter/filter.component';
+import { IndexHelperComponent } from '../index-helper/index-helper.component';
 import { MdComponent } from '../md/md.component';
 import { NavComponent } from '../nav/nav.component';
 import { QueryComponent } from '../query/query.component';
@@ -55,312 +63,277 @@ import { SortComponent } from '../sort/sort.component';
   selector: 'app-sidebar',
   templateUrl: './sidebar.component.html',
   styleUrls: ['./sidebar.component.scss'],
-  host: { 'class': 'sidebar' },
-  changeDetection: ChangeDetectionStrategy.Eager,
+  host: {
+    'class': 'sidebar',
+    '[class.floating]': 'floating()',
+    '[class.expanded]': 'expanded()',
+  },
   imports: [
     FakeLinkDirective,
     ExtComponent,
     forwardRef(() => MdComponent),
-    MobxAngularModule,
     SearchComponent,
     QueryComponent,
     FilterComponent,
     SortComponent,
     DebugComponent,
+    IndexHelperComponent,
     BulkComponent,
     RouterLink,
     ChatComponent,
-    AsyncPipe,
     NavComponent,
     RouterLinkActive,
     ChatVideoComponent,
+    LoadingComponent,
   ]
 })
-export class SidebarComponent implements OnInit, AfterViewInit, OnChanges, OnDestroy {
-  private disposers: IReactionDisposer[] = [];
+export class SidebarComponent {
+  router = inject(Router);
+  admin = inject(AdminService);
+  store = inject(Store);
+  query = inject(QueryStore);
+  config = inject(ConfigService);
+  private auth = inject(AuthzService);
+  private account = inject(AccountService);
+  ts = inject(TaggingService);
+  private exts = inject(ExtService);
+  private templates = inject(TemplateService);
+  private plugins = inject(PluginService);
+  private pluginStore = inject(PluginStore);
+  private templateStore = inject(TemplateStore);
+  private el = inject(ElementRef);
+  private help = inject(HelpService);
+
   private destroy$ = new Subject<void>();
 
-  @Input()
-  tag = '';
-  @Input()
-  activeExts: Ext[] = [];
-  @Input()
-  showToggle = true;
-  @Input()
-  home = false;
-  @Input()
-  @HostBinding('class.floating')
-  floating = true;
+  readonly tagInput = input('', { alias: 'tag' });
+  readonly tag = linkedSignal(() => this.tagInput() || this.ext()?.tag || '');
+  readonly activeExts = input<Ext[]>([]);
+  readonly group = input<Plugin[]>([]);
+  readonly showToggle = input(true);
+  readonly home = input(false);
+  readonly floating = input(true);
 
-  localTag?: string;
-  addTags: string[] = this.rootConfig?.addTags || ['public'];
-  plugin?: Plugin;
-  mailPlugin?: Plugin;
-  tagTemplate?: Template;
-  template?: Template;
-  writeAccess = false;
-  ui: Template[] = [];
+  readonly localTag = computed(() => this.tag() ? localTag(this.tag()) : undefined);
+  readonly plugin = computed(() => this.tag() ? this.admin.getPlugin(this.tag()) : undefined);
+  readonly mailPlugin = computed(() => this.tag() ? this.admin.getPlugin(getMailbox(this.tag(), this.store.account.origin())) : undefined);
+  readonly tagTemplate = computed(() => this.tag() ? this.admin.getTemplate(this.tag()) : undefined);
+  readonly addTags = computed(() => {
+    return getAddTags(this.tag() || undefined, this.plugin(), this.rootConfig(), this.home())
+      .filter(tag => this.auth.canAddTag(tag));
+  });
+  readonly template = toSignal(toObservable(computed(() => {
+    const tag = this.store.view.template();
+    return tag && !isQuery(tag) ? tag + this.store.account.origin() : undefined;
+  })).pipe(switchMap(tag => tag ? this.templates.get(tag).pipe(
+    catchError(() => of(undefined)),
+  ) : of(undefined))), { initialValue: undefined });
+  readonly writeAccess = computed(() => !!this.tag() && this.auth.tagWriteAccess(this.tag()));
+  readonly ui = computed(() => this.tag() ? this.admin.getTemplateSidebarUi(this.tag()) : []);
   genUrl = 'internal:' + uuid();
-  bookmarkExts: Ext[] = [];
-  tagSubExts: Ext[] = [];
-  userSubExts: Ext[] = [];
+  readonly submitInputTags = computed(() => [...this.inputTags(this.plugin()), ...this.hierarchicalTags()]);
+  readonly submitTextParams = computed(() => this.textParams(this.plugin(), this.addTags(), this.genUrl));
+  /**
+   * One submit button per plugin when several plugins are merged into one settings tab.
+   * The settings tab Ext is one of the plugins, so only each plugin's own stencils are used.
+   */
+  readonly pluginSubmits = computed(() => {
+    if (this.group().length < 2) return [];
+    return this.group()
+      .filter(p => this.auth.canAddTag(p.tag) && !p.config?.reply)
+      .map(p => {
+        const addTags = getAddTags(p.tag, p, this.rootConfig(), this.home())
+          .filter(tag => this.auth.canAddTag(tag));
+        const genUrl = 'internal:' + uuid();
+        const label = p.config?.submit || p.name || p.tag;
+        if (p.config?.submitText || this.rootConfig()?.submitText || p.config?.inputTags?.length) {
+          return { tag: p.tag, label, link: '/submit/text', params: this.textParams(p, addTags, genUrl, p.config?.inputTags || [], []) };
+        }
+        if (p.config?.submit && p.config?.genId) {
+          return { tag: p.tag, label, link: '/submit/web', params: { tag: addTags, url: genUrl, location: this.location() } };
+        }
+        return { tag: p.tag, label, link: '/submit', params: { tag: addTags, location: this.location() } };
+      });
+  });
 
-  savingBookmark = false;
-  savingSub = false;
-  savingAlarm = false;
+  /**
+   * Stencils from the plugin and the Ext.
+   */
+  inputTags(plugin: Plugin | undefined) {
+    return uniq([...plugin?.config?.inputTags || [], ...this.rootConfig()?.inputTags || []].filter(t => t));
+  }
 
-  private _expanded = false;
-  private _ext?: Ext;
-  private lastView = this.store.view.current;
+  /**
+   * Hierarchical stencils from the Ext.
+   */
+  readonly hierarchicalTags = computed(() => uniq((this.rootConfig()?.hierarchicalTags || []).filter(t => t)));
 
-  constructor(
-    public router: Router,
-    public admin: AdminService,
-    public store: Store,
-    public query: QueryStore,
-    public config: ConfigService,
-    private auth: AuthzService,
-    private account: AccountService,
-    public ts: TaggingService,
-    private exts: ExtService,
-    private templates: TemplateService,
-    private el: ElementRef,
-    private help: HelpService,
-  ) {
+  private textParams(plugin: Plugin | undefined, addTags: string[], genUrl: string, inputTags = this.inputTags(plugin), hierarchicalTags = this.hierarchicalTags()) {
+    if (!inputTags.length && !hierarchicalTags.length) return { tag: addTags, location: this.location() };
+    const prefixes = [...inputTags, ...hierarchicalTags].flatMap(t => parseInputTag(t)[0].options || []);
+    return {
+      tag: addTags.filter(t => !prefixes.includes(t)),
+      location: this.location(),
+      inputTag: inputTags.length ? inputTags : undefined,
+      hierarchicalTag: hierarchicalTags.length ? hierarchicalTags : undefined,
+      url: plugin?.config?.genId ? genUrl : undefined,
+    };
+  }
+
+  readonly savingBookmark = signal(false);
+  readonly savingSub = signal(false);
+  readonly savingAlarm = signal(false);
+  readonly uploadErrors = signal<string[]>([]);
+
+  readonly ext = input<Ext | undefined>(undefined);
+  readonly expandedInput = input(false, { alias: 'expanded' });
+  readonly expanded = linkedSignal<{ input: boolean; stored: boolean }, boolean>({
+    source: () => ({ input: this.expandedInput(), stored: this.store.view.sidebarExpanded() }),
+    computation: (source, previous) => previous && previous.source.input === source.input ? source.stored : source.input,
+  });
+  private lastView = this.store.view.current();
+
+  constructor() {
+    const router = this.router;
+
+    effect(() => {
+      this.home();
+      this.tagInput();
+      this.ext();
+      untracked(() => this.update());
+    });
     if (localStorage.getItem('sidebar-expanded') !== null) {
-      this.expanded = localStorage.getItem('sidebar-expanded') !== 'false';
+      this.expanded.set(localStorage.getItem('sidebar-expanded') !== 'false');
     } else {
-      this.expanded = window.matchMedia && !!window.matchMedia('(min-width: 1024px)').matches;
+      this.expanded.set(window.matchMedia && !!window.matchMedia('(min-width: 1024px)').matches);
     }
+    // The host is attached before the first change detection binds [class.expanded],
+    // so set the initial state now to avoid animating the width from collapsed
+    this.el.nativeElement.classList.toggle('expanded', this.expanded());
 
     router.events.pipe(
       filter(event => event instanceof NavigationEnd),
     ).subscribe(() => {
-      if (this.chat) return;
-      if (this.config.tablet && this.lastView != this.store.view.current ||
-        !this.config.huge  && this.store.view.current === 'ref/summary') {
-        this.lastView = this.store.view.current;
-        this.expanded = false;
+      if (this.chat()) return;
+      if (this.config.tablet() && this.lastView != this.store.view.current() ||
+        !this.config.huge()  && this.store.view.current() === 'ref/summary') {
+        this.lastView = this.store.view.current();
+        this.expanded.set(false);
       }
+    });
+    effect(() => {
+      const value = this.expanded();
+      localStorage.setItem('sidebar-expanded', ''+value);
+      this.store.view.sidebarExpanded.set(value);
     });
   }
 
-  ngOnInit(): void {
-    this.disposers.push(autorun(() => {
-      this.expanded = this.store.view.sidebarExpanded;
-    }));
-    this.disposers.push(autorun(() => {
-      if (this.store.view.ref) {
-        MemoCache.clear(this);
-      }
-    }));
-    this.disposers.push(autorun(() => {
-      if (!this.store.view.template) {
-        this.template = undefined;
-      } else if (!isQuery(this.store.view.template) && this.template?.tag !== this.store.view.template) {
-        this.templates.get(this.store.view.template + this.store.account.origin).pipe(
-          catchError(() => of(undefined))
-        ).subscribe(t => this.template = t);
-      }
-    }));
-  }
+  private readonly initializeView = afterNextRender(() => {
+    if (this.ext()?.config?.searchHelp) {
+      this.help.pushStep(this.el.nativeElement.querySelector('app-search'), this.ext()!.config.searchHelp);
+    }
+    if (this.ext()?.config?.filterHelp) {
+      this.help.pushStep(this.el.nativeElement.querySelector('app-filter'), this.ext()!.config.filterHelp);
+    }
+    if (this.ext()?.config?.sortHelp) {
+      this.help.pushStep(this.el.nativeElement.querySelector('app-sort'), this.ext()!.config.sortHelp);
+    }
+  });
 
-  ngAfterViewInit() {
-    if (this.ext?.config?.searchHelp) {
-      this.help.pushStep(this.el.nativeElement.querySelector('app-search'), this.ext.config.searchHelp);
-    }
-    if (this.ext?.config?.filterHelp) {
-      this.help.pushStep(this.el.nativeElement.querySelector('app-filter'), this.ext.config.filterHelp);
-    }
-    if (this.ext?.config?.sortHelp) {
-      this.help.pushStep(this.el.nativeElement.querySelector('app-sort'), this.ext.config.sortHelp);
+  private update() {
+    if (this.ext()) {
+      if (this.ext()!.config?.searchHelp) {
+        this.help.pushStep(this.el.nativeElement.querySelector('app-search'), this.ext()!.config.searchHelp);
+      }
+      if (this.ext()!.config?.filterHelp) {
+        this.help.pushStep(this.el.nativeElement.querySelector('app-filter'), this.ext()!.config.filterHelp);
+      }
+      if (this.ext()!.config?.sortHelp) {
+        this.help.pushStep(this.el.nativeElement.querySelector('app-sort'), this.ext()!.config.sortHelp);
+      }
     }
   }
 
-  ngOnChanges(changes: SimpleChanges) {
-    if (changes.home || changes.tag || changes.ext) {
-      MemoCache.clear(this);
-      if (this.ext) {
-        this.bookmarks$.subscribe(xs => this.bookmarkExts = xs);
-        this.tagSubs$.subscribe(xs => this.tagSubExts = xs);
-        this.userSubs$.subscribe(xs => this.userSubExts = xs);
-        this.tag ||= this.ext.tag || '';
-        if (this.ext.config?.searchHelp) {
-          this.help.pushStep(this.el.nativeElement.querySelector('app-search'), this.ext.config.searchHelp);
-        }
-        if (this.ext.config?.filterHelp) {
-          this.help.pushStep(this.el.nativeElement.querySelector('app-filter'), this.ext.config.filterHelp);
-        }
-        if (this.ext.config?.sortHelp) {
-          this.help.pushStep(this.el.nativeElement.querySelector('app-sort'), this.ext.config.sortHelp);
-        }
-      } else {
-        this.bookmarkExts = [];
-        this.tagSubExts = [];
-        this.userSubExts = [];
-      }
-      if (this.tag) {
-        this.localTag = localTag(this.tag);
-        this.plugin = this.admin.getPlugin(this.tag);
-        if (this.home) {
-          this.addTags = this.rootConfig?.addTags || this.plugin?.config?.reply || ['public'];
-        } else if (this.plugin) {
-          this.addTags = uniq([
-            ...this.rootConfig?.addTags || this.plugin?.config?.reply || ['public'],
-            ...this.plugin?.config?.submit ? [this.plugin.tag] : [],
-            ...this.plugin?.config?.internal ? ['internal'] : []]);
-        } else {
-          this.addTags = uniq([...this.rootConfig?.addTags || ['public'], ...topAnds(this.tag).map(localTag)]);
-        }
-        this.mailPlugin = this.admin.getPlugin(getMailbox(this.tag, this.store.account.origin));
-        this.tagTemplate = this.admin.getTemplate(this.tag);
-        this.writeAccess = this.auth.tagWriteAccess(this.tag);
-        this.ui = this.admin.getTemplateUi(this.tag);
-      } else {
-        this.localTag = undefined;
-        this.addTags = this.rootConfig?.addTags || this.plugin?.config?.reply || ['public'];
-        this.plugin = undefined;
-        this.mailPlugin = undefined;
-        this.tagTemplate = undefined;
-        this.writeAccess = false;
-        this.ui = [];
-      }
-      this.addTags = this.addTags.filter(t => this.auth.canAddTag(t));
-    }
-  }
-
-  ngOnDestroy(): void {
+  private readonly destroyCleanup = inject(DestroyRef).onDestroy(() => {
     this.destroy$.next();
     this.destroy$.complete();
-    for (const dispose of this.disposers) dispose();
-    this.disposers.length = 0;
-  }
+  });
+  readonly local = computed(() => {
+    return !this.existing() || this.ext()?.origin === this.store.account.origin();
+  });
 
-  @memo
-  get local() {
-    return !this.existing || this.ext?.origin === this.store.account.origin;
-  }
+  readonly existing = computed(() => {
+    return this.ext()?.modified;
+  });
 
-  get ext(): Ext | undefined {
-    return this._ext;
-  }
+  readonly location = computed(() => {
+    if (!this.addTags().includes('plugin/geo/point')) return undefined;
+    return parseMapView(this.store.view.liveMapView() || this.store.view.mapView())?.center.join(',');
+  });
 
-  @Input()
-  set ext(value: Ext | undefined) {
-    this._ext = value;
-    runInAction(() => this.store.view.floatingSidebar = !value?.config?.noFloatingSidebar && value?.config?.defaultCols === undefined);
-  }
-
-  get existing() {
-    return this.ext?.modified;
-  }
-
-  get expanded(): boolean {
-    return this._expanded;
-  }
-
-  @Input()
-  @HostBinding('class.expanded')
-  set expanded(value: boolean) {
-    localStorage.setItem('sidebar-expanded', ''+value);
-    this._expanded = value;
-    runInAction(() => this.store.view.sidebarExpanded = value);
-  }
-
-  @memo
-  get root() {
+  readonly root = computed(() => {
     return !!this.admin.getTemplate('');
-  }
-
-  @memo
-  get rootConfig() {
-    if (!this.root) return undefined;
-    return (this.ext?.config || this.tagTemplate?.defaults || this.admin.getTemplate('')!.defaults) as RootConfig;
-  }
-
-  @memo
-  get modmail() {
-    return !this.store.view.query && this.rootConfig?.modmail;
-  }
-
-  @memo
-  get dm() {
-    return this.admin.getTemplate('dm') && this.store.view.current === 'inbox/dms';
-  }
-
-  @memo
-  get dms() {
+  });
+  readonly rootConfig = computed(() => {
+    if (!this.root()) return undefined;
+    return (this.ext()?.config || this.tagTemplate()?.defaults || this.admin.getTemplate('')!.defaults) as RootConfig;
+  });
+  readonly modmail = computed(() => {
+    return !this.store.view.query() && this.rootConfig()?.modmail;
+  });
+  readonly dm = computed(() => {
+    return this.admin.getTemplate('dm') && this.store.view.current() === 'inbox/dms';
+  });
+  readonly dms = computed(() => {
     return uniq([
-      ...this.plugin?.config?.reply ? [ this.plugin.tag ] : [],
-      ...this.rootConfig?.dms ? [this.rootConfig?.dms] : [],
+      ...this.plugin()?.config?.reply ? [ this.plugin()!.tag ] : [],
+      ...this.rootConfig()?.dms ? [this.rootConfig()?.dms] : [],
     ]);
-  }
-
-  @memo
-  get canAddTag() {
-    return !this.plugin?.tag || this.auth.canAddTag(this.plugin.tag);
-  }
-
-  @memo
-  get videoChat() {
-    return !!this.admin.getPlugin('plugin/user/video') && (this.chat || hasPrefix(this.ext?.tag || this.tag, 'chat'));
-  }
-
-  @memo
-  get chat() {
-    return !!this.admin.getPlugin('plugin/user/lobby') && !!this.admin.getPlugin('plugin/chat') && hasTag('plugin/chat', this.store.view.ref);
-  }
-
-  @memo
-  get user() {
-    return !this.store.view.query && !!this.admin.getTemplate('user') && hasPrefix(this.tag, 'user') && !this.store.view.userTemplate;
-  }
-
-  @memo
-  get inbox() {
-    return setPublic(this.tag);
-  }
-
-  @memo
-  get outbox() {
-    return setProtected(this.tag);
-  }
-
-  @memo
-  get userConfig() {
-    if (!this.user && !this.home) return null;
-    return this.store.account.ext?.config as UserConfig;
-  }
-
-  @memo
-  get bookmarks$() {
-    return this.exts.getCachedExts(this.store.account.bookmarkQueries).pipe(this.admin.extFallbacks);
-  }
-
-  @memo
-  get userSubs() {
-    return this.userConfig?.subscriptions?.filter((s: string) => hasPrefix(s, 'user'));
-  }
-
-  @memo
-  get userSubs$() {
-    return this.exts.getCachedExts(this.userSubs || []).pipe(this.admin.extFallbacks);
-  }
-
-  @memo
-  get tagSubs() {
-    return this.userConfig?.subscriptions?.filter((s: string) => !hasPrefix(s, 'user'));
-  }
-
-  @memo
-  get tagSubs$() {
-    return this.exts.getCachedExts(this.tagSubs || []).pipe(this.admin.extFallbacks);
-  }
-
-  @memo
-  get queryExts$() {
-    if (!this.store.view.exts.length) return of([]);
-    return forkJoin(this.store.view.exts.map(x => this.exts.page({
+  });
+  readonly canAddTag = computed(() => {
+    return !this.plugin()?.tag || this.auth.canAddTag(this.plugin()!.tag);
+  });
+  readonly videoChat = computed(() => {
+    return !!this.admin.getPlugin('plugin/user/video') && (this.chat() || hasPrefix(this.ext()?.tag || this.tag(), 'chat'));
+  });
+  readonly chat = computed(() => {
+    return !!this.admin.getPlugin('plugin/user/lobby') && !!this.admin.getPlugin('plugin/chat') && hasTag('plugin/chat', this.store.view.ref());
+  });
+  readonly user = computed(() => {
+    return !this.store.view.query() && !!this.admin.getTemplate('user') && hasPrefix(this.tag(), 'user') && !this.store.view.userTemplate();
+  });
+  readonly inbox = computed(() => {
+    return setPublic(this.tag());
+  });
+  readonly outbox = computed(() => {
+    return setProtected(this.tag());
+  });
+  readonly userConfig = computed(() => {
+    if (!this.user() && !this.home()) return null;
+    return this.store.account.ext()?.config as UserConfig;
+  });
+  readonly bookmarkExts = toSignal(toObservable(computed(() =>
+    this.ext() ? this.store.account.bookmarkQueries() : [])).pipe(
+    switchMap(tags => this.exts.getCachedExts(tags).pipe(this.admin.extFallbacks)),
+  ), { initialValue: [] });
+  readonly userSubs = computed(() => {
+    return this.userConfig()?.subscriptions?.filter((s: string) => hasPrefix(s, 'user'));
+  });
+  readonly userSubExts = toSignal(toObservable(computed(() =>
+    this.ext() ? this.userSubs() || [] : [])).pipe(
+    switchMap(tags => this.exts.getCachedExts(tags).pipe(this.admin.extFallbacks)),
+  ), { initialValue: [] });
+  readonly tagSubs = computed(() => {
+    return this.userConfig()?.subscriptions?.filter((s: string) => !hasPrefix(s, 'user'));
+  });
+  readonly tagSubExts = toSignal(toObservable(computed(() =>
+    this.ext() ? this.tagSubs() || [] : [])).pipe(
+    switchMap(tags => this.exts.getCachedExts(tags).pipe(this.admin.extFallbacks)),
+  ), { initialValue: [] });
+  readonly queryExts = toSignal(toObservable(this.store.view.exts).pipe(
+    switchMap(exts => {
+    if (!exts.length) return of([]);
+    return forkJoin(exts.map(x => this.exts.page({
       query: x.tag,
       sort: ['origin', 'tag:len', 'tag', 'modified,DESC'],
       size: x.config?.childTags || 5,
@@ -375,97 +348,138 @@ export class SidebarComponent implements OnInit, AfterViewInit, OnChanges, OnDes
     ))).pipe(
       map(ress => ress.filter(res => !!res)),
     );
-  }
-
-  @memo
-  get messages() {
+    }),
+  ), { initialValue: [] });
+  readonly messages = computed(() => {
     if (!this.admin.getPlugin('plugin/inbox')) return false;
     if (!this.admin.getTemplate('dm')) return false;
     if (!this.store.account.user) return false;
-    return this.dm || this.user || this.modmail || this.dms.length;
-  }
-
-  @memo
-  get notes() {
+    return this.dm() || this.user() || this.modmail() || this.dms().length;
+  });
+  readonly notes = computed(() => {
     return this.admin.getTemplate('notes') && this.store.account.user;
-  }
-
-  @memo
-  get homeWriteAccess() {
-    return this.home && this.admin.home && this.auth.tagWriteAccess('config/home');
-  }
-
-  @memo
-  get uiMarkdown() {
-    if (!this.ext) return '';
-    return this.ui.map(t => hydrate(t.config, 'ui', getTemplateScope(this.store.account.roles, t, this.ext!, this.el.nativeElement))).join();
-  }
+  });
+  readonly homeWriteAccess = computed(() => {
+    return this.home() && this.admin.home() && this.auth.tagWriteAccess('config/home');
+  });
+  readonly uiMarkdown = computed(() => {
+    if (!this.ext()) return '';
+    return this.ui().map(t => hydrate(t.config, 'sidebarUi', getTemplateScope(this.store.account.roles(), t, this.ext()!, this.el.nativeElement))).join();
+  });
 
   subscribe() {
-    this.savingSub = true;
-    this.account.addSub$(this.tag!).pipe(
-      finalize(() => this.savingSub = false),
+    this.savingSub.set(true);
+    this.account.addSub$(this.tag()!).pipe(
+      finalize(() => this.savingSub.set(false)),
     ).subscribe();
   }
 
   unsubscribe() {
-    this.savingSub = true;
-    this.account.removeSub$(this.tag!).pipe(
-      finalize(() => this.savingSub = false),
+    this.savingSub.set(true);
+    this.account.removeSub$(this.tag()!).pipe(
+      finalize(() => this.savingSub.set(false)),
     ).subscribe();
   }
 
   addBookmark() {
-    this.savingBookmark = true;
-    this.account.addBookmark$(this.bookmark).pipe(
-      finalize(() => this.savingBookmark = false),
+    this.savingBookmark.set(true);
+    this.account.addBookmark$(this.bookmark()).pipe(
+      finalize(() => this.savingBookmark.set(false)),
     ).subscribe();
   }
 
   removeBookmark() {
-    this.savingBookmark = true;
-    this.account.removeBookmark$(this.bookmark).pipe(
-      finalize(() => this.savingBookmark = false),
+    this.savingBookmark.set(true);
+    this.account.removeBookmark$(this.bookmark()).pipe(
+      finalize(() => this.savingBookmark.set(false)),
     ).subscribe();
   }
 
   addAlarm() {
-    this.savingAlarm = true;
-    this.account.addAlarm$(this.tag!).pipe(
-      finalize(() => this.savingAlarm = false),
+    this.savingAlarm.set(true);
+    this.account.addAlarm$(this.tag()!).pipe(
+      finalize(() => this.savingAlarm.set(false)),
     ).subscribe();
   }
 
   removeAlarm() {
-    this.savingAlarm = true;
-    this.account.removeAlarm$(this.tag!).pipe(
-      finalize(() => this.savingAlarm = false),
+    this.savingAlarm.set(true);
+    this.account.removeAlarm$(this.tag()!).pipe(
+      finalize(() => this.savingAlarm.set(false)),
     ).subscribe();
   }
 
-  get inSubs() {
-    return this.store.account.subs.includes(this.tag!);
-  }
+  // Hold the previous state while saving so the hidden button label doesn't change under the loading placeholder
+  readonly inSubs = linkedSignal<{ saving: boolean, value: boolean }, boolean>({
+    source: () => ({ saving: this.savingSub(), value: this.store.account.subs().includes(this.tag()!) }),
+    computation: (src, prev) => src.saving && prev ? prev.value : src.value,
+  });
 
-  get bookmark() {
+  readonly bookmark = computed(() => {
     const qs = encodeBookmarkParams(this.router.url);
-    return qs ? `${this.tag}?${qs}` : this.tag!;
-  }
+    return qs ? `${this.tag()}?${qs}` : this.tag()!;
+  });
 
-  get inBookmarks() {
-    return this.store.account.bookmarks.includes(this.bookmark);
-  }
+  readonly inBookmarks = linkedSignal<{ saving: boolean, value: boolean }, boolean>({
+    source: () => ({ saving: this.savingBookmark(), value: this.store.account.bookmarks().includes(this.bookmark()) }),
+    computation: (src, prev) => src.saving && prev ? prev.value : src.value,
+  });
 
-  get inAlarms() {
-    return this.store.account.alarms.includes(this.tag!);
-  }
+  readonly inAlarms = linkedSignal<{ saving: boolean, value: boolean }, boolean>({
+    source: () => ({ saving: this.savingAlarm(), value: this.store.account.alarms().includes(this.tag()!) }),
+    computation: (src, prev) => src.saving && prev ? prev.value : src.value,
+  });
 
   set showRemotes(value: boolean) {
     this.router.navigate([], { queryParams: { showRemotes: value ? true : null }, queryParamsHandling: 'merge' })
   }
 
   startChat() {
-    runInAction(() => this.store.view.ref?.tags?.push('plugin/chat'));
-    this.ts.create('plugin/chat', this.store.view.ref!.url, this.store.account.origin).subscribe();
+    this.store.view.ref.update(ref => ref ? { ...ref, tags: uniq([...ref.tags || [], 'plugin/chat']) } : ref);
+    this.ts.create('plugin/chat', this.store.view.ref()!.url, this.store.account.origin()).subscribe();
+  }
+
+  uploadPlugins(files?: FileList) {
+    this.uploadErrors.set([]);
+    if (!files || !files.length) return;
+    getZipOrTextFile(files[0]!, 'plugin.json')
+      .then(json => getModels<Plugin>(json))
+      .then(plugins => plugins.map(mapPlugin))
+      .then(plugins => plugins.map(p => this.uploadPlugin(p)))
+      .catch(err => this.uploadErrors.set([err]));
+  }
+
+  uploadPlugin(plugin: Plugin) {
+    return this.plugins.delete(plugin.tag + this.store.account.origin()).pipe(
+      switchMap(() => this.plugins.create({ ...plugin, origin: this.store.account.origin() })),
+      catchError((res: HttpErrorResponse) => {
+        this.uploadErrors.set(printError(res));
+        return throwError(() => res);
+      }),
+    ).subscribe(() => {
+      if (this.store.view.current() === 'settings/plugin') this.pluginStore.refresh();
+    });
+  }
+
+  uploadTemplates(files?: FileList) {
+    this.uploadErrors.set([]);
+    if (!files || !files.length) return;
+    getZipOrTextFile(files[0]!, 'template.json')
+      .then(json => getModels<Template>(json))
+      .then(templates => templates.map(mapTemplate))
+      .then(templates => templates.map(t => this.uploadTemplate(t)))
+      .catch(err => this.uploadErrors.set([err]));
+  }
+
+  uploadTemplate(template: Template) {
+    return this.templates.delete(template.tag + this.store.account.origin()).pipe(
+      switchMap(() => this.templates.create({ ...template, origin: this.store.account.origin() })),
+      catchError((res: HttpErrorResponse) => {
+        this.uploadErrors.set(printError(res));
+        return throwError(() => res);
+      }),
+    ).subscribe(() => {
+      if (this.store.view.current() === 'settings/template') this.templateStore.refresh();
+    });
   }
 }

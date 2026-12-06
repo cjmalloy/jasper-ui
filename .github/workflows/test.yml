@@ -13,7 +13,7 @@ permissions:
 
 jobs:
   build:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04-arm
     steps:
       - uses: actions/checkout@v7
       - name: Setup Docker buildx
@@ -28,7 +28,7 @@ jobs:
           cache-to: type=gha,mode=max,scope=build
 
   test:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04-arm
     steps:
       - uses: actions/checkout@v7
       - name: Setup Docker buildx
@@ -239,12 +239,13 @@ jobs:
   clean:
     needs: test
     if: always()
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04-arm
     permissions:
       actions: write
     steps:
       - name: Cleanup old artifacts
         if: github.event_name != 'pull_request'
+        continue-on-error: true
         uses: actions/github-script@v9
         with:
           # language=JavaScript
@@ -272,6 +273,7 @@ jobs:
             }
       - name: Cleanup old PR artifacts
         if: github.event_name == 'pull_request'
+        continue-on-error: true
         uses: actions/github-script@v9
         with:
           # language=JavaScript
@@ -297,3 +299,10 @@ jobs:
                 });
               }
             }
+      # Pages workflow_run runs triggered by Copilot need their own approval, so publish reports explicitly
+      - name: Publish reports to Pages
+        if: github.actor == 'Copilot'
+        # language=bash
+        run: gh workflow run pages.yml --repo "$GITHUB_REPOSITORY" --ref "${{ github.event.repository.default_branch }}"
+        env:
+          GH_TOKEN: ${{ github.token }}
