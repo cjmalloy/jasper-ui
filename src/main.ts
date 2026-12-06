@@ -11,7 +11,7 @@ import {
   provideZonelessChangeDetection
 } from '@angular/core';
 import { bootstrapApplication } from '@angular/platform-browser';
-import { PreloadAllModules, provideRouter, UrlSerializer, withPreloading, withRouterConfig } from '@angular/router';
+import { provideRouter, UrlSerializer, withPreloading, withRouterConfig } from '@angular/router';
 import { provideServiceWorker, SwRegistrationOptions } from '@angular/service-worker';
 import { Settings } from 'luxon';
 import { NGX_MONACO_EDITOR_CONFIG } from 'ngx-monaco-editor';
@@ -33,6 +33,7 @@ import { ConfigService } from './app/service/config.service';
 import { DebugService } from './app/service/debug.service';
 import { ModService } from './app/service/mod.service';
 import { OriginMapService } from './app/service/origin-map.service';
+import { IdlePreloading } from './app/util/preloading';
 import { environment } from './environments/environment';
 
 function load() {
@@ -97,7 +98,7 @@ bootstrapApplication(AppComponent, {
     provideRouter(routes, withRouterConfig({
       paramsInheritanceStrategy: 'always',
       onSameUrlNavigation: 'reload',
-    }), withPreloading(PreloadAllModules)),
+    }), withPreloading(IdlePreloading)),
     { provide: UrlSerializer, useClass: CustomUrlSerializer },
     { provide: NGX_MONACO_EDITOR_CONFIG, useValue: {} },
     provideJasperFormly(),

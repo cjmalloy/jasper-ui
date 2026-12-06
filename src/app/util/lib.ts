@@ -42,7 +42,7 @@ export const bundledLibs: Record<string, Bundled> = {
   'hls.js': { version: '1.7.4', load: () => import('hls.js').then(m => m.default) },
   'jsqr': { version: '1.4.0', load: () => import('jsqr').then(m => m.default) },
   'jszip': { version: '3.10.2', load: () => import('jszip').then(m => m.default) },
-  'katex': { version: '0.19.1', load: () => import('katex').then(m => m.default) },
+  'katex': { version: '0.19.1', load: () => import('./katex').then(m => m.katex) },
   'luxon': { version: '3.7.2', load: () => Promise.resolve(luxon) },
   'prismjs': { version: '1.30.0', load: loadPrism },
   'xlsx': { version: '0.20.3', load: () => import('xlsx') },
