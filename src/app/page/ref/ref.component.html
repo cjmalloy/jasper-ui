@@ -110,7 +110,8 @@
   }
   @if (store.view.browser()) {
     <app-viewer class="browse"
-                [ref]="store.view.ref()" />
+                [ref]="store.view.ref()"
+                [tags]="browseTags()" />
   } @else {
     <app-ref #ref class="full-page"
              [class.thread]="thread()"
@@ -151,7 +152,10 @@
     </div>
   }
   @if (store.view.browser()) {
-    @if (admin.getPlugin('plugin/comment')) {
+    @if (thread()) {
+      <hr>
+      <app-ref-thread />
+    } @else if (admin.getPlugin('plugin/comment')) {
       <hr>
       <app-ref-comments />
     } @else if (admin.getPlugin('plugin/thread')) {

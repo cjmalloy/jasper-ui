@@ -3210,7 +3210,7 @@ Please Reload.</source>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/page/ref/ref.component.html</context>
-          <context context-type="linenumber">135,136</context>
+          <context context-type="linenumber">136,137</context>
         </context-group>
       </trans-unit>
       <trans-unit id="6873841886213108024" datatype="html">
@@ -3661,7 +3661,7 @@ Please Reload.</source>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/page/ref/ref.component.html</context>
-          <context context-type="linenumber">130,131</context>
+          <context context-type="linenumber">131,132</context>
         </context-group>
       </trans-unit>
       <trans-unit id="6554361531577626345" datatype="html">
@@ -19098,7 +19098,7 @@ Each response contains the converted Markdown from a specific source format.</so
         <source>Comments: </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/page/ref/comments/comments.component.ts</context>
-          <context context-type="linenumber">66</context>
+          <context context-type="linenumber">65</context>
         </context-group>
       </trans-unit>
       <trans-unit id="6890991078465815706" datatype="html">
@@ -19240,35 +19240,35 @@ Each response contains the converted Markdown from a specific source format.</so
         <source> <x id="ICU" equiv-text="{newResponses(), plural, =1 {1 new response} other {{{newResponses()}} new responses}}" xid="2615882054311947475"/> </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/page/ref/ref.component.html</context>
-          <context context-type="linenumber">125,128</context>
+          <context context-type="linenumber">126,129</context>
         </context-group>
       </trans-unit>
       <trans-unit id="8771672142630648937" datatype="html">
         <source>{VAR_PLURAL, plural, =1 {1 new response} other {<x id="INTERPOLATION"/> new responses}}</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/page/ref/ref.component.html</context>
-          <context context-type="linenumber">125,126</context>
+          <context context-type="linenumber">126,127</context>
         </context-group>
       </trans-unit>
       <trans-unit id="2874660790301955786" datatype="html">
         <source> 📔   Submit Wiki </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/page/ref/ref.component.html</context>
-          <context context-type="linenumber">139</context>
+          <context context-type="linenumber">140</context>
         </context-group>
       </trans-unit>
       <trans-unit id="3144936469261858335" datatype="html">
         <source> 📝 Submit Text Post </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/page/ref/ref.component.html</context>
-          <context context-type="linenumber">143</context>
+          <context context-type="linenumber">144</context>
         </context-group>
       </trans-unit>
       <trans-unit id="7839022060681608422" datatype="html">
         <source> 🔗 Submit Link </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/page/ref/ref.component.html</context>
-          <context context-type="linenumber">147</context>
+          <context context-type="linenumber">148</context>
         </context-group>
       </trans-unit>
       <trans-unit id="6443287746037809632" datatype="html">
@@ -19307,7 +19307,7 @@ Each response contains the converted Markdown from a specific source format.</so
         <source>Thread: </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/page/ref/thread/thread.component.ts</context>
-          <context context-type="linenumber">123</context>
+          <context context-type="linenumber">122</context>
         </context-group>
       </trans-unit>
       <trans-unit id="8092531450014955572" datatype="html">

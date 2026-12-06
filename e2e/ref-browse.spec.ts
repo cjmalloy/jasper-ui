@@ -1,5 +1,5 @@
-import { expect, type Page, test } from '@playwright/test';
-import { clearAll, mod } from './setup';
+import { expect, type Page } from '@playwright/test';
+import { clearAll, mod, test } from './setup';
 
 test.describe.serial('Ref Browse', () => {
   let page: Page;

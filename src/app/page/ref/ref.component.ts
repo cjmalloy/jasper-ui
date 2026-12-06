@@ -28,9 +28,11 @@ import { RefService } from '../../service/api/ref.service';
 import { StompService } from '../../service/api/stomp.service';
 import { TaggingService } from '../../service/api/tagging.service';
 import { ConfigService } from '../../service/config.service';
+import { ModService } from '../../service/mod.service';
 import { QueryStore } from '../../store/query';
 import { Store } from '../../store/store';
 import { ThreadStore } from '../../store/thread';
+import { getTitle } from '../../util/format';
 import { markRead } from '../../util/response';
 import { hasTag, isAuthorTag, localPluginResponses, pluginResponses, privateTag, top } from '../../util/tag';
 import { RefCommentsComponent } from './comments/comments.component';
@@ -60,6 +62,7 @@ export class RefPage implements HasChanges {
   private refs = inject(RefService);
   private ts = inject(TaggingService);
   private router = inject(Router);
+  private mod = inject(ModService);
   private stomp = inject(StompService);
   private query = inject(QueryStore);
   private threadStore = inject(ThreadStore);
@@ -83,6 +86,12 @@ export class RefPage implements HasChanges {
   private destroyRef = inject(DestroyRef);
 
   readonly ref = viewChild<RefComponent>('ref');
+  readonly browseComments = viewChild(RefCommentsComponent);
+  readonly browseThread = viewChild(RefThreadComponent);
+  readonly browseTags = computed(() => {
+    const ref = this.store.view.ref();
+    return uniq([...ref?.tags || [], ...this.admin.getEmbeds(ref)]);
+  });
   private url = '';
   private origin?: string;
   private watchSelf?: Subscription;
@@ -93,13 +102,20 @@ export class RefPage implements HasChanges {
 
   saveChanges() {
     const ref = this.ref();
-    return !ref || ref.saveChanges();
+    const comments = this.browseComments();
+    const thread = this.browseThread();
+    return (!ref || ref.saveChanges())
+      && (!comments || comments.saveChanges())
+      && (!thread || thread.saveChanges());
   }
 
   private readonly initialize = afterNextRender(() => {
     this.url = this.store.view.url();
     this.origin = this.store.view.origin();
     if (this.url) this.reload(this.url, this.origin);
+    effect(() => {
+      if (this.store.view.browser()) this.mod.setTitle(getTitle(this.store.view.ref()));
+    }, { injector: this.injector });
     effect(() => {
       const url = this.store.view.url();
       const origin = this.store.view.origin();

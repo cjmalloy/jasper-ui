@@ -1,4 +1,4 @@
-@if (thread.latest().length || thread.newComments()) {
+@if (thread.latest().length || thread.newComments() || newComments().length) {
   @for (comment of newComments(); track comment.url) {
 
     <app-comment #comment

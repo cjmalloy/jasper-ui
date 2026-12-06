@@ -191,7 +191,7 @@ export const routes: Routes = [
   { path: 'user', component: UserPage },
   { path: 'user/:tag', component: UserPage, canDeactivate: [pendingChangesGuard], runGuardsAndResolvers: 'always' },
   { path: 'browse', redirectTo: 'browse/wiki:Homepage', pathMatch: 'full' },
-  { path: 'browse/:url', component: RefPage },
+  { path: 'browse/:url', component: RefPage, canDeactivate: [pendingChangesGuard] },
   { path: 'browse/:url/comments', redirectTo: 'browse/:url' },
   { path: 'browse/:url/thread', redirectTo: 'browse/:url' },
   { path: 'browse/:url/:subview', redirectTo: 'ref/:url/:subview' },

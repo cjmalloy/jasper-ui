@@ -117,11 +117,9 @@ export class RefThreadComponent implements HasChanges {
   private readonly initialize = afterNextRender(() => {
     // TODO: set title for bare reposts
     effect(() => {
-      if (this.store.view.browser()) {
-        this.mod.setTitle(getTitle(this.store.view.ref()));
-      } else {
-        this.mod.setTitle($localize`Thread: ` + getTitle(this.store.view.ref()));
-      }
+      // RefPage sets the title in browse mode
+      if (this.store.view.browser()) return;
+      this.mod.setTitle($localize`Thread: ` + getTitle(this.store.view.ref()));
     }, { injector: this.injector });
     effect(() => {
       this.store.view.ref();
