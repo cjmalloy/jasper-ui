@@ -439,7 +439,13 @@ export class ViewerComponent {
       } else {
         i.style.aspectRatio = '';
         i.classList.remove('keep-ratio');
-        setIframeSrc(i, embedUrl(this.embed()?.url || this.ref()?.url));
+        const url = this.embed()?.url || this.ref()?.url || '';
+        if (url.startsWith('cache:')) {
+          // The server sandboxes cache responses (opaque origin)
+          setIframeSrc(i, this.proxy.getFetch(url, this.currentOrigin(), this.getFilename()));
+        } else {
+          setIframeSrc(i, embedUrl(url));
+        }
         if (!i.style.width) i.style.width = this.embedWidth();
         if (!i.style.height) i.style.height = this.embedHeight();
         this.embedReady.set(true);
