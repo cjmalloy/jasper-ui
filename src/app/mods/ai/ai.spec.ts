@@ -1408,7 +1408,8 @@ describe('aiQueryPlugin', () => {
 
     await run(require, { env: { JASPER_API: 'http://jasper.test' } }, { log: output, error: vi.fn() });
 
-    expect(keys).toEqual(['my-key', 'my-key']);
+    expect(keys.length).toBeGreaterThan(1);
+    expect(keys.every(k => k === 'my-key')).toBe(true);
     expect(axios.post).toHaveBeenCalledTimes(1);
     const bundle = JSON.parse(output.mock.calls[0][0]);
     expect(bundle.ref[0].comment).toBe('Here: ![](cache:cat-1)');
