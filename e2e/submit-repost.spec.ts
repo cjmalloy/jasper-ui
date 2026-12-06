@@ -59,6 +59,22 @@ test.describe.serial('Submit Repost and DM', () => {
     await expect(page).toHaveURL(/\/ref\/internal/);
   });
 
+  test('reposting a repost links to the repost as the parent', async () => {
+    const repostUrl = decodeURIComponent(new URL(page.url()).pathname.substring('/ref/'.length));
+    expect(repostUrl).toMatch(/^internal:/);
+    await page.locator('.full-page.ref .actions a', { hasText: /^repost$/ }).click();
+    await expect(page).toHaveURL(/\/submit\/web/);
+    await expect(page.locator('.tag-field input.preview[title="plugin/repost"]')).toBeAttached();
+    const created = page.waitForResponse(res =>
+      res.url().includes('/api/v1/ref') && res.request().method() === 'POST');
+    await page.locator('button[type=submit]', { hasText: 'Submit' }).click();
+    const req = (await created).request().postDataJSON();
+    expect(req.sources).toEqual([repostUrl]);
+    await expect(page).toHaveURL(/\/ref\/internal/);
+    await page.locator('.full-page.ref .actions a', { hasText: /^parent$/ }).click();
+    await expect(page).toHaveURL(new RegExp(repostUrl));
+  });
+
   test('reposts an embed with a title without an empty embed of the repost', async () => {
     const source = 'https://www.jasper.example/embed-' + Date.now();
     // The debug login reads ?tag= as the user tag, so pick the plugin on the submit page instead
