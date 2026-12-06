@@ -156,27 +156,6 @@ const formatMessage = source => {
     return (source.title ? source.title + ':' : '') + source.comment;
   }
 };
-const MAX_TOOL_ROUNDS = 4;
-const imageToolDescription = 'Generate or edit an image. Returns temporary ai:partN URLs to embed with ![](ai:partN) and include as plugin/image Refs.';
-const imageToolSchema = {
-  type: 'object',
-  properties: {
-    prompt: {
-      type: 'string',
-      description: 'Detailed description of the image to generate, or the edits to apply to attached conversation images.',
-    },
-    aspect_ratio: {
-      type: 'string',
-      enum: ['1:1', '16:9', '9:16', '4:3', '3:4'],
-      description: 'Optional aspect ratio (default 1:1).',
-    },
-    edit_images: {
-      type: 'boolean',
-      description: 'Set true to pass images already in the conversation as reference or edit inputs.',
-    },
-  },
-  required: ['prompt'],
-};
 const loadApiKey = async tag => {
   if (!/^[_+][a-z0-9]+([./][a-z0-9]+)*$/.test(tag)) throw new Error('API key tag must be protected or private: ' + tag);
   if (tag.startsWith('_')) {
@@ -204,7 +183,7 @@ const loadApiKey = async tag => {
     throw new Error(e);
   })).data.content[0]?.comment;
 };
-const conversationImages = [];
+const sourceImages = new Map();
 let imageApiKey;
 const resolveImageApiKey = async () => {
   if (imageApiKey) return imageApiKey;
@@ -213,103 +192,47 @@ const resolveImageApiKey = async () => {
   if (!imageApiKey) throw new Error('Image API key not found for ' + tag);
   return imageApiKey;
 };
-const runImageTool = async (args, files) => {
-  const prompt = (args?.prompt || '').trim();
-  if (!prompt) return { error: 'Image prompt is empty.' };
-  try {
-    const key = await resolveImageApiKey();
-    const generated = [];
-    if (config.imageProvider === 'gemini') {
-      const { GoogleGenAI, Modality } = require('@google/genai');
-      const ai = new GoogleGenAI({ apiKey: key });
-      const parts = [{ text: prompt }];
-      if (args.edit_images && conversationImages.length) {
-        for (const img of conversationImages) {
-          parts.push({ inlineData: { mimeType: img.mimeType, data: img.data } });
-        }
-      }
-      const result = await ai.models.generateContent({
-        model: config.imageModel || 'gemini-nano-banana-2.1',
-        contents: [{ role: 'user', parts }],
-        config: {
-          responseModalities: [Modality.TEXT, Modality.IMAGE],
-          imageConfig: {
-            aspectRatio: args.aspect_ratio || '1:1',
-          },
-        },
-      });
-      for (const p of result.candidates?.[0]?.content?.parts || []) {
-        if (p.inlineData?.data) {
-          generated.push({ type: p.inlineData.mimeType || 'image/png', content: p.inlineData.data });
-        }
-      }
-    } else if (config.imageProvider === 'openai') {
-      const OpenAi = require('openai');
-      const openai = new OpenAi({ apiKey: key });
-      const sizeMap = { '1:1': '1024x1024', '16:9': '1536x1024', '4:3': '1536x1024', '9:16': '1024x1536', '3:4': '1024x1536' };
-      const size = sizeMap[args.aspect_ratio] || 'auto';
-      const model = config.imageModel || 'gpt-image-1.5';
-      let result;
-      if (args.edit_images && conversationImages.length) {
-        const images = await Promise.all(conversationImages.map((img, i) =>
-          OpenAi.toFile(Buffer.from(img.data, 'base64'), 'image-' + i + '.png', { type: img.mimeType })
-        ));
-        result = await openai.images.edit({
-          model,
-          image: images.length === 1 ? images[0] : images,
-          prompt,
-          size,
-        });
-      } else {
-        result = await openai.images.generate({ model, prompt, size });
-      }
-      for (const item of result.data || []) {
-        if (item.b64_json) generated.push({ type: 'image/png', content: item.b64_json });
-      }
-    } else {
-      return { error: 'Unsupported image provider: ' + config.imageProvider };
-    }
-    if (!generated.length) return { error: 'Image model returned no images.' };
-    const urls = [];
-    for (const file of generated) {
-      files.push(file);
-      conversationImages.push({ mimeType: file.type, data: file.content });
-      urls.push('ai:part' + files.length);
-    }
-    return {
-      urls,
-      note: 'Embed with ![](' + urls[0] + ') and include a Ref with url ' + urls[0] + ' and tag plugin/image.',
-    };
-  } catch (e) {
-    console.error(e.response?.data || e.message || e);
-    return { error: e.message || 'Image generation failed.' };
+const generateImage = async (prompt, aspectRatio, images) => {
+  const key = await resolveImageApiKey();
+  if (config.imageProvider === 'gemini') {
+    const { GoogleGenAI, Modality } = require('@google/genai');
+    const ai = new GoogleGenAI({ apiKey: key });
+    const result = await ai.models.generateContent({
+      model: config.imageModel || 'gemini-nano-banana-2.1',
+      contents: [{
+        role: 'user',
+        parts: [
+          { text: prompt },
+          ...images.map(img => ({ inlineData: { mimeType: img.type, data: img.content } })),
+        ],
+      }],
+      config: {
+        responseModalities: [Modality.TEXT, Modality.IMAGE],
+        ...aspectRatio ? { imageConfig: { aspectRatio } } : {},
+      },
+    });
+    const part = (result.candidates?.[0]?.content?.parts || []).find(p => p.inlineData?.data);
+    return part && { type: part.inlineData.mimeType || 'image/png', content: part.inlineData.data };
   }
+  if (config.imageProvider === 'openai') {
+    const OpenAi = require('openai');
+    const openai = new OpenAi({ apiKey: key });
+    const size = { '1:1': '1024x1024', '16:9': '1536x1024', '4:3': '1536x1024', '9:16': '1024x1536', '3:4': '1024x1536' }[aspectRatio] || 'auto';
+    const model = config.imageModel || 'gpt-image-1.5';
+    const result = images.length
+      ? await openai.images.edit({
+        model,
+        prompt,
+        size,
+        image: await Promise.all(images.map((img, i) =>
+          OpenAi.toFile(Buffer.from(img.content, 'base64'), 'image-' + i + '.' + (img.type.split('/')[1] || 'png'), { type: img.type }))),
+      })
+      : await openai.images.generate({ model, prompt, size });
+    const b64 = result.data?.find(item => item.b64_json)?.b64_json;
+    return b64 && { type: 'image/png', content: b64 };
+  }
+  throw new Error('Unsupported image provider: ' + config.imageProvider);
 };
-const responsesImageTool = {
-  type: 'function',
-  name: 'generate_image',
-  description: imageToolDescription,
-  parameters: imageToolSchema,
-};
-const chatImageTool = {
-  type: 'function',
-  function: {
-    name: 'generate_image',
-    description: imageToolDescription,
-    parameters: imageToolSchema,
-  },
-};
-const parseToolArgs = args => {
-  try { return JSON.parse(args || '{}'); } catch (e) { return {}; }
-};
-const responsesToolMessages = (res, calls, results) => [
-  ...res.output,
-  ...calls.map((call, i) => ({ type: 'function_call_output', call_id: call.id, output: JSON.stringify(results[i]) })),
-];
-const chatToolMessages = (res, calls, results) => [
-  res.choices[0].message,
-  ...calls.map((call, i) => ({ role: 'tool', tool_call_id: call.id, content: JSON.stringify(results[i]) })),
-];
 const providers = {
   openai: {
     init(config) {
@@ -347,7 +270,7 @@ const providers = {
       }
       return message;
     },
-    async generate(messages, config, toolMessages = []) {
+    async generate(messages, config) {
       const OpenAi = require('openai');
       const openai = new OpenAi({ apiKey });
       const input = messages.map(message => ({
@@ -361,11 +284,10 @@ const providers = {
       const tools = [
         ...config.search ? [{ type: 'web_search' }] : [],
         ...config.imageGeneration ? [{ type: 'image_generation' }] : [],
-        ...config.imageTool ? [responsesImageTool] : [],
       ];
       const res = await openai.responses.create({
         model: config.model,
-        input: [...input, ...toolMessages],
+        input,
         text: {
           format: { type: config.search || config.audio || !config.json ? 'text' : 'json_object' },
         },
@@ -380,9 +302,6 @@ const providers = {
         res,
         files,
         completion: res.output_text,
-        calls: (res.output || [])
-          .filter(o => o.type === 'function_call' && o.name === 'generate_image')
-          .map(o => ({ id: o.call_id, name: o.name, args: parseToolArgs(o.arguments) })),
         usage: {
           prompt_tokens: (res.usage?.input_tokens ?? 0) - cached,
           completion_tokens: res.usage?.output_tokens,
@@ -390,8 +309,7 @@ const providers = {
           cache_read_tokens: cached,
         },
       };
-    },
-    toolMessages: responsesToolMessages,
+    }
   },
   x: {
     init(config) {
@@ -416,7 +334,7 @@ const providers = {
       }
       return message;
     },
-    async generate(messages, config, toolMessages = []) {
+    async generate(messages, config) {
       const OpenAi = require('openai');
       const openai = new OpenAi({ apiKey, baseURL: 'https://api.x.ai/v1' });
       const input = await Promise.all(messages.map(async message => ({
@@ -435,11 +353,8 @@ const providers = {
       })));
       const res = await openai.responses.create({
         model: config.model,
-        input: [...input, ...toolMessages],
-        tools: config.search || config.imageTool ? [
-          ...config.search ? [{ type: 'web_search' }] : [],
-          ...config.imageTool ? [responsesImageTool] : [],
-        ] : undefined,
+        input,
+        tools: config.search ? [{ type: 'web_search' }] : undefined,
         max_output_tokens: config.maxTokens,
         text: {
           format: { type: config.json ? 'json_object' : 'text' },
@@ -449,9 +364,6 @@ const providers = {
       return {
         res,
         completion: res.output_text,
-        calls: (res.output || [])
-          .filter(o => o.type === 'function_call' && o.name === 'generate_image')
-          .map(o => ({ id: o.call_id, name: o.name, args: parseToolArgs(o.arguments) })),
         usage: {
           prompt_tokens: (res.usage?.input_tokens ?? 0) - cached,
           completion_tokens: res.usage?.output_tokens,
@@ -459,8 +371,7 @@ const providers = {
           cache_read_tokens: cached,
         },
       };
-    },
-    toolMessages: responsesToolMessages,
+    }
   },
   bedrock: {
     init(config) {
@@ -478,7 +389,7 @@ const providers = {
     loadMessage(source, plugins = {}) {
       return providers['openai'].loadMessage(source, plugins);
     },
-    async generate(messages, config, toolMessages = []) {
+    async generate(messages, config) {
       const region = config.region || 'us-west-2';
       if (!/^[a-z]{2}(-[a-z]+)+-\\d+$/.test(region)) throw new Error('Invalid AWS region: ' + region);
       const OpenAi = require('openai');
@@ -500,8 +411,7 @@ const providers = {
       const res = await openai.responses.create({
         model: config.model,
         instructions: instructions || undefined,
-        input: [...input, ...toolMessages],
-        tools: config.imageTool ? [responsesImageTool] : undefined,
+        input,
         store: false,
         max_output_tokens: config.maxTokens,
         text: {
@@ -512,9 +422,6 @@ const providers = {
       return {
         res,
         completion: res.output_text,
-        calls: (res.output || [])
-          .filter(o => o.type === 'function_call' && o.name === 'generate_image')
-          .map(o => ({ id: o.call_id, name: o.name, args: parseToolArgs(o.arguments) })),
         usage: {
           prompt_tokens: (res.usage?.input_tokens ?? 0) - cached,
           completion_tokens: res.usage?.output_tokens,
@@ -522,8 +429,7 @@ const providers = {
           cache_read_tokens: cached,
         },
       };
-    },
-    toolMessages: responsesToolMessages,
+    }
   },
   meta: {
     init(config) {
@@ -538,7 +444,7 @@ const providers = {
     loadMessage(source, plugins = {}) {
       return providers['openai'].loadMessage(source, plugins);
     },
-    async generate(messages, config, toolMessages = []) {
+    async generate(messages, config) {
       const OpenAi = require('openai');
       const openai = new OpenAi({ apiKey, baseURL: 'https://api.meta.ai/v1' });
       const input = messages.map(message => ({
@@ -551,11 +457,8 @@ const providers = {
       }));
       const res = await openai.responses.create({
         model: config.model,
-        input: [...input, ...toolMessages],
-        tools: config.search || config.imageTool ? [
-          ...config.search ? [{ type: 'web_search' }] : [],
-          ...config.imageTool ? [responsesImageTool] : [],
-        ] : undefined,
+        input,
+        tools: config.search ? [{ type: 'web_search' }] : undefined,
         max_output_tokens: config.maxTokens,
         text: {
           format: { type: config.search || !config.json ? 'text' : 'json_object' },
@@ -565,9 +468,6 @@ const providers = {
       return {
         res,
         completion: res.output_text,
-        calls: (res.output || [])
-          .filter(o => o.type === 'function_call' && o.name === 'generate_image')
-          .map(o => ({ id: o.call_id, name: o.name, args: parseToolArgs(o.arguments) })),
         usage: {
           prompt_tokens: (res.usage?.input_tokens ?? 0) - cached,
           completion_tokens: res.usage?.output_tokens,
@@ -575,8 +475,7 @@ const providers = {
           cache_read_tokens: cached,
         },
       };
-    },
-    toolMessages: responsesToolMessages,
+    }
   },
   nous: {
     init(config) {
@@ -592,29 +491,24 @@ const providers = {
     loadMessage(source) {
       return { content: [{ type: 'text', text: formatMessage(source) }] };
     },
-    async generate(messages, config, toolMessages = []) {
+    async generate(messages, config) {
       const OpenAi = require('openai');
       const openai = new OpenAi({ apiKey, baseURL: 'https://inference-api.nousresearch.com/v1' });
       const res = await openai.chat.completions.create({
         model: config.model,
         max_completion_tokens: config.maxTokens,
         response_format: { 'type': config.json ? 'json_object' : 'text' },
-        tools: config.imageTool ? [chatImageTool] : undefined,
-        messages: [...messages.map(message => ({
+        messages: messages.map(message => ({
           ...message,
           content: message.content.filter(p => p.type === 'text').map(p => p.text).join('\\n\\n'),
-        })), ...toolMessages],
+        })),
       });
       return {
         res,
         completion: res.choices[0]?.message?.content,
-        calls: (res.choices[0]?.message?.tool_calls || [])
-          .filter(c => c.function?.name === 'generate_image')
-          .map(c => ({ id: c.id, name: c.function.name, args: parseToolArgs(c.function.arguments) })),
         usage: res.usage,
       };
-    },
-    toolMessages: chatToolMessages,
+    }
   },
   ds: {
     init(config) {
@@ -630,27 +524,23 @@ const providers = {
     loadMessage(source) {
       return { content: [{ type: 'text', text: formatMessage(source) }] };
     },
-    async generate(messages, config, toolMessages = []) {
+    async generate(messages, config) {
       const OpenAi = require('openai');
       const openai = new OpenAi({ apiKey, baseURL: 'https://api.deepseek.com' });
       const res = await openai.chat.completions.create({
         model: config.model,
         max_completion_tokens: config.maxTokens,
         response_format: (!config.json || config.thinking) ? undefined : { 'type': 'json_object' },
-        tools: config.imageTool ? [chatImageTool] : undefined,
-        messages: [...messages.map(message => ({
+        messages: messages.map(message => ({
           ...message,
           content: message.content.filter(p => p.type === 'text').map(p => p.text).join('\\n\\n'),
-        })), ...toolMessages],
+        })),
       });
       const cacheRead = res.usage?.prompt_cache_hit_tokens ?? 0;
       const cacheCreation = res.usage?.prompt_cache_miss_tokens ?? 0;
       return {
         res,
         completion: res.choices[0]?.message?.content,
-        calls: (res.choices[0]?.message?.tool_calls || [])
-          .filter(c => c.function?.name === 'generate_image')
-          .map(c => ({ id: c.id, name: c.function.name, args: parseToolArgs(c.function.arguments) })),
         usage: {
           prompt_tokens: Math.max(0, (res.usage?.prompt_tokens ?? 0) - cacheRead - cacheCreation),
           completion_tokens: res.usage?.completion_tokens,
@@ -659,8 +549,7 @@ const providers = {
           cache_creation_tokens: cacheCreation,
         },
       };
-    },
-    toolMessages: chatToolMessages,
+    }
   },
   kimi: {
     init(config) {
@@ -687,28 +576,24 @@ const providers = {
       }
       return message;
     },
-    async generate(messages, config, toolMessages = []) {
+    async generate(messages, config) {
       const OpenAi = require('openai');
       const openai = new OpenAi({ apiKey, baseURL: 'https://api.moonshot.ai/v1' });
       const res = await openai.chat.completions.create({
         model: config.model,
         max_completion_tokens: config.maxTokens,
         response_format: config.json ? { 'type': 'json_object' } : undefined,
-        tools: config.imageTool ? [chatImageTool] : undefined,
-        messages: [...messages.map(message => ({
+        messages: messages.map(message => ({
           ...message,
           content: message.role === 'user' && message.content.some(p => p.type !== 'text')
             ? message.content
             : message.content.filter(p => p.type === 'text').map(p => p.text).join('\\n\\n'),
-        })), ...toolMessages],
+        })),
       });
       const cached = res.usage?.prompt_tokens_details?.cached_tokens ?? res.usage?.cached_tokens ?? 0;
       return {
         res,
         completion: res.choices[0]?.message?.content,
-        calls: (res.choices[0]?.message?.tool_calls || [])
-          .filter(c => c.function?.name === 'generate_image')
-          .map(c => ({ id: c.id, name: c.function.name, args: parseToolArgs(c.function.arguments) })),
         usage: {
           prompt_tokens: (res.usage?.prompt_tokens ?? 0) - cached,
           completion_tokens: res.usage?.completion_tokens,
@@ -716,8 +601,7 @@ const providers = {
           cache_read_tokens: cached,
         },
       };
-    },
-    toolMessages: chatToolMessages,
+    }
   },
   anthropic: {
     init(config) {
@@ -758,7 +642,7 @@ const providers = {
       }
       return message;
     },
-    async generate(messages, config, toolMessages = []) {
+    async generate(messages, config) {
       const Anthropic = require('@anthropic-ai/sdk');
       const anthropic = new Anthropic({ apiKey });
       const system = [{
@@ -767,7 +651,7 @@ const providers = {
           .map(m => m.content.filter(c => c.type === 'text').map(c => c.text).join('\\n\\n'))
           .join('\\n\\n'),
       }];
-      const chat = [...messages.filter(m => m.role !== 'system'), ...toolMessages];
+      const chat = messages.filter(m => m.role !== 'system');
       // Claude 4.5 and older only support a thinking budget, newer models only support adaptive thinking
       const budgetThinking = /^claude-(3|(opus|sonnet|haiku)-[34](-[0-5])?(-\\d{8})?$)/.test(config.model);
       const thinking = !config.thinking ? {}
@@ -796,13 +680,6 @@ const providers = {
           input_schema: config.bundle ? fullBundleSchema : bundleSchema,
         });
       }
-      if (config.imageTool) {
-        toolUse.tools.push({
-          name: 'generate_image',
-          description: imageToolDescription,
-          input_schema: imageToolSchema,
-        });
-      }
       const res = await anthropic.messages.create({
         model: config.model,
         max_tokens: config.maxTokens + (config.thinking ? config.thinkingTokens : 0),
@@ -813,20 +690,12 @@ const providers = {
         messages: chat,
       });
       const text = res.content.filter(t => t.type === 'text').map(t => t.text).join('');
-      // A bundle sent alongside an earlier image tool call is the final answer unless replaced
-      const tools = [...toolMessages.filter(m => m.role === 'assistant').flatMap(m => m.content), ...res.content]
-        .filter(t => t.type === 'tool_use' && t.name === 'bundle')
-        .reverse();
-      const toolCalls = res.content.filter(t => t.type === 'tool_use');
+      const tools = res.content.filter(t => t.type === 'tool_use' && t.name === 'bundle');
       const cacheCreation = res.usage.cache_creation_input_tokens ?? 0;
       const cacheRead = res.usage.cache_read_input_tokens ?? 0;
       return {
         res,
         completion: tools[0]?.input ? JSON.stringify(tools[0]?.input) : text,
-        // Every tool_use needs a tool_result to continue
-        calls: toolCalls.some(t => t.name === 'generate_image')
-          ? toolCalls.map(t => ({ id: t.id, name: t.name, args: t.input }))
-          : [],
         usage: {
           prompt_tokens: res.usage.input_tokens,
           completion_tokens: res.usage.output_tokens,
@@ -835,19 +704,6 @@ const providers = {
           cache_read_tokens: cacheRead,
         },
       };
-    },
-    toolMessages(res, calls, results) {
-      return [
-        { role: 'assistant', content: res.content },
-        {
-          role: 'user',
-          content: calls.map((call, i) => ({
-            type: 'tool_result',
-            tool_use_id: call.id,
-            content: JSON.stringify(results[i]),
-          })),
-        },
-      ];
     }
   },
   gemini: {
@@ -912,7 +768,7 @@ const providers = {
       }
       return message;
     },
-    async generate(messages, config, toolMessages = []) {
+    async generate(messages, config) {
       const { GoogleGenAI, Modality } = require('@google/genai');
       const ai = new GoogleGenAI({ apiKey });
       const system = messages
@@ -924,8 +780,7 @@ const providers = {
         .map(m => ({
           ...m,
           role: m.role === 'assistant' ? 'model' : m.role,
-        }))
-        .concat(toolMessages);
+        }));
       const res = await ai.models.generateContent({
         model: config.model,
         contents,
@@ -937,13 +792,6 @@ const providers = {
           tools: [
             ...config.search ? [{ googleSearch: {} }] : [],
             ...config.embed ? [{ urlContext: {} }] : [],
-            ...config.imageTool ? [{
-              functionDeclarations: [{
-                name: 'generate_image',
-                description: imageToolDescription,
-                parameters: imageToolSchema,
-              }],
-            }] : [],
           ],
         },
       });
@@ -963,9 +811,6 @@ const providers = {
         res,
         completion,
         files,
-        calls: parts
-          .filter(p => p.functionCall?.name === 'generate_image')
-          .map(p => ({ id: p.functionCall.id, name: p.functionCall.name, args: p.functionCall.args })),
         usage: {
           prompt_tokens: res.usageMetadata?.promptTokenCount || 0,
           completion_tokens: res.usageMetadata?.candidatesTokenCount || 0,
@@ -973,21 +818,6 @@ const providers = {
           cache_read_tokens: res.usageMetadata?.cachedContentTokenCount || 0,
         },
       };
-    },
-    toolMessages(res, calls, results) {
-      return [
-        { role: 'model', parts: res.candidates?.[0]?.content?.parts || [] },
-        {
-          role: 'user',
-          parts: calls.map((call, i) => ({
-            functionResponse: {
-              ...call.id ? { id: call.id } : {},
-              name: call.name,
-              response: results[i],
-            },
-          })),
-        },
-      ];
     }
   },
 };
@@ -995,13 +825,13 @@ const provider = providers[config.provider];
 provider.init(config);
 if (config.imageProvider === 'none') {
   config.imageGeneration = false;
-  config.imageTool = false;
+  config.imagePlaceholders = false;
   config.imageModel = '';
 } else if (config.imageProvider === '') {
   // Blanked image provider uses the provider's built-in default (OpenAI built-in tool, Gemini Nano Banana)
   config.imageModel = '';
-  config.imageTool = config.provider === 'gemini' && !config.imageGeneration;
-  if (config.imageTool) config.imageProvider = 'gemini';
+  config.imagePlaceholders = config.provider === 'gemini' && !config.imageGeneration;
+  if (config.imagePlaceholders) config.imageProvider = 'gemini';
 } else if (config.imageProvider || config.imageModel) {
   config.imageProvider ||= config.provider === 'openai' ? 'openai' : 'gemini';
   // Drop another image provider's default model left over after switching providers
@@ -1010,18 +840,18 @@ if (config.imageProvider === 'none') {
     config.imageModel = '';
   }
   if (config.provider === 'openai' && config.imageProvider === 'openai' && !config.imageModel && config.imageGeneration) {
-    config.imageTool = false;
+    config.imagePlaceholders = false;
   } else if (config.provider === 'gemini' && config.imageProvider === 'gemini' && config.imageGeneration) {
-    config.imageTool = false;
+    config.imagePlaceholders = false;
   } else {
     config.imageGeneration = false;
-    config.imageTool = true;
+    config.imagePlaceholders = true;
   }
 } else if (config.provider === 'gemini' && !config.imageGeneration) {
   config.imageProvider = 'gemini';
-  config.imageTool = true;
+  config.imagePlaceholders = true;
 } else {
-  config.imageTool = false;
+  config.imagePlaceholders = false;
 }
 const apiKeyTag = config.apiKeyTag ||= ('+plugin/secret/' + config.provider);
 const apiKey = await loadApiKey(apiKeyTag);
@@ -1164,6 +994,25 @@ const mediaTypes = [
   { plugin: 'plugin/video', config: 'video' },
 ];
 const mediaMessages = [];
+if (config.imagePlaceholders) {
+  const editable = sources
+    .filter(c => hasTag('plugin/image', c))
+    .map(c => '- ' + (c.plugins?.['plugin/image']?.url || c.url) + (c.title ? ' (' + c.title + ')' : ''));
+  messages.push({
+    role: 'system',
+    ...provider.loadMessage({
+      url: 'system:image-prompt',
+      origin,
+      title: 'Image Generation',
+      comment: 'To include a generated image, embed ![<detailed image prompt>](ai:image/N) in your reply, using a different number N for each image. '
+        + 'Images are generated after you reply. Optional query parameters: aspect=1:1, 16:9, 9:16, 4:3 or 3:4; '
+        + 'edit=<url> to edit or use existing images as references, comma separated. '
+        + 'An edit url can be another ai:image/N from this reply, e.g. ![the same scene at night](ai:image/2?edit=ai:image/1). '
+        + 'To make an image its own Ref, add a Ref with url ai:image/N and tag plugin/image.'
+        + (editable.length ? '\\n\\nImages in this conversation:\\n' + editable.join('\\n') : ''),
+    }),
+  });
+}
 for (const c of sources) {
   if (config.ignoreThread && ref.sources && c.url === ref.sources[1] && ref.sources[0] !== ref.sources[1]) continue;
   const plugins = {};
@@ -1174,10 +1023,10 @@ for (const c of sources) {
   for (const media of mediaTypes) {
     if (!hasTag(media.plugin, c)) continue;
     const supported = media.config && config[media.config];
-    const toolInput = media.plugin === 'plugin/image' && config.imageTool;
+    const editInput = media.plugin === 'plugin/image' && config.imagePlaceholders;
     if (!supported) {
       attachLog(response, config.provider + ' (' + config.model + ') does not support ' + media.plugin + ' input.');
-      if (!toolInput) continue;
+      if (!editInput) continue;
     }
     const url = c.plugins?.[media.plugin]?.url || c.url;
     try {
@@ -1190,17 +1039,19 @@ for (const c of sources) {
         params: { url, origin: c.origin || '' },
       });
       if (supported) plugins[media.plugin] = data;
-      if (media.plugin === 'plugin/image') imageInput = data;
+      if (editInput) imageInput = { url, data };
     } catch (e) {
       console.error(e.response?.data || e.message);
       attachLog(response, 'Could not load ' + media.plugin + ' input from ' + url + '.');
     }
   }
   if (imageInput) {
-    conversationImages.push({
-      mimeType: imageInput.headers['content-type'] || 'image/png',
-      data: Buffer.from(imageInput.data, 'binary').toString('base64'),
-    });
+    const image = {
+      type: imageInput.data.headers['content-type'] || 'image/png',
+      content: Buffer.from(imageInput.data.data, 'binary').toString('base64'),
+    };
+    sourceImages.set(imageInput.url, image);
+    sourceImages.set(c.url, image);
   }
   if (Object.keys(plugins).some(plugin => plugin !== 'plugin/embed')) {
     mediaMessages.push({ index: messages.length, source: c });
@@ -1210,32 +1061,9 @@ for (const c of sources) {
     ...provider.loadMessage(c, plugins),
   });
 }
-const generate = async () => {
-  const toolMessages = [];
-  const files = [];
-  const usage = {};
-  let generated;
-  for (let round = 0; round <= MAX_TOOL_ROUNDS; round++) {
-    generated = await provider.generate(messages, config, toolMessages);
-    files.push(...generated.files || []);
-    for (const [k, v] of Object.entries(generated.usage || {})) {
-      if (typeof v === 'number') usage[k] = (usage[k] || 0) + v;
-    }
-    const calls = generated.calls || [];
-    if (!calls.some(c => c.name === 'generate_image') || round === MAX_TOOL_ROUNDS) break;
-    const results = [];
-    for (const call of calls) {
-      results.push(call.name === 'generate_image'
-        ? await runImageTool(call.args || {}, files)
-        : { note: 'Received. After image generation completes, call ' + call.name + ' again with the final response.' });
-    }
-    toolMessages.push(...provider.toolMessages(generated.res, calls, results));
-  }
-  return { ...generated, files, usage };
-};
 let generated;
 try {
-  generated = await generate();
+  generated = await provider.generate(messages, config);
 } catch (e) {
   const status = e.status || e.response?.status;
   if (!mediaMessages.length || ![400, 413, 415, 422].includes(status)) throw e;
@@ -1247,7 +1075,7 @@ try {
     };
     attachLog(response, config.provider + ' (' + config.model + ') rejected the media input.');
   }
-  generated = await generate();
+  generated = await provider.generate(messages, config);
 }
 let { completion, files, usage, res } = generated;
 usage = {
@@ -1428,6 +1256,79 @@ const removeUrlReferences = oldUrl => {
     }
   }
 };
+files ||= [];
+if (config.imagePlaceholders) {
+  // Placeholders look like ai:image/N?aspect=16:9&edit=<url>,ai:image/M
+  const placeholderRegex = /^ai:image[/](\\d+)(?:\\?(.*))?$/;
+  const placeholders = new Map();
+  const addPlaceholder = (url, prompt, markdown) => {
+    const match = url?.match(placeholderRegex);
+    if (!match) return;
+    const params = new URLSearchParams(match[2] || '');
+    const image = placeholders.get(match[1]) || { urls: new Set(), markdown: new Set(), edit: [] };
+    image.urls.add(url);
+    if (markdown) image.markdown.add(markdown);
+    image.prompt ||= prompt?.trim();
+    image.aspect ||= params.get('aspect');
+    if (!image.edit.length) image.edit = (params.get('edit') || '').split(',').filter(e => e);
+    placeholders.set(match[1], image);
+  };
+  for (const r of bundle.ref) {
+    for (const md of (r.comment || '').matchAll(/!\\[([^\\]]*)\\]\\((ai:image[/][^)\\s]*)\\)/g)) {
+      addPlaceholder(md[2], md[1], md[0]);
+    }
+  }
+  for (const r of [completionRef, ...bundle.ref.slice(1)]) {
+    addPlaceholder(r.url, r.title);
+    addPlaceholder(r.plugins?.['plugin/image']?.url, r.title);
+  }
+  const generatedImages = new Map();
+  const resolveImage = async (n, pending = []) => {
+    if (generatedImages.has(n)) return generatedImages.get(n);
+    const image = placeholders.get(n);
+    if (!image || pending.includes(n)) return undefined;
+    let file;
+    try {
+      const edits = [];
+      for (const url of image.edit) {
+        const dep = url.match(placeholderRegex);
+        const edit = dep ? await resolveImage(dep[1], [...pending, n]) : sourceImages.get(url);
+        if (!edit) throw new Error('Image to edit not found: ' + url);
+        edits.push(edit);
+      }
+      if (!image.prompt) throw new Error('Image prompt is empty');
+      const aspect = ['1:1', '16:9', '9:16', '4:3', '3:4'].includes(image.aspect) ? image.aspect : undefined;
+      file = await generateImage(image.prompt, aspect, edits);
+      if (!file) throw new Error('Image model returned no image');
+    } catch (e) {
+      console.error(e.response?.data || e.message || e);
+      attachLog(response, 'Could not generate image ai:image/' + n + ': ' + (e.message || e));
+    }
+    generatedImages.set(n, file);
+    return file;
+  };
+  for (const [n, image] of placeholders) {
+    const file = await resolveImage(n);
+    let part = 'ai:part';
+    if (file) {
+      files.push(file);
+      part += files.length;
+    }
+    if (!file) {
+      for (const r of bundle.ref) {
+        for (const markdown of image.markdown) r.comment = r.comment?.replaceAll(markdown, '');
+      }
+    }
+    for (const url of image.urls) {
+      if (!file) removeUrlReferences(url);
+      rewriteUrl(url, part);
+      for (const r of [completionRef, ...bundle.ref.slice(1)]) {
+        if (r.url === url) r.url = part;
+        if (r.plugins?.['plugin/image']?.url === url) r.plugins['plugin/image'].url = part;
+      }
+    }
+  }
+}
 const generatedRefs = [];
 for (let i = 0; i < bundle.ref.length; i++) {
   const r = bundle.ref[i];

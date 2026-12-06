@@ -1153,13 +1153,9 @@ describe('aiQueryPlugin', () => {
 
     const request = generateContent.mock.calls[0][0];
     expect(request.model).toBe('gemini-4-neon');
-    expect(request.config.tools).toEqual([
-      { googleSearch: {} },
-      { urlContext: {} },
-      expect.objectContaining({
-        functionDeclarations: [expect.objectContaining({ name: 'generate_image' })],
-      }),
-    ]);
+    expect(request.config.tools).toEqual([{ googleSearch: {} }, { urlContext: {} }]);
+    expect(request.config.systemInstruction).toContain('ai:image/N');
+    expect(request.config.systemInstruction).toContain('- https://example.test/image.png (Image)');
     expect(request.contents).toContainEqual(expect.objectContaining({
       parts: expect.arrayContaining([expect.objectContaining({
         inlineData: expect.objectContaining({ mimeType: 'image/png' }),
@@ -1169,7 +1165,7 @@ describe('aiQueryPlugin', () => {
     expect(bundle.ref[0].plugins['plugin/llm'].model).toBe('gemini-4-neon');
   });
 
-  it('generates and edits images via the generate_image tool on Gemini by default', async () => {
+  it('generates and chains image edits from placeholders after a single Gemini call', async () => {
     const response = {
       url: 'ai:response',
       title: 'Response',
@@ -1184,7 +1180,7 @@ describe('aiQueryPlugin', () => {
       comment: 'Make the sky purple',
       tags: ['public', 'plugin/image'],
     };
-    const uploads: Array<{ url: string, body: Buffer }> = [];
+    const uploads: Buffer[] = [];
     const axios = {
       get: vi.fn(async (url: string, options: { params: { query?: string } }) => {
         const query = options.params.query;
@@ -1196,50 +1192,35 @@ describe('aiQueryPlugin', () => {
         if (query === '!+system/prompt') return { data: { content: [source] } };
         return { data: { content: [] } };
       }),
-      post: vi.fn(async (url: string, body: Buffer) => {
-        uploads.push({ url, body });
-        return { data: { url: 'cache:generated-1', tags: ['_plugin/cache'], plugins: { '_plugin/cache': {} } } };
+      post: vi.fn(async (_url: string, body: Buffer) => {
+        uploads.push(body);
+        return { data: { url: 'cache:generated-' + uploads.length, tags: ['_plugin/cache'], plugins: { '_plugin/cache': {} } } };
       }),
     };
+    const imagePart = (data: string) => ({
+      candidates: [{ content: { parts: [{ inlineData: { mimeType: 'image/png', data: Buffer.from(data).toString('base64') } }] } }],
+    });
     const generateContent = vi.fn()
-      .mockResolvedValueOnce({
-        candidates: [{
-          content: {
-            parts: [{
-              functionCall: {
-                id: 'call-1',
-                name: 'generate_image',
-                args: { prompt: 'Make the sky purple', aspect_ratio: '16:9', edit_images: true },
-              },
-            }],
-          },
-        }],
-        usageMetadata: { promptTokenCount: 10, candidatesTokenCount: 5, totalTokenCount: 15 },
-      })
-      .mockResolvedValueOnce({
-        candidates: [{
-          content: {
-            parts: [{
-              inlineData: { mimeType: 'image/png', data: Buffer.from('edited-image').toString('base64') },
-            }],
-          },
-        }],
-      })
       .mockResolvedValueOnce({
         candidates: [{
           content: {
             parts: [{
               text: JSON.stringify({
                 ref: [
-                  { title: 'Re: Original', comment: 'Here it is: ![](ai:part1)' },
-                  { url: 'ai:part1', title: 'Purple sky', tags: ['public', 'plugin/image'] },
+                  {
+                    title: 'Re: Original',
+                    comment: 'Day: ![A purple sky](ai:image/1?edit=cache:original&aspect=16:9) Night: ![The same sky at night](ai:image/2?edit=ai:image/1)',
+                  },
+                  { url: 'ai:image/1', title: 'Purple sky', tags: ['public', 'plugin/image'] },
                 ],
               }),
             }],
           },
         }],
-        usageMetadata: { promptTokenCount: 20, candidatesTokenCount: 10, totalTokenCount: 30 },
-      });
+        usageMetadata: { promptTokenCount: 10, candidatesTokenCount: 5, totalTokenCount: 15 },
+      })
+      .mockResolvedValueOnce(imagePart('purple'))
+      .mockResolvedValueOnce(imagePart('night'));
     class GoogleGenAI {
       models = { generateContent };
     }
@@ -1262,23 +1243,25 @@ describe('aiQueryPlugin', () => {
 
     expect(generateContent).toHaveBeenCalledTimes(3);
     expect(generateContent.mock.calls[0][0].model).toBe('gemini-4-neon');
-    expect(generateContent.mock.calls[0][0].config.tools).toContainEqual(expect.objectContaining({
-      functionDeclarations: [expect.objectContaining({ name: 'generate_image' })],
-    }));
-    // Second call invokes Nano Banana with the conversation image attached for editing
     expect(generateContent.mock.calls[1][0].model).toBe('gemini-nano-banana-2.1');
     expect(generateContent.mock.calls[1][0].config.imageConfig).toEqual({ aspectRatio: '16:9' });
-    expect(generateContent.mock.calls[1][0].contents[0].parts).toContainEqual({
-      inlineData: { mimeType: 'image/png', data: Buffer.from('original-bytes').toString('base64') },
-    });
-    expect(uploads).toHaveLength(1);
+    expect(generateContent.mock.calls[1][0].contents[0].parts).toEqual([
+      { text: 'A purple sky' },
+      { inlineData: { mimeType: 'image/png', data: Buffer.from('original-bytes').toString('base64') } },
+    ]);
+    expect(generateContent.mock.calls[2][0].config.imageConfig).toBeUndefined();
+    expect(generateContent.mock.calls[2][0].contents[0].parts).toEqual([
+      { text: 'The same sky at night' },
+      { inlineData: { mimeType: 'image/png', data: Buffer.from('purple').toString('base64') } },
+    ]);
+    expect(uploads.map(String)).toEqual(['purple', 'night']);
     const bundle = JSON.parse(output.mock.calls[0][0]);
-    expect(bundle.ref[0].comment).toBe('Here it is: ![](cache:generated-1)');
-    expect(bundle.ref[0].plugins['plugin/llm'].usage.totalTokens).toBe(45);
+    expect(bundle.ref[0].comment).toBe('Day: ![A purple sky](cache:generated-1) Night: ![The same sky at night](cache:generated-2)');
+    expect(bundle.ref[0].plugins['plugin/llm'].usage.totalTokens).toBe(15);
     expect(bundle.ref[1].url).toBe('cache:generated-1');
   });
 
-  it('supports cross-provider image generation tool calls on Anthropic with Gemini', async () => {
+  it('generates placeholder images on Anthropic with Gemini without tool calls', async () => {
     const response = {
       url: 'ai:response',
       title: 'Response',
@@ -1298,25 +1281,20 @@ describe('aiQueryPlugin', () => {
       }),
       post: vi.fn(async () => ({ data: { url: 'cache:cat-1', tags: ['_plugin/cache'], plugins: { '_plugin/cache': {} } } })),
     };
-    const create = vi.fn()
-      .mockResolvedValueOnce({
-        content: [{ type: 'tool_use', id: 'toolu_1', name: 'generate_image', input: { prompt: 'A cat' } }],
-        usage: { input_tokens: 10, output_tokens: 5 },
-      })
-      .mockResolvedValueOnce({
-        content: [{
-          type: 'tool_use',
-          id: 'toolu_2',
-          name: 'bundle',
-          input: {
-            ref: [
-              { title: 'Re: Q', comment: '![](ai:part1)' },
-              { url: 'ai:part1', title: 'Cat', tags: ['public', 'plugin/image'] },
-            ],
-          },
-        }],
-        usage: { input_tokens: 20, output_tokens: 10 },
-      });
+    const create = vi.fn().mockResolvedValueOnce({
+      content: [{
+        type: 'tool_use',
+        id: 'toolu_1',
+        name: 'bundle',
+        input: {
+          ref: [
+            { title: 'Re: Q', comment: '![A cat](ai:image/1)' },
+            { url: 'ai:image/1', title: 'Cat', tags: ['public', 'plugin/image'] },
+          ],
+        },
+      }],
+      usage: { input_tokens: 10, output_tokens: 5 },
+    });
     class Anthropic {
       messages = { create };
     }
@@ -1348,11 +1326,12 @@ describe('aiQueryPlugin', () => {
 
     await run(require, { env: { JASPER_API: 'http://jasper.test' } }, { log: output, error: vi.fn() });
 
-    expect(create).toHaveBeenCalledTimes(2);
-    expect(create.mock.calls[0][0].tools).toContainEqual(expect.objectContaining({ name: 'generate_image' }));
+    expect(create).toHaveBeenCalledTimes(1);
+    expect(create.mock.calls[0][0].tools.map((t: any) => t.name)).toEqual(['bundle']);
     expect(generateContent).toHaveBeenCalledTimes(1);
+    expect(generateContent.mock.calls[0][0].contents[0].parts).toEqual([{ text: 'A cat' }]);
     const bundle = JSON.parse(output.mock.calls[0][0]);
-    expect(bundle.ref[0].comment).toBe('![](cache:cat-1)');
+    expect(bundle.ref[0].comment).toBe('![A cat](cache:cat-1)');
     expect(bundle.ref[1].url).toBe('cache:cat-1');
   });
 
@@ -1379,13 +1358,10 @@ describe('aiQueryPlugin', () => {
     const keys: string[] = [];
     const generateContent = vi.fn()
       .mockResolvedValueOnce({
-        candidates: [{ content: { parts: [{ functionCall: { id: 'call-1', name: 'generate_image', args: { prompt: 'A cat' } } }] } }],
+        candidates: [{ content: { parts: [{ text: 'Here: ![A cat](ai:image/1)' }] } }],
       })
       .mockResolvedValueOnce({
         candidates: [{ content: { parts: [{ inlineData: { mimeType: 'image/png', data: Buffer.from('cat').toString('base64') } }] } }],
-      })
-      .mockResolvedValueOnce({
-        candidates: [{ content: { parts: [{ text: 'Here: ![](ai:part1)' }] } }],
       });
     class GoogleGenAI {
       models = { generateContent };
@@ -1412,11 +1388,11 @@ describe('aiQueryPlugin', () => {
     expect(keys.every(k => k === 'my-key')).toBe(true);
     expect(axios.post).toHaveBeenCalledTimes(1);
     const bundle = JSON.parse(output.mock.calls[0][0]);
-    expect(bundle.ref[0].comment).toBe('Here: ![](cache:cat-1)');
+    expect(bundle.ref[0].comment).toBe('Here: ![A cat](cache:cat-1)');
     expect(bundle.ref.find((r: any) => r.url === 'cache:cat-1').tags).toContain('plugin/image');
   });
 
-  it('answers every Claude tool use when bundle and generate_image are called together', async () => {
+  it('drops placeholders with cyclic or unknown edit references and logs them', async () => {
     const response = {
       url: 'ai:response',
       title: 'Response',
@@ -1436,26 +1412,30 @@ describe('aiQueryPlugin', () => {
       }),
       post: vi.fn(async () => ({ data: { url: 'cache:cat-1', tags: ['_plugin/cache'], plugins: { '_plugin/cache': {} } } })),
     };
-    const create = vi.fn()
-      .mockResolvedValueOnce({
-        content: [
-          { type: 'tool_use', id: 'toolu_1', name: 'bundle', input: { ref: [{ title: 'Re: Q', comment: '![](ai:part1)' }] } },
-          { type: 'tool_use', id: 'toolu_2', name: 'generate_image', input: { prompt: 'A cat' } },
-        ],
-        usage: { input_tokens: 10, output_tokens: 5 },
-      })
-      .mockResolvedValueOnce({
-        content: [{ type: 'text', text: 'Done' }],
-        usage: { input_tokens: 20, output_tokens: 10 },
-      });
+    const create = vi.fn().mockResolvedValueOnce({
+      content: [{
+        type: 'tool_use',
+        id: 'toolu_1',
+        name: 'bundle',
+        input: {
+          ref: [
+            { title: 'Re: Q', comment: 'A![a](ai:image/1?edit=ai:image/2) B![b](ai:image/2?edit=ai:image/1) C![c](ai:image/3?edit=cache:missing) D![A cat](ai:image/4)' },
+            { url: 'ai:image/3', title: 'Missing', tags: ['public', 'plugin/image'] },
+          ],
+        },
+      }],
+      usage: { input_tokens: 10, output_tokens: 5 },
+    });
     class Anthropic {
       messages = { create };
     }
+    const keys: string[] = [];
     const generateContent = vi.fn().mockResolvedValueOnce({
       candidates: [{ content: { parts: [{ inlineData: { mimeType: 'image/png', data: Buffer.from('cat').toString('base64') } }] } }],
     });
     class GoogleGenAI {
       models = { generateContent };
+      constructor(options: { apiKey: string }) { keys.push(options.apiKey); }
     }
     const require = (module: string) => ({
       'buffer': { Buffer },
@@ -1475,10 +1455,15 @@ describe('aiQueryPlugin', () => {
 
     await run(require, { env: { JASPER_API: 'http://jasper.test' } }, { log: output, error: vi.fn() });
 
-    const toolResults = create.mock.calls[1][0].messages.at(-1).content;
-    expect(toolResults.map((r: any) => r.tool_use_id)).toEqual(['toolu_1', 'toolu_2']);
+    expect(generateContent).toHaveBeenCalledTimes(1);
+    expect(keys).toEqual(['image-key']);
     const bundle = JSON.parse(output.mock.calls[0][0]);
-    expect(bundle.ref[0].comment).toBe('![](cache:cat-1)');
+    expect(bundle.ref[0].comment).toBe('A B C D![A cat](cache:cat-1)');
+    expect(bundle.ref.some((r: any) => r.title === 'Missing')).toBe(false);
+    const logs = JSON.stringify(bundle.ref);
+    expect(logs).toContain('Could not generate image ai:image/1');
+    expect(logs).toContain('Could not generate image ai:image/2');
+    expect(logs).toContain('Image to edit not found: cache:missing');
     expect(bundle.ref[0].plugins['plugin/llm'].imageApiKeyTag).toBe('+plugin/secret/images');
   });
 
@@ -1487,6 +1472,7 @@ describe('aiQueryPlugin', () => {
     await runMedia({ provider: 'openai', model: 'gpt-5.6-sol', imageProvider: 'none' }, create);
 
     expect(create.mock.calls[0][0].tools).toBeUndefined();
+    expect(JSON.stringify(create.mock.calls[0][0].input)).not.toContain('ai:image/N');
   });
 
   it('uses OpenAI built-in image generation when imageProvider or OpenAI imageModel is blanked', async () => {
@@ -1499,13 +1485,12 @@ describe('aiQueryPlugin', () => {
     expect(createBlankModel.mock.calls[0][0].tools).toEqual([{ type: 'image_generation' }]);
   });
 
-  it('uses generate_image tool on OpenAI when configured with Gemini Nano Banana defaults', async () => {
+  it('prompts OpenAI with image placeholders when configured with Gemini Nano Banana defaults', async () => {
     const create = vi.fn().mockResolvedValueOnce(openAiAnswer);
     await runMedia({ provider: 'openai', model: 'gpt-5.6-sol', ...llmPlugin.defaults }, create);
 
-    expect(create.mock.calls[0][0].tools).toEqual([
-      expect.objectContaining({ type: 'function', name: 'generate_image' }),
-    ]);
+    expect(create.mock.calls[0][0].tools).toBeUndefined();
+    expect(JSON.stringify(create.mock.calls[0][0].input)).toContain('ai:image/N');
   });
 
   it('uses OpenAI built-in image generation when imageProvider is switched to OpenAI with the Gemini default model', async () => {
@@ -1535,31 +1520,19 @@ describe('aiQueryPlugin', () => {
       }),
       post: vi.fn(async () => ({ data: { url: 'cache:star-1', tags: ['_plugin/cache'], plugins: { '_plugin/cache': {} } } })),
     };
-    const chatCreate = vi.fn()
-      .mockResolvedValueOnce({
-        choices: [{
-          message: {
-            role: 'assistant',
-            content: null,
-            tool_calls: [{ id: 'call_1', type: 'function', function: { name: 'generate_image', arguments: '{"prompt":"A gold star"}' } }],
-          },
-        }],
-        usage: { prompt_tokens: 10, completion_tokens: 5, total_tokens: 15 },
-      })
-      .mockResolvedValueOnce({
-        choices: [{
-          message: {
-            role: 'assistant',
-            content: JSON.stringify({
-              ref: [
-                { title: 'Re: Q', comment: '![](ai:part1)' },
-                { url: 'ai:part1', title: 'Star', tags: ['public', 'plugin/image'] },
-              ],
-            }),
-          },
-        }],
-        usage: { prompt_tokens: 20, completion_tokens: 10, total_tokens: 30 },
-      });
+    const chatCreate = vi.fn().mockResolvedValueOnce({
+      choices: [{
+        message: {
+          role: 'assistant',
+          content: JSON.stringify({
+            ref: [
+              { title: 'Re: Q', comment: '![A gold star](ai:image/1?aspect=16:9)' },
+            ],
+          }),
+        },
+      }],
+      usage: { prompt_tokens: 20, completion_tokens: 10, total_tokens: 30 },
+    });
     const imagesGenerate = vi.fn().mockResolvedValueOnce({
       data: [{ b64_json: Buffer.from('star-png').toString('base64') }],
     });
@@ -1584,11 +1557,12 @@ describe('aiQueryPlugin', () => {
 
     await run(require, { env: { JASPER_API: 'http://jasper.test' } }, { log: output, error: vi.fn() });
 
-    expect(chatCreate).toHaveBeenCalledTimes(2);
-    expect(imagesGenerate).toHaveBeenCalledWith({ model: 'gpt-image-1.5', prompt: 'A gold star', size: 'auto' });
+    expect(chatCreate).toHaveBeenCalledTimes(1);
+    expect(chatCreate.mock.calls[0][0].tools).toBeUndefined();
+    expect(imagesGenerate).toHaveBeenCalledWith({ model: 'gpt-image-1.5', prompt: 'A gold star', size: '1536x1024' });
     const bundle = JSON.parse(output.mock.calls[0][0]);
-    expect(bundle.ref[0].comment).toBe('![](cache:star-1)');
-    expect(bundle.ref[1].url).toBe('cache:star-1');
+    expect(bundle.ref[0].comment).toBe('![A gold star](cache:star-1)');
+    expect(bundle.ref.some((r: any) => r.url === 'cache:star-1')).toBe(true);
   });
 
   it('uses the plugin/llm defaults when the query has no LLM config', async () => {
