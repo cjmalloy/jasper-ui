@@ -1,11 +1,11 @@
 import { FormlyFieldConfig } from '@ngx-formly/core';
-import * as d3 from 'd3';
 import * as Handlebars from 'handlebars/dist/cjs/handlebars';
 import { Schema } from 'jtd';
-import { cloneDeep, defer, isEqual, omitBy, uniqWith } from 'lodash-es';
+import { cloneDeep, defer, isEmpty, isEqual, isPlainObject, omitBy, uniqWith } from 'lodash-es';
 import { DateTime, Duration } from 'luxon';
 import { v4 as uuid } from 'uuid';
 import { dedent, formatDuration, interestingTags } from '../util/format';
+import { LibSpec, libProxy, libsReady } from '../util/lib';
 import { hasAnyResponse, hasQuery, hasResponse, hasTag, hasPrefix, prefix, remotePlugins, subOrigin } from '../util/tag';
 import { filterModels } from '../util/zip';
 import { Ext, extSchema } from './ext';
@@ -116,6 +116,11 @@ export interface Config extends Tag {
      * Optional CSS to be added to <head> on load.
      */
     css?: string,
+    /**
+     * Optional libraries to load before snippets run.
+     * Each entry may be a list of fallbacks.
+     */
+    libs?: (LibSpec | LibSpec[])[],
     /**
      * Optional script to be added to <head> on load.
      */
@@ -357,6 +362,68 @@ export interface FilterConfig {
    * If set, query and scheme must not be set.
    */
   user?: `plugin/user/${string}` | `+plugin/user/${string}` | `_plugin/user/${string}` | `!plugin/user/${string}` | `!+plugin/user/${string}` | `!_plugin/user/${string}`;
+  /**
+   * Filter based on where the value of a sort column falls in sort order, such as `tags->plugin/duration:dur`.
+   * Set before or after to the default value to compare against.
+   * If set, no other filter types must be set.
+   */
+  sort?: `tags->${string}` | `plugins->${string}` | `metadata->${string}`;
+  /**
+   * Keep Refs that sort before this value.
+   */
+  before?: string;
+  /**
+   * Keep Refs that sort after this value.
+   */
+  after?: string;
+  /**
+   * Filter based on the value of a field, such as `plugins->plugin/todo->status` or `tags->plugin/status`.
+   * Set equals to the default value.
+   * Use for values picked from a list, where before and after don't make sense.
+   * If set, no other filter types must be set.
+   */
+  field?: `tags->${string}` | `plugins->${string}` | `metadata->${string}`;
+  /**
+   * Keep Refs where the field is equal to this value.
+   */
+  equals?: string;
+  /**
+   * Filter based on a spatial plugin column, such as `plugins->plugin/geo/point:geo`.
+   * Set bbox or near to the default value.
+   * Needs PostGIS on PostgreSQL.
+   * If set, no other filter types must be set.
+   */
+  geo?: `plugins->${string}:geo`;
+  /**
+   * Keep Refs that intersect this bounding box: `{minLon};{minLat};{maxLon};{maxLat}`.
+   */
+  bbox?: string;
+  /**
+   * Keep Refs within a distance of a point: `{lon};{lat};{meters}`.
+   */
+  near?: string;
+  /**
+   * How to edit the value of a sort or field filter. Defaults to text.
+   * range: a slider over built-in stops for the unit, limited to the values found on the server.
+   * units: a number with a unit dropdown.
+   * select: a dropdown of the options. Defaults to the options of the plugin form field.
+   */
+  input?: 'text' | 'range' | 'units' | 'select';
+  /**
+   * Values to pick from with the select input.
+   */
+  options?: { value: string, label?: string }[];
+  /**
+   * Input shown instead of a range while the hotkey is held. Defaults to text.
+   * Holding the hotkey while dragging the range turns off snapping instead.
+   */
+  hotkeyInput?: 'text' | 'units';
+  /**
+   * Unit of the value of a sort filter, which sets the range stops, the unit dropdown
+   * and the shorthand (like 5m or 10mb) accepted in the URL.
+   * Defaults to duration for :dur columns.
+   */
+  unit?: 'duration' | 'bytes';
   label?: string;
   title?: string;
   group?: string;
@@ -522,15 +589,15 @@ window.Handlebars = Handlebars as any;
 
 Handlebars.registerHelper('prefix', (p: string, r: string) => prefix(p, r));
 Handlebars.registerHelper('uuid', () => uuid());
-Handlebars.registerHelper('d3', () => d3);
+Handlebars.registerHelper('lib', (name: string) => libProxy(name));
 Handlebars.registerHelper('defer', (el: Element, fn: () => {}) => {
   // @ts-ignore
   if (el.defered) {
-    fn();
+    libsReady().then(fn);
   } else {
     // @ts-ignore
     el.deferred = true;
-    defer(fn);
+    defer(() => libsReady().then(fn));
   }
 });
 Handlebars.registerHelper('fromNow', (value: string) => DateTime.fromISO(value).toRelative());
@@ -626,10 +693,21 @@ export function downloadModel(action: DownloadAction, ref?: Ref, user?: string) 
   }));
 }
 
+/**
+ * The server omits empty defaults (`null`, `{}`, `[]` or `""`), but keeps `0` and `false`.
+ */
+export function emptyDefaults(defaults: any) {
+  if (defaults === null || defaults === undefined || defaults === '') return true;
+  if (Array.isArray(defaults)) return !defaults.length;
+  return isPlainObject(defaults) && isEmpty(defaults);
+}
+
 export function clear<T extends Config>(c: T) {
-  const { tag } = c;
+  const { tag, defaults } = c;
   c = omitBy(c, i => !i) as any;
   if (tag !== undefined) c.tag = tag;
+  delete c.defaults;
+  if (!emptyDefaults(defaults)) c.defaults = defaults;
   c.config = omitBy(c.config, i => !i);
   delete c.config!.generated;
   delete c.config!._parent;
@@ -647,8 +725,10 @@ export type TagQueryArgs = {
   level?: number,
   deleted?: boolean,
   search?: string,
-  modifiedBefore?: string,
-  modifiedAfter?: string,
+  /**
+   * `{sort column}/{before|after|equals}/{value}`
+   */
+  filter?: string[],
 };
 
 export type TagPageArgs = TagQueryArgs & {

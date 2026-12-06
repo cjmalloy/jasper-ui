@@ -7,6 +7,7 @@ import {
   DestroyRef,
   inject,
   input,
+  output,
   TemplateRef,
   viewChild,
   ViewContainerRef
@@ -42,12 +43,14 @@ export class ActionListComponent {
   readonly mediaAttachment = input('');
   readonly groupedActions = input<Record<string, Action[]> | undefined>({});
   readonly groupedAdvancedActions = input<Record<string, Action[]>>();
+  readonly print = output();
 
   readonly actionsMenu = viewChild.required<TemplateRef<any>>('actionsMenu');
 
   overlayRef?: OverlayRef;
 
   private overlayEvents?: Subscription;
+  private overlayResize?: ResizeObserver;
 
   constructor() {
     const destroyRef = inject(DestroyRef);
@@ -64,7 +67,9 @@ export class ActionListComponent {
 
   apply$ = (actions: Action[]) => () => {
     this.closeAdvanced();
-    return this.acts.apply$(actions, this.ref(), this.repostRef());
+    const print = (a: Action) => 'event' in a && a.event === 'print';
+    if (actions.some(print)) this.print.emit();
+    return this.acts.apply$(actions.filter(a => !print(a)), this.ref(), this.repostRef());
   }
 
   download() {
@@ -85,12 +90,29 @@ export class ActionListComponent {
         originY: 'center',
         overlayX: 'start',
         overlayY: 'top',
-      }]);
+      }, {
+        originX: 'center',
+        originY: 'center',
+        overlayX: 'start',
+        overlayY: 'bottom',
+      }])
+      .withFlexibleDimensions(false)
+      .withPush(true)
+      .withViewportMargin(8);
     this.overlayRef = this.overlay.create({
       positionStrategy,
       scrollStrategy: this.overlay.scrollStrategies.reposition(),
+      // CDK will not push an overlay wider than the viewport, and it pushes the right edge
+      // in by both viewport margins, so leave room for 8px on each side plus the extra 8px
+      maxWidth: 'calc(100% - 24px)',
     });
     this.overlayRef.attach(new TemplatePortal(this.actionsMenu(), this.viewContainerRef));
+    if (window.ResizeObserver) {
+      // Reposition when the menu content resizes (e.g. confirm text) so it stays on screen
+      const overlayRef = this.overlayRef;
+      this.overlayResize = new ResizeObserver(() => overlayRef.updatePosition());
+      this.overlayResize.observe(overlayRef.overlayElement.firstElementChild || overlayRef.overlayElement);
+    }
     this.overlayEvents = this.overlayRef.outsidePointerEvents().subscribe((event: MouseEvent) => {
       switch (event.type) {
         case 'click':
@@ -105,6 +127,8 @@ export class ActionListComponent {
   }
 
   closeAdvanced() {
+    this.overlayResize?.disconnect();
+    this.overlayResize = undefined;
     this.overlayRef?.dispose();
     this.overlayEvents?.unsubscribe();
     this.overlayRef = undefined;

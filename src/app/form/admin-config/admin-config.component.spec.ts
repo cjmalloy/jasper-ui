@@ -45,6 +45,15 @@ describe('AdminConfigComponent', () => {
     expect(group.get('config')!.dirty).toBe(true);
   });
 
+  it('should write form edits to the model signal and JSON', () => {
+    const model = component.model();
+    component.form().get('script')!.setValue('b');
+    expect(component.model()).toEqual({ script: 'b', other: 1 });
+    expect(component.model()).not.toBe(model);
+    expect(model).toEqual({ script: 'a', other: 1 });
+    expect(JSON.parse(group.get('config')!.value)).toEqual({ script: 'b', other: 1 });
+  });
+
   it('should update the model when JSON changes', () => {
     group.get('config')!.setValue(JSON.stringify({ script: 'c' }));
     expect(component.model()).toEqual({ script: 'c' });
@@ -58,9 +67,9 @@ describe('AdminConfigComponent', () => {
   it('should propagate form validity to the JSON control', () => {
     fixture.componentRef.setInput('fields', [{ key: 'required', type: 'string', props: { required: true } }]);
     fixture.detectChanges();
-    expect(component.form.invalid).toBe(true);
+    expect(component.form().invalid).toBe(true);
     expect(group.invalid).toBe(true);
-    component.form.get('required')!.setValue('x');
+    component.form().get('required')!.setValue('x');
     expect(group.valid).toBe(true);
   });
 
@@ -70,5 +79,14 @@ describe('AdminConfigComponent', () => {
     expect(group.invalid).toBe(true);
     fixture.destroy();
     expect(group.valid).toBe(true);
+  });
+
+  it('should rebuild when a field becomes a group', () => {
+    group.get('config')!.setValue(JSON.stringify({ script: 'a' }));
+    fixture.componentRef.setInput('fields', [{ key: 'script' }]);
+    fixture.detectChanges();
+    fixture.componentRef.setInput('fields', [{ key: 'script', fieldGroup: [{ key: 'nested', type: 'string' }] }]);
+    fixture.detectChanges();
+    expect(component.form().get('script.nested')).toBeTruthy();
   });
 });

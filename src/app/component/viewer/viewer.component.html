@@ -4,17 +4,17 @@
              [fetchRepost]="false"
              [showToggle]="true"
              [expandInline]="true"
-             [ref]="repost()"></app-ref>
+             [ref]="repost()" />
   }
   @if (editingRef()) {
     <app-ref class="list-item expand"
              [fetchRepost]="false"
              [showToggle]="true"
              [expandInline]="true"
-             [ref]="editingRef()"></app-ref>
+             [ref]="editingRef()" />
   }
   @if (playlist()) {
-    <app-playlist [ref]="ref()"></app-playlist>
+    <app-playlist [ref]="ref()" />
   }
   @if (lens()) {
     @if (lensPage()) {
@@ -27,9 +27,10 @@
                 [cols]="lensCols()"
                 [sort]="lensSort()"
                 [filter]="lensFilter()"
-                [search]="lensSearch()"></app-lens>
+                [search]="lensSearch()"
+                [args]="lensResult()?.args" />
     } @else {
-      <app-loading></app-loading>
+      <app-loading />
     }
   }
   @if (embedIframe()) {
@@ -46,32 +47,35 @@
               src="about:blank"
               frameborder="0"
               scrolling="yes"
-              allow="fullscreen; accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share;"
+              allow="fullscreen *; accelerometer *; autoplay *; clipboard-write *; encrypted-media *; gyroscope *; picture-in-picture *; web-share *"
               referrerpolicy="strict-origin-when-cross-origin"></iframe>
     </div>
   }
   @if (imageUrl()) {
-    <div class="image-expand"
+    <div #imageEl
+         class="image-expand"
          [appImage]="imageUrl()"
          [ref]="ref()"
          [defaultWidth]="ref()?.plugins?.['plugin/image']?.width"
          [defaultHeight]="ref()?.plugins?.['plugin/image']?.height"
          [grid]="disableResize()"
-         [appResize]="!disableResize()"></div>
+         [appResize]="!disableResize()"
+         (appResizeClick)="copyImage(imageEl)"></div>
   }
-  @if (videoUrl()) {
+  @for (url of videoUrl() ? [videoUrl()] : []; track url) {
     <video #video
            class="video-expand"
            [autoplay]="autoplay()"
            controls
            [appResize]="!disableResize()"
+           (loadedmetadata)="setVideoRatio(video)"
            (playing)="playing.emit(videoUrl())"
            (pause)="!this.ended && pausing.emit(videoUrl())"
            (ended)="ended.emit(videoUrl())">
       <source [src]="videoUrl()">
     </video>
   }
-  @if (audioUrl()) {
+  @for (url of audioUrl() ? [audioUrl()] : []; track url) {
     <audio #audio
            class="no-resize audio-expand"
            [autoplay]="autoplay()"
@@ -83,9 +87,13 @@
     </audio>
   }
   @if (qrUrl()) {
-    <app-qr class="zoom qr-expand"
-            [url]="qrUrl()"
-            [appResize]="!disableResize()"></app-qr>
+    @defer {
+      <app-qr class="zoom qr-expand"
+              [url]="qrUrl()"
+              [appResize]="!disableResize()" />
+    } @placeholder {
+      <app-loading />
+    }
   }
   @if (mapPage(); as mapPage) {
     @defer {
@@ -106,22 +114,31 @@
               [text]="text()"
               [tags]="tags()"
               (comment)="comment.emit($event)"
-              (copied)="copied.emit($event)"></app-todo>
+              (copied)="copied.emit($event)" />
   }
   @if (backgammon()) {
-    <app-backgammon class="no-resize"
-                    [ref]="ref()"
-                    [text]="text()"
-                    (comment)="comment.emit($event)"
-                    (copied)="copied.emit($event)"></app-backgammon>
+    @defer {
+      <app-backgammon class="no-resize"
+                      [ref]="ref()"
+                      [config]="refOrDefault().plugins?.['plugin/backgammon']"
+                      [text]="text()"
+                      (comment)="comment.emit($event)"
+                      (copied)="copied.emit($event)" />
+    } @placeholder {
+      <app-loading />
+    }
   }
   @if (chess()) {
-    <app-chess class="no-resize"
-               [white]="chessWhite()"
-               [ref]="ref()"
-               [text]="text()"
-               (comment)="comment.emit($event)"
-               (copied)="copied.emit($event)"></app-chess>
+    @defer {
+      <app-chess class="no-resize"
+                 [white]="chessWhite()"
+                 [ref]="ref()"
+                 [text]="text()"
+                 (comment)="comment.emit($event)"
+                 (copied)="copied.emit($event)" />
+    } @placeholder {
+      <app-loading />
+    }
   }
 }
 @if (code()) {
@@ -129,13 +146,13 @@
           [origin]="currentOrigin()"
           [text]="currentCode()"
           [mermaid]="false"
-          [clipboard]="false"></app-md>
+          [clipboard]="false" />
 } @else if (currentText()) {
   <app-md class="zoom md-container"
           [class.expand]="expand()"
           [origin]="currentOrigin()"
           [text]="currentText()"
-          [plugins]="currentTags()"></app-md>
+          [plugins]="currentTags()" />
 }
 @if (pdf()) {
   <div class="embed-container"
@@ -147,7 +164,7 @@
             src="about:blank"
             frameborder="0"
             scrolling="yes"
-            allow="fullscreen; accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share;"
+            allow="fullscreen *; accelerometer *; autoplay *; clipboard-write *; encrypted-media *; gyroscope *; picture-in-picture *; web-share *"
             referrerpolicy="strict-origin-when-cross-origin"></iframe>
   </div>
 }
@@ -156,10 +173,10 @@
           [class]="uiCss(ui.tag)"
           [disableSanitizer]="true"
           [origin]="currentOrigin()"
-          [text]="ui.text"></app-md>
+          [text]="ui.text" />
 }
 @if (mod()) {
   <app-mod class="zoom md-container"
            [mod]="mod()"
-           [class.expand]="expand()"></app-mod>
+           [class.expand]="expand()" />
 }

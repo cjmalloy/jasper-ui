@@ -1,10 +1,13 @@
 import { Location } from '@angular/common';
+import { inject } from '@angular/core';
 import { DefaultUrlSerializer, Routes, UrlSerializer, UrlTree } from '@angular/router';
 import { conditionGuard } from './guard/condition.guard';
 import { hasRoleGuard } from './guard/has-role.guard';
 import { installedModGuard } from './guard/installed-mod.guard';
 import { clearLastSelected } from './guard/last-selected.guard';
 import { pendingChangesGuard } from './guard/pending-changes.guard';
+import { AdminService } from './service/admin.service';
+import { AuthzService } from './service/authz.service';
 import { ExtPage } from './page/ext/ext.component';
 import { HomePage } from './page/home/home.component';
 import { InboxAlarmsPage } from './page/inbox/alarms/alarms.component';
@@ -26,22 +29,6 @@ import { RefSourcesComponent } from './page/ref/sources/sources.component';
 import { RefSummaryComponent } from './page/ref/summary/summary.component';
 import { RefThreadComponent } from './page/ref/thread/thread.component';
 import { RefVersionsComponent } from './page/ref/versions/versions.component';
-import { SettingsBackupPage } from './page/settings/backup/backup.component';
-import { SettingsLocalPage } from './page/settings/local/local.component';
-import { SettingsMePage } from './page/settings/me/me.component';
-import { SettingsPasswordPage } from './page/settings/password/password.component';
-import { SettingsPluginPage } from './page/settings/plugin/plugin.component';
-import { getSettings, SettingsRefPage } from './page/settings/ref/ref.component';
-import { SettingsPage } from './page/settings/settings.component';
-import { SettingsSetupPage } from './page/settings/setup/setup.component';
-import { SettingsTemplatePage } from './page/settings/template/template.component';
-import { SettingsUserPage } from './page/settings/user/user.component';
-import { SubmitDmPage } from './page/submit/dm/dm.component';
-import { SubmitInvoicePage } from './page/submit/invoice/invoice.component';
-import { SubmitPage } from './page/submit/submit.component';
-import { SubmitTextPage } from './page/submit/text/text.component';
-import { UploadPage } from './page/submit/upload/upload.component';
-import { SubmitWebPage } from './page/submit/web/web.component';
 import { TagPage } from './page/tag/tag.component';
 import { TagsPage } from './page/tags/tags.component';
 import { UserPage } from './page/user/user.component';
@@ -185,6 +172,11 @@ Location.prototype.normalize = function(url) {
   return norm;
 };
 
+const getSettings = () => {
+  const auth = inject(AuthzService);
+  return inject(AdminService).settings().find(p => auth.tagReadAccess(p.tag))?.tag || '';
+};
+
 export const routes: Routes = [
   { path: '', redirectTo: 'home', pathMatch: 'full' },
   { path: 'home', component: HomePage, canActivate: [installedModGuard('config/home', ['../all'])], canDeactivate: [pendingChangesGuard, clearLastSelected], runGuardsAndResolvers: 'always' },
@@ -232,29 +224,29 @@ export const routes: Routes = [
       { path: 'ref/:tag', component: InboxRefPage, canActivate: [conditionGuard(getInbox, ['../../alarms'])], canDeactivate: [pendingChangesGuard, clearLastSelected], runGuardsAndResolvers: 'always' },
     ],
   },
-  { path: 'submit', component: SubmitPage,
+  { path: 'submit', loadComponent: () => import('./page/submit/submit.component').then(m => m.SubmitPage),
     children: [
-      { path: 'web', component: SubmitWebPage, canDeactivate: [pendingChangesGuard] },
-      { path: 'text', component: SubmitTextPage, canDeactivate: [pendingChangesGuard] },
-      { path: 'upload', component: UploadPage },
-      { path: 'dm', component: SubmitDmPage, canDeactivate: [pendingChangesGuard] },
-      { path: 'invoice', component: SubmitInvoicePage, canDeactivate: [pendingChangesGuard] },
+      { path: 'web', loadComponent: () => import('./page/submit/web/web.component').then(m => m.SubmitWebPage), canDeactivate: [pendingChangesGuard] },
+      { path: 'text', loadComponent: () => import('./page/submit/text/text.component').then(m => m.SubmitTextPage), canDeactivate: [pendingChangesGuard] },
+      { path: 'upload', loadComponent: () => import('./page/submit/upload/upload.component').then(m => m.UploadPage) },
+      { path: 'dm', loadComponent: () => import('./page/submit/dm/dm.component').then(m => m.SubmitDmPage), canDeactivate: [pendingChangesGuard] },
+      { path: 'invoice', loadComponent: () => import('./page/submit/invoice/invoice.component').then(m => m.SubmitInvoicePage), canDeactivate: [pendingChangesGuard] },
     ]
   },
   {
     path: 'settings',
-    component: SettingsPage,
+    loadComponent: () => import('./page/settings/settings.component').then(m => m.SettingsPage),
     children: [
       { path: '', redirectTo: 'me', pathMatch: 'full' },
-      { path: 'me', component: SettingsMePage, canActivate: [installedModGuard('user', ['../setup'])], canDeactivate: [pendingChangesGuard], runGuardsAndResolvers: 'always' },
-      { path: 'setup', component: SettingsSetupPage, canActivate: [hasRoleGuard('admin', ['../ref', getSettings])] },
-      { path: 'ref/:tag', component: SettingsRefPage, canActivate: [conditionGuard(getSettings, ['../../user'])], canDeactivate: [pendingChangesGuard, clearLastSelected], runGuardsAndResolvers: 'always' },
-      { path: 'user', component: SettingsUserPage, canDeactivate: [pendingChangesGuard], runGuardsAndResolvers: 'always' },
-      { path: 'plugin', component: SettingsPluginPage, canDeactivate: [pendingChangesGuard], runGuardsAndResolvers: 'always' },
-      { path: 'template', component: SettingsTemplatePage, canDeactivate: [pendingChangesGuard], runGuardsAndResolvers: 'always' },
-      { path: 'password', component: SettingsPasswordPage },
-      { path: 'backup', component: SettingsBackupPage },
-      { path: 'local', component: SettingsLocalPage },
+      { path: 'me', loadComponent: () => import('./page/settings/me/me.component').then(m => m.SettingsMePage), canActivate: [installedModGuard('user', ['../setup'])], canDeactivate: [pendingChangesGuard], runGuardsAndResolvers: 'always' },
+      { path: 'setup', loadComponent: () => import('./page/settings/setup/setup.component').then(m => m.SettingsSetupPage), canActivate: [hasRoleGuard('admin', ['../ref', getSettings])], resolve: { bundled: () => inject(AdminService).loadBundled$() } },
+      { path: 'ref/:tag', loadComponent: () => import('./page/settings/ref/ref.component').then(m => m.SettingsRefPage), canActivate: [conditionGuard(getSettings, ['../../user'])], canDeactivate: [pendingChangesGuard, clearLastSelected], runGuardsAndResolvers: 'always' },
+      { path: 'user', loadComponent: () => import('./page/settings/user/user.component').then(m => m.SettingsUserPage), canDeactivate: [pendingChangesGuard], runGuardsAndResolvers: 'always' },
+      { path: 'plugin', loadComponent: () => import('./page/settings/plugin/plugin.component').then(m => m.SettingsPluginPage), canDeactivate: [pendingChangesGuard], runGuardsAndResolvers: 'always' },
+      { path: 'template', loadComponent: () => import('./page/settings/template/template.component').then(m => m.SettingsTemplatePage), canDeactivate: [pendingChangesGuard], runGuardsAndResolvers: 'always' },
+      { path: 'password', loadComponent: () => import('./page/settings/password/password.component').then(m => m.SettingsPasswordPage) },
+      { path: 'backup', loadComponent: () => import('./page/settings/backup/backup.component').then(m => m.SettingsBackupPage) },
+      { path: 'local', loadComponent: () => import('./page/settings/local/local.component').then(m => m.SettingsLocalPage) },
     ],
   },
 ];

@@ -7,7 +7,6 @@ import { uniq, without } from 'lodash-es';
 import { DateTime } from 'luxon';
 import { catchError, concat, last, lastValueFrom, map, of, switchMap, tap, throwError } from 'rxjs';
 import { v4 as uuid } from 'uuid';
-import * as XLSX from 'xlsx';
 import { ExtComponent } from '../../../component/ext/ext.component';
 import { LoadingComponent } from '../../../component/loading/loading.component';
 import { RefComponent } from '../../../component/ref/ref.component';
@@ -149,7 +148,7 @@ export class UploadPage {
     this.readBookmarks(bookmarks, this.store.account.localTag(), ...this.store.submit.tags());
     this.readSitemap(sitemap, this.store.account.localTag(), ...this.store.submit.tags());
 
-    if (cacheWarning) alert('File Cache has not been enabled by the admin (plugin/file) so file uploads will likely fail.')
+    if (cacheWarning) alert($localize`File Cache has not been enabled by the admin (plugin/file) so file uploads will likely fail.`)
     this.readCache(audio, 'plugin/audio', this.store.account.localTag(), ...this.store.submit.tags());
     this.readCache(video, 'plugin/video', 'plugin/thumbnail', this.store.account.localTag(), ...this.store.submit.tags());
     this.readCache(images, 'plugin/image', 'plugin/thumbnail', this.store.account.localTag(), ...this.store.submit.tags());
@@ -314,7 +313,8 @@ export class UploadPage {
     for (let i = 0; i < files?.length; i++) {
       const file = files[i];
       const reader = new FileReader();
-      reader.onload = () => {
+      reader.onload = async () => {
+        const XLSX = await import('xlsx');
         const wb = XLSX.read(reader.result);
         for (const sheet of wb.SheetNames) {
           const title = wb.SheetNames.length === 1 ? file.name : `${file.name} [${sheet}]`;

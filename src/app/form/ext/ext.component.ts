@@ -12,11 +12,13 @@ import {
 import { RouterLink } from '@angular/router';
 import { FormlyFieldConfig, FormlyForm, FormlyFormOptions } from '@ngx-formly/core';
 import { cloneDeep, uniq } from 'lodash-es';
-import { DateTime, Duration } from 'luxon';
+import { DateTime } from 'luxon';
 import { catchError, of, switchMap } from 'rxjs';
 import { v4 as uuid } from 'uuid';
 import { LoadingComponent } from '../../component/loading/loading.component';
 import { RefComponent } from '../../component/ref/ref.component';
+import { RelativeDateComponent } from '../../component/relative-date/relative-date.component';
+import { ValueFilterComponent } from '../../component/value-filter/value-filter.component';
 import { Ext } from '../../model/ext';
 import { Ref } from '../../model/ref';
 import { getMailbox } from '../../mods/mailbox';
@@ -25,7 +27,20 @@ import { RefService } from '../../service/api/ref.service';
 import { Store } from '../../store/store';
 import { controlValue } from '../../util/form';
 import { TAG_REGEX } from '../../util/format';
-import { convertFilter, convertSort, defaultDesc, FilterItem, negatable, toggle, UrlFilter } from '../../util/query';
+import {
+  convertFilter,
+  convertSort,
+  defaultDesc,
+  FilterItem,
+  negatable,
+  parseValueFilter,
+  relativeDate,
+  relativeDateLabel,
+  relativeDatePreset,
+  switchFilter,
+  toggle,
+  UrlFilter
+} from '../../util/query';
 import { hasPrefix } from '../../util/tag';
 import { linksForm } from '../links/links.component';
 import { themesForm, ThemesFormComponent } from '../themes/themes.component';
@@ -43,6 +58,8 @@ import { themesForm, ThemesFormComponent } from '../themes/themes.component';
     RouterLink,
     ThemesFormComponent,
     LoadingComponent,
+    ValueFilterComponent,
+    RelativeDateComponent,
   ],
 })
 export class ExtFormComponent  {
@@ -67,24 +84,6 @@ export class ExtFormComponent  {
     { filter: `created/after/${DateTime.now().toISO()}`, label: $localize`✨️ created after` },
     ...this.admin.filters().map(convertFilter),
   ]);
-  datePresets = [
-    'now',
-    'PT1M',
-    'PT15M',
-    'PT1H',
-    'PT6H',
-    'PT24H',
-    'P3D',
-    'P7D',
-    'P2W',
-    'P1M',
-    'P3M',
-    'P1Y',
-    'P5Y',
-    'P15Y',
-    'P50Y',
-    'P100Y',
-  ];
 
   readonly group = input.required<UntypedFormGroup>();
   /**
@@ -188,9 +187,17 @@ export class ExtFormComponent  {
   protected readonly defaultSortValue = controlValue(this.defaultSort);
   protected readonly defaultFilterValue = controlValue(this.defaultFilter);
 
+  /**
+   * Set a value from a custom control, which doesn't mark the form as dirty itself.
+   */
+  private edit<T>(control: FormControl<T>, value: T) {
+    control.setValue(value);
+    control.markAsDirty();
+  }
+
   addSort(value: string, select: HTMLSelectElement) {
     if (!value) return;
-    this.defaultSort().setValue([
+    this.edit(this.defaultSort(), [
       ...this.defaultSort().value || [],
       value + ',' + (defaultDesc(value) ? 'DESC' : 'ASC'),
     ]);
@@ -210,43 +217,43 @@ export class ExtFormComponent  {
   setSortCol(index: number, value: string) {
     const sorts = [...this.defaultSort().value];
     sorts[index] = value + ',' + this.sortDir(value);
-    this.defaultSort().setValue(sorts);
+    this.edit(this.defaultSort(), sorts);
   }
 
   setSortDir(index: number, value: string) {
     const sorts = [...this.defaultSort().value];
     sorts[index] = this.sortCol(sorts[index]) + ',' + value;
-    this.defaultSort().setValue(sorts);
+    this.edit(this.defaultSort(), sorts);
   }
 
   removeSort(index: number) {
     const sorts = [...this.defaultSort().value];
     sorts.splice(index, 1);
-    this.defaultSort().setValue(sorts);
+    this.edit(this.defaultSort(), sorts);
   }
 
   addFilter(value: UrlFilter, select: HTMLSelectElement) {
     if (!value) return;
-    this.defaultFilter().setValue([...this.defaultFilter().value || [], value]);
+    this.edit(this.defaultFilter(), [...this.defaultFilter().value || [], value]);
     select.selectedIndex = 0;
   }
 
   setFilter(index: number, value: UrlFilter) {
     const filters = [...this.defaultFilter().value];
     filters[index] = value;
-    this.defaultFilter().setValue(filters);
+    this.edit(this.defaultFilter(), filters);
   }
 
   removeFilter(index: number) {
     const filters = [...this.defaultFilter().value];
     filters.splice(index, 1);
-    this.defaultFilter().setValue(filters);
+    this.edit(this.defaultFilter(), filters);
   }
 
   toggleFilter(index: number) {
     const filters = [...this.defaultFilter().value];
     filters[index] = toggle(filters[index])!;
-    this.defaultFilter().setValue(filters);
+    this.edit(this.defaultFilter(), filters);
   }
 
   setFilterDate(index: number, filter: UrlFilter, date: string) {
@@ -255,8 +262,9 @@ export class ExtFormComponent  {
   }
 
   filterOption(filter: UrlFilter) {
-    if (!this.filterIsDate(filter)) return filter;
-    const prefix = filter.substring(0, filter.lastIndexOf('/') + 1);
+    const v = parseValueFilter(filter);
+    if (!v && !this.filterIsDate(filter)) return filter;
+    const prefix = v ? `${v.column}/${v.dir}/` : filter.substring(0, filter.lastIndexOf('/') + 1);
     return this.allFilters().find(option => option.filter.startsWith(prefix))?.filter || filter;
   }
 
@@ -270,6 +278,14 @@ export class ExtFormComponent  {
     return this.allFilters().some(option => option.filter === selected);
   }
 
+  readonly parseValueFilter = parseValueFilter;
+  readonly switchFilter = switchFilter;
+
+  setFilterValue(index: number, filter: UrlFilter, value: string) {
+    const v = parseValueFilter(filter);
+    if (v) this.setFilter(index, `${v.column}/${v.dir}/${value}` as UrlFilter);
+  }
+
   filterIsDate(filter: UrlFilter) {
     return /^(modified|response|published|created)\/(before|after)\//.test(filter);
   }
@@ -279,38 +295,19 @@ export class ExtFormComponent  {
   }
 
   filterDateLabel(filter: UrlFilter) {
-    const value = this.filterDateValue(filter);
-    if (value === 'now') return value;
-    const duration = Duration.fromISO(value.toUpperCase());
-    return duration.isValid ? duration.toHuman() : value;
+    return relativeDateLabel(this.filterDateValue(filter));
   }
 
   filterSpecialDate(filter: UrlFilter) {
-    const value = this.filterDateValue(filter);
-    return value === 'now' || Duration.fromISO(value.toUpperCase()).isValid;
+    return relativeDate(this.filterDateValue(filter));
   }
 
   filterDatePreset(filter: UrlFilter) {
-    const value = this.filterDateValue(filter);
-    if (value === 'now') return 0;
-    const index = this.datePresets.indexOf(value.toUpperCase());
-    if (index >= 0) return index;
-    if (!this.filterSpecialDate(filter)) return 0;
-    const duration = Duration.fromISO(value.toUpperCase()).as('milliseconds');
-    return this.datePresets.reduce((closest, preset, index) => {
-      const milliseconds = preset === 'now' ? 0 : Duration.fromISO(preset).as('milliseconds');
-      const closestMilliseconds = closest === 0 ? 0 : Duration.fromISO(this.datePresets[closest]).as('milliseconds');
-      return Math.abs(milliseconds - duration) < Math.abs(closestMilliseconds - duration) ? index : closest;
-    }, 0);
+    return relativeDatePreset(this.filterDateValue(filter));
   }
 
   setFilterDatePreset(index: number, filter: UrlFilter, preset: string) {
-    this.setFilter(index, (filter.substring(0, filter.lastIndexOf('/') + 1) + this.datePresets[Number(preset)]) as UrlFilter);
-  }
-
-  filterDate(filter: UrlFilter) {
-    const date = DateTime.fromISO(filter.substring(filter.lastIndexOf('/') + 1));
-    return date.isValid ? date.toFormat("yyyy-MM-dd'T'T") : '';
+    this.setFilter(index, (filter.substring(0, filter.lastIndexOf('/') + 1) + preset) as UrlFilter);
   }
 
   readonly themes = computed(() => {

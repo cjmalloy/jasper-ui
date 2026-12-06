@@ -5,6 +5,9 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import Europa from 'europa';
 import { Marked } from 'marked';
+import { firstValueFrom, Subject } from 'rxjs';
+import { AdminService } from './admin.service';
+import { ExtService } from './api/ext.service';
 
 import { EditorService } from './editor.service';
 
@@ -25,6 +28,49 @@ describe('EditorService', () => {
 
   it('should be created', () => {
     expect(service).toBeTruthy();
+  });
+
+  it('should preview inbox recipients using the Template signature', async () => {
+    (TestBed.inject(AdminService) as any).updateStatus((status: any) => {
+      status.plugins['plugin/inbox'] = { tag: 'plugin/inbox', name: 'Inbox' };
+      status.templates['support'] = { tag: 'support', name: 'Support', config: { signature: '+support' } };
+    });
+    const exts = TestBed.inject(ExtService);
+    vi.spyOn(exts['stomp'], 'watchExt').mockReturnValue(new Subject<any>());
+    for (const tag of ['plugin/inbox/support', 'plugin/inbox/other', 'plugin/inbox/user/bob', '+support', 'other', '+user/bob']) {
+      exts.prefillCache(exts.defaultExt(tag));
+    }
+    const name = async (tag: string) => (await firstValueFrom(service.getTagPreview(tag)))?.name;
+    expect(await name('plugin/inbox/support')).toBe('Inbox / Support');
+    expect(await name('plugin/inbox/other')).toBe('Inbox / other');
+    expect(await name('plugin/inbox/user/bob')).toBe('Inbox / bob');
+  });
+
+  it('should preview a protected tag with the name of its public Template', async () => {
+    (TestBed.inject(AdminService) as any).updateStatus((status: any) => {
+      status.templates['support'] = { tag: 'support', name: 'Support', config: { signature: '+support' } };
+    });
+    const exts = TestBed.inject(ExtService);
+    vi.spyOn(exts['stomp'], 'watchExt').mockReturnValue(new Subject<any>());
+    exts.prefillCache(exts.defaultExt('+support'));
+    expect((await firstValueFrom(service.getTagPreview('+support')))?.name).toBe('Support');
+    exts.prefillCache({ tag: '+support', origin: '', name: 'Mods' });
+    expect((await firstValueFrom(service.getTagPreview('+support')))?.name).toBe('Mods');
+  });
+
+  it('should keep the access prefix of a child tag with no Ext under a protected plugin', async () => {
+    (TestBed.inject(AdminService) as any).updateStatus((status: any) => {
+      status.plugins['+plugin/secret'] = { tag: '+plugin/secret', name: 'Secret' };
+      status.plugins['_plugin/secret'] = { tag: '_plugin/secret', name: 'Secret' };
+    });
+    const exts = TestBed.inject(ExtService);
+    vi.spyOn(exts['stomp'], 'watchExt').mockReturnValue(new Subject<any>());
+    for (const tag of ['+plugin/secret/key', '_plugin/secret/key', '+key', '_key']) {
+      exts.prefillCache(exts.defaultExt(tag));
+    }
+    const name = async (tag: string) => (await firstValueFrom(service.getTagPreview(tag)))?.name;
+    expect(await name('+plugin/secret/key')).toBe('Secret / +key');
+    expect(await name('_plugin/secret/key')).toBe('Secret / _key');
   });
 
   describe('HTML to Markdown', () => {
@@ -108,12 +154,32 @@ static float clamp(float value)
     });
 
     it.each([
+      ['<span>Here is</span><a href="https://example.com"> link text</a>', 'Here is [link text](https://example.com)'],
+      ['<p>Here is<a href="https://example.com"> link text</a></p>', 'Here is [link text](https://example.com)'],
+      ['<p>Here is <a href="https://example.com"> link text</a></p>', 'Here is [link text](https://example.com)'],
+      ['<p><a href="https://example.com">link text </a>after</p>', '[link text](https://example.com) after'],
+      ['<p>a<a href="https://example.com"> link </a>b</p>', 'a [link](https://example.com) b'],
+      ['<p>a<a href="https://example.com">link</a>b</p>', 'a[link](https://example.com)b'],
+      ['<p>a <a href="https://example.com"><em> link </em></a> b</p>', 'a [_link_](https://example.com) b'],
+      ['<p>a<a href="https://example.com"><img src="i.png"> caption</a>b</p>', 'a[![](i.png) caption](https://example.com)b'],
+      ['<p>a<a href="https://example.com"><span style="display:none"> x</span>link</a>b</p>', 'a[link](https://example.com)b'],
+      ['<p>a<a href="https://example.com"><audio></audio> caption</a>b</p>', 'a [caption](https://example.com)b'],
+      ['<p>a<a href="https://example.com"><img> caption</a>b</p>', 'a [caption](https://example.com)b'],
+      ['<p><a href="https://example.com">link<br></a>after</p>', '[link](https://example.com)  \nafter'],
+      ['<p><em>foo<br></em>after</p>', '*foo*  \nafter'],
+    ])('should handle whitespace around links for %s', (html, markdown) => {
+      expect(europa.convert(html)).toBe(markdown);
+    });
+
+    it.each([
       ['<p>This is <em>italic </em>text</p>', 'This is <em>italic</em> text'],
       ['<p>foo<em>bar</em>baz</p>', 'foo<em>bar</em>baz'],
       ['<p><span><em>foo</em></span>bar</p>', '<em>foo</em>bar'],
       ['<p><em>hello!</em><strong>world</strong></p>', '<em>hello!</em><strong>world</strong>'],
       ['<p>x <em><strong>bi</strong></em> y</p>', 'x <em><strong>bi</strong></em> y'],
       ['<p>ab<em>ab<strong>c</strong> <strong>cc!c</strong></em></p>', 'ab<em>ab<strong>c</strong> <strong>cc!c</strong></em>'],
+      ['<p><a href="https://example.com">link<br></a>after</p>', '<a href="https://example.com">link</a><br>after'],
+      ['<p><em>foo<br></em>after</p>', '<em>foo</em><br>after'],
     ])('should render emphasis converted from %s', (html, rendered) => {
       expect(new Marked().parseInline(europa.convert(html))).toBe(rendered);
     });

@@ -1,6 +1,6 @@
 /// <reference types="vitest/globals" />
 import { provideHttpClient, withInterceptorsFromDi, withXhr } from '@angular/common/http';
-import { provideHttpClientTesting } from '@angular/common/http/testing';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { forwardRef, ViewContainerRef } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
@@ -8,6 +8,7 @@ import * as Handlebars from 'handlebars/dist/cjs/handlebars';
 
 import { AdminService } from '../../service/admin.service';
 import { ConfigService } from '../../service/config.service';
+import { Store } from '../../store/store';
 import { createEmbed, EMBED_NESTING } from '../../util/embed';
 import { EmbedPlaceholderComponent } from '../embed-placeholder/embed-placeholder.component';
 import { ViewerComponent } from './viewer.component';
@@ -35,6 +36,117 @@ describe('ViewerComponent', () => {
 
   it('should create', () => {
     expect(component).toBeTruthy();
+  });
+
+  describe('preview actions', () => {
+    let tags: string[][];
+    let comments: string[];
+
+    beforeEach(() => {
+      fixture.componentRef.setInput('preview', true);
+      fixture.componentRef.setInput('tags', ['public', 'plugin/test']);
+      fixture.componentRef.setInput('text', 'hello');
+      tags = [];
+      comments = [];
+      component.tagsChange.subscribe(t => tags.push(t));
+      component.comment.subscribe(c => comments.push(c));
+    });
+
+    it('toggles tags in the editor', () => {
+      const api = component.uiActions();
+      api.tag('plugin/test');
+      expect(tags.at(-1)).toEqual(['public']);
+      api.tag('plugin/test');
+      expect(tags.at(-1)).toEqual(['public', 'plugin/test']);
+    });
+
+    it('patches plugin data locally and adds the plugin tag', () => {
+      component.uiActions().patch!({ comment: 'bye', plugins: { 'plugin/score': { score: 3 } } });
+      expect(tags.at(-1)).toEqual(['public', 'plugin/test', 'plugin/score']);
+      expect(comments).toEqual(['bye']);
+      expect(component.refOrDefault().plugins?.['plugin/score']).toEqual({ score: 3 });
+    });
+
+    it('keeps patched plugin data when seeded from the plugin form', () => {
+      fixture.componentRef.setInput('plugins', { 'plugin/test': { a: 1 } });
+      component.uiActions().patch!({ plugins: { 'plugin/score': { score: 3 } } });
+      component.uiActions().tag('public');
+      expect(component.refOrDefault().plugins).toEqual({ 'plugin/test': { a: 1 }, 'plugin/score': { score: 3 } });
+    });
+
+    it('has no media url without a source', () => {
+      fixture.componentRef.setInput('tags', ['plugin/audio', 'plugin/video']);
+      expect(component.audioUrl()).toBe('');
+      expect(component.videoUrl()).toBe('');
+    });
+
+    it('toggles responses locally and clears siblings', () => {
+      const api = component.uiActions();
+      api.respond('plugin/user/poll/a', ['plugin/user/poll']);
+      api.respond('plugin/user/poll/b', ['plugin/user/poll']);
+      expect(component.refOrDefault().metadata?.userUrls).toEqual(['plugin/user/poll/b']);
+      api.respond('plugin/user/poll/b', ['plugin/user/poll']);
+      expect(component.refOrDefault().metadata?.userUrls).toEqual([]);
+    });
+
+    it('does not fire events or emit refs', () => {
+      const bus = TestBed.inject(Store).eventBus;
+      const fire = vi.spyOn(bus, 'fire');
+      const http = TestBed.inject(HttpTestingController);
+      const api = component.uiActions();
+      api.event('test');
+      api.emit({ emit: 'test' } as any);
+      expect(fire).not.toHaveBeenCalled();
+      http.expectNone(() => true);
+    });
+  });
+
+  it('clears the container width when the layout changes', () => {
+    const container = document.createElement('div');
+    container.style.width = '80%';
+    const iframe = document.createElement('iframe');
+    iframe.style.width = '100%';
+    container.appendChild(iframe);
+    (component as any).iframe = () => ({ nativeElement: iframe });
+    (component as any).embedSize.set({ width: 1, height: 1 });
+    (component as any).resizeEmbed();
+    expect(iframe.style.width).toBe('');
+    expect(container.style.width).toBe('');
+  });
+
+  it('follows the zoomed oEmbed height again after entering fullscreen', () => {
+    const container = document.createElement('div');
+    container.classList.add('zoom');
+    const iframe = document.createElement('iframe');
+    container.appendChild(iframe);
+    document.body.appendChild(container);
+    (component as any).iframe = () => ({ nativeElement: iframe });
+    (component as any).zoom = () => true;
+    Object.defineProperty(document, 'fullscreenElement', { configurable: true, get: () => component.el.nativeElement });
+    document.dispatchEvent(new Event('fullscreenchange'));
+    window.dispatchEvent(new MessageEvent('message', { data: { jasperIframeHeight: 900 }, source: iframe.contentWindow }));
+    delete (document as any).fullscreenElement;
+    container.remove();
+    expect(iframe.style.height).toBe('900px');
+  });
+
+  it('follows the zoomed oEmbed height again when an ancestor enters fullscreen', () => {
+    const outer = document.createElement('div');
+    outer.appendChild(component.el.nativeElement);
+    document.body.appendChild(outer);
+    const container = document.createElement('div');
+    container.classList.add('zoom');
+    const iframe = document.createElement('iframe');
+    container.appendChild(iframe);
+    component.el.nativeElement.appendChild(container);
+    (component as any).iframe = () => ({ nativeElement: iframe });
+    (component as any).zoom = () => true;
+    Object.defineProperty(document, 'fullscreenElement', { configurable: true, get: () => outer });
+    document.dispatchEvent(new Event('fullscreenchange'));
+    window.dispatchEvent(new MessageEvent('message', { data: { jasperIframeHeight: 700 }, source: iframe.contentWindow }));
+    delete (document as any).fullscreenElement;
+    outer.remove();
+    expect(iframe.style.height).toBe('700px');
   });
 
   it('clears derived lens state when a viewer is reused for an ordinary ref', () => {

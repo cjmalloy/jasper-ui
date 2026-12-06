@@ -46,7 +46,7 @@ export class TodoComponent {
   readonly lines = linkedSignal(() => (this.watchedRef()
     ? this.watchedRef()?.comment || ''
     : this.ref()?.comment || this.text() || '').split('\n').filter(l => !!l));
-  readonly addText = linkedSignal(() => { this.ref(); this.text(); return ''; });
+  readonly addText = linkedSignal(() => { this.ref(); return ''; });
   readonly pushText = linkedSignal<string[]>(() => { this.ref(); return []; });
   readonly pressToUnlock = linkedSignal(() => this.config.mobile());
   readonly serverErrors = linkedSignal<string[]>(() => { this.ref(); return []; });
@@ -116,8 +116,13 @@ export class TodoComponent {
     this.addText.set(this.addText().trim());
     if (!this.addText()) return;
     const text = this.addText();
-    this.pushText.update(lines => [...lines, `- [ ] ${text}`]);
     this.addText.set('');
+    if (!this.ref()) {
+      this.lines.update(lines => [...lines, `- [ ] ${text}`]);
+      this.save$(this.lines().join('\n'));
+      return;
+    }
+    this.pushText.update(lines => [...lines, `- [ ] ${text}`]);
     if (!this.pushing) this.pushing = this.push$().subscribe();
   }
 

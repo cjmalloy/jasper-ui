@@ -113,28 +113,20 @@ type FilterObj = {
 
 export type RefFilter = FilterObj & {
   query?: string;
-  noDescendents?: string;
   nesting?: number,
   scheme?: string;
-  pluginResponse?: string[];
-  noPluginResponse?: string[];
   userResponse?: string[];
   noUserResponse?: string[];
   url?: string;
   obsolete?: boolean | null;
-  noResponses?: string;
   responses?: string;
   sources?: string;
-  noSources?: string;
   search?: string;
-  modifiedAfter?: string | DateTime;
-  modifiedBefore?: string | DateTime;
-  publishedAfter?: string | DateTime;
-  publishedBefore?: string | DateTime;
-  createdAfter?: string | DateTime;
-  createdBefore?: string | DateTime;
-  responseAfter?: string | DateTime;
-  responseBefore?: string | DateTime;
+  /**
+   * Keep Refs where the sort column is before, after or equal to the value:
+   * `{sort column}/{before|after|equals}/{value}`.
+   */
+  filter?: string[];
 };
 
 export type RefPageArgs = RefFilter & {
@@ -156,6 +148,7 @@ export type RefSort = '' | 'rank' | 'rank,DESC' |
   'comment' | 'comment,ASC' | 'comment,DESC' |
   'tags:len' | 'tags:len,ASC' | 'tags:len,DESC' |
   'sources:len' | 'sources:len,ASC' | 'sources:len,DESC' |
+  'alternateUrls:len' | 'alternateUrls:len,ASC' | 'alternateUrls:len,DESC' |
   `metadata->${string}` | `metadata->${string},ASC` | `metadata->${string},DESC` |
   `plugins->${string}` | `plugins->${string},ASC` | `plugins->${string},DESC` |
   `tags->${string}` | `tags->${string},ASC` | `tags->${string},DESC`;

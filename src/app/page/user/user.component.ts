@@ -1,3 +1,4 @@
+import { FloatingDirective } from '../../directive/floating.directive';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
@@ -24,7 +25,7 @@ import { prefix, setPublic } from '../../util/tag';
   templateUrl: './user.component.html',
   styleUrls: ['./user.component.scss'],
   host: { 'class': 'full-page-form' },
-  imports: [RouterLink, SettingsComponent, ReactiveFormsModule, UserFormComponent]
+  imports: [FloatingDirective, RouterLink, SettingsComponent, ReactiveFormsModule, UserFormComponent]
 })
 export class UserPage implements HasChanges {
   private mod = inject(ModService);
@@ -178,7 +179,7 @@ export class UserPage implements HasChanges {
   delete() {
     // TODO: Better dialogs
     if (confirm($localize`Are you sure you want to delete this user?`)) {
-      const deleteNotice = !isDeletorTag(this.store.view.selectedUser()!.tag) && this.admin.getPlugin('plugin/delete')
+      const deleteNotice = this.store.view.selectedUser()!.origin === this.store.account.origin() && !isDeletorTag(this.store.view.selectedUser()!.tag) && this.admin.getPlugin('plugin/delete')
         ? this.users.create(tagDeleteNotice(this.store.view.selectedUser()!))
         : of(null);
       this.users.delete(this.store.view.localTag() + this.store.account.origin()).pipe(

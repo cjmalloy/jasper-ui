@@ -3,7 +3,7 @@ import { mod, test } from './setup';
 
 test.describe.serial('Ext defaults', () => {
   test('enable Ext default mods', async ({ page }) => {
-    await mod(page, '#mod-root', '#mod-config\\/home');
+    await mod(page, '#mod-root', '#mod-config\\/home', '[id="mod-plugin/duration"]');
     await page.goto('/ext/config/home?debug=ADMIN', { waitUntil: 'networkidle' });
     const deleteButton = page.getByRole('button', { name: 'Delete', exact: true });
     if (await deleteButton.isVisible()) {
@@ -49,14 +49,18 @@ test.describe.serial('Ext defaults', () => {
     await filterCreate.selectOption({ label: '✨️ created after' });
     await filterCreate.selectOption('query/public');
     await expect(page.locator('.default-filter-row')).toHaveCount(3);
-    await page.locator('.default-filter-row input[type="datetime-local"]').first().fill('2026-07-09T12:30');
+    const dateFilter = page.locator('.default-filter-row').first();
+    const date = dateFilter.locator('input[type="datetime-local"]');
+    await date.fill('2026-07-09T12:30');
+    await date.blur();
     await page.keyboard.down('Control');
-    const range = page.locator('.default-filter-row input[type="range"]').first();
+    const range = dateFilter.locator('input[type="range"]');
     await expect(range).toBeVisible();
     await range.fill('2');
     await page.keyboard.up('Control');
     await expect(range).toBeVisible();
-    await expect(page.locator('.default-filter-date-range output').first()).toHaveText('15 minutes');
+    await expect(dateFilter.locator('.default-filter-date-range output')).toHaveText('15 minutes ago');
+    await expect(page.locator('.default-filter-row').nth(1).locator('input[type="datetime-local"]')).toBeVisible();
     const queryFilter = page.locator('.default-filter-row').last();
     const queryFilterOption = queryFilter.locator('option:checked');
     const queryFilterLabel = await queryFilterOption.textContent();
@@ -91,6 +95,43 @@ test.describe.serial('Ext defaults', () => {
     await expect(page.locator('.filter .controls')).toHaveCount(3);
   });
 
+  test('configures and loads a default value filter', async ({ page }) => {
+    await page.goto('/ext/config/home?debug=ADMIN', { waitUntil: 'networkidle' });
+    await page.locator('.default-filter-create').selectOption({ label: '⏱️ shorter than' });
+    const row = page.locator('.default-filter-row').last();
+    await expect(row.locator('.filter-range-label')).toHaveText('5 min');
+    await row.locator('.filter-range').press('ArrowRight');
+    await expect(row.locator('.filter-range-label')).not.toHaveText('5 min');
+    const label = await row.locator('.filter-range-label').textContent();
+    await row.locator('select').selectOption({ label: '⏱️ longer than' });
+    await expect(row.locator('select')).toHaveValue(/^tags->plugin\/duration:dur\/after\//);
+    await expect(row.locator('.filter-range-label')).toHaveText(label!);
+
+    const save = page.waitForResponse(response => (
+      response.url().includes('/api/v1/ext') &&
+      ['POST', 'PUT'].includes(response.request().method()) &&
+      response.ok()
+    ));
+    await page.locator('button', { hasText: 'Save' }).click();
+    const saveResponse = await save;
+    const saved: string[] = saveResponse.request().postDataJSON().config.defaultFilter;
+    const value = saved.find(f => f.startsWith('tags->plugin/duration:dur/after/'))!.replace('tags->plugin/duration:dur/after/', '');
+    expect(value).toMatch(/^pt/);
+    expect(value).not.toBe('pt5m');
+
+    await page.goto('/ext/config/home?debug=ADMIN', { waitUntil: 'networkidle' });
+    await expect(page.locator('.default-filter-row select').last()).toHaveValue(/^tags->plugin\/duration:dur\/after\//);
+    await expect(page.locator('.default-filter-row .filter-range-label').last()).toHaveText(label!);
+
+    const request = page.waitForRequest(req => req.url().includes('/api/v1/ref/page') && req.url().includes('filter='));
+    await page.goto('/home?debug=ADMIN');
+    expect(new URL((await request).url()).searchParams.getAll('filter')).toEqual([
+      expect.stringMatching(/^published\/before\//),
+      expect.stringMatching(/^created\/after\//),
+      'tags->plugin/duration:dur/after/' + value,
+    ]);
+  });
+
   test('configures and renders a Markdown header', async ({ page }) => {
     await page.goto('/ext/config/home?debug=ADMIN', { waitUntil: 'networkidle' });
     await page.getByRole('button', { name: '+ Add header' }).click();
@@ -107,5 +148,22 @@ test.describe.serial('Ext defaults', () => {
     await page.goto('/home?debug=ADMIN', { waitUntil: 'networkidle' });
     await page.reload({ waitUntil: 'networkidle' });
     await expect(page.locator('.lens-header h1')).toHaveText('Home header');
+  });
+
+  test('asks to discard the draft after editing a default date filter', async ({ page }) => {
+    await page.goto('/ext/config/home?debug=ADMIN', { waitUntil: 'networkidle' });
+    const range = page.locator('.default-filter-row .relative-date-range').first();
+    await expect(range).toBeVisible();
+    await range.press('End');
+    await expect(page.locator('.default-filter-date-range output').first()).toHaveText('100 years ago');
+
+    const dialogs: string[] = [];
+    page.once('dialog', dialog => {
+      dialogs.push(dialog.message());
+      return dialog.dismiss();
+    });
+    await page.locator('a.logo').click();
+    await expect.poll(() => dialogs).toEqual(['Discard draft?']);
+    await expect(page).toHaveURL(/\/ext\/config\/home/);
   });
 });

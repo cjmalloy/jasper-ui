@@ -1,3 +1,4 @@
+import { FloatingDirective } from '../../directive/floating.directive';
 import { AsyncPipe } from '@angular/common';
 import { Component, computed, DestroyRef, effect, inject, signal, untracked } from '@angular/core';
 import {
@@ -29,6 +30,7 @@ import { Page } from '../../model/page';
 import { Plugin } from '../../model/plugin';
 import { Ref } from '../../model/ref';
 import { isWiki, wikiUriFormat } from '../../mods/org/wiki';
+import { banlistConfig } from '../../mods/system/banlist';
 import { TagPreviewPipe } from '../../pipe/tag-preview.pipe';
 import { AdminService } from '../../service/admin.service';
 import { RefService } from '../../service/api/ref.service';
@@ -39,7 +41,7 @@ import { Saving } from '../../store/submit';
 import { controlState, controlValue } from '../../util/form';
 import { getPageTitle, URI_REGEX } from '../../util/format';
 import { fixUrl } from '../../util/http';
-import { hasPrefix } from '../../util/tag';
+import { hasPrefix, hasTag } from '../../util/tag';
 
 type Validation = { test: (url: string) => Observable<any>; name: string; passed: boolean };
 
@@ -47,7 +49,7 @@ type Validation = { test: (url: string) => Observable<any>; name: string; passed
   selector: 'app-submit-page',
   templateUrl: './submit.component.html',
   styleUrls: ['./submit.component.scss'],
-  imports: [
+  imports: [FloatingDirective, 
     RefComponent,
     TabsComponent,
     RouterLink,
@@ -172,7 +174,7 @@ export class SubmitPage {
   });
 
   readonly bannedUrls = computed(() => {
-    return this.admin.getTemplate('config/banlist')?.config?.bannedUrls || this.admin.def.templates['config/banlist']?.config?.bannedUrls;
+    return this.admin.getTemplate('config/banlist')?.config?.bannedUrls || banlistConfig?.config?.bannedUrls;
   });
 
   submitInternal(tag: string) {
@@ -183,7 +185,7 @@ export class SubmitPage {
     if (this.store.submit.wiki()) {
       return wikiUriFormat(url, this.admin.getWikiPrefix());
     }
-    return fixUrl(url, this.admin.getTemplate('config/banlist') || this.admin.def.templates['config/banlist']);
+    return fixUrl(url, this.admin.getTemplate('config/banlist') || banlistConfig);
   }
 
   exists(url: string) {
@@ -196,7 +198,10 @@ export class SubmitPage {
     return timer(400).pipe(
       switchMap(() => this.refs.page({ url, size: 1, query: this.store.account.origin() || '*', obsolete: null })),
       map(page => {
-        this.existingRef.set(page.content[0]);
+        const ref = page.content[0];
+        // Your own draft is published by submitting it
+        const draft = hasTag('plugin/editing', ref) && hasTag(this.store.account.localTag(), ref);
+        this.existingRef.set(draft ? undefined : ref);
         return !!this.existingRef();
       }),
       catchError(err => of(false)),

@@ -46,7 +46,7 @@ import { closedRings, locationLists, locationPicker } from './location-picker';
           <formly-field class="grow"
                         [field]="field"
                         (focusout)="maybeRemove($event, i)"
-                        (keydown)="keydown($event, i)"></formly-field>
+                        (keydown)="keydown($event, i)" />
           <button type="button" (click)="remove(i)" i18n>&ndash;</button>
         </div>
         }
@@ -289,6 +289,8 @@ export class ListTypeComponent extends JasperFieldArrayType {
   maybeRemove(event: FocusEvent, i: number) {
     if (this.groupArray) return;
     if (this.props.keepBlank) return;
+    // A new location is placed by clicking the map, which blurs the input
+    if (this.depth) return;
     const input = event.target as HTMLInputElement;
     if (input.tagName !== 'INPUT') return;
     if (input.classList.contains('preview')) return;

@@ -12,8 +12,7 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { uniq } from 'lodash-es';
-import { catchError, filter, of, Subject, Subscription, switchMap } from 'rxjs';
-import { tap } from 'rxjs/operators';
+import { Subject, Subscription } from 'rxjs';
 import { CommentReplyComponent } from '../../../component/comment/comment-reply/comment-reply.component';
 import { LoadingComponent } from '../../../component/loading/loading.component';
 import { RefListComponent } from '../../../component/ref/ref-list/ref-list.component';
@@ -22,7 +21,6 @@ import { Page } from '../../../model/page';
 import { Ref } from '../../../model/ref';
 import { getMailbox, mailboxes } from '../../../mods/mailbox';
 import { AdminService } from '../../../service/admin.service';
-import { RefService } from '../../../service/api/ref.service';
 import { StompService } from '../../../service/api/stomp.service';
 import { ConfigService } from '../../../service/config.service';
 import { ModService } from '../../../service/mod.service';
@@ -30,7 +28,7 @@ import { QueryStore } from '../../../store/query';
 import { Store } from '../../../store/store';
 import { getTitle } from '../../../util/format';
 import { getArgs } from '../../../util/query';
-import { hasTag, pluginResponses, removeTag, top, updateMetadata } from '../../../util/tag';
+import { hasTag, pluginResponses, removeTag, top } from '../../../util/tag';
 
 @Component({
   selector: 'app-ref-thread',
@@ -46,7 +44,6 @@ export class RefThreadComponent implements HasChanges {
   store = inject(Store);
   query = inject(QueryStore);
   private stomp = inject(StompService);
-  private refs = inject(RefService);
 
 
   private readonly injector = inject(Injector);
@@ -61,6 +58,20 @@ export class RefThreadComponent implements HasChanges {
   readonly to = computed<Ref>(() => this.lastRef() || this.store.view.ref()!);
   private destroyRef = inject(DestroyRef);
 
+  private readonly threadKey = computed(() => {
+    const ref = this.store.view.ref();
+    return ref ? ref.origin + ':' + ref.url : '';
+  });
+
+  /**
+   * Thread responses when the thread was opened. Live updates to the count are ignored,
+   * since new responses are appended to the current page instead of reloading it.
+   */
+  private readonly openedResponses = linkedSignal({
+    source: this.threadKey,
+    computation: () => untracked(() => pluginResponses(this.store.view.ref(), 'plugin/thread')),
+  });
+
   /**
    * The route page, or the last page of the thread by default.
    */
@@ -69,7 +80,7 @@ export class RefThreadComponent implements HasChanges {
     if (pageNumber) return pageNumber;
     const pageSize = this.store.view.pageSize();
     if (!pageSize) return this.store.view.pageNumber();
-    return Math.floor(((pluginResponses(this.store.view.ref(), 'plugin/thread') || 1) - 1) / pageSize);
+    return Math.floor(((this.openedResponses() || 1) - 1) / pageSize);
   });
 
   readonly reply = viewChild<CommentReplyComponent>('reply');
@@ -126,25 +137,34 @@ export class RefThreadComponent implements HasChanges {
           if (this.watchUrl !== topUrl) {
             this.watchUrl = topUrl;
             this.watch?.unsubscribe();
-            this.watch = this.stomp.watchResponse(topUrl).pipe(
-              switchMap(url => this.refs.getCurrent(url)), // TODO: fix race conditions
-              tap(ref => updateMetadata(this.store.view.ref()!, ref)),
-              filter(ref => hasTag('plugin/thread', ref)),
-              catchError(err => of(undefined)),
+            this.watch = this.stomp.watchResponses(topUrl).pipe(
               takeUntilDestroyed(this.destroyRef),
-            ).subscribe(ref => this.newRefs$.next(ref));
+            ).subscribe(({ ref, isNew }) => {
+              if (isNew) {
+                if (hasTag('plugin/thread', ref)) this.newRefs$.next(ref);
+              } else {
+                this.store.eventBus.refresh(ref);
+                this.updateTo(ref);
+              }
+            });
           }
         }
       });
     }, { injector: this.injector });
     this.newRefs$.subscribe(c => {
-      if (c && this.store.view.ref()) {
-        if (hasTag('plugin/thread', c) && !hasTag('+plugin/placeholder', c) && (!this.to() || c.published! > this.to().published!)) {
-          this.lastRef.set(c);
-        }
-      }
+      if (c) this.store.view.addResponse(c);
+      if (c) this.updateTo(c);
     });
   });
+
+  private updateTo(ref: Ref) {
+    if (!this.store.view.ref()) return;
+    if (!hasTag('plugin/thread', ref) || hasTag('+plugin/placeholder', ref)) return;
+    const to = this.to();
+    if (!to || ref.url === to.url && ref.origin === to.origin || ref.published! > to.published!) {
+      this.lastRef.set(ref);
+    }
+  }
 
   readonly thread = computed(() => this.admin.getPlugin('plugin/thread') && hasTag('plugin/thread', this.store.view.ref()));
 

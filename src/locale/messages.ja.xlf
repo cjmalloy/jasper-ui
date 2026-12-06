@@ -94,18 +94,23 @@
       </trans-unit>
       <trans-unit id="8564202903947049539" datatype="html">
         <source>Play</source>
+        <target>再生</target>
       </trans-unit>
       <trans-unit id="9042260521669277115" datatype="html">
         <source>Pause</source>
+        <target>一時停止</target>
       </trans-unit>
       <trans-unit id="61146899238241461" datatype="html">
         <source>Change playback speed</source>
+        <target>再生速度を変更</target>
       </trans-unit>
       <trans-unit id="8106459808350358911" datatype="html">
-        <source>Move <x id="INTERPOLATION" equiv-text="{{ floor(replayPosition) }}"/> / <x id="INTERPOLATION_1" equiv-text="{{ replayAnimations.length }}"/></source>
+        <source>Move <x id="INTERPOLATION" equiv-text="{{ floor(replayPosition()) }}"/> / <x id="INTERPOLATION_1" equiv-text="{{ replayAnimations().length }}"/></source>
+        <target>手 <x id="INTERPOLATION" equiv-text="{{ floor(replayPosition()) }}"/> / <x id="INTERPOLATION_1" equiv-text="{{ replayAnimations().length }}"/></target>
       </trans-unit>
       <trans-unit id="1226509592528490232" datatype="html">
         <source>Illegal move <x id="PH" equiv-text="renderMove(p, from, to)"/></source>
+        <target>不正な手 <x id="PH" equiv-text="renderMove(p, from, to)"/></target>
       </trans-unit>
       <trans-unit id="8031128496622857527" datatype="html">
         <source>Game History Rewritten!
@@ -121,6 +126,7 @@ Please Reload.</source>
       </trans-unit>
       <trans-unit id="554149296192196884" datatype="html">
         <source>Not your turn</source>
+        <target>あなたの番ではありません</target>
       </trans-unit>
       <trans-unit id="6947524598307975659" datatype="html">
         <source>Must move</source>
@@ -128,15 +134,19 @@ Please Reload.</source>
       </trans-unit>
       <trans-unit id="4104861352185074031" datatype="html">
         <source>Double 6s</source>
+        <target>6のゾロ目</target>
       </trans-unit>
       <trans-unit id="269137713886171303" datatype="html">
         <source><x id="PH" equiv-text="piecesHitThisTurn"/> pieces hit</source>
+        <target><x id="PH" equiv-text="piecesHitThisTurn"/> 個の駒をヒット</target>
       </trans-unit>
       <trans-unit id="3195148963394868807" datatype="html">
         <source>Red all home</source>
+        <target>赤が全てホームに</target>
       </trans-unit>
       <trans-unit id="2828116563312710431" datatype="html">
         <source>Black all home</source>
+        <target>黒が全てホームに</target>
       </trans-unit>
       <trans-unit id="5896623720033494810" datatype="html">
         <source>in progress...</source>
@@ -168,18 +178,23 @@ Please Reload.</source>
       </trans-unit>
       <trans-unit id="7290417644239030193" datatype="html">
         <source>Refs</source>
+        <target>Ref</target>
       </trans-unit>
       <trans-unit id="874279231928254463" datatype="html">
         <source>Exts</source>
+        <target>Ext</target>
       </trans-unit>
       <trans-unit id="4555457172864212828" datatype="html">
         <source>Users</source>
+        <target>ユーザー</target>
       </trans-unit>
       <trans-unit id="6901018060567164184" datatype="html">
         <source>Plugins</source>
+        <target>プラグイン</target>
       </trans-unit>
       <trans-unit id="5433675495457939071" datatype="html">
         <source>Templates</source>
+        <target>テンプレート</target>
       </trans-unit>
       <trans-unit id="8057107542698632429" datatype="html">
         <source>Tombstones</source>
@@ -187,15 +202,18 @@ Please Reload.</source>
       </trans-unit>
       <trans-unit id="2258332150307719183" datatype="html">
         <source>Newer than:</source>
+        <target>これより新しい:</target>
       </trans-unit>
       <trans-unit id="8700121026680200191" datatype="html">
         <source>Clear</source>
+        <target>クリア</target>
       </trans-unit>
       <trans-unit id="5971949012006735861" datatype="html">
         <source>🆑️</source>
       </trans-unit>
       <trans-unit id="3347932678307141902" datatype="html">
         <source>restore</source>
+        <target>復元</target>
       </trans-unit>
       <trans-unit id="7350282992166052287" datatype="html">
         <source> by <x id="START_BLOCK_FOR" equiv-text="@for (t of authors; track t) {"/><x id="START_TAG_APP_NAV" ctype="x-app_nav" equiv-text="&lt;app-nav css=&quot;user tag&quot;
@@ -433,7 +451,7 @@ Please Reload.</source>
       </trans-unit>
       <trans-unit id="4101941266124151376" datatype="html">
         <source>on</source>
-        <target>オン</target>
+        <target>オリジン:</target>
       </trans-unit>
       <trans-unit id="4975748273657042999" datatype="html">
         <source>tags</source>
@@ -607,18 +625,6 @@ Please Reload.</source>
       <trans-unit id="5743757503664322992" datatype="html">
         <source>Pinned</source>
         <target>ピン留め済み</target>
-      </trans-unit>
-      <trans-unit id="2432914601893106030" datatype="html">
-        <source>Load <x id="START_BLOCK_IF" equiv-text="@if (uc &gt; 1) {"/><x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span&gt;"/><x id="INTERPOLATION" equiv-text="{{ max(uc) }}"/><x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/><x id="CLOSE_BLOCK_IF" equiv-text="}"/></source>
-        <target>読み込む <x id="START_BLOCK_IF" equiv-text="@if (uc &gt; 1) {"/><x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span&gt;"/><x id="INTERPOLATION" equiv-text="{{ max(uc) }}"/><x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/><x id="CLOSE_BLOCK_IF" equiv-text="}"/></target>
-      </trans-unit>
-      <trans-unit id="1339790056087287185" datatype="html">
-        <source>Load sources <x id="START_BLOCK_IF" equiv-text="@if (sc &gt; 1) {"/><x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span&gt;"/><x id="INTERPOLATION" equiv-text="{{ max(sc) }}"/><x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/><x id="CLOSE_BLOCK_IF" equiv-text="}"/></source>
-        <target><x id="START_BLOCK_IF" equiv-text="@if (sc &gt; 1) {"/><x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span&gt;"/><x id="INTERPOLATION" equiv-text="{{ max(sc) }}"/><x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/><x id="CLOSE_BLOCK_IF" equiv-text="}"/> ソースを読み込む</target>
-      </trans-unit>
-      <trans-unit id="6741405788491536837" datatype="html">
-        <source>Load responses <x id="START_BLOCK_IF" equiv-text="@if (rc &gt; 1) {"/><x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span&gt;"/><x id="INTERPOLATION" equiv-text="{{ max(rc) }}"/><x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/><x id="CLOSE_BLOCK_IF" equiv-text="}"/></source>
-        <target><x id="START_BLOCK_IF" equiv-text="@if (rc &gt; 1) {"/><x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span&gt;"/><x id="INTERPOLATION" equiv-text="{{ max(rc) }}"/><x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/><x id="CLOSE_BLOCK_IF" equiv-text="}"/> レスポンスを読み込む</target>
       </trans-unit>
       <trans-unit id="4814285799071780083" datatype="html">
         <source>Remove</source>
@@ -1205,14 +1211,6 @@ Please Reload.</source>
         <source>😃️ new reaction</source>
         <target>😃️ 新しいリアクション</target>
       </trans-unit>
-      <trans-unit id="6317872943258377560" datatype="html">
-        <source>🗃️ metadata</source>
-        <target>🗃️ メタデータ</target>
-      </trans-unit>
-      <trans-unit id="9170356745028793454" datatype="html">
-        <source>Date metadata modified</source>
-        <target>メタデータの更新日</target>
-      </trans-unit>
       <trans-unit id="713523746868927245" datatype="html">
         <source>Date of new response</source>
         <target>新しいレスポンスの日付</target>
@@ -1264,6 +1262,14 @@ Please Reload.</source>
       <trans-unit id="6331833042399260350" datatype="html">
         <source>💬️ comments</source>
         <target>💬️ コメント</target>
+      </trans-unit>
+      <trans-unit id="2849024443470669147" datatype="html">
+        <source>👀️ views</source>
+        <target>👀️ 閲覧数</target>
+      </trans-unit>
+      <trans-unit id="8062944054460698803" datatype="html">
+        <source>Number of people who read it</source>
+        <target>読んだ人の数</target>
       </trans-unit>
       <trans-unit id="7853206737394857773" datatype="html">
         <source>Number of comments</source>
@@ -1330,13 +1336,16 @@ Please Reload.</source>
         <source>🧭️</source>
       </trans-unit>
       <trans-unit id="9022185585863748051" datatype="html">
-        <source>(root: "")</source>
+        <source>(root: &quot;&quot;)</source>
+        <target>(ルート: &quot;&quot;)</target>
       </trans-unit>
       <trans-unit id="6292583733826531781" datatype="html">
-        <source>(root: <x id="INTERPOLATION" equiv-text="{{ template.origin }}"/>)</source>
+        <source>(root: <x id="INTERPOLATION" equiv-text="{{ template().origin }}"/>)</source>
+        <target>(ルート: <x id="INTERPOLATION" equiv-text="{{ template().origin }}"/>)</target>
       </trans-unit>
       <trans-unit id="8879565425060985712" datatype="html">
         <source>Override Tag...</source>
+        <target>タグを上書き...</target>
       </trans-unit>
       <trans-unit id="7557275684476197518" datatype="html">
         <source>sync</source>
@@ -1571,6 +1580,7 @@ Please Reload.</source>
       </trans-unit>
       <trans-unit id="8598886608217248074" datatype="html">
         <source>URL:</source>
+        <target>URL:</target>
       </trans-unit>
       <trans-unit id="5229287641040643819" datatype="html">
         <source>+ Add another alternate URL</source>
@@ -2134,24 +2144,39 @@ Private tags start with an underscore.
       </trans-unit>
       <trans-unit id="9050138848550192211" datatype="html">
         <source>OpenAI</source>
+        <target>OpenAI</target>
       </trans-unit>
       <trans-unit id="3127417567733728943" datatype="html">
         <source>Anthropic</source>
+        <target>Anthropic</target>
       </trans-unit>
       <trans-unit id="3537095769130009891" datatype="html">
         <source>xAI</source>
+        <target>xAI</target>
       </trans-unit>
       <trans-unit id="7065335832859813599" datatype="html">
         <source>Gemini</source>
+        <target>Gemini</target>
       </trans-unit>
       <trans-unit id="3909298919968061804" datatype="html">
         <source>Deep Seek</source>
+        <target>Deep Seek</target>
       </trans-unit>
       <trans-unit id="2431574352661739964" datatype="html">
         <source>Nous</source>
+        <target>Nous</target>
       </trans-unit>
       <trans-unit id="8252591585673168867" datatype="html">
         <source>Meta</source>
+        <target>Meta</target>
+      </trans-unit>
+      <trans-unit id="8605325202344852367" datatype="html">
+        <source>Amazon Bedrock</source>
+        <target>Amazon Bedrock</target>
+      </trans-unit>
+      <trans-unit id="817305488060295352" datatype="html">
+        <source>Kimi</source>
+        <target>Kimi</target>
       </trans-unit>
       <trans-unit id="347407180135731058" datatype="html">
         <source>Audio</source>
@@ -2168,6 +2193,10 @@ Private tags start with an underscore.
       <trans-unit id="8941575280647936895" datatype="html">
         <source>Model:</source>
         <target>モデル:</target>
+      </trans-unit>
+      <trans-unit id="9045403869878239024" datatype="html">
+        <source>Region:</source>
+        <target>リージョン:</target>
       </trans-unit>
       <trans-unit id="6344192487971915707" datatype="html">
         <source>System Prompt:</source>
@@ -2210,6 +2239,7 @@ Private tags start with an underscore.
       </trans-unit>
       <trans-unit id="1408060915920557981" datatype="html">
         <source>AI Web Context</source>
+        <target>AI Webコンテキスト</target>
       </trans-unit>
       <trans-unit id="4044740211559960759" datatype="html">
         <source>🎭️ Alias</source>
@@ -2287,6 +2317,7 @@ Private tags start with an underscore.
       </trans-unit>
       <trans-unit id="1008357690452829730" datatype="html">
         <source>👨️‍🎨️ DALL·E</source>
+        <target>👨️‍🎨️ DALL·E</target>
       </trans-unit>
       <trans-unit id="2259911298026257173" datatype="html">
         <source>👨️‍🎨️💭️</source>
@@ -2296,6 +2327,7 @@ Private tags start with an underscore.
       </trans-unit>
       <trans-unit id="3850530685819815924" datatype="html">
         <source>👨️‍🎨️ dalle</source>
+        <target>👨️‍🎨️ DALL·E</target>
       </trans-unit>
       <trans-unit id="1121701022346801269" datatype="html">
         <source>Image generaged by DALL-E</source>
@@ -2320,9 +2352,11 @@ Private tags start with an underscore.
       </trans-unit>
       <trans-unit id="2445400111201258289" datatype="html">
         <source>configure</source>
+        <target>設定</target>
       </trans-unit>
       <trans-unit id="1196677943728239216" datatype="html">
         <source>Configure AI</source>
+        <target>AIを設定</target>
       </trans-unit>
       <trans-unit id="6894945807805404316" datatype="html">
         <source>👻️💭️</source>
@@ -2340,9 +2374,11 @@ Private tags start with an underscore.
       </trans-unit>
       <trans-unit id="1565661300945228079" datatype="html">
         <source>+plugin/delta/ai/navi is thinking...</source>
+        <target>+plugin/delta/ai/navi が考え中...</target>
       </trans-unit>
       <trans-unit id="3895242880647843070" datatype="html">
         <source>👻️ Navi</source>
+        <target>👻️ ナビ</target>
       </trans-unit>
       <trans-unit id="5738626649832833456" datatype="html">
         <source>👻️</source>
@@ -2692,7 +2728,7 @@ Home / End: 先頭/末尾へ移動
       </trans-unit>
       <trans-unit id="2148883232481903149" datatype="html">
         <source>🚫️ Banlist</source>
-        <target>🚫️ BANリスト</target>
+        <target>🚫️ バンリスト</target>
       </trans-unit>
       <trans-unit id="2645150945585244307" datatype="html">
         <source>📰️ Blog</source>
@@ -2941,6 +2977,7 @@ Refのみが削除されたファイルはまだ回復できますが、この�
       </trans-unit>
       <trans-unit id="1790021539424506116" datatype="html">
         <source>🗒️ code</source>
+        <target>🗒️ コード</target>
       </trans-unit>
       <trans-unit id="1138881534333015466" datatype="html">
         <source>Uses the monaco editor (like vscode).</source>
@@ -3053,6 +3090,7 @@ Refのみが削除されたファイルはまだ回復できますが、この�
       </trans-unit>
       <trans-unit id="2036482061661740298" datatype="html">
         <source>QR:</source>
+        <target>QR:</target>
       </trans-unit>
       <trans-unit id="5821666341420875081" datatype="html">
         <source>🔴️ Breakpoint</source>
@@ -3083,9 +3121,11 @@ Refのみが削除されたファイルはまだ回復できますが、この�
       </trans-unit>
       <trans-unit id="2404576536024751573" datatype="html">
         <source>📐️️ HTML</source>
+        <target>📐️️ HTML</target>
       </trans-unit>
       <trans-unit id="2481422587497845111" datatype="html">
         <source>💲️ LaTeX</source>
+        <target>💲️ LaTeX</target>
       </trans-unit>
       <trans-unit id="7893595669897912836" datatype="html">
         <source>Adds LaTeX support to the markdown editor. Use $ to mark inline math, $$ to mark block math.</source>
@@ -3096,6 +3136,7 @@ Refのみが削除されたファイルはまだ回復できますが、この�
       </trans-unit>
       <trans-unit id="7736392907940185086" datatype="html">
         <source>LaTeX</source>
+        <target>LaTeX</target>
       </trans-unit>
       <trans-unit id="6817971173758446472" datatype="html">
         <source>📧️ Email</source>
@@ -3397,10 +3438,6 @@ Refのみが削除されたファイルはまだ回復できますが、この�
         <source>🎇️ Graph</source>
         <target>🎇️ グラフ</target>
       </trans-unit>
-      <trans-unit id="2502726120126882614" datatype="html">
-        <source>Activates built-in graph support and allows users to create graphs.</source>
-        <target>内蔵グラフサポートを有効にし、ユーザーがグラフを作成できるようにします。</target>
-      </trans-unit>
       <trans-unit id="1032973943894152435" datatype="html">
         <source>🙈️️ Hide Refs</source>
         <target>🙈️️ Refを非表示</target>
@@ -3598,6 +3635,7 @@ Refのみが削除されたファイルはまだ回復できますが、この�
       </trans-unit>
       <trans-unit id="4767431879866944433" datatype="html">
         <source>📨️ DM</source>
+        <target>📨️ DM</target>
       </trans-unit>
       <trans-unit id="4191517111431524812" datatype="html">
         <source>Adds dms tab to inbox. Adds buttons to create private direct messages with users.</source>
@@ -3683,7 +3721,7 @@ Refのみが削除されたファイルはまだ回復できますが、この�
       </trans-unit>
       <trans-unit id="4973234471360717290" datatype="html">
         <source>🎁️ Mod Receipt</source>
-        <target>🎁️ MOD受領記録</target>
+        <target>🎁️ MODインストール記録</target>
       </trans-unit>
       <trans-unit id="1390095266748534119" datatype="html">
         <source>Log of installed mod before any customization. Used for 3 way merges.</source>
@@ -3718,6 +3756,7 @@ Refのみが削除されたファイルはまだ回復できますが、この�
       </trans-unit>
       <trans-unit id="6191981797821655613" datatype="html">
         <source>🔞️ NSFW</source>
+        <target>🔞️ 閲覧注意</target>
       </trans-unit>
       <trans-unit id="6546484688786981422" datatype="html">
         <source>This tag marks posts as NSFW.</source>
@@ -3725,9 +3764,11 @@ Refのみが削除されたファイルはまだ回復できますが、この�
       </trans-unit>
       <trans-unit id="5985446801589250993" datatype="html">
         <source>nsfw</source>
+        <target>閲覧注意</target>
       </trans-unit>
       <trans-unit id="9051570706821142759" datatype="html">
         <source>sfw</source>
+        <target>閲覧可</target>
       </trans-unit>
       <trans-unit id="4120502128512224483" datatype="html">
         <source>Mark posts as NSFW.</source>
@@ -3735,6 +3776,7 @@ Refのみが削除されたファイルはまだ回復できますが、この�
       </trans-unit>
       <trans-unit id="1690156580250600730" datatype="html">
         <source>🔞️ nsfw</source>
+        <target>🔞️ 閲覧注意</target>
       </trans-unit>
       <trans-unit id="2439322762322254722" datatype="html">
         <source>Not safe for work</source>
@@ -3854,6 +3896,7 @@ Refのみが削除されたファイルはまだ回復できますが、この�
       </trans-unit>
       <trans-unit id="3143506612853189381" datatype="html">
         <source>📡️ oEmbed</source>
+        <target>📡️ oEmbed</target>
       </trans-unit>
       <trans-unit id="6287485712480428796" datatype="html">
         <source>oembed</source>
@@ -3861,6 +3904,7 @@ Refのみが削除されたファイルはまだ回復できますが、この�
       </trans-unit>
       <trans-unit id="2585544888827979601" datatype="html">
         <source>📡️ oembed</source>
+        <target>📡️ oEmbed</target>
       </trans-unit>
       <trans-unit id="4755068399135517945" datatype="html">
         <source>📡️</source>
@@ -3976,6 +4020,30 @@ Refのみが削除されたファイルはまだ回復できますが、この�
       <trans-unit id="9121858309937035407" datatype="html">
         <source>Add Tags:</source>
         <target>タグを追加:</target>
+      </trans-unit>
+      <trans-unit id="4453545636748616964" datatype="html">
+        <source>Stencils:</source>
+        <target>ステンシル:</target>
+      </trans-unit>
+      <trans-unit id="5938337829008576191" datatype="html">
+        <source>+ Add another stencil</source>
+        <target>+ ステンシルを追加</target>
+      </trans-unit>
+      <trans-unit id="5786238445551029096" datatype="html">
+        <source>Hierarchical Stencils:</source>
+        <target>階層ステンシル:</target>
+      </trans-unit>
+      <trans-unit id="5910815838179386491" datatype="html">
+        <source>+ Add another hierarchical stencil</source>
+        <target>+ 階層ステンシルを追加</target>
+      </trans-unit>
+      <trans-unit id="3752688656697761926" datatype="html">
+        <source>Submit with one line per &lt;Placeholder&gt;, filled out top down, adding the tag up to each line</source>
+        <target>&lt;Placeholder&gt; ごとに1行を表示し、上から順に入力して、各行までのタグを追加して投稿します</target>
+      </trans-unit>
+      <trans-unit id="6025818215204822960" datatype="html">
+        <source>Submit with an input for each &lt;Placeholder&gt;</source>
+        <target>&lt;Placeholder&gt; ごとに入力欄を表示して投稿します</target>
       </trans-unit>
       <trans-unit id="9011317583858638540" datatype="html">
         <source>Stream Updates:</source>
@@ -4108,6 +4176,7 @@ Refのみが削除されたファイルはまだ回復できますが、この�
       </trans-unit>
       <trans-unit id="3035787833538201954" datatype="html">
         <source>mp3</source>
+        <target>mp3</target>
       </trans-unit>
       <trans-unit id="1231158014532721840" datatype="html">
         <source>Download mp3 YT-DLP.</source>
@@ -4115,6 +4184,7 @@ Refのみが削除されたファイルはまだ回復できますが、この�
       </trans-unit>
       <trans-unit id="3407050941409332755" datatype="html">
         <source>📄️ PDF</source>
+        <target>📄️ PDF</target>
       </trans-unit>
       <trans-unit id="5078304866747916573" datatype="html">
         <source>Adds an action button to open the PDF version.</source>
@@ -4277,6 +4347,7 @@ Refのみが削除されたファイルはまだ回復できますが、この�
       </trans-unit>
       <trans-unit id="388226997720306479" datatype="html">
         <source>🔲 qr</source>
+        <target>🔲 QR</target>
       </trans-unit>
       <trans-unit id="7379835487121703701" datatype="html">
         <source>Scan or upload a QR Code</source>
@@ -4484,21 +4555,27 @@ Refのみが削除されたファイルはまだ回復できますが、この�
       </trans-unit>
       <trans-unit id="8515029959000193049" datatype="html">
         <source>http:</source>
+        <target>http:</target>
       </trans-unit>
       <trans-unit id="8636444719325635600" datatype="html">
         <source>https:</source>
+        <target>https:</target>
       </trans-unit>
       <trans-unit id="6369834173571534649" datatype="html">
         <source>ftp:</source>
+        <target>ftp:</target>
       </trans-unit>
       <trans-unit id="6645657581022564794" datatype="html">
         <source>email:</source>
+        <target>メール:</target>
       </trans-unit>
       <trans-unit id="3524366653766663042" datatype="html">
         <source>tel:</source>
+        <target>電話:</target>
       </trans-unit>
       <trans-unit id="5576545999600412309" datatype="html">
         <source>magnet:</source>
+        <target>magnet:</target>
       </trans-unit>
       <trans-unit id="4399709765309091258" datatype="html">
         <source>Pinned:</source>
@@ -4605,6 +4682,7 @@ Refのみが削除されたファイルはまだ回復できますが、この�
       </trans-unit>
       <trans-unit id="3668688121012985697" datatype="html">
         <source>internal:</source>
+        <target>内部:</target>
       </trans-unit>
       <trans-unit id="6174916844494879365" datatype="html">
         <source>ℹ️ Alt Text</source>
@@ -4769,6 +4847,7 @@ Refのみが削除されたファイルはまだ回復できますが、この�
       </trans-unit>
       <trans-unit id="2628153829669623205" datatype="html">
         <source>oEmbed: </source>
+        <target>oEmbed: </target>
       </trans-unit>
       <trans-unit id="327763771890524413" datatype="html">
         <source>Linked Data: </source>
@@ -4776,6 +4855,7 @@ Refのみが削除されたファイルはまだ回復できますが、この�
       </trans-unit>
       <trans-unit id="8893855895413301428" datatype="html">
         <source>Open Graph: </source>
+        <target>Open Graph: </target>
       </trans-unit>
       <trans-unit id="4232936038136526970" datatype="html">
         <source>Text: </source>
@@ -4980,7 +5060,23 @@ Refのみが削除されたファイルはまだ回復できますが、この�
       </trans-unit>
       <trans-unit id="853214468188344108" datatype="html">
         <source>Store secrets with opaque protected tags.</source>
-        <target>不透明な保護されたタグでシークレットを保存します。</target>
+        <target>シークレットを不透明な保護タグとして保存します。</target>
+      </trans-unit>
+      <trans-unit id="5571400295982110168" datatype="html">
+        <source>🔒️ Private Secret</source>
+        <target>🔒️ プライベートシークレット</target>
+      </trans-unit>
+      <trans-unit id="30088139615628812" datatype="html">
+        <source>🔒️ private secret</source>
+        <target>🔒️ プライベートシークレット</target>
+      </trans-unit>
+      <trans-unit id="4747324941401276650" datatype="html">
+        <source>Store secrets with opaque private tags.</source>
+        <target>不透明なプライベートタグでシークレットを保存します。</target>
+      </trans-unit>
+      <trans-unit id="202069683793608755" datatype="html">
+        <source>⚠️ This secret is public</source>
+        <target>⚠️ このシークレットは公開されています</target>
       </trans-unit>
       <trans-unit id="3302998287729753049" datatype="html">
         <source>👨️‍💻️ Snippet</source>
@@ -5042,6 +5138,7 @@ Refのみが削除されたファイルはまだ回復できますが、この�
       </trans-unit>
       <trans-unit id="2021277326521931253" datatype="html">
         <source>thanks</source>
+        <target>ありがとう</target>
       </trans-unit>
       <trans-unit id="1076316127183087360" datatype="html">
         <source>🖌️ Terminal Theme</source>
@@ -5109,18 +5206,18 @@ Refのみが削除されたファイルはまだ回復できますが、この�
       </trans-unit>
       <trans-unit id="6721961676534022666" datatype="html">
         <source>📑️ To Do List</source>
-        <target>📑️ To Doリスト</target>
+        <target>📑️ ToDoリスト</target>
       </trans-unit>
       <trans-unit id="8794124638217310328" datatype="html">
         <source>Create a To Do list.</source>
-        <target>To Doリストを作成します。</target>
+        <target>ToDoリストを作成します。</target>
       </trans-unit>
       <trans-unit id="1987992254692671656" datatype="html">
         <source>📑️</source>
       </trans-unit>
       <trans-unit id="6046039040141645622" datatype="html">
         <source>📑️ todo</source>
-        <target>📑️ To Doリスト</target>
+        <target>📑️ ToDoリスト</target>
       </trans-unit>
       <trans-unit id="8392499467429347617" datatype="html">
         <source>TODO Lists</source>
@@ -5194,7 +5291,7 @@ Refのみが削除されたファイルはまだ回復できますが、この�
       </trans-unit>
       <trans-unit id="8462250480181255455" datatype="html">
         <source>Kanban Load Size:</source>
-        <target>Kanbanロードサイズ:</target>
+        <target>カンバン読み込み件数:</target>
       </trans-unit>
       <trans-unit id="6711205602606262204" datatype="html">
         <source>🎞️ Video</source>
@@ -5244,6 +5341,7 @@ F: フルスクリーン切替
       </trans-unit>
       <trans-unit id="1415383901619660036" datatype="html">
         <source>📔️ Wiki</source>
+        <target>📔️ ウィキ</target>
       </trans-unit>
       <trans-unit id="2887219249339332932" datatype="html">
         <source>Activates built-in Wiki support and allows users to create Wikis.</source>
@@ -5254,9 +5352,11 @@ F: フルスクリーン切替
       </trans-unit>
       <trans-unit id="9108179050199310445" datatype="html">
         <source>Wiki</source>
+        <target>ウィキ</target>
       </trans-unit>
       <trans-unit id="3521353631652816318" datatype="html">
         <source>wiki:</source>
+        <target>wiki:</target>
       </trans-unit>
       <trans-unit id="98175491813880066" datatype="html">
         <source>Wiki Pages</source>
@@ -5646,11 +5746,11 @@ F: フルスクリーン切替
       </trans-unit>
       <trans-unit id="6847985597186596814" datatype="html">
         <source>Install Mods</source>
-        <target>Modをインストール</target>
+        <target>MODをインストール</target>
       </trans-unit>
       <trans-unit id="2975827717239916348" datatype="html">
         <source> Quickly turn on and off mods bundled with this client. Visit the <x id="START_LINK" ctype="x-a" equiv-text="&lt;a routerLink=&quot;../plugin&quot;&gt;"/>plugins<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/> or <x id="START_LINK_1" equiv-text="&lt;a routerLink=&quot;../template&quot;&gt;"/>templates<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/> settings page to manage all plugins and templates. </source>
-        <target> このクライアントにバンドルされているmodを素早くオン/オフします。<x id="START_LINK" ctype="x-a" equiv-text="&lt;a routerLink=&quot;../plugin&quot;&gt;"/>プラグイン<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/>または<x id="START_LINK_1" equiv-text="&lt;a routerLink=&quot;../template&quot;&gt;"/>テンプレート<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/>の設定ページで、すべてのプラグインとテンプレートを管理します。</target>
+        <target> このクライアントにバンドルされているMODを素早くオン/オフします。<x id="START_LINK" ctype="x-a" equiv-text="&lt;a routerLink=&quot;../plugin&quot;&gt;"/>プラグイン<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/>または<x id="START_LINK_1" equiv-text="&lt;a routerLink=&quot;../template&quot;&gt;"/>テンプレート<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/>の設定ページで、すべてのプラグインとテンプレートを管理します。</target>
       </trans-unit>
       <trans-unit id="34028471712026895" datatype="html">
         <source>🌟️ Update All</source>
@@ -5795,6 +5895,7 @@ F: フルスクリーン切替
       </trans-unit>
       <trans-unit id="581816346620574455" datatype="html">
         <source>wiki</source>
+        <target>ウィキ</target>
       </trans-unit>
       <trans-unit id="3121967453781111079" datatype="html">
         <source>📨️ Direct Message</source>
@@ -5814,6 +5915,7 @@ F: フルスクリーン切替
       </trans-unit>
       <trans-unit id="2125947762292317605" datatype="html">
         <source>Submit link</source>
+        <target>リンクを投稿</target>
       </trans-unit>
       <trans-unit id="6717448292919062161" datatype="html">
         <source><x id="START_BLOCK_IF" equiv-text="@if (repost) {"/> Repost <x id="CLOSE_BLOCK_IF" equiv-text="}"/><x id="START_BLOCK_ELSE" equiv-text="@else {"/> Next <x id="CLOSE_BLOCK_ELSE" equiv-text="}"/></source>
@@ -5821,9 +5923,11 @@ F: フルスクリーン切替
       </trans-unit>
       <trans-unit id="5892766151948709734" datatype="html">
         <source>Existing Responses:</source>
+        <target>既存のレスポンス:</target>
       </trans-unit>
       <trans-unit id="3566925839516679188" datatype="html">
         <source> see all </source>
+        <target> すべて表示 </target>
       </trans-unit>
       <trans-unit id="7619500327529268180" datatype="html">
         <source>Unsaved:</source>
@@ -5859,6 +5963,7 @@ F: フルスクリーン切替
       </trans-unit>
       <trans-unit id="5646227552817300514" datatype="html">
         <source>URL...</source>
+        <target>URL...</target>
       </trans-unit>
       <trans-unit id="4300700333865753394" datatype="html">
         <source>Loading defaults for <x id="START_TAG_APP_NAV" ctype="x-app_nav" equiv-text="&lt;app-nav [url]=&quot;defaults?.url || ('tag:/' + loadingDefaults[0].tag)&quot;&gt;"/><x id="CLOSE_TAG_APP_NAV" ctype="x-app_nav" equiv-text="&lt;/app-nav&gt;"/></source>
@@ -5866,6 +5971,7 @@ F: フルスクリーン切替
       </trans-unit>
       <trans-unit id="5767320896121351674" datatype="html">
         <source>Wiki:</source>
+        <target>ウィキ:</target>
       </trans-unit>
       <trans-unit id="5943291254557120924" datatype="html">
         <source>Entry:</source>
@@ -5901,7 +6007,7 @@ F: フルスクリーン切替
       </trans-unit>
       <trans-unit id="878726568452052561" datatype="html">
         <source> Upload Refs, Exts, images, audio, video, spreadsheets, bookmarks (XML or HTML), and PDFs. <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span&gt;"/>View your <x id="START_LINK" ctype="x-a" equiv-text="&lt;a [routerLink]=&quot;['/tag', store.account.tag]&quot; [queryParams]=&quot;{ filter: 'query/plugin/file' }&quot;&gt;"/>files here<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/>.<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/><x id="START_BLOCK_IF" equiv-text="@if (store.account.admin) {"/><x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span&gt;"/>Visit the <x id="START_LINK_1" equiv-text="&lt;a routerLink=&quot;/settings/setup&quot;&gt;"/>setup<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/> settings page to manage mods.<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/><x id="CLOSE_BLOCK_IF" equiv-text="}"/></source>
-        <target> Refs、Exts、画像、音声、動画、スプレッドシート、ブックマーク（XMLまたはHTML）、PDFをアップロードします。<x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span&gt;"/>あなたの<x id="START_LINK" ctype="x-a" equiv-text="&lt;a [routerLink]=&quot;[&apos;/tag&apos;, store.account.tag]&quot; [queryParams]=&quot;{ filter: &apos;query/plugin/file&apos; }&quot;&gt;"/>ファイルはこちら<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/>で確認できます。<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/><x id="START_BLOCK_IF" equiv-text="@if (store.account.admin) {"/><x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span&gt;"/>modを管理するには<x id="START_LINK_1" equiv-text="&lt;a routerLink=&quot;/settings/setup&quot;&gt;"/>セットアップ<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/>設定ページにアクセスしてください。<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/><x id="CLOSE_BLOCK_IF" equiv-text="}"/></target>
+        <target> Ref、Ext、画像、音声、動画、スプレッドシート、ブックマーク（XMLまたはHTML）、PDFをアップロードします。<x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span&gt;"/>あなたの<x id="START_LINK" ctype="x-a" equiv-text="&lt;a [routerLink]=&quot;[&apos;/tag&apos;, store.account.tag]&quot; [queryParams]=&quot;{ filter: &apos;query/plugin/file&apos; }&quot;&gt;"/>ファイルはこちら<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/>で確認できます。<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/><x id="START_BLOCK_IF" equiv-text="@if (store.account.admin) {"/><x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span&gt;"/>MODを管理するには<x id="START_LINK_1" equiv-text="&lt;a routerLink=&quot;/settings/setup&quot;&gt;"/>セットアップ<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/>設定ページにアクセスしてください。<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/><x id="CLOSE_BLOCK_IF" equiv-text="}"/></target>
       </trans-unit>
       <trans-unit id="8369271451769460452" datatype="html">
         <source>drop files anywhere to </source>
@@ -5909,7 +6015,7 @@ F: フルスクリーン切替
       </trans-unit>
       <trans-unit id="1315147052054748831" datatype="html">
         <source>Upload Refs and Exts</source>
-        <target>RefsとExtsをアップロード</target>
+        <target>RefとExtをアップロード</target>
       </trans-unit>
       <trans-unit id="3678741049977282617" datatype="html">
         <source>+ add</source>
@@ -5917,7 +6023,7 @@ F: フルスクリーン切替
       </trans-unit>
       <trans-unit id="6760429594458123034" datatype="html">
         <source>Refs and Exts</source>
-        <target>RefsとExts</target>
+        <target>RefとExt</target>
       </trans-unit>
       <trans-unit id="3742457066004339854" datatype="html">
         <source>or </source>
@@ -6005,7 +6111,7 @@ F: フルスクリーン切替
       </trans-unit>
       <trans-unit id="612983901370848355" datatype="html">
         <source>Logging <x id="PH" equiv-text="mod || ref.url"/> receipt...</source>
-        <target><x id="PH" equiv-text="mod || ref.url"/> の受領記録を保存中...</target>
+        <target><x id="PH" equiv-text="mod || ref.url"/> のインストール記録を保存中...</target>
       </trans-unit>
       <trans-unit id="3630868986759354735" datatype="html">
         <source>Installing <x id="PH" equiv-text="def.name || def.tag"/> ext...</source>
@@ -6084,6 +6190,7 @@ F: フルスクリーン切替
       </trans-unit>
       <trans-unit id="7527056591839867516" datatype="html">
         <source> &amp; </source>
+        <target> と </target>
       </trans-unit>
       <trans-unit id="2464988903872844272" datatype="html">
         <source> | </source>
@@ -6342,6 +6449,7 @@ F: フルスクリーン切替
       </trans-unit>
       <trans-unit id="810198456096379275" datatype="html">
         <source>yt-dlp</source>
+        <target>yt-dlp</target>
       </trans-unit>
       <trans-unit id="3497909142882445634" datatype="html">
         <source>Download video with YT-DLP.</source>
@@ -6373,6 +6481,7 @@ F: フルスクリーン切替
       </trans-unit>
       <trans-unit id="2375260419993138758" datatype="html">
         <source>URL</source>
+        <target>URL</target>
       </trans-unit>
       <trans-unit id="8650499415827640724" datatype="html">
         <source>Type</source>
@@ -6458,6 +6567,7 @@ Each response contains the converted Markdown from a specific source format.</so
       </trans-unit>
       <trans-unit id="2998229675870911678" datatype="html">
         <source>markdown</source>
+        <target>Markdown</target>
       </trans-unit>
       <trans-unit id="7451719878296732001" datatype="html">
         <source>Converted to Markdown</source>
@@ -6476,9 +6586,11 @@ Each response contains the converted Markdown from a specific source format.</so
       </trans-unit>
       <trans-unit id="5037331719260611753" datatype="html">
         <source>⬇️ MarkItDown</source>
+        <target>⬇️ MarkItDown</target>
       </trans-unit>
       <trans-unit id="3516699313538888395" datatype="html">
         <source>⬇️ markdown</source>
+        <target>⬇️ Markdown</target>
       </trans-unit>
       <trans-unit id="1593994334287230818" datatype="html">
         <source>⬇️💭️ markdown query</source>
@@ -6706,6 +6818,7 @@ Each response contains the converted Markdown from a specific source format.</so
       </trans-unit>
       <trans-unit id="1595683553076871827" datatype="html">
         <source>graph</source>
+        <target>グラフ</target>
       </trans-unit>
       <trans-unit id="1634079419998908383" datatype="html">
         <source>❓️ Help Popups</source>
@@ -6725,6 +6838,7 @@ Each response contains the converted Markdown from a specific source format.</so
       </trans-unit>
       <trans-unit id="3085459102071609875" datatype="html">
         <source>🌐️〰️〰️ Geo Multi Line String</source>
+        <target>🌐️〰️〰️ ジオ マルチラインストリング</target>
       </trans-unit>
       <trans-unit id="2275170855711102720" datatype="html">
         <source>A GeoJSON LineString.</source>
@@ -6744,6 +6858,7 @@ Each response contains the converted Markdown from a specific source format.</so
       </trans-unit>
       <trans-unit id="3277324395816403788" datatype="html">
         <source>LaTeX plugin</source>
+        <target>LaTeXプラグイン</target>
       </trans-unit>
       <trans-unit id="3282489484471071411" datatype="html">
         <source>Enable help popups that guide users through different parts of the application.</source>
@@ -6759,6 +6874,7 @@ Each response contains the converted Markdown from a specific source format.</so
       </trans-unit>
       <trans-unit id="5849892264785751485" datatype="html">
         <source>🌐️〰️ Geo Line String</source>
+        <target>🌐️〰️ ジオ ラインストリング</target>
       </trans-unit>
       <trans-unit id="3854602051337754678" datatype="html">
         <source>📍️</source>
@@ -6936,6 +7052,7 @@ Each response contains the converted Markdown from a specific source format.</so
       </trans-unit>
       <trans-unit id="4458905666152084558" datatype="html">
         <source>📍️ geo</source>
+        <target>📍️ ジオ</target>
       </trans-unit>
       <trans-unit id="4526554089625866000" datatype="html">
         <source>❓️ Help</source>
@@ -6943,6 +7060,7 @@ Each response contains the converted Markdown from a specific source format.</so
       </trans-unit>
       <trans-unit id="4618841297300497077" datatype="html">
         <source>🗺️ map</source>
+        <target>🗺️ 地図</target>
       </trans-unit>
       <trans-unit id="466033600260461898" datatype="html">
         <source>+ Add Polygon</source>
@@ -6961,12 +7079,15 @@ Each response contains the converted Markdown from a specific source format.</so
       </trans-unit>
       <trans-unit id="5231479276861303044" datatype="html">
         <source>🌐️ Geo</source>
+        <target>🌐️ ジオ</target>
       </trans-unit>
       <trans-unit id="5239780618560637490" datatype="html">
         <source>🗺️ map/</source>
+        <target>🗺️ 地図/</target>
       </trans-unit>
       <trans-unit id="5536817899547820022" datatype="html">
         <source>map</source>
+        <target>地図</target>
       </trans-unit>
       <trans-unit id="5814826884170349322" datatype="html">
         <source>A GeoJSON MultiLineString.</source>
@@ -6974,6 +7095,7 @@ Each response contains the converted Markdown from a specific source format.</so
       </trans-unit>
       <trans-unit id="5924755327148998770" datatype="html">
         <source>🗺️ Map</source>
+        <target>🗺️ 地図</target>
       </trans-unit>
       <trans-unit id="5992934744685158197" datatype="html">
         <source>Change your settings.</source>
@@ -6984,6 +7106,7 @@ Each response contains the converted Markdown from a specific source format.</so
       </trans-unit>
       <trans-unit id="6798041317963843512" datatype="html">
         <source>🌐️📍️📍️ Geo Multi Point</source>
+        <target>🌐️📍️📍️ ジオ マルチポイント</target>
       </trans-unit>
       <trans-unit id="6867401253427970093" datatype="html">
         <source>Are you sure you want to clear all help message history from local storage?</source>
@@ -7003,6 +7126,7 @@ Each response contains the converted Markdown from a specific source format.</so
       </trans-unit>
       <trans-unit id="7252221742577175872" datatype="html">
         <source>🌐️🔷️ Geo Polygon</source>
+        <target>🌐️🔷️ ジオ ポリゴン</target>
       </trans-unit>
       <trans-unit id="7463670461469835424" datatype="html">
         <source>+ Add Point</source>
@@ -7025,9 +7149,11 @@ Each response contains the converted Markdown from a specific source format.</so
       </trans-unit>
       <trans-unit id="8040881171107393560" datatype="html">
         <source>ID</source>
+        <target>ID</target>
       </trans-unit>
       <trans-unit id="8089182682824252913" datatype="html">
         <source>🌐️📍️ Geo Point</source>
+        <target>🌐️📍️ ジオ ポイント</target>
       </trans-unit>
       <trans-unit id="8124131715541625326" datatype="html">
         <source>No help message history stored in local storage.</source>
@@ -7050,9 +7176,11 @@ Each response contains the converted Markdown from a specific source format.</so
       </trans-unit>
       <trans-unit id="8749927369293789617" datatype="html">
         <source>🌐️🔷️🔷️ Geo Multi Polygon</source>
+        <target>🌐️🔷️🔷️ ジオ マルチポリゴン</target>
       </trans-unit>
       <trans-unit id="946077791002604877" datatype="html">
         <source>grid</source>
+        <target>グリッド</target>
       </trans-unit>
       <trans-unit id="6378869540619239413" datatype="html">
         <source>Lists ☰</source>
@@ -7084,6 +7212,7 @@ Each response contains the converted Markdown from a specific source format.</so
       </trans-unit>
       <trans-unit id="7913678223536081420" datatype="html">
         <source>HTML</source>
+        <target>HTML</target>
       </trans-unit>
       <trans-unit id="8244343436574926456" datatype="html">
         <source>👥️ active</source>
@@ -7175,6 +7304,7 @@ Each response contains the converted Markdown from a specific source format.</so
       </trans-unit>
       <trans-unit id="1268962024828443790" datatype="html">
         <source>🍌️ Neo Banana</source>
+        <target>🍌️ Neo Banana</target>
       </trans-unit>
       <trans-unit id="1668629014382094042" datatype="html">
         <source>🍌️💭️ Ask Neo Banana</source>
@@ -7321,6 +7451,7 @@ Each response contains the converted Markdown from a specific source format.</so
       </trans-unit>
       <trans-unit id="6543363048987109722" datatype="html">
         <source>🟣️ JezzBall</source>
+        <target>🟣️ JezzBall</target>
       </trans-unit>
       <trans-unit id="8411343513925653444" datatype="html">
         <source>Generate an image with Neo Banana.</source>
@@ -7396,6 +7527,7 @@ Each response contains the converted Markdown from a specific source format.</so
       </trans-unit>
       <trans-unit id="4168319851953294418" datatype="html">
         <source>Photon</source>
+        <target>Photon</target>
       </trans-unit>
       <trans-unit id="521557909863788329" datatype="html">
         <source>Geocoding: </source>
@@ -7403,6 +7535,7 @@ Each response contains the converted Markdown from a specific source format.</so
       </trans-unit>
       <trans-unit id="5914380341841503873" datatype="html">
         <source>OpenStreetMap (Nominatim)</source>
+        <target>OpenStreetMap (Nominatim)</target>
       </trans-unit>
       <trans-unit id="632822263124795513" datatype="html">
         <source>Search address</source>
@@ -7446,9 +7579,11 @@ Each response contains the converted Markdown from a specific source format.</so
       </trans-unit>
       <trans-unit id="7310439367454019720" datatype="html">
         <source>Google Maps</source>
+        <target>Google マップ</target>
       </trans-unit>
       <trans-unit id="8162805192658576220" datatype="html">
         <source>Photon URL: </source>
+        <target>Photon URL: </target>
       </trans-unit>
       <trans-unit id="1790677591266345344" datatype="html">
         <source>No local version found.</source>
@@ -7749,6 +7884,18 @@ Each response contains the converted Markdown from a specific source format.</so
         <source>Overrides the built-in Image viewer with a masonry layout where images have a fixed width and variable height.</source>
         <target>組み込みの画像ビューアを、画像の幅が固定で高さが可変のメイソンリーレイアウトで上書きします。</target>
       </trans-unit>
+      <trans-unit id="4659580842560944650" datatype="html">
+        <source>Infinite Scroll:</source>
+        <target>無限スクロール:</target>
+      </trans-unit>
+      <trans-unit id="8990769651805334695" datatype="html">
+        <source>On</source>
+        <target>オン</target>
+      </trans-unit>
+      <trans-unit id="3500458863157551898" datatype="html">
+        <source>Off</source>
+        <target>オフ</target>
+      </trans-unit>
       <trans-unit id="1847047605496409443" datatype="html">
         <source>Street</source>
         <target>通り</target>
@@ -7801,6 +7948,14 @@ Each response contains the converted Markdown from a specific source format.</so
         <source>Modified:</source>
         <target>更新日時:</target>
       </trans-unit>
+      <trans-unit id="2206623789485157542" datatype="html">
+        <source>New Response:</source>
+        <target>新しい返信:</target>
+      </trans-unit>
+      <trans-unit id="8523715045122094170" datatype="html">
+        <source>New Reaction:</source>
+        <target>新しいリアクション:</target>
+      </trans-unit>
       <trans-unit id="6996821581668497894" datatype="html">
         <source>Ignored:</source>
         <target>無視:</target>
@@ -7821,8 +7976,33 @@ Each response contains the converted Markdown from a specific source format.</so
         <source>+ Add another hot tag</source>
         <target>+ ホットタグを追加</target>
       </trans-unit>
+      <trans-unit id="5368822288199237175" datatype="html">
+        <source>Hot Plugins:</source>
+        <target>ホットプラグイン:</target>
+      </trans-unit>
+      <trans-unit id="5145963060673597655" datatype="html">
+        <source>+ Add another hot plugin</source>
+        <target>+ ホットプラグインを追加</target>
+      </trans-unit>
+      <trans-unit id="668933993902584610" datatype="html">
+        <source>Hot Responses:</source>
+        <target>ホットレスポンス:</target>
+      </trans-unit>
+      <trans-unit id="4481532836147475630" datatype="html">
+        <source>Hot Remote Responses:</source>
+        <target>ホットリモートレスポンス:</target>
+      </trans-unit>
+      <trans-unit id="144496082450862170" datatype="html">
+        <source>+ Add another hot response</source>
+        <target>+ ホットレスポンスを追加</target>
+      </trans-unit>
+      <trans-unit id="2689581838945996659" datatype="html">
+        <source>+ Add another hot remote response</source>
+        <target>+ ホットリモートレスポンスを追加</target>
+      </trans-unit>
       <trans-unit id="1294909756545406951" datatype="html">
         <source>JWT</source>
+        <target>JWT</target>
       </trans-unit>
       <trans-unit id="1439518739239879765" datatype="html">
         <source>Script Whitelist:</source>
@@ -7908,6 +8088,14 @@ Each response contains the converted Markdown from a specific source format.</so
         <source>Full Text:</source>
         <target>全文:</target>
       </trans-unit>
+      <trans-unit id="7237326088396804041" datatype="html">
+        <source>Fuzzy:</source>
+        <target>あいまい:</target>
+      </trans-unit>
+      <trans-unit id="5371954126460761697" datatype="html">
+        <source>Fuzzy Search:</source>
+        <target>あいまい検索:</target>
+      </trans-unit>
       <trans-unit id="2816699011146502167" datatype="html">
         <source>Web Origins:</source>
         <target>Webオリジン:</target>
@@ -7926,6 +8114,7 @@ Each response contains the converted Markdown from a specific source format.</so
       </trans-unit>
       <trans-unit id="3055482817788310469" datatype="html">
         <source>JWKS</source>
+        <target>JWKS</target>
       </trans-unit>
       <trans-unit id="3099369741220407050" datatype="html">
         <source>Editor Seals:</source>
@@ -7942,14 +8131,6 @@ Each response contains the converted Markdown from a specific source format.</so
       <trans-unit id="3554549445418471934" datatype="html">
         <source>Read Access Claim:</source>
         <target>読み取りアクセスクレーム:</target>
-      </trans-unit>
-      <trans-unit id="358462242581945792" datatype="html">
-        <source>Anonymous</source>
-        <target>匿名</target>
-      </trans-unit>
-      <trans-unit id="3742657416068781599" datatype="html">
-        <source>Editor</source>
-        <target>編集者</target>
       </trans-unit>
       <trans-unit id="3767029322871201813" datatype="html">
         <source>Minimum Config Role:</source>
@@ -8014,10 +8195,6 @@ Each response contains the converted Markdown from a specific source format.</so
       <trans-unit id="500125802698921621" datatype="html">
         <source>S3</source>
       </trans-unit>
-      <trans-unit id="5041354590769758251" datatype="html">
-        <source>Admin</source>
-        <target>管理者</target>
-      </trans-unit>
       <trans-unit id="506442826666958014" datatype="html">
         <source>Default Read Access:</source>
         <target>デフォルト読み取りアクセス:</target>
@@ -8045,10 +8222,6 @@ Each response contains the converted Markdown from a specific source format.</so
       <trans-unit id="6132894875829395268" datatype="html">
         <source>Max Concurrent Fetch:</source>
         <target>最大同時取得数:</target>
-      </trans-unit>
-      <trans-unit id="6239936537351977310" datatype="html">
-        <source>Viewer</source>
-        <target>閲覧者</target>
       </trans-unit>
       <trans-unit id="6252070156626006029" datatype="html">
         <source>None</source>
@@ -8193,6 +8366,1139 @@ Each response contains the converted Markdown from a specific source format.</so
       <trans-unit id="6017082719104554504" datatype="html">
         <source>Use -&gt; for nested fields, or tags-&gt; for the value of a tag (e.g., tags-&gt;plugin/duration:dur). Append :num or :dur to read the value as a number or duration.</source>
         <target>ネストされたフィールドには -&gt; を、タグの値には tags-&gt; を使用します（例：tags-&gt;plugin/duration:dur）。値を数値または期間として読み取るには :num または :dur を追加します。</target>
+      </trans-unit>
+      <trans-unit id="2354379848714892211" datatype="html">
+        <source>+ Add another option</source>
+        <target>+ 選択肢を追加</target>
+      </trans-unit>
+      <trans-unit id="2426670095217837155" datatype="html">
+        <source>Key:</source>
+        <target>キー:</target>
+      </trans-unit>
+      <trans-unit id="2653680894409981066" datatype="html">
+        <source>+ Add another field</source>
+        <target>+ フィールドを追加</target>
+      </trans-unit>
+      <trans-unit id="3469158197044132609" datatype="html">
+        <source>Admin Form:</source>
+        <target>管理フォーム:</target>
+      </trans-unit>
+      <trans-unit id="3661243150687969383" datatype="html">
+        <source>Options:</source>
+        <target>選択肢:</target>
+      </trans-unit>
+      <trans-unit id="3904805944153220794" datatype="html">
+        <source>Value:</source>
+        <target>値:</target>
+      </trans-unit>
+      <trans-unit id="4272529530551543307" datatype="html">
+        <source>Advanced Admin Form:</source>
+        <target>詳細管理フォーム:</target>
+      </trans-unit>
+      <trans-unit id="4456423849243411800" datatype="html">
+        <source>Advanced Form:</source>
+        <target>詳細フォーム:</target>
+      </trans-unit>
+      <trans-unit id="4981729030739812160" datatype="html">
+        <source>Required:</source>
+        <target>必須:</target>
+      </trans-unit>
+      <trans-unit id="5876331597925221003" datatype="html">
+        <source>Form Builder</source>
+        <target>フォームビルダー</target>
+      </trans-unit>
+      <trans-unit id="6517386974227510649" datatype="html">
+        <source>Hint:</source>
+        <target>ヒント:</target>
+      </trans-unit>
+      <trans-unit id="664144390539044292" datatype="html">
+        <source>Fields:</source>
+        <target>フィールド:</target>
+      </trans-unit>
+      <trans-unit id="7679125598990170756" datatype="html">
+        <source>Placeholder:</source>
+        <target>プレースホルダー:</target>
+      </trans-unit>
+      <trans-unit id="8623978917681527907" datatype="html">
+        <source>Group</source>
+        <target>グループ</target>
+      </trans-unit>
+      <trans-unit id="8744384645884009475" datatype="html">
+        <source>Form:</source>
+        <target>フォーム:</target>
+      </trans-unit>
+      <trans-unit id="2933264521282120114" datatype="html">
+        <source>Default Values</source>
+        <target>デフォルト値</target>
+      </trans-unit>
+      <trans-unit id="4751779431858528558" datatype="html">
+        <source>Generate Schema</source>
+        <target>スキーマを生成</target>
+      </trans-unit>
+      <trans-unit id="5562658514852867880" datatype="html">
+        <source>Replace the schema with one generated from the form</source>
+        <target>フォームから生成したスキーマで置き換える</target>
+      </trans-unit>
+      <trans-unit id="5677285386251965258" datatype="html">
+        <source>Generate Defaults</source>
+        <target>デフォルト値を生成</target>
+      </trans-unit>
+      <trans-unit id="6062314466203660156" datatype="html">
+        <source>Add default values for new fields and remove defaults for deleted fields</source>
+        <target>新しいフィールドのデフォルト値を追加し、削除したフィールドのデフォルト値を削除する</target>
+      </trans-unit>
+      <trans-unit id="2681761104042123835" datatype="html">
+        <source>🗜️ larger than</source>
+        <target>🗜️ より大きい</target>
+      </trans-unit>
+      <trans-unit id="2905050553453459643" datatype="html">
+        <source>Cache size larger than</source>
+        <target>キャッシュサイズがこれより大きい</target>
+      </trans-unit>
+      <trans-unit id="4704866115669457629" datatype="html">
+        <source>Media longer than</source>
+        <target>メディアの長さがこれより長い</target>
+      </trans-unit>
+      <trans-unit id="2672534974804206542" datatype="html">
+        <source>Cache size smaller than</source>
+        <target>キャッシュサイズがこれより小さい</target>
+      </trans-unit>
+      <trans-unit id="899113578443100335" datatype="html">
+        <source>Media shorter than</source>
+        <target>メディアの長さがこれより短い</target>
+      </trans-unit>
+      <trans-unit id="8444840466573361504" datatype="html">
+        <source>sec</source>
+        <target>秒</target>
+      </trans-unit>
+      <trans-unit id="3901733599428143571" datatype="html">
+        <source>min</source>
+        <target>分</target>
+      </trans-unit>
+      <trans-unit id="3226253490468863097" datatype="html">
+        <source>hr</source>
+        <target>時間</target>
+      </trans-unit>
+      <trans-unit id="7036284206110282007" datatype="html">
+        <source>days</source>
+        <target>日</target>
+      </trans-unit>
+      <trans-unit id="6030436125074878722" datatype="html">
+        <source>⏱️ longer than</source>
+        <target>⏱️ より長い</target>
+      </trans-unit>
+      <trans-unit id="6184974166617314425" datatype="html">
+        <source>⏱️ shorter than</source>
+        <target>⏱️ より短い</target>
+      </trans-unit>
+      <trans-unit id="6919957515277564252" datatype="html">
+        <source>🗜️ smaller than</source>
+        <target>🗜️ より小さい</target>
+      </trans-unit>
+      <trans-unit id="8130397953837480329" datatype="html">
+        <source>Value to compare against</source>
+        <target>比較する値</target>
+      </trans-unit>
+      <trans-unit id="2687607523494767476" datatype="html">
+        <source>🏆️ score over</source>
+        <target>🏆️ スコアが超える</target>
+      </trans-unit>
+      <trans-unit id="5959001852818346533" datatype="html">
+        <source>Score higher than</source>
+        <target>スコアがこれより高い</target>
+      </trans-unit>
+      <trans-unit id="6816310719157027310" datatype="html">
+        <source>Time ago</source>
+        <target>経過時間</target>
+      </trans-unit>
+      <trans-unit id="5637689707945674312" datatype="html">
+        <source><x id="DURATION" equiv-text="duration.toHuman()"/> ago</source>
+        <target><x id="DURATION" equiv-text="duration.toHuman()"/>前</target>
+      </trans-unit>
+      <trans-unit id="8932917860978648376" datatype="html">
+        <source>Unit</source>
+        <target>単位</target>
+      </trans-unit>
+      <trans-unit id="3084651188390309598" datatype="html">
+        <source>⚡️ Not indexed</source>
+        <target>⚡️ インデックスなし</target>
+      </trans-unit>
+      <trans-unit id="3587778497229799551" datatype="html">
+        <source>request</source>
+        <target>リクエスト</target>
+      </trans-unit>
+      <trans-unit id="365417024232498474" datatype="html">
+        <source>Please add these DB indices to the _config/index template to speed up this query:</source>
+        <target>このクエリを高速化するため、次のDBインデックスを_config/indexテンプレートに追加してください:</target>
+      </trans-unit>
+      <trans-unit id="3826239813864023955" datatype="html">
+        <source>fix</source>
+        <target>修正</target>
+      </trans-unit>
+      <trans-unit id="3829500704324703245" datatype="html">
+        <source>Index request</source>
+        <target>インデックスのリクエスト</target>
+      </trans-unit>
+      <trans-unit id="6559568111517881125" datatype="html">
+        <source>⚡️ May not be indexed</source>
+        <target>⚡️ インデックスがない可能性があります</target>
+      </trans-unit>
+      <trans-unit id="6980926981064110029" datatype="html">
+        <source>⚡️ Index Helper</source>
+        <target>⚡️ インデックスヘルパー</target>
+      </trans-unit>
+      <trans-unit id="77420438410761387" datatype="html">
+        <source>Ask an admin to add the missing indices</source>
+        <target>不足しているインデックスの追加を管理者に依頼する</target>
+      </trans-unit>
+      <trans-unit id="7973472992007164910" datatype="html">
+        <source>Add the missing indices to the _config/index template</source>
+        <target>不足しているインデックスを_config/indexテンプレートに追加する</target>
+      </trans-unit>
+      <trans-unit id="3717867441197894810" datatype="html">
+        <source>⚡️ Indexed</source>
+        <target>⚡️ インデックス済み</target>
+      </trans-unit>
+      <trans-unit id="4083337005045748464" datatype="html">
+        <source>failed</source>
+        <target>失敗</target>
+      </trans-unit>
+      <trans-unit id="8754952744734405536" datatype="html">
+        <source>⚡️ Indexes</source>
+        <target>⚡️ インデックス</target>
+      </trans-unit>
+      <trans-unit id="1676246076323699308" datatype="html">
+        <source>The server ignores the _config/index template while it is disabled</source>
+        <target>無効になっている間、サーバーは_config/indexテンプレートを無視します</target>
+      </trans-unit>
+      <trans-unit id="1913408832824440185" datatype="html">
+        <source>_config/index disabled</source>
+        <target>_config/indexは無効です</target>
+      </trans-unit>
+      <trans-unit id="276118881435903701" datatype="html">
+        <source>(can&apos;t be indexed)</source>
+        <target>(インデックスできません)</target>
+      </trans-unit>
+      <trans-unit id="7706142096799635459" datatype="html">
+        <source>Check if the current query is using DB indices. The _config/index template only exists in the root origin, where admins can add missing indices. Everyone else, including every user in other origins, can ask for them. Users need read access to _index.helper, and to _config/index in the root origin.</source>
+        <target>現在のクエリがDBインデックスを使用しているか確認します。_config/indexテンプレートはルートオリジンにのみ存在し、管理者はそこで不足しているインデックスを追加できます。他のオリジンのユーザーを含め、それ以外のユーザーは追加を依頼できます。ユーザーには_index.helperへの読み取りアクセス、およびルートオリジンでは_config/indexへの読み取りアクセスが必要です。</target>
+      </trans-unit>
+      <trans-unit id="1616250945945379783" datatype="html">
+        <source>Created:</source>
+        <target>作成日時:</target>
+      </trans-unit>
+      <trans-unit id="8277984342911297704" datatype="html">
+        <source>Origin:</source>
+        <target>オリジン:</target>
+      </trans-unit>
+      <trans-unit id="3685064853913502757" datatype="html">
+        <source>👀️ more views than</source>
+        <target>👀️ 閲覧数が次より多い</target>
+      </trans-unit>
+      <trans-unit id="1753460215259113732" datatype="html">
+        <source>Read by more people than</source>
+        <target>次の人数より多くの人が読んだ</target>
+      </trans-unit>
+      <trans-unit id="2108842550064877715" datatype="html">
+        <source>👀️ fewer views than</source>
+        <target>👀️ 閲覧数が次より少ない</target>
+      </trans-unit>
+      <trans-unit id="5986925006285253318" datatype="html">
+        <source>Read by fewer people than</source>
+        <target>次の人数より少ない人が読んだ</target>
+      </trans-unit>
+      <trans-unit id="2472004631584907300" datatype="html">
+        <source>🐞️ select</source>
+        <target>🐞️ 選択</target>
+      </trans-unit>
+      <trans-unit id="8450792408347654022" datatype="html">
+        <source>Debug select option</source>
+        <target>デバッグの選択肢</target>
+      </trans-unit>
+      <trans-unit id="1054295293915359951" datatype="html">
+        <source>Debug sub-tag</source>
+        <target>デバッグのサブタグ</target>
+      </trans-unit>
+      <trans-unit id="1313466937138408600" datatype="html">
+        <source>🐞️ string</source>
+        <target>🐞️ 文字列</target>
+      </trans-unit>
+      <trans-unit id="149083922233790436" datatype="html">
+        <source>Debug string</source>
+        <target>デバッグ文字列</target>
+      </trans-unit>
+      <trans-unit id="237990357613964650" datatype="html">
+        <source>Debug number greater than</source>
+        <target>デバッグ数値がより大きい</target>
+      </trans-unit>
+      <trans-unit id="3279750569631482573" datatype="html">
+        <source>🐞️ debug tag</source>
+        <target>🐞️ デバッグタグ</target>
+      </trans-unit>
+      <trans-unit id="3609357270120872131" datatype="html">
+        <source>Debug 🐞️</source>
+        <target>デバッグ 🐞️</target>
+      </trans-unit>
+      <trans-unit id="3882561553706943854" datatype="html">
+        <source>🐞️ number under</source>
+        <target>🐞️ 数値未満</target>
+      </trans-unit>
+      <trans-unit id="3895925689447258661" datatype="html">
+        <source>🐞️ radio</source>
+        <target>🐞️ ラジオ</target>
+      </trans-unit>
+      <trans-unit id="4714461439095115371" datatype="html">
+        <source>🐞️ option A</source>
+        <target>🐞️ オプションA</target>
+      </trans-unit>
+      <trans-unit id="5174606040825909207" datatype="html">
+        <source>🐞️ show</source>
+        <target>🐞️ 表示</target>
+      </trans-unit>
+      <trans-unit id="5384746441050718536" datatype="html">
+        <source>Debug multi-checkbox option A</source>
+        <target>デバッグ複数チェックボックスのオプションA</target>
+      </trans-unit>
+      <trans-unit id="5661394932239631327" datatype="html">
+        <source>Debug number</source>
+        <target>デバッグ数値</target>
+      </trans-unit>
+      <trans-unit id="6051281088272113348" datatype="html">
+        <source>🐞️ number</source>
+        <target>🐞️ 数値</target>
+      </trans-unit>
+      <trans-unit id="635734613407033151" datatype="html">
+        <source>🐞️ number over</source>
+        <target>🐞️ 数値超</target>
+      </trans-unit>
+      <trans-unit id="6593102842691553493" datatype="html">
+        <source>Debug number less than</source>
+        <target>デバッグ数値がより小さい</target>
+      </trans-unit>
+      <trans-unit id="6886424155317402000" datatype="html">
+        <source>✅️ checked</source>
+        <target>✅️ チェック済み</target>
+      </trans-unit>
+      <trans-unit id="7923971266635777269" datatype="html">
+        <source>⬜️ unchecked</source>
+        <target>⬜️ 未チェック</target>
+      </trans-unit>
+      <trans-unit id="7956992190684005162" datatype="html">
+        <source>Debug radio option</source>
+        <target>デバッグのラジオオプション</target>
+      </trans-unit>
+      <trans-unit id="843256005222997443" datatype="html">
+        <source>Debug show toggle</source>
+        <target>デバッグの表示切替</target>
+      </trans-unit>
+      <trans-unit id="5252390288615077157" datatype="html">
+        <source>🛎️ Support</source>
+        <target>🛎️ サポート</target>
+      </trans-unit>
+      <trans-unit id="8984592473025740070" datatype="html">
+        <source>Shared support inbox. Direct messages sent to this tag are shown as sent to +support.</source>
+        <target>共有サポート受信箱。このタグに送信されたダイレクトメッセージは +support 宛てとして表示されます。</target>
+      </trans-unit>
+      <trans-unit id="1838099726488887786" datatype="html">
+        <source><x id="PH" equiv-text="tagLabel(tag)"/> responses</source>
+        <target><x id="PH" equiv-text="tagLabel(tag)"/> 返信数</target>
+      </trans-unit>
+      <trans-unit id="1828957667714787931" datatype="html">
+        <source><x id="PH" equiv-text="tagLabel(tag)"/> remote responses</source>
+        <target><x id="PH" equiv-text="tagLabel(tag)"/> リモート返信数</target>
+      </trans-unit>
+      <trans-unit id="8717700479081979254" datatype="html">
+        <source><x id="PH" equiv-text="fieldsLabel"/> count</source>
+        <target><x id="PH" equiv-text="fieldsLabel"/> 件数</target>
+      </trans-unit>
+      <trans-unit id="7091720632809624995" datatype="html">
+        <source>Fill out every part of the tag.</source>
+        <target>タグのすべての部分を入力してください。</target>
+      </trans-unit>
+      <trans-unit id="1030594656589546259" datatype="html">
+        <source>Must be lower case letters, numbers, periods and forward slashes.</source>
+        <target>小文字、数字、ピリオド、スラッシュのみ使用できます。</target>
+      </trans-unit>
+      <trans-unit id="6821492100563998377" datatype="html">
+        <source>Does not fit the tag <x id="PH" equiv-text="this.filledTemplate() || this.template()"/></source>
+        <target>タグ <x id="PH" equiv-text="this.filledTemplate() || this.template()"/> に合いません</target>
+      </trans-unit>
+      <trans-unit id="926059739238690863" datatype="html">
+        <source>Must be lower case letters, numbers and periods.</source>
+        <target>小文字、数字、ピリオドのみ使用できます。</target>
+      </trans-unit>
+      <trans-unit id="3274325599959476872" datatype="html">
+        <source>prefix/&lt;Label&gt;</source>
+        <target>prefix/&lt;ラベル&gt;</target>
+      </trans-unit>
+      <trans-unit id="1582708538936083791" datatype="html">
+        <source>prefix/&lt;Category&gt;/&lt;Value&gt;</source>
+        <target>prefix/&lt;カテゴリ&gt;/&lt;値&gt;</target>
+      </trans-unit>
+      <trans-unit id="6528912154811772415" datatype="html">
+        <source>A tag with an input for each &lt;Placeholder&gt;. Commas in the first part make a dropdown, such as +plugin,_plugin/secret/&lt;Name&gt;.</source>
+        <target>&lt;Placeholder&gt; ごとに入力欄があるタグ。最初の部分のカンマはドロップダウンになります（例：+plugin,_plugin/secret/&lt;Name&gt;）。</target>
+      </trans-unit>
+      <trans-unit id="7703173042611671149" datatype="html">
+        <source>Hierarchical:</source>
+        <target>階層:</target>
+      </trans-unit>
+      <trans-unit id="8840003756252838733" datatype="html">
+        <source>One labelled line per placeholder, filled out top down. The value is the tag up to each line.</source>
+        <target>プレースホルダーごとにラベル付きの行があり、上から順に入力します。値は各行までのタグです。</target>
+      </trans-unit>
+      <trans-unit id="1394257098790257991" datatype="html">
+        <source>Min:</source>
+        <target>最小:</target>
+      </trans-unit>
+      <trans-unit id="2085611136494552870" datatype="html">
+        <source>Not set</source>
+        <target>未設定</target>
+      </trans-unit>
+      <trans-unit id="2605427640546168280" datatype="html">
+        <source>Prefix:</source>
+        <target>プレフィックス:</target>
+      </trans-unit>
+      <trans-unit id="2813559912361958916" datatype="html">
+        <source>Step:</source>
+        <target>ステップ:</target>
+      </trans-unit>
+      <trans-unit id="2962299084472175819" datatype="html">
+        <source>Values:</source>
+        <target>値:</target>
+      </trans-unit>
+      <trans-unit id="3381412717703555378" datatype="html">
+        <source>Object</source>
+        <target>オブジェクト</target>
+      </trans-unit>
+      <trans-unit id="3579205080796663296" datatype="html">
+        <source>Language:</source>
+        <target>言語:</target>
+      </trans-unit>
+      <trans-unit id="427843987492660980" datatype="html">
+        <source>Array</source>
+        <target>配列</target>
+      </trans-unit>
+      <trans-unit id="4340849878884838783" datatype="html">
+        <source>Multiple:</source>
+        <target>複数選択:</target>
+      </trans-unit>
+      <trans-unit id="4573042700701896541" datatype="html">
+        <source>Query used to filter suggestions.</source>
+        <target>候補を絞り込むためのクエリ。</target>
+      </trans-unit>
+      <trans-unit id="4591401429496945875" datatype="html">
+        <source>Rows:</source>
+        <target>行数:</target>
+      </trans-unit>
+      <trans-unit id="4642771299783711633" datatype="html">
+        <source>Max:</source>
+        <target>最大:</target>
+      </trans-unit>
+      <trans-unit id="8514241760432498694" datatype="html">
+        <source>Pick a location.</source>
+        <target>場所を選択してください。</target>
+      </trans-unit>
+      <trans-unit id="1379983646843653338" datatype="html">
+        <source>Qualified Users</source>
+        <target>修飾ユーザー</target>
+      </trans-unit>
+      <trans-unit id="1386306711019304612" datatype="html">
+        <source>Input</source>
+        <target>入力</target>
+      </trans-unit>
+      <trans-unit id="1781961743200557008" datatype="html">
+        <source>Origin Selector</source>
+        <target>オリジンセレクター</target>
+      </trans-unit>
+      <trans-unit id="1792806198663410166" datatype="html">
+        <source>Bookmarks</source>
+        <target>ブックマーク</target>
+      </trans-unit>
+      <trans-unit id="2441730191018504834" datatype="html">
+        <source>Numbers</source>
+        <target>数値</target>
+      </trans-unit>
+      <trans-unit id="2719461671770994860" datatype="html">
+        <source>Tag or Origin Selector</source>
+        <target>タグまたはオリジンセレクター</target>
+      </trans-unit>
+      <trans-unit id="2756082335905089615" datatype="html">
+        <source>Qualified User</source>
+        <target>修飾ユーザー</target>
+      </trans-unit>
+      <trans-unit id="2883859734114302285" datatype="html">
+        <source>URLs</source>
+        <target>URL一覧</target>
+      </trans-unit>
+      <trans-unit id="289341251890660084" datatype="html">
+        <source>Checkbox</source>
+        <target>チェックボックス</target>
+      </trans-unit>
+      <trans-unit id="3396362043892408769" datatype="html">
+        <source>Bounding Box</source>
+        <target>境界ボックス</target>
+      </trans-unit>
+      <trans-unit id="3408398906341147914" datatype="html">
+        <source>Text Area</source>
+        <target>テキストエリア</target>
+      </trans-unit>
+      <trans-unit id="362956598863566327" datatype="html">
+        <source>Integer</source>
+        <target>整数</target>
+      </trans-unit>
+      <trans-unit id="4262366266532478600" datatype="html">
+        <source>Map Style</source>
+        <target>地図スタイル</target>
+      </trans-unit>
+      <trans-unit id="4521182438080189531" datatype="html">
+        <source>Tag or Origin Selectors</source>
+        <target>タグまたはオリジンセレクター一覧</target>
+      </trans-unit>
+      <trans-unit id="4562362040556606648" datatype="html">
+        <source>Plugin</source>
+        <target>プラグイン</target>
+      </trans-unit>
+      <trans-unit id="4689708065733294413" datatype="html">
+        <source>Features (Points, Lines, Polygons)</source>
+        <target>フィーチャー（点・線・ポリゴン）</target>
+      </trans-unit>
+      <trans-unit id="471816275243265264" datatype="html">
+        <source>Location</source>
+        <target>位置</target>
+      </trans-unit>
+      <trans-unit id="4768749765465246664" datatype="html">
+        <source>Email</source>
+        <target>メール</target>
+      </trans-unit>
+      <trans-unit id="4896597844967485970" datatype="html">
+        <source>Stencil</source>
+        <target>ステンシル</target>
+      </trans-unit>
+      <trans-unit id="5019641724318375980" datatype="html">
+        <source>Origin Selectors</source>
+        <target>オリジンセレクター一覧</target>
+      </trans-unit>
+      <trans-unit id="5141352019990967744" datatype="html">
+        <source>Week</source>
+        <target>週</target>
+      </trans-unit>
+      <trans-unit id="5403684285319082289" datatype="html">
+        <source>Month</source>
+        <target>月</target>
+      </trans-unit>
+      <trans-unit id="5610425955750546094" datatype="html">
+        <source>Template</source>
+        <target>テンプレート</target>
+      </trans-unit>
+      <trans-unit id="5813867925497374051" datatype="html">
+        <source>Map</source>
+        <target>地図</target>
+      </trans-unit>
+      <trans-unit id="5997535699192100715" datatype="html">
+        <source>Qualified Tags</source>
+        <target>修飾タグ一覧</target>
+      </trans-unit>
+      <trans-unit id="6049604587028338998" datatype="html">
+        <source>Tag Selector</source>
+        <target>タグセレクター</target>
+      </trans-unit>
+      <trans-unit id="6361539922452205636" datatype="html">
+        <source>Enum</source>
+        <target>列挙</target>
+      </trans-unit>
+      <trans-unit id="6437441283465569103" datatype="html">
+        <source>PDF</source>
+        <target>PDF</target>
+      </trans-unit>
+      <trans-unit id="6549265851868599441" datatype="html">
+        <source>Video</source>
+        <target>動画</target>
+      </trans-unit>
+      <trans-unit id="6575185929467550326" datatype="html">
+        <source>Dropdown</source>
+        <target>ドロップダウン</target>
+      </trans-unit>
+      <trans-unit id="6613897755697953443" datatype="html">
+        <source>Slider</source>
+        <target>スライダー</target>
+      </trans-unit>
+      <trans-unit id="66785722678644243" datatype="html">
+        <source>Origin</source>
+        <target>オリジン</target>
+      </trans-unit>
+      <trans-unit id="6901383677236314798" datatype="html">
+        <source>Users and Origins</source>
+        <target>ユーザーとオリジン</target>
+      </trans-unit>
+      <trans-unit id="6907807228975360219" datatype="html">
+        <source>Form</source>
+        <target>フォーム</target>
+      </trans-unit>
+      <trans-unit id="6910078656226990536" datatype="html">
+        <source>Choices</source>
+        <target>選択肢</target>
+      </trans-unit>
+      <trans-unit id="6922994998696471598" datatype="html">
+        <source>Queries</source>
+        <target>クエリ一覧</target>
+      </trans-unit>
+      <trans-unit id="6940867002608066317" datatype="html">
+        <source>Markdown Editor</source>
+        <target>Markdownエディター</target>
+      </trans-unit>
+      <trans-unit id="7135485107663576737" datatype="html">
+        <source>Checkboxes</source>
+        <target>チェックボックス一覧</target>
+      </trans-unit>
+      <trans-unit id="727489975724840781" datatype="html">
+        <source>Tag Selectors</source>
+        <target>タグセレクター一覧</target>
+      </trans-unit>
+      <trans-unit id="7410432243549869948" datatype="html">
+        <source>Duration</source>
+        <target>期間</target>
+      </trans-unit>
+      <trans-unit id="7565716024468232322" datatype="html">
+        <source>Links</source>
+        <target>リンク</target>
+      </trans-unit>
+      <trans-unit id="8143711346390452610" datatype="html">
+        <source>Date and Time</source>
+        <target>日時</target>
+      </trans-unit>
+      <trans-unit id="8194554728555410336" datatype="html">
+        <source>Phone Number</source>
+        <target>電話番号</target>
+      </trans-unit>
+      <trans-unit id="8497528947328199741" datatype="html">
+        <source>Time</source>
+        <target>時刻</target>
+      </trans-unit>
+      <trans-unit id="8586310578890129763" datatype="html">
+        <source>QR Code</source>
+        <target>QRコード</target>
+      </trans-unit>
+      <trans-unit id="8587987021620498968" datatype="html">
+        <source>Ref</source>
+        <target>Ref</target>
+      </trans-unit>
+      <trans-unit id="8631502410510107835" datatype="html">
+        <source>Bookmark</source>
+        <target>ブックマーク</target>
+      </trans-unit>
+      <trans-unit id="8693603235657020323" datatype="html">
+        <source>Other</source>
+        <target>その他</target>
+      </trans-unit>
+      <trans-unit id="8797845567973460559" datatype="html">
+        <source>Radio Buttons</source>
+        <target>ラジオボタン</target>
+      </trans-unit>
+      <trans-unit id="8928603298214039519" datatype="html">
+        <source>Qualified Tag</source>
+        <target>修飾タグ</target>
+      </trans-unit>
+      <trans-unit id="9011959596901584887" datatype="html">
+        <source>Color</source>
+        <target>色</target>
+      </trans-unit>
+      <trans-unit id="3568790342632384571" datatype="html">
+        <source>Installing default mods...</source>
+        <target>デフォルトのMODをインストールしています...</target>
+      </trans-unit>
+      <trans-unit id="4284313975835119577" datatype="html">
+        <source>🔁️ Install Defaults</source>
+        <target>🔁️ デフォルトをインストール</target>
+      </trans-unit>
+      <trans-unit id="2025109606151788060" datatype="html">
+        <source>📴️ Offline</source>
+        <target>📴️ オフライン</target>
+      </trans-unit>
+      <trans-unit id="575220753425694641" datatype="html">
+        <source> You have been banned. </source>
+        <target> あなたはアクセスを禁止されています。 </target>
+      </trans-unit>
+      <trans-unit id="9220521643987099565" datatype="html">
+        <source>load prev</source>
+        <target>前を読み込む</target>
+      </trans-unit>
+      <trans-unit id="230842695203995010" datatype="html">
+        <source>An old version already exists. Overwrite it?</source>
+        <target>古いバージョンが既に存在します。上書きしますか?</target>
+      </trans-unit>
+      <trans-unit id="313310948303435262" datatype="html">
+        <source>No matching column tag</source>
+        <target>一致する列タグがありません</target>
+      </trans-unit>
+      <trans-unit id="759459580633613229" datatype="html">
+        <source>No matching swim lane</source>
+        <target>一致するスイムレーンがありません</target>
+      </trans-unit>
+      <trans-unit id="4056640250429034909" datatype="html">
+        <source>Please log in and try again.</source>
+        <target>ログインしてもう一度お試しください。</target>
+      </trans-unit>
+      <trans-unit id="5016030616303157177" datatype="html">
+        <source>✅️ Complete</source>
+        <target>✅️ 完了</target>
+      </trans-unit>
+      <trans-unit id="5593705409985770938" datatype="html">
+        <source> no plugins </source>
+        <target> プラグインなし </target>
+      </trans-unit>
+      <trans-unit id="6561447583025440588" datatype="html">
+        <source>Backup &amp; Restore</source>
+        <target>バックアップと復元</target>
+      </trans-unit>
+      <trans-unit id="3837558842245790993" datatype="html">
+        <source>Older than:</source>
+        <target>これより古い:</target>
+      </trans-unit>
+      <trans-unit id="8713090103969671404" datatype="html">
+        <source>System for Cross-domain Identity Management</source>
+        <target>クロスドメインID管理システム (SCIM)</target>
+      </trans-unit>
+      <trans-unit id="9076534860042205328" datatype="html">
+        <source>Active:</source>
+        <target>有効:</target>
+      </trans-unit>
+      <trans-unit id="8609794348371859622" datatype="html">
+        <source>Enable logins</source>
+        <target>ログインを有効にする</target>
+      </trans-unit>
+      <trans-unit id="4797214229335185452" datatype="html">
+        <source>cached</source>
+        <target>キャッシュ済み</target>
+      </trans-unit>
+      <trans-unit id="5460881514602921001" datatype="html">
+        <source>created</source>
+        <target>作成日</target>
+      </trans-unit>
+      <trans-unit id="8836851211708808337" datatype="html">
+        <source>modified</source>
+        <target>更新日</target>
+      </trans-unit>
+      <trans-unit id="7388651711003064897" datatype="html">
+        <source>published</source>
+        <target>公開日</target>
+      </trans-unit>
+      <trans-unit id="7844431484369877777" datatype="html">
+        <source>url</source>
+        <target>URL</target>
+      </trans-unit>
+      <trans-unit id="125111376198337295" datatype="html">
+        <source>title</source>
+        <target>タイトル</target>
+      </trans-unit>
+      <trans-unit id="8718048249801659622" datatype="html">
+        <source>comment</source>
+        <target>コメント</target>
+      </trans-unit>
+      <trans-unit id="7936811690577305711" datatype="html">
+        <source>scheme</source>
+        <target>スキーム</target>
+      </trans-unit>
+      <trans-unit id="3325180562659478330" datatype="html">
+        <source>name</source>
+        <target>名前</target>
+      </trans-unit>
+      <trans-unit id="2184594267251446407" datatype="html">
+        <source>tag count</source>
+        <target>タグ数</target>
+      </trans-unit>
+      <trans-unit id="1037998203170903679" datatype="html">
+        <source>Not allowed to use required tags. Ask admin for permission.</source>
+        <target>必須タグを使用する権限がありません。管理者に許可を求めてください。</target>
+      </trans-unit>
+      <trans-unit id="1779008499225279805" datatype="html">
+        <source>* Preview disabled for huge archives</source>
+        <target>* 巨大なアーカイブではプレビューが無効です</target>
+      </trans-unit>
+      <trans-unit id="2466174465148622115" datatype="html">
+        <source>Exts: </source>
+        <target>Ext: </target>
+      </trans-unit>
+      <trans-unit id="2501969335659826225" datatype="html">
+        <source>This field is required</source>
+        <target>この項目は必須です</target>
+      </trans-unit>
+      <trans-unit id="2653477203439660331" datatype="html">
+        <source>Must be <x id="PH" equiv-text="error.base"/> plus a multiple of <x id="PH_1" equiv-text="error.step"/></source>
+        <target><x id="PH" equiv-text="error.base"/> に <x id="PH_1" equiv-text="error.step"/> の倍数を足した値である必要があります</target>
+      </trans-unit>
+      <trans-unit id="3448945419033177287" datatype="html">
+        <source><x id="INTERPOLATION" equiv-text="{{ res.x.name || res.x.tag }}"/> Tags:</source>
+        <target><x id="INTERPOLATION" equiv-text="{{ res.x.name || res.x.tag }}"/> タグ:</target>
+      </trans-unit>
+      <trans-unit id="3758263805131967026" datatype="html">
+        <source>File Cache has not been enabled by the admin (plugin/file) so file uploads will likely fail.</source>
+        <target>管理者がファイルキャッシュ (plugin/file) を有効にしていないため、ファイルのアップロードは失敗する可能性があります。</target>
+      </trans-unit>
+      <trans-unit id="3824256851142555122" datatype="html">
+        <source>Toggles whether to show or hide the expandable UI.</source>
+        <target>展開可能なUIの表示/非表示を切り替えます。</target>
+      </trans-unit>
+      <trans-unit id="4147857620929034676" datatype="html">
+        <source>Uploading <x id="INTERPOLATION" equiv-text="{{ c.name }}"/></source>
+        <target><x id="INTERPOLATION" equiv-text="{{ c.name }}"/> をアップロード中</target>
+      </trans-unit>
+      <trans-unit id="5060373159032898184" datatype="html">
+        <source>Please log in again.</source>
+        <target>もう一度ログインしてください。</target>
+      </trans-unit>
+      <trans-unit id="5194912054053114732" datatype="html">
+        <source>Backlog</source>
+        <target>バックログ</target>
+      </trans-unit>
+      <trans-unit id="5674286808255988565" datatype="html">
+        <source>Create</source>
+        <target>作成</target>
+      </trans-unit>
+      <trans-unit id="6554361531577626345" datatype="html">
+        <source>Could not load versions for comparison</source>
+        <target>比較するバージョンを読み込めませんでした</target>
+      </trans-unit>
+      <trans-unit id="7416194377671080409" datatype="html">
+        <source>Duplicate name</source>
+        <target>名前が重複しています</target>
+      </trans-unit>
+      <trans-unit id="7780678731586904471" datatype="html">
+        <source>Refs: </source>
+        <target>Ref: </target>
+      </trans-unit>
+      <trans-unit id="956790577537157392" datatype="html">
+        <source>Must be a multiple of <x id="PH" equiv-text="error.step"/></source>
+        <target><x id="PH" equiv-text="error.step"/> の倍数である必要があります</target>
+      </trans-unit>
+      <trans-unit id="131761163657552131" datatype="html">
+        <source>Not signed in</source>
+        <target>ログインしていません</target>
+      </trans-unit>
+      <trans-unit id="4043049091728011235" datatype="html">
+        <source>Cancelled</source>
+        <target>キャンセルしました</target>
+      </trans-unit>
+      <trans-unit id="7694755598986576252" datatype="html">
+        <source>anonymous</source>
+        <target>匿名</target>
+      </trans-unit>
+      <trans-unit id="1092436066043615720" datatype="html">
+        <source>Lens</source>
+        <target>レンズ</target>
+      </trans-unit>
+      <trans-unit id="1397660663422357354" datatype="html">
+        <source>Theme</source>
+        <target>テーマ</target>
+      </trans-unit>
+      <trans-unit id="2198682405443052131" datatype="html">
+        <source>Config</source>
+        <target>コンフィグ</target>
+      </trans-unit>
+      <trans-unit id="2278578227762046918" datatype="html">
+        <source>Tool</source>
+        <target>ツール</target>
+      </trans-unit>
+      <trans-unit id="2563832250739337569" datatype="html">
+        <source>Icon</source>
+        <target>アイコン</target>
+      </trans-unit>
+      <trans-unit id="2724963381886818649" datatype="html">
+        <source>Semantic</source>
+        <target>セマンティック</target>
+      </trans-unit>
+      <trans-unit id="3378615812538570036" datatype="html">
+        <source>Viewer</source>
+        <target>閲覧者</target>
+      </trans-unit>
+      <trans-unit id="3899171277905253350" datatype="html">
+        <source>Editor</source>
+        <target>エディター</target>
+      </trans-unit>
+      <trans-unit id="4907092210441072683" datatype="html">
+        <source>User</source>
+        <target>ユーザー</target>
+      </trans-unit>
+      <trans-unit id="5538580526880903449" datatype="html">
+        <source>Plugin</source>
+        <target>プラグイン</target>
+      </trans-unit>
+      <trans-unit id="6099143770234102554" datatype="html">
+        <source>User template not installed</source>
+        <target>ユーザーテンプレートがインストールされていません</target>
+      </trans-unit>
+      <trans-unit id="7607429606826954422" datatype="html">
+        <source>Editor</source>
+        <target>エディター</target>
+      </trans-unit>
+      <trans-unit id="7694372513689682180" datatype="html">
+        <source>Mod</source>
+        <target>モデレーター</target>
+      </trans-unit>
+      <trans-unit id="839039259853282808" datatype="html">
+        <source>Anonymous</source>
+        <target>匿名</target>
+      </trans-unit>
+      <trans-unit id="8405617642730311589" datatype="html">
+        <source>Feature</source>
+        <target>機能</target>
+      </trans-unit>
+      <trans-unit id="981451919374131919" datatype="html">
+        <source>Admin</source>
+        <target>管理者</target>
+      </trans-unit>
+      <trans-unit id="1246264100764278232" datatype="html">
+        <source>🎠️ Carousel</source>
+        <target>🎠️ カルーセル</target>
+      </trans-unit>
+      <trans-unit id="1291714472065784119" datatype="html">
+        <source>Neighbours:</source>
+        <target>隣接スライド:</target>
+      </trans-unit>
+      <trans-unit id="1830574627828566234" datatype="html">
+        <source>carousel</source>
+        <target>カルーセル</target>
+      </trans-unit>
+      <trans-unit id="3247078875099855587" datatype="html">
+        <source>Show results in a carousel. More results stream in as you scroll.</source>
+        <target>結果をカルーセルで表示します。スクロールすると続きの結果が読み込まれます。</target>
+      </trans-unit>
+      <trans-unit id="4149965073949686916" datatype="html">
+        <source>Error loading more results.</source>
+        <target>さらに結果を読み込めませんでした。</target>
+      </trans-unit>
+      <trans-unit id="7934833136974560675" datatype="html">
+        <source>Retry</source>
+        <target>再試行</target>
+      </trans-unit>
+      <trans-unit id="2800991393842503460" datatype="html">
+        <source>Please fix the errors in the form.</source>
+        <target>フォームのエラーを修正してください。</target>
+      </trans-unit>
+      <trans-unit id="6869538831078711075" datatype="html">
+        <source>⚙️ config</source>
+        <target>⚙️ 設定</target>
+      </trans-unit>
+      <trans-unit id="7238203762025871521" datatype="html">
+        <source>Saved <x id="PH" equiv-text="state.mod"/> config.</source>
+        <target><x id="PH" equiv-text="state.mod"/> の設定を保存しました。</target>
+      </trans-unit>
+      <trans-unit id="4527352077627982812" datatype="html">
+        <source>Load responses</source>
+        <target>レスポンスを読み込む</target>
+      </trans-unit>
+      <trans-unit id="518612827034596919" datatype="html">
+        <source>Show results as a force directed graph of sources and responses.</source>
+        <target>結果をソースとレスポンスの力指向グラフで表示します。</target>
+      </trans-unit>
+      <trans-unit id="5386793486940113646" datatype="html">
+        <source>max</source>
+        <target>最大</target>
+      </trans-unit>
+      <trans-unit id="6968056693974820665" datatype="html">
+        <source>🎠️</source>
+      </trans-unit>
+      <trans-unit id="816049387786739989" datatype="html">
+        <source>Load sources</source>
+        <target>ソースを読み込む</target>
+      </trans-unit>
+      <trans-unit id="8469213464471202921" datatype="html">
+        <source>Number of slides visible on each side of the current slide (0 to 3).</source>
+        <target>現在のスライドの両側に表示するスライドの数(0〜3)。</target>
+      </trans-unit>
+      <trans-unit id="9131913350495870905" datatype="html">
+        <source>Load</source>
+        <target>読み込む</target>
+      </trans-unit>
+      <trans-unit id="1850284514970163613" datatype="html">
+        <source>JSON is not a Ref, an Ext or a { ref, ext } bundle.</source>
+        <target>JSONはRef、Ext、または { ref, ext } バンドルではありません。</target>
+      </trans-unit>
+      <trans-unit id="8357386515022908341" datatype="html">
+        <source>Display guitar, bass and other fretted instrument tablature and chord sheets. Bars and lyrics reflow to fit the screen. Click a chord to see how to play it.</source>
+        <target>ギター、ベース、その他のフレット楽器のタブ譜とコード譜を表示します。小節と歌詞は画面に合わせて折り返されます。コードをクリックすると押さえ方が表示されます。</target>
+      </trans-unit>
+      <trans-unit id="2239443490343808000" datatype="html">
+        <source>No diagram</source>
+        <target>ダイアグラムなし</target>
+      </trans-unit>
+      <trans-unit id="2415300432270558778" datatype="html">
+        <source>🎸️ tabs</source>
+        <target>🎸️ タブ譜</target>
+      </trans-unit>
+      <trans-unit id="6810036627772202370" datatype="html">
+        <source>Guitar Tabs</source>
+        <target>ギタータブ譜</target>
+      </trans-unit>
+      <trans-unit id="7598085451392957408" datatype="html">
+        <source>🎸️</source>
+      </trans-unit>
+      <trans-unit id="8295130249077377961" datatype="html">
+        <source>🎸️ Guitar Tab</source>
+        <target>🎸️ ギタータブ譜</target>
+      </trans-unit>
+      <trans-unit id="1883062167365758562" datatype="html">
+        <source>Display LilyPond, ABC or Jianpu (numbered) sheet music as a score that fits the screen, and play it back.</source>
+        <target>LilyPond、ABC、または数字譜（簡譜）の楽譜を画面に合わせた譜面として表示し、再生します。</target>
+      </trans-unit>
+      <trans-unit id="2742217042607743446" datatype="html">
+        <source>🎼️ Sheet Music</source>
+        <target>🎼️ 楽譜</target>
+      </trans-unit>
+      <trans-unit id="3133539296286953705" datatype="html">
+        <source>Stop</source>
+        <target>停止</target>
+      </trans-unit>
+      <trans-unit id="4874058388059529038" datatype="html">
+        <source>🎼️</source>
+      </trans-unit>
+      <trans-unit id="5869483851169657577" datatype="html">
+        <source>🎼️ sheet music</source>
+        <target>🎼️ 楽譜</target>
+      </trans-unit>
+      <trans-unit id="6766778118707858486" datatype="html">
+        <source>Sheet Music</source>
+        <target>楽譜</target>
+      </trans-unit>
+      <trans-unit id="2834071547189836284" datatype="html">
+        <source>Print the viewer</source>
+        <target>ビューアを印刷</target>
+      </trans-unit>
+      <trans-unit id="3388326130942494952" datatype="html">
+        <source>print</source>
+        <target>印刷</target>
+      </trans-unit>
+      <trans-unit id="1119112109924672885" datatype="html">
+        <source>loading…</source>
+        <target>読み込み中…</target>
+      </trans-unit>
+      <trans-unit id="9037077021714642924" datatype="html">
+        <source>🔒️ no access</source>
+        <target>🔒️ アクセス権なし</target>
+      </trans-unit>
+      <trans-unit id="1524038601797438205" datatype="html">
+        <source>Maximum longitude</source>
+        <target>最大経度</target>
+      </trans-unit>
+      <trans-unit id="2450964676958937769" datatype="html">
+        <source>Minimum latitude</source>
+        <target>最小緯度</target>
+      </trans-unit>
+      <trans-unit id="2798637561539437515" datatype="html">
+        <source>Located inside a bounding box (needs PostGIS)</source>
+        <target>範囲内にある場所（PostGISが必要）</target>
+      </trans-unit>
+      <trans-unit id="2913328317961741034" datatype="html">
+        <source>Use my location</source>
+        <target>現在地を使用</target>
+      </trans-unit>
+      <trans-unit id="3542332894221028502" datatype="html">
+        <source>Distance from a point (needs PostGIS)</source>
+        <target>地点からの距離（PostGISが必要）</target>
+      </trans-unit>
+      <trans-unit id="4782189637901714596" datatype="html">
+        <source>🗺️ in area</source>
+        <target>🗺️ 範囲内</target>
+      </trans-unit>
+      <trans-unit id="5100857379491689168" datatype="html">
+        <source>Minimum longitude</source>
+        <target>最小経度</target>
+      </trans-unit>
+      <trans-unit id="6011551026059872878" datatype="html">
+        <source><x id="PH" equiv-text="columnLabel(g.column, name, known)"/> in area</source>
+        <target><x id="PH" equiv-text="columnLabel(g.column, name, known)"/> 範囲内</target>
+      </trans-unit>
+      <trans-unit id="6044256456943348938" datatype="html">
+        <source>km</source>
+      </trans-unit>
+      <trans-unit id="6634361826906795188" datatype="html">
+        <source>Located within a distance of a point (needs PostGIS)</source>
+        <target>地点から一定距離内にある場所（PostGISが必要）</target>
+      </trans-unit>
+      <trans-unit id="7022322710285951198" datatype="html">
+        <source>Maximum latitude</source>
+        <target>最大緯度</target>
+      </trans-unit>
+      <trans-unit id="7243027391109407403" datatype="html">
+        <source><x id="PH" equiv-text="columnLabel(g.column, name, known)"/> near</source>
+        <target><x id="PH" equiv-text="columnLabel(g.column, name, known)"/> 付近</target>
+      </trans-unit>
+      <trans-unit id="7269036678748381807" datatype="html">
+        <source>Radius in km</source>
+        <target>半径（km）</target>
+      </trans-unit>
+      <trans-unit id="7368505591910720421" datatype="html">
+        <source>📍️ near</source>
+        <target>📍️ 付近</target>
+      </trans-unit>
+      <trans-unit id="8038860704644196709" datatype="html">
+        <source>📍️ distance</source>
+        <target>📍️ 距離</target>
+      </trans-unit>
+      <trans-unit id="8286056162605744736" datatype="html">
+        <source><x id="PH" equiv-text="columnLabel(geo.column, name, known)"/> distance</source>
+        <target><x id="PH" equiv-text="columnLabel(geo.column, name, known)"/> 距離</target>
+      </trans-unit>
+      <trans-unit id="7179329096095791900" datatype="html">
+        <source>🧑‍💻️ Monaco Editor</source>
+        <target>🧑‍💻️ Monacoエディタ</target>
+      </trans-unit>
+      <trans-unit id="198681707133335296" datatype="html">
+        <source>Monaco Editor</source>
+        <target>Monacoエディタ</target>
+      </trans-unit>
+      <trans-unit id="4267478145798600483" datatype="html">
+        <source>Adds an editor toggle to edit comments with the monaco editor (like vscode).</source>
+        <target>monacoエディタ（vscodeのような）でコメントを編集するエディタトグルを追加します。</target>
+      </trans-unit>
+      <trans-unit id="5369752807766101112" datatype="html">
+        <source>🧑‍💻️</source>
+      </trans-unit>
+      <trans-unit id="5857801638787120280" datatype="html">
+        <source>Choose the editor toggles that are on by default, such as plugin/monaco or plugin/latex. Users can still turn them off while editing.</source>
+        <target>plugin/monacoやplugin/latexなど、デフォルトでオンにするエディタトグルを選択します。ユーザーは編集中にオフにできます。</target>
+      </trans-unit>
+      <trans-unit id="9194456514168467803" datatype="html">
+        <source>📝️ Default Editors</source>
+        <target>📝️ デフォルトエディタ</target>
+      </trans-unit>
+      <trans-unit id="1109456851904391551" datatype="html">
+        <source>Min Confidence:</source>
+        <target>最小信頼度:</target>
+      </trans-unit>
+      <trans-unit id="1278985937413172848" datatype="html">
+        <source>🏷️💭️ Classify</source>
+        <target>🏷️💭️ 分類</target>
+      </trans-unit>
+      <trans-unit id="1447699841333733978" datatype="html">
+        <source>SubQ Snap</source>
+      </trans-unit>
+      <trans-unit id="3577612446329308346" datatype="html">
+        <source>🏷️ Classifier</source>
+        <target>🏷️ 分類器</target>
+      </trans-unit>
+      <trans-unit id="4861275102331353638" datatype="html">
+        <source>Instructions:</source>
+        <target>指示:</target>
+      </trans-unit>
+      <trans-unit id="5540095616128942627" datatype="html">
+        <source>Send this Ref to a decision model (Jev or SubQ Snap) to pick one tag from a fixed list.</source>
+        <target>このRefを判定モデル（JevまたはSubQ Snap）に送信し、固定リストから1つのタグを選択します。</target>
+      </trans-unit>
+      <trans-unit id="6975285592480680314" datatype="html">
+        <source>🏷️ Classifier Config</source>
+        <target>🏷️ 分類器設定</target>
+      </trans-unit>
+      <trans-unit id="7935675608908891014" datatype="html">
+        <source>classify</source>
+        <target>分類</target>
+      </trans-unit>
+      <trans-unit id="8745027626262369080" datatype="html">
+        <source>Jev (TypeSafe)</source>
+      </trans-unit>
+      <trans-unit id="878588629250690226" datatype="html">
+        <source>Configure the classifier and store its decision. Set plugin defaults to classify without per-Ref config.</source>
+        <target>分類器を設定し、その判定を保存します。プラグインのデフォルトを設定すると、Refごとの設定なしで分類できます。</target>
       </trans-unit>
     </body>
   </file>

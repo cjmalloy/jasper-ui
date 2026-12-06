@@ -1,103 +1,27 @@
 import { computed, inject, Injectable, signal } from '@angular/core';
 import { FormlyFieldConfig } from '@ngx-formly/core';
 import { Schema, validate } from 'jtd';
-import { identity, isEqual, reduce, uniq } from 'lodash-es';
-import { catchError, concat, forkJoin, map, Observable, of, retry, shareReplay, switchMap, throwError, toArray } from 'rxjs';
+import { identity, intersection, isEqual, reduce, uniq } from 'lodash-es';
+import { catchError, concat, defer, EMPTY, expand, finalize, forkJoin, last, map, Observable, of, retry, share, shareReplay, switchMap, throwError, toArray } from 'rxjs';
 import { tap } from 'rxjs/operators';
 import { v4 as uuid } from 'uuid';
 import { Ext } from '../model/ext';
+import { Page } from '../model/page';
 import { Plugin } from '../model/plugin';
 import { Ref } from '../model/ref';
-import { bundleSize, clear, condition, Config, EditorButton, Mod } from '../model/tag';
+import { bundleSize, clear, condition, Config, EditorButton, Mod, TagPageArgs } from '../model/tag';
 import { Template } from '../model/template';
 import { User } from '../model/user';
-import { aiMod } from '../mods/ai/ai';
-import { dalleMod } from '../mods/ai/dalle';
-import { naviMod } from '../mods/ai/navi';
-import { neoMod } from '../mods/ai/neo-banana';
-import { summaryMod } from '../mods/ai/summary';
-import { translateMod } from '../mods/ai/translate';
-import { blogMod } from '../mods/blog';
-import { chatMod } from '../mods/chat';
-import { clipboardMod } from '../mods/clipboard';
-import { commentMod } from '../mods/comment';
-import { deleteMod, tagDeleteNotice } from '../mods/delete';
-import { draftMod } from '../mods/draft';
-import { htmlMod, latexMod } from '../mods/editor';
-import { experimentsMod } from '../mods/experiments';
-import { backgammonMod } from '../mods/games/backgammon';
-import { chessMod } from '../mods/games/chess';
-import { jezzballMod } from '../mods/games/jezzball';
-import { helpMod } from '../mods/help';
-import { homeMod } from '../mods/home';
-import { lensMod } from '../mods/lens';
-import { mailboxMod } from '../mods/mailbox';
-import { mapMod } from '../mods/map';
-import { audioMod } from '../mods/media/audio';
-import { codeMod } from '../mods/media/code';
-import { durationMod } from '../mods/media/duration';
-import { embedMod } from '../mods/media/embed';
-import { fileMod } from '../mods/media/file';
-import { imageMod } from '../mods/media/image';
-import { masonryMod } from '../mods/media/masonry';
-import { mp3Mod } from '../mods/media/mp3';
-import { pdfEmbedUrl, pdfMod } from '../mods/media/pdf';
-import { playlistMod } from '../mods/media/playlist';
-import { tableMod } from '../mods/media/table';
-import { videoMod } from '../mods/media/video';
-import { ytdlpMod } from '../mods/media/ytdlp';
-import { storeMod } from '../mods/mod';
-import { modlistMod } from '../mods/modlist';
-import { folderMod } from '../mods/org/folder';
-import { graphMod } from '../mods/org/graph';
-import { gridMod } from '../mods/org/grid';
-import { hideMod } from '../mods/org/hide';
-import { kanbanMod } from '../mods/org/kanban';
-import { notesMod } from '../mods/org/notes';
-import { personMod } from '../mods/org/person';
-import { queueMod } from '../mods/org/queue';
-import { readMod } from '../mods/org/read';
-import { saveMod } from '../mods/org/save';
-import { todoMod } from '../mods/org/todo';
-import { DEFAULT_WIKI_PREFIX, wikiMod } from '../mods/org/wiki';
-import { progressMod } from '../mods/progress';
-import { repostMod } from '../mods/repost';
-import { rootMod } from '../mods/root';
-import { emailMod } from '../mods/sync/email';
-import { feedMod } from '../mods/sync/feed';
-import { remoteOriginMod } from '../mods/sync/origin';
-import { scrapeMod } from '../mods/sync/scrape';
-import { banlistMod } from '../mods/system/banlist';
-import { cacheMod } from '../mods/system/cache';
-import { debugMod } from '../mods/system/debug';
-import { errorMod } from '../mods/system/error';
-import { fullscreenMod } from '../mods/system/fullscreen';
-import { gdprMod } from '../mods/system/gdpr';
-import { oembedMod } from '../mods/system/oembed';
-import { pipMod } from '../mods/system/pip';
-import { scriptMod } from '../mods/system/script';
-import { seamlessMod } from '../mods/system/seamless';
-import { secretMod } from '../mods/system/secret';
-import { snippetMod } from '../mods/system/snippet';
-import { systemMod } from '../mods/system/system';
-import { themesMod } from '../mods/system/theme';
-import { threadMod } from '../mods/thread';
-import { thumbnailMod } from '../mods/thumbnail';
-import { archiveMod } from '../mods/tools/archive';
-import { htmlToMarkdownMod } from '../mods/tools/htmlToMarkdown';
-import { markitdownMod } from '../mods/tools/markitdown';
-import { ninjaTriangleMod } from '../mods/tools/ninga-triangle';
-import { pollMod } from '../mods/tools/poll';
-import { qrMod } from '../mods/tools/qr';
-import { thanksMod } from '../mods/tools/thanks';
-import { userMod } from '../mods/user';
-import { voteMod } from '../mods/vote';
+import { tagDeleteNotice } from '../mods/delete';
+import { pdfEmbedUrl } from '../mods/media/pdf';
+import { DEFAULT_WIKI_PREFIX } from '../mods/org/wiki';
 import { progress } from '../store/bus';
 import { Store } from '../store/store';
 import { equalBundle } from '../util/diff';
 import { modId } from '../util/format';
 import { getExtension, getHost, getScheme } from '../util/http';
-import { addHierarchicalTags, directChild, hasPrefix, hasTag, tagIntersection, test } from '../util/tag';
+import { convertFilter, validFilterColumn, validGeoFilter, validSortColumn } from '../util/query';
+import { addHierarchicalTags, directChild, hasPrefix, hasTag, localTag, tagIntersection, tagOrigin, test } from '../util/tag';
 import { ExtService } from './api/ext.service';
 import { PluginService } from './api/plugin.service';
 import { RefService } from './api/ref.service';
@@ -124,6 +48,22 @@ function emptyStatus(): AdminStatus {
   };
 }
 
+/**
+ * Index bundled configs by tag in bundle order, followed by any configs from rest that are not bundled.
+ */
+function bundledFirst<T extends Config>(bundled: T[], rest: Record<string, T>): Record<string, T> {
+  const result: Record<string, T> = {};
+  for (const c of bundled) result[c.tag] = c;
+  for (const tag in rest) result[tag] ||= rest[tag];
+  return result;
+}
+
+
+/**
+ * Built in plugins that render with a dedicated component instead of a config UI.
+ */
+export const BUILT_IN_UIS = ['plugin/backgammon', 'plugin/chess', 'plugin/table', 'plugin/todo'];
+
 @Injectable({
   providedIn: 'root',
 })
@@ -140,103 +80,45 @@ export class AdminService {
 
   private readonly _status = signal<AdminStatus>(emptyStatus());
 
-  mods: Mod[] = [
-    debugMod,
-    rootMod,
-    userMod,
-    folderMod,
-    homeMod,
-    kanbanMod,
-    blogMod,
-    mapMod,
-    chatMod,
-    clipboardMod,
-    mailboxMod,
-    hideMod,
-    saveMod,
-    readMod,
-    draftMod,
+  /**
+   * Bundled mods. Empty until {@link loadBundled$} has finished.
+   */
+  mods: Mod[] = [];
 
-    // Themes
-    themesMod,
-
-    // Configs
-    experimentsMod,
-    helpMod,
-    wikiMod,
-    graphMod,
-    modlistMod,
-    banlistMod,
-    snippetMod,
-    htmlToMarkdownMod,
-    thanksMod,
-    gdprMod,
-
-    // Plugins
-    storeMod,
-    oembedMod,
-    scrapeMod,
-    cacheMod,
-    systemMod,
-    secretMod,
-    errorMod,
-    remoteOriginMod,
-    scriptMod,
-    feedMod,
-    deleteMod,
-    mailboxMod,
-    modlistMod,
-    commentMod,
-    threadMod,
-    gridMod,
-    notesMod,
-    emailMod,
-    durationMod,
-    progressMod,
-    fullscreenMod,
-    seamlessMod,
-    thumbnailMod,
-    tableMod,
-    aiMod,
-    naviMod,
-    dalleMod,
-    neoMod,
-    summaryMod,
-    translateMod,
-    pdfMod,
-    archiveMod,
-    latexMod,
-    codeMod,
-    htmlMod,
-    personMod,
-    repostMod,
-    queueMod,
-    qrMod,
-    embedMod,
-    audioMod,
-    videoMod,
-    ytdlpMod,
-    mp3Mod,
-    markitdownMod,
-    voteMod,
-    imageMod,
-    masonryMod,
-    lensMod,
-    pipMod,
-    chessMod,
-    backgammonMod,
-    jezzballMod,
-    pollMod,
-    todoMod,
-    ninjaTriangleMod,
-    playlistMod,
-    fileMod,
-  ];
-
+  /**
+   * Bundled mod definitions followed by installed mods that are not bundled.
+   * Only contains the bundled definitions after {@link loadBundled$} has finished.
+   */
   def = {
-    plugins: <Record<string, Plugin>> Object.fromEntries(this.mods.flatMap(mod => mod.plugin || []).map(p => [p.tag, p])),
-    templates: <Record<string, Template>> Object.fromEntries(this.mods.flatMap(mod => mod.template || []).map(t => [t.tag, t])),
+    plugins: <Record<string, Plugin>> {},
+    templates: <Record<string, Template>> {},
   };
+
+  private bundled$?: Observable<Mod[]>;
+
+  /**
+   * Lazy load the bundled mods. They are only needed to install or update mods.
+   */
+  loadBundled$(): Observable<Mod[]> {
+    return this.bundled$ ||= defer(() => import('../mods/bundle')).pipe(
+      map(({ mods }) => {
+        this.mods = mods;
+        this.def = {
+          plugins: bundledFirst(mods.flatMap(m => m.plugin || []), this.def.plugins),
+          templates: bundledFirst(mods.flatMap(m => m.template || []), this.def.templates),
+        };
+        const status = this.status();
+        for (const p of [...Object.values(status.plugins), ...Object.values(status.disabledPlugins)]) {
+          this.checkModUpdate(this.def.plugins[p.tag], p);
+        }
+        for (const t of [...Object.values(status.templates), ...Object.values(status.disabledTemplates)]) {
+          this.checkModUpdate(this.def.templates[t.tag], t);
+        }
+        return mods;
+      }),
+      shareReplay(1),
+    );
+  }
 
   _cache = new Map<string, any>();
   private firstRun = false;
@@ -283,15 +165,26 @@ export class AdminService {
     this._cache.clear();
   }
 
+  private readonly _loading = signal(0);
+
+  /**
+   * True while mods are being (re)loaded and {@link status} is incomplete.
+   */
+  readonly loading = computed(() => this._loading() > 0);
+
   get init$() {
     this.clearCache();
     this.store.view.clearModChanges();
     this._status.set(emptyStatus());
-    return forkJoin([this.loadPlugins$(), this.loadTemplates$()]).pipe(
+    return defer(() => {
+      this._loading.update(n => n + 1);
+      return forkJoin([this.loadPlugins$(), this.loadTemplates$()]);
+    }).pipe(
       tap(() => this.clearCache()),
       switchMap(() => this.firstRun$),
       catchError(() => of(null)),
       tap(() => this.clearCache()),
+      finalize(() => this._loading.update(n => n - 1)),
     );
   }
 
@@ -305,10 +198,42 @@ export class AdminService {
   }
 
   /**
+   * True while {@link installDefaultsAndReload$} is running.
+   */
+  readonly installingDefaults = signal(false);
+
+  /**
+   * Install the default mods in the background and publish the operation as {@link ready$}.
+   * Unsubscribing does not cancel the install. If the install fails, the persisted mods are reloaded
+   * before the returned observable rethrows the original error. {@link ready$} always completes once
+   * the install and reload have finished.
+   */
+  installDefaultsAndReload$(): Observable<any> {
+    this.installingDefaults.set(true);
+    const install$ = this.installDefaults$().pipe(
+      catchError(err => this.init$.pipe(
+        catchError(() => of(null)),
+        last(null, null),
+        switchMap(() => throwError(() => err)),
+      )),
+      finalize(() => this.installingDefaults.set(false)),
+      shareReplay(1),
+    );
+    this.ready$ = install$.pipe(
+      last(null, null),
+      catchError(() => of(null)),
+      shareReplay(1),
+    );
+    this.ready$.subscribe();
+    return install$;
+  }
+
+  /**
    * Load mod receipts and flag mods with local changes. Only needed for 3-way merges on the setup page.
    */
   loadModChanges$(): Observable<any> {
-    return this.loadReceipts$().pipe(
+    return this.loadBundled$().pipe(
+      switchMap(() => this.loadReceipts$()),
       tap(() => this.checkMissingReceipts()),
     );
   }
@@ -316,11 +241,32 @@ export class AdminService {
   get firstRun$(): Observable<any> {
     if (this.firstRun) return of(null);
     this.firstRun = true;
-    if (!this.config.installDefaults) return of(null);
-    if (!this.store.account.admin || this.store.account.ext()) return of(null);
-    if (Object.values(this.status().plugins).filter(p => !!p).length > 0) return of(null);
-    if (Object.values(this.status().templates).filter(t => !!t && !t.tag.startsWith('_config/')).length > 0) return of(null);
+    if (!this.store.account.admin) return of(null);
+    if (this.config.installDefaults && !this.store.account.ext() && this.noMods()) return this.installDefaults$();
+    // Check for mod updates in the background
+    this.loadBundled$().pipe(catchError(() => EMPTY)).subscribe();
+    return of(null);
+  }
 
+  /**
+   * True when no mods are installed (ignoring _config templates).
+   */
+  noMods() {
+    if (Object.values(this.status().plugins).filter(p => !!p).length > 0) return false;
+    if (Object.values(this.status().templates).filter(t => !!t && !t.tag.startsWith('_config/')).length > 0) return false;
+    return true;
+  }
+
+  /**
+   * Install the default mods, then reload.
+   */
+  installDefaults$(): Observable<any> {
+    return this.loadBundled$().pipe(
+      switchMap(() => this.installBundledDefaults$()),
+    );
+  }
+
+  private installBundledDefaults$(): Observable<any> {
     const installs = this.defaultPlugins.map(p => this.plugins.create({
       ...p,
       origin: this.store.account.origin(),
@@ -425,12 +371,7 @@ export class AdminService {
         }
       }
     });
-    for (const p of list) {
-      if (this.needsUpdate(this.def.plugins[p.tag], p)) {
-        console.log(p.tag + ' needs update');
-        this.store.view.addModUpdate(modId(p));
-      }
-    }
+    for (const p of list) this.checkModUpdate(this.def.plugins[p.tag], p);
   }
 
   private templateToStatus(list: Template[]) {
@@ -444,12 +385,18 @@ export class AdminService {
         }
       }
     });
-    for (const t of list) {
-      if (this.needsUpdate(this.def.templates[t.tag], t)) {
-        console.log((t.tag || 'Root template') + ' needs update');
-        this.store.view.addModUpdate(modId(t));
-      }
-    }
+    for (const t of list) this.checkModUpdate(this.def.templates[t.tag], t);
+  }
+
+  /**
+   * Flag an installed mod for update if it is older than the bundled mod.
+   * Does nothing until the bundled mods are loaded.
+   */
+  private checkModUpdate(def: Config | undefined, status: Config) {
+    if (!this.mods.length || !def) return;
+    if (!this.needsUpdate(def, status)) return;
+    console.log((status.tag || 'Root template') + ' needs update');
+    this.store.view.addModUpdate(modId(status));
   }
 
   private receiptToStatus(list: Ref[]) {
@@ -518,9 +465,8 @@ export class AdminService {
     return map((xs: Ext[]) => xs.map(x => {
       if (!x.tag || x.modifiedString) return x;
       x = {...x};
-      const inbox = (hasPrefix(x.tag, 'plugin') ? '' : 'plugin/inbox/') + x.tag;
-      const tmpl = this.getTemplate(inbox);
-      let plugin = this.getPlugin(inbox);
+      const tmpl = this.getTemplate(x.tag);
+      let plugin = this.getPlugin(x.tag);
       if (plugin?.config?.signature) {
         plugin = this.getPlugin(plugin.config.signature) || plugin;
         x.tag = plugin?.tag || x.tag;
@@ -529,6 +475,14 @@ export class AdminService {
       x.name ||= tmpl?.name;
       return x;
     }));
+  }
+
+  /**
+   * Replace a recipient tag with the signature from its Template, keeping the origin.
+   */
+  recipientSignature(tag: string) {
+    const signature = this.getTemplate(localTag(tag))?.config?.signature;
+    return signature ? signature + tagOrigin(tag) : tag;
   }
 
   configProperty(...names: string[]): [Plugin | Template] {
@@ -717,7 +671,7 @@ export class AdminService {
     return Object.values(this.status().plugins).filter(p => {
       if (!p) return false;
       if (p?.config?.embeddable) return true;
-      if (p?.config?.editingViewer) return true;
+      if (BUILT_IN_UIS.includes(p.tag)) return true;
       if (p?.config?.ui) return true;
       return false;
     }).map(p => p!.tag);
@@ -725,10 +679,6 @@ export class AdminService {
 
   readonly editor = computed(() => {
     return this.pluginConfigProperty('editor');
-  });
-
-  readonly editingViewer = computed(() => {
-    return this.pluginConfigProperty('editingViewer');
   });
 
   readonly icons = computed(() => {
@@ -754,13 +704,49 @@ export class AdminService {
   readonly filters = computed(() => {
     return this.configProperty('filters')
       .flatMap(p => p.config?.filters!)
-      .filter(f => !f.user || this.auth.hasRole('ROLE_USER'));
+      .filter(f => !f.user || this.auth.hasRole('ROLE_USER'))
+      .filter(f => !f.sort && !f.field || validFilterColumn('ref', f.sort || f.field))
+      .filter(f => !f.geo || !!validGeoFilter('ref', convertFilter(f).filter));
   });
+
+  /**
+   * The map mod is installed, so geo filters and distance sorts are picked on a map.
+   */
+  readonly geo = computed(() => !!this.getPlugin('plugin/geo'));
 
   readonly refSorts = computed(() => {
     return this.pluginConfigProperty('sorts')
-      .flatMap(p => p.config?.sorts!);
+      .flatMap(p => p.config?.sorts!)
+      .filter(s => validSortColumn('ref', s?.sort));
   });
+
+  /**
+   * Columns used by the mods installed in any visible origin, for the `_config/index` hot tags and hot plugins.
+   * Scans every sub origin, since in a multi-tenant setup the root origin may have few mods installed.
+   * Fields rendered together share one scan, and the scan runs again each time the form opens.
+   */
+  private readonly hotIndexSuggestions = defer(() => forkJoin([
+    this.scanAllOrigins$(args => this.plugins.page(args)),
+    this.scanAllOrigins$(args => this.templates.page(args)),
+  ])).pipe(
+    map(([plugins, templates]) => hotIndexSuggestions(plugins, templates)),
+    catchError(() => of({ tags: [], plugins: [], responses: [], remoteResponses: [] })),
+    share(),
+  );
+
+  hotIndexSuggestions$(): Observable<HotIndexSuggestions> {
+    return this.hotIndexSuggestions;
+  }
+
+  private scanAllOrigins$<T>(page: (args: TagPageArgs) => Observable<Page<T>>): Observable<T[]> {
+    const size = this.config.fetchBatch;
+    return page({ query: '@*', page: 0, size }).pipe(
+      expand((batch, i) => i + 1 < batch.page.totalPages ? page({ query: '@*', page: i + 1, size }) : EMPTY),
+      map(batch => batch.content),
+      toArray(),
+      map(batches => batches.flat()),
+    );
+  }
 
   readonly tagSorts = computed(() => {
     return this.templateConfigProperty('sorts')
@@ -785,6 +771,14 @@ export class AdminService {
       ...(ref.alternateUrls || []).flatMap(url => this.getPluginsForUrl(url).map(p => p.tag)),
     ], this.embeddable()) as string[])
       .filter(tag => !hasTag('plugin/pdf', [tag]) || pdfEmbedUrl(this.getPlugin('plugin/pdf'), ref));
+  }
+
+  /**
+   * Plugins that can embed a bare URL. External PDFs can only be embedded through the proxy.
+   */
+  getEmbedPluginsForUrl(url: string) {
+    return this.getPluginsForUrl(url)
+      .filter(p => !hasTag('plugin/pdf', [p.tag]) || pdfEmbedUrl(this.getPlugin('plugin/pdf'), { url, origin: '', tags: [p.tag] }));
   }
 
   getPluginsForUrl(url: string) {
@@ -859,6 +853,17 @@ export class AdminService {
       .filter(i => !i.role || this.auth.hasRole(i.role));
   }
 
+  /**
+   * Editor toggles that start on: the config/editor defaults plus the
+   * toggles the user remembered.
+   */
+  defaultEditors(editors: string[]) {
+    return intersection(uniq([
+      ...this.getTemplate('config/editor')?.config?.editors || [],
+      ...this.store.account.config()?.editors || [],
+    ]), editors);
+  }
+
   getEditorButtons(tags?: string[], scheme?: string): EditorButton[] {
     const match = ['plugin', ...(tags || [])];
     return this.editorButtons()
@@ -901,6 +906,15 @@ export class AdminService {
     return this.uis().filter(p => hasTag(p.tag, match));
   }
 
+  /**
+   * Plugins with a UI (custom or built in) are previewed and edited in the viewer.
+   */
+  hasPluginUi(tags?: string[]) {
+    if (!tags?.length) return false;
+    if (this.getPluginUi(tags).length) return true;
+    return BUILT_IN_UIS.some(tag => !!this.getPlugin(tag) && hasTag(tag, tags));
+  }
+
   getPluginInfoUis(tags?: string[]) {
     const match = ['plugin', ...(tags || [])];
     return this.infoUis().filter(p => hasTag(p.tag, match));
@@ -916,7 +930,8 @@ export class AdminService {
   }
 
   getTemplate(tag: string) {
-    if (this.status().templates[tag]) return this.status().templates[tag];
+    const templates = this.status().templates;
+    if (Object.hasOwn(templates, tag) && templates[tag]) return templates[tag];
     return Object.values(this.status().templates).find(t => {
       if (t?.tag === tag.replace('+', '')) return true;
       return t?.tag === tag.replace('_', '');
@@ -959,6 +974,18 @@ export class AdminService {
       return [...this.getTemplateUi(parent!), template]
     } else if (tag) {
       return this.getTemplateUi(parent!);
+    }
+    return [];
+  }
+
+  getTemplateSidebarUi(tag = ''): Template[] {
+    const template = this.getTemplate(tag);
+    const parent = tag ? tag.substring(0, tag.lastIndexOf('/')) : null;
+    if (template?.config?.sidebarUi) {
+      if (!tag || template.config?.overrideSidebarUi) return [template];
+      return [...this.getTemplateSidebarUi(parent!), template]
+    } else if (tag) {
+      return this.getTemplateSidebarUi(parent!);
     }
     return [];
   }
@@ -1185,7 +1212,9 @@ export class AdminService {
   }
 
   installMod$(mod: string, _: progress): Observable<any> {
-    return this.install$(mod, this.getMod(mod)!, _);
+    return this.loadBundled$().pipe(
+      switchMap(() => this.install$(mod, this.getMod(mod)!, _)),
+    );
   }
 
   updateMod$(mod: string, bundle: Mod, receipt: Mod, _: progress): Observable<any> {
@@ -1281,15 +1310,15 @@ function addParent(c: Config) {
 }
 
 const roles = [
-  { value: 'ROLE_ANONYMOUS', label: $localize`Anonymous` },
-  { value: 'ROLE_VIEWER', label: $localize`Viewer` },
-  { value: 'ROLE_USER', label: $localize`User` },
-  { value: 'ROLE_EDITOR', label: $localize`Editor` },
-  { value: 'ROLE_MOD', label: $localize`Mod` },
-  { value: 'ROLE_ADMIN', label: $localize`Admin` },
+  { value: 'ROLE_ANONYMOUS', label: $localize`:role|:Anonymous` },
+  { value: 'ROLE_VIEWER', label: $localize`:role|:Viewer` },
+  { value: 'ROLE_USER', label: $localize`:role|:User` },
+  { value: 'ROLE_EDITOR', label: $localize`:role|:Editor` },
+  { value: 'ROLE_MOD', label: $localize`:role|:Mod` },
+  { value: 'ROLE_ADMIN', label: $localize`:role|:Admin` },
 ];
 
-function strings(key: string, label: string, addText: string): FormlyFieldConfig {
+function strings(key: string, label: string, addText: string, suggestions?: (admin: AdminService) => Observable<string[]>): FormlyFieldConfig {
   return {
     key,
     type: 'list',
@@ -1299,6 +1328,7 @@ function strings(key: string, label: string, addText: string): FormlyFieldConfig
     },
     fieldArray: {
       type: 'string',
+      props: { suggestions },
     },
   };
 }
@@ -1353,19 +1383,68 @@ function role(key: string, label: string): FormlyFieldConfig {
   };
 }
 
+export interface HotIndexSuggestions {
+  /**
+   * Tag value columns, without the `tags->` prefix.
+   */
+  tags: string[];
+  /**
+   * Plugin columns, without the `plugins->` prefix.
+   */
+  plugins: string[];
+  /**
+   * Plugins counted in `metadata->plugins`.
+   */
+  responses: string[];
+  /**
+   * Plugins counted in `metadata->remotePlugins`.
+   */
+  remoteResponses: string[];
+}
+
+/**
+ * Hot tag columns used to sort or filter, hot plugin columns used to filter,
+ * and plugins whose response counts are used to sort.
+ * Plugin sorts are skipped, since the server only uses hot plugin indexes for filters.
+ */
+export function hotIndexSuggestions(plugins: Plugin[], templates: Template[]): HotIndexSuggestions {
+  const sorts = plugins.flatMap(p => p.config?.sorts || []).map(s => s.sort);
+  const filters = [...plugins, ...templates].flatMap(p => p.config?.filters || []).map(f => f.sort || f.field);
+  const columns = (prefix: string, cs: (string | undefined)[], suffix?: RegExp) => uniq(cs
+    .filter(c => c?.startsWith(prefix))
+    .map(c => c!.substring(prefix.length))
+    .map(c => suffix ? c.replace(suffix, '') : c))
+    .sort();
+  return {
+    tags: columns('tags->', [...sorts, ...filters]),
+    plugins: columns('plugins->', filters),
+    responses: columns('metadata->plugins->', sorts, /:num$/),
+    remoteResponses: columns('metadata->remotePlugins->', sorts, /:num$/),
+  };
+}
+
 const indexConfigAdminForm: FormlyFieldConfig[] = [
-  { key: 'tags', type: 'boolean', props: { label: $localize`Tags:` } },
-  { key: 'sources', type: 'boolean', props: { label: $localize`Sources:` } },
-  { key: 'alts', type: 'boolean', props: { label: $localize`Alternate URLs:` } },
-  { key: 'responses', type: 'boolean', props: { label: $localize`Responses:` } },
-  { key: 'internalResponses', type: 'boolean', props: { label: $localize`Internal Responses:` } },
-  { key: 'fulltext', type: 'boolean', props: { label: $localize`Full Text:` } },
-  { key: 'published', type: 'boolean', props: { label: $localize`Published:` } },
-  { key: 'modified', type: 'boolean', props: { label: $localize`Modified:` } },
-  { key: 'ignored', type: 'boolean', props: { label: $localize`Ignored:` } },
-  { key: 'cascade', type: 'boolean', props: { label: $localize`Cascade:` } },
-  { key: 'regen', type: 'boolean', props: { label: $localize`Regen:` } },
-  strings('hotTags', $localize`Hot Tags:`, $localize`+ Add another hot tag`),
+  { key: 'tags', type: 'boolean', defaultValue: true, props: { label: $localize`Tags:` } },
+  { key: 'sources', type: 'boolean', defaultValue: true, props: { label: $localize`Sources:` } },
+  { key: 'alts', type: 'boolean', defaultValue: true, props: { label: $localize`Alternate URLs:` } },
+  { key: 'responses', type: 'boolean', defaultValue: true, props: { label: $localize`Responses:` } },
+  { key: 'internalResponses', type: 'boolean', defaultValue: true, props: { label: $localize`Internal Responses:` } },
+  { key: 'fulltext', type: 'boolean', defaultValue: true, props: { label: $localize`Full Text:` } },
+  { key: 'fuzzy', type: 'boolean', defaultValue: true, props: { label: $localize`Fuzzy:` } },
+  { key: 'published', type: 'boolean', defaultValue: true, props: { label: $localize`Published:` } },
+  { key: 'modified', type: 'boolean', defaultValue: true, props: { label: $localize`Modified:` } },
+  { key: 'created', type: 'boolean', defaultValue: true, props: { label: $localize`Created:` } },
+  { key: 'title', type: 'boolean', defaultValue: true, props: { label: $localize`Title:` } },
+  { key: 'origin', type: 'boolean', defaultValue: true, props: { label: $localize`Origin:` } },
+  { key: 'newResponse', type: 'boolean', defaultValue: true, props: { label: $localize`New Response:` } },
+  { key: 'newReaction', type: 'boolean', defaultValue: true, props: { label: $localize`New Reaction:` } },
+  { key: 'ignored', type: 'boolean', defaultValue: true, props: { label: $localize`Ignored:` } },
+  { key: 'cascade', type: 'boolean', defaultValue: true, props: { label: $localize`Cascade:` } },
+  { key: 'regen', type: 'boolean', defaultValue: true, props: { label: $localize`Regen:` } },
+  strings('hotTags', $localize`Hot Tags:`, $localize`+ Add another hot tag`, admin => admin.hotIndexSuggestions$().pipe(map(s => s.tags))),
+  strings('hotPlugins', $localize`Hot Plugins:`, $localize`+ Add another hot plugin`, admin => admin.hotIndexSuggestions$().pipe(map(s => s.plugins))),
+  strings('hotResponses', $localize`Hot Responses:`, $localize`+ Add another hot response`, admin => admin.hotIndexSuggestions$().pipe(map(s => s.responses))),
+  strings('hotRemoteResponses', $localize`Hot Remote Responses:`, $localize`+ Add another hot remote response`, admin => admin.hotIndexSuggestions$().pipe(map(s => s.remoteResponses))),
 ];
 
 const securityConfigAdminForm: FormlyFieldConfig[] = [
@@ -1423,6 +1502,7 @@ const securityConfigAdminForm: FormlyFieldConfig[] = [
 const serverConfigAdminForm: FormlyFieldConfig[] = [
   { key: 'emailHost', type: 'string', props: { label: $localize`Email Host:` } },
   { key: 'maxSources', type: 'integer', props: { label: $localize`Max Sources:` } },
+  { key: 'fuzzySearch', type: 'boolean', defaultValue: true, props: { label: $localize`Fuzzy Search:` } },
   { key: 'modSeals', type: 'tags', props: { label: $localize`Mod Seals:` } },
   { key: 'editorSeals', type: 'tags', props: { label: $localize`Editor Seals:` } },
   { key: 'webOrigins', type: 'originSelectorList', props: { label: $localize`Web Origins:` } },

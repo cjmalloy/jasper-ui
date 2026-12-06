@@ -16,6 +16,31 @@ export interface MdContext {
  */
 export type MdHydrator = (host: HTMLElement, ctx: MdContext) => (() => void) | void;
 
+const HTML_ESCAPES: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+
+/**
+ * Escape markdown text for HTML text or a quoted attribute, like marked does.
+ * Markdown text keeps the entities the author wrote, so existing character
+ * references are left alone instead of being shown as "&amp;amp;".
+ */
+export function escapeHtml(text: string) {
+  return text.replace(/[<>"']|&(?!(#\d{1,7}|#[Xx][a-fA-F0-9]{1,6}|\w+);)/g, c => HTML_ESCAPES[c]);
+}
+
+/**
+ * Escaped plain text of inline tokens, like marked's TextRenderer, but without
+ * calling extension renderers, which marked runs even when given a TextRenderer.
+ * Code spans and backslash escapes are literal, so their "&" is always escaped.
+ */
+export function plainText(tokens: any[]): string {
+  return tokens.map(t => {
+    if (t.type === 'br') return '\n';
+    if (t.tokens?.length) return plainText(t.tokens);
+    const text: string = t.text ?? t.raw ?? '';
+    return t.type === 'codespan' || t.type === 'escape' ? escapeHtml(text.replaceAll('&', '&amp;')) : escapeHtml(text);
+  }).join('');
+}
+
 export interface SrcsetCandidate {
   url: string;
   descriptor: string;
@@ -149,7 +174,7 @@ export function sanitizeMarkdown(doc: Document) {
  * Inline CSS properties allowed in untrusted markdown. Covers basic formatting,
  * media dimensions and the properties KaTeX emits.
  */
-const STYLE_PROPS = /^(color|background-color|opacity|font-(weight|style|size|family|variant)|line-height|letter-spacing|word-spacing|text-(align|decoration(-[a-z]+)*|transform|indent|shadow)|white-space|vertical-align|display|visibility|(min-|max-)?(width|height)|(margin|padding)(-(top|right|bottom|left))?|border(-(top|right|bottom|left))?(-(width|style|color))?|border-collapse|border-spacing|border(-[a-z]+)?-radius|top|right|bottom|left|list-style(-type|-position)?|float|clear|overflow(-[xy])?|box-sizing|word-break|overflow-wrap)$/;
+const STYLE_PROPS = /^(color|background-color|opacity|font-(weight|style|size|family|variant(-[a-z]+)*)|line-height|letter-spacing|word-spacing|text-(align(-all|-last)?|decoration(-[a-z]+)*|transform|indent|shadow|wrap(-mode|-style)?)|white-space(-collapse|-trim)?|vertical-align|baseline-(source|shift)|alignment-baseline|display|visibility|(min-|max-)?(width|height)|(margin|padding)(-(top|right|bottom|left))?|border(-(top|right|bottom|left))?(-(width|style|color))?|border-collapse|border-spacing|border(-(top|bottom)-(left|right))?-radius|top|right|bottom|left|list-style(-type|-position)?|float|clear|overflow(-[xy])?|box-sizing|word-break|overflow-wrap)$/;
 
 /**
  * Restrict untrusted inline CSS to safe formatting properties.
@@ -304,11 +329,64 @@ export const mermaidHydrator: MdHydrator = (host, ctx) => {
   return () => cleanup.forEach(fn => fn());
 };
 
+let prism: Promise<any> | undefined;
+const prismLoaded = new Map<string, Promise<unknown>>();
+
+/**
+ * Load Prism and the given languages on first use, along with their dependencies.
+ * Prism is also exposed as a global for mods.
+ */
+export async function loadPrism(...languages: string[]): Promise<any> {
+  // Stop Prism highlighting the whole document when it loads
+  (globalThis as any).Prism ??= { manual: true };
+  const Prism = await (prism ??= import('prismjs').then(() => (globalThis as any).Prism));
+  if (!languages.length) return Prism;
+  const { prismLanguages, prismAliases } = await import('./prism-languages');
+  const order: string[] = [];
+  const seen = new Set<string>();
+  const visit = (lang: string) => {
+    const id = prismAliases[lang] || lang;
+    if (seen.has(id) || !prismLanguages[id]) return;
+    seen.add(id);
+    prismLanguages[id].deps?.forEach(visit);
+    order.push(id);
+  };
+  languages.forEach(visit);
+  for (const id of order) {
+    const load = prismLanguages[id].load;
+    if (!load) continue;
+    if (!prismLoaded.has(id)) prismLoaded.set(id, load().catch(err => console.error(err)));
+    await prismLoaded.get(id);
+  }
+  return Prism;
+}
+
+/**
+ * Language of an element or its nearest ancestor, as Prism reads it.
+ */
+function prismLanguage(el: Element | null): string {
+  for (; el; el = el.parentElement) {
+    const lang = /\blang(?:uage)?-([\w-]+)/i.exec(el.className)?.[1];
+    if (lang) return lang.toLowerCase();
+  }
+  return '';
+}
+
+/**
+ * Code blocks, plus inline code with an explicit language (same as Prism.highlightAllUnder).
+ */
+const PRISM_SELECTOR = 'pre code, code[class*="language-"], [class*="language-"] code, code[class*="lang-"], [class*="lang-"] code';
+
 export const prismHydrator: MdHydrator = host => {
-  const prism = (globalThis as any).Prism;
-  if (typeof prism?.highlightAllUnder !== 'function') return;
-  host.querySelectorAll('pre code:not([class*="language-"])').forEach(c => c.classList.add('language-none'));
-  prism.highlightAllUnder(host);
+  const codes = Array.from(host.querySelectorAll(PRISM_SELECTOR));
+  if (!codes.length) return;
+  const languages = codes.map(prismLanguage);
+  codes.forEach((c, i) => languages[i] || c.classList.add('language-none'));
+  let destroyed = false;
+  loadPrism(...languages.filter(l => l))
+    .then(p => destroyed || codes.forEach(c => p.highlightElement(c)))
+    .catch(err => console.error(err));
+  return () => { destroyed = true; };
 };
 
 function execCopy(doc: Document, text: string) {
@@ -555,7 +633,7 @@ export function trackViews(vc: ViewContainerRef): { vc: ViewContainerRef, destro
  * Hydrated content in progressive markdown: the elements replaced or decorated by hydrators.
  * Each is bounded by a pair of comments so it can be kept, destroyed or hydrated on its own.
  */
-export const MD_ISLANDS = 'pre, a[href], .md-embed, .inline-embed, .inline-ref, .toggle.inline, .toggle.embed';
+export const MD_ISLANDS = 'pre, a[href], .md-embed, .inline-embed, .inline-ref, .toggle.inline, .toggle.toggle-embed';
 
 export interface MdIsland {
   /** Identity of the unhydrated element, or empty if it must not be reused. */
@@ -600,8 +678,20 @@ export function markIslands(root: HTMLElement): MdIslands {
  * Remove the "toggle" link text in front of embed toggles.
  */
 export function removeToggleLabels(doc: Document) {
-  doc.body.querySelectorAll('.toggle.embed').forEach(t => {
+  doc.body.querySelectorAll('.toggle.toggle-embed').forEach(t => {
     if (t.previousSibling?.textContent === 'toggle') t.previousSibling.remove();
+  });
+}
+
+/**
+ * Mark links followed by an embed toggle for the same URL, so they keep
+ * that association after islands are hydrated separately.
+ */
+export function markLinkToggles(doc: Document) {
+  doc.body.querySelectorAll<HTMLElement>('.toggle.toggle-embed').forEach(t => {
+    let prev = t.previousSibling;
+    while (prev?.nodeType === Node.TEXT_NODE && !prev.textContent?.trim()) prev = prev.previousSibling;
+    if (prev instanceof HTMLAnchorElement && prev.getAttribute('href') === t.title) prev.dataset.embedToggle = '';
   });
 }
 

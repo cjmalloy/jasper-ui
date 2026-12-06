@@ -8,7 +8,7 @@ import { Template } from '../model/template';
 import { User } from '../model/user';
 import { RootConfig } from '../mods/root';
 import { getPageTitle } from '../util/format';
-import { UrlFilter } from '../util/query';
+import { fixSorts, UrlFilter } from '../util/query';
 import { hasPrefix, hasTag, isQuery, localTag, queryPrefix, top, topAnds } from '../util/tag';
 import { AccountStore } from './account';
 import { RouterStore } from './router';
@@ -55,6 +55,10 @@ export class ViewStore {
   readonly top = signal<Ref | undefined>(undefined);
   readonly lastSelected = signal<Ref | undefined>(undefined);
   readonly versions = signal(0);
+  /**
+   * Responses shown on the ref page since it loaded, from replies or websocket updates.
+   */
+  readonly responses = signal<Ref[]>([]);
   private readonly extsSource = signal<() => Ext[]>(() => []);
   /**
    * Exts for the current view. Pages bind a reactive source with {@link watchExts},
@@ -79,6 +83,10 @@ export class ViewStore {
    * Current map center and zoom, updated as the map is panned.
    */
   readonly liveMapView = signal('');
+  /**
+   * Current map bounds as `[west, south, east, north]`, updated as the map is panned.
+   */
+  readonly liveMapBounds = signal<number[] | undefined>(undefined);
 
   defaultPageSize = 24;
   defaultKanbanLoadSize = 8;
@@ -142,6 +150,10 @@ export class ViewStore {
     this.exts.set([]);
     this.extTemplates.set([]);
     this.selectedUser.set(undefined);
+  }
+
+  addResponse(ref: Ref) {
+    this.responses.update(refs => [...refs.filter(r => r.url !== ref.url), ref]);
   }
 
   preloadRef(ref: Ref, topRef?: Ref) {
@@ -240,6 +252,25 @@ export class ViewStore {
   readonly settingsTag = computed(() => {
     if (!this.settings()) return '';
     return this.childTag();
+  });
+
+  /**
+   * Settings tabs merged by their settings label, in order.
+   */
+  readonly settingsGroups = computed(() => {
+    const groups = new Map<string, Plugin[]>();
+    for (const p of this.settingsTabs()) {
+      const label = p.config?.settings || p.tag;
+      groups.set(label, [...groups.get(label) || [], p]);
+    }
+    return [...groups.values()];
+  });
+
+  /**
+   * The plugins merged into the current settings tab.
+   */
+  readonly settingsGroup = computed(() => {
+    return this.settingsGroups().find(g => g.some(p => p.tag === this.settingsTag())) || [];
   });
 
   readonly settingsExt = computed(() => {
@@ -445,6 +476,15 @@ export class ViewStore {
     return this.exts()[0]?.name || this.viewExt()?.name || (this.viewExt()?.tag || this.tag()).substring(this.tag().lastIndexOf('/') + 1);
   });
 
+  /**
+   * Infinite scroll override from the infinite query param, or undefined to use the default.
+   */
+  readonly infinite = computed<boolean | undefined>(() => {
+    const infinite = this.route.routeSnapshot()?.queryParams['infinite'];
+    if (infinite === undefined) return undefined;
+    return infinite !== 'false';
+  });
+
   readonly cols = computed(() => {
     return parseInt(this.route.routeSnapshot()?.queryParams['cols'] || this.viewExt()?.config?.defaultCols || 0);
   });
@@ -467,8 +507,9 @@ export class ViewStore {
       if (this.search() && this.defaultSearchSort()) return this.defaultSearchSort();
       return this.viewExtSort() || this.defaultSort() || [];
     }
-    if (!Array.isArray(sort)) return [sort]
-    return sort;
+    const sorts = Array.isArray(sort) ? sort : [sort];
+    const type = this.type();
+    return type ? fixSorts(type, sorts) : sorts;
   }, { equal: isEqual });
 
   readonly isSorted = computed(() => {
@@ -536,10 +577,6 @@ export class ViewStore {
 
   readonly list = computed(() => {
     return this.view() === 'list';
-  });
-
-  readonly graph = computed(() => {
-    return this.view() === 'graph';
   });
 
   readonly showRemotes = computed(() => {

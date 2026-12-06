@@ -1,3 +1,4 @@
+import { FloatingDirective } from '../../../directive/floating.directive';
 import { HttpErrorResponse } from '@angular/common/http';
 import {
   afterNextRender,
@@ -56,7 +57,7 @@ import { getVisibilityTags } from '../../../util/tag';
   templateUrl: './web.component.html',
   styleUrls: ['./web.component.scss'],
   host: { 'class': 'full-page-form' },
-  imports: [
+  imports: [FloatingDirective, 
     ReactiveFormsModule,
     NavComponent,
     LoadingComponent,
@@ -109,7 +110,7 @@ export class SubmitWebPage implements HasChanges {
       interval(5_000).pipe(
         takeUntilDestroyed(),
       ).subscribe(() => {
-        if (this.webForm.dirty) this.saveForLater();
+        if (this.webForm.dirty && !this.saving() && !this.submitting()) this.saveForLater();
       });
     }
   }
@@ -221,14 +222,15 @@ export class SubmitWebPage implements HasChanges {
                 this.url = value;
                 this.addTag('plugin/repost');
                 this.addSource(url);
-                this.refForm.scrapePlugins();
                 if (url.startsWith('https://www.youtube.com/@') || url.startsWith('https://youtube.com/@')) {
+                  this.refForm.scrapePlugins(url, { 'plugin/thumbnail': { radius: 24 } }, this.feedDefaultThumbnail);
                   const username = url.substring(url.indexOf('@'));
                   if (!this.store.submit.title()) this.webForm.get('title')!.setValue(username);
                   const tag = username.toLowerCase().replace(/[^a-z0-9]+/, '');
                   this.addFeedTags(tag);
-                } else if (!this.store.submit.title() && !this.hasDraft) {
-                  this.refForm.scrapeTitle();
+                } else {
+                  this.refForm.scrapePlugins(url, { 'plugin/thumbnail': { radius: 4 } }, this.feedDefaultThumbnail);
+                  if (!this.store.submit.title() && !this.hasDraft) this.refForm.scrapeTitle();
                 }
               } else {
                 // No RSS URL found or found value already exists
@@ -382,12 +384,14 @@ export class SubmitWebPage implements HasChanges {
     const ref = this.writeRef(true);
     const finalTags = ref.tags;
     this.submitting.set(true);
-    this.submittingSubscription = (this.cursor ? this.refs.update({ ...ref, modifiedString: this.cursor }) : this.refs.create(ref)).pipe(
+    const cursor = this.cursor;
+    this.submittingSubscription = (cursor ? this.refs.update({ ...ref, modifiedString: cursor }) : this.refs.create(ref)).pipe(
       catchError((res: HttpErrorResponse) => {
         if (res.status !== 409) return throwError(() => res);
         this.submitting.set(false);
         this.serverError.set(printError(res));
-        this.alreadyExists.set(true);
+        // Updating a draft conflicts when it was modified, which does not mean the link was already submitted
+        if (!cursor) this.alreadyExists.set(true);
         return EMPTY;
       }),
       tap(() => {
@@ -430,13 +434,23 @@ export class SubmitWebPage implements HasChanges {
     this.submitted.set(false);
   }
 
+  private readonly feedDefaultThumbnail = (scraped: Record<string, any>) => {
+    const thumbnail = scraped['plugin/thumbnail'];
+    if (!this.feed || !thumbnail) return {};
+    const feed = this.refForm.pluginsFormComponent().getValue()['plugin/script/feed'] || {};
+    const current = feed.defaultThumbnail || {};
+    if (current.url || current.emoji || current.color) return {};
+    return { 'plugin/script/feed': { ...feed, defaultThumbnail: { ...current, ...thumbnail } } };
+  };
+
   private addFeedTags(...tags: string[]) {
     if (!this.feed) return;
     tags = tags.filter(t => t !== 'plugin/script/feed');
-    const ref = this.webForm.value || {};
-    ref.plugins ||= {};
-    ref.plugins['plugin/script/feed'] ||= {};
-    ref.plugins['plugin/script/feed'].addTags = uniq([...ref.plugins['plugin/script/feed'].addTags || [], ...tags]);
-    this.refForm.pluginsFormComponent().setValue(ref.plugins);
+    const plugins = this.refForm.pluginsFormComponent().getValue();
+    const feed = plugins['plugin/script/feed'] || {};
+    this.refForm.pluginsFormComponent().setValue({
+      ...plugins,
+      'plugin/script/feed': { ...feed, addTags: uniq([...feed.addTags || [], ...tags]) },
+    });
   }
 }

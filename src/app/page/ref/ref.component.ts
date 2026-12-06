@@ -13,7 +13,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { omit, pickBy, uniq } from 'lodash-es';
 import { DateTime } from 'luxon';
-import { catchError, filter, map, of, Subscription, switchMap, throwError } from 'rxjs';
+import { catchError, filter, map, Observable, of, Subscription, switchMap, throwError } from 'rxjs';
 import { tap } from 'rxjs/operators';
 import { LoadingComponent } from '../../component/loading/loading.component';
 import { RefComponent } from '../../component/ref/ref.component';
@@ -28,9 +28,11 @@ import { RefService } from '../../service/api/ref.service';
 import { StompService } from '../../service/api/stomp.service';
 import { TaggingService } from '../../service/api/tagging.service';
 import { ConfigService } from '../../service/config.service';
+import { QueryStore } from '../../store/query';
 import { Store } from '../../store/store';
+import { ThreadStore } from '../../store/thread';
 import { markRead } from '../../util/response';
-import { hasTag, localPluginResponses, pluginResponses, privateTag, top } from '../../util/tag';
+import { hasTag, isAuthorTag, localPluginResponses, pluginResponses, privateTag, top } from '../../util/tag';
 import { RefCommentsComponent } from './comments/comments.component';
 import { RefThreadComponent } from './thread/thread.component';
 
@@ -59,11 +61,25 @@ export class RefPage implements HasChanges {
   private ts = inject(TaggingService);
   private router = inject(Router);
   private stomp = inject(StompService);
+  private query = inject(QueryStore);
+  private threadStore = inject(ThreadStore);
 
 
   private readonly injector = inject(Injector);
 
-  readonly newResponses = signal<number>(0);
+  private readonly newResponseUrls = signal<string[]>([]);
+  readonly newResponses = computed(() => {
+    switch (this.store.view.current()) {
+      // These pages fetch new responses, so they can be filtered by type and author
+      case 'ref/summary':
+      case 'ref/thread':
+      case 'ref/errors':
+        return this.store.view.responses()
+          .filter(ref => this.showsResponse(ref) && !isAuthorTag(this.store.account.tag(), ref)).length;
+    }
+    const shown = new Set(this.store.view.responses().map(ref => ref.url));
+    return this.newResponseUrls().filter(url => !shown.has(url)).length;
+  });
   private destroyRef = inject(DestroyRef);
 
   readonly ref = viewChild<RefComponent>('ref');
@@ -73,7 +89,7 @@ export class RefPage implements HasChanges {
   private watchKey = '';
   private watchResponsesKey = '';
   private watchResponses?: Subscription;
-  private seen = new Set<string>();
+  private loading?: Subscription;
 
   saveChanges() {
     const ref = this.ref();
@@ -141,17 +157,40 @@ export class RefPage implements HasChanges {
 
   readonly alts = computed(() => this.store.view.ref()?.alternateUrls?.length || 0);
 
+  /**
+   * Top of the thread or comment chain, known from the sources before it loads.
+   */
+  readonly parentUrl = computed(() => {
+    if (!this.thread() && !this.comment()) return '';
+    if (this.store.view.current() === 'ref/sources' || this.store.view.repost()) return '';
+    const ref = this.store.view.ref();
+    if (!hasTag('plugin/thread', ref) && !hasTag('plugin/comment', ref)) return '';
+    const url = top(ref);
+    return url === ref!.url ? '' : url;
+  });
+
+  readonly parent = computed(() => this.parentUrl() ? this.store.view.top() : undefined);
+
+  /** URL of the parent that could not be loaded. */
+  readonly parentFailed = signal('');
+
+  preloadParent() {
+    const parent = this.parent();
+    if (parent) this.store.view.preloadRef(parent);
+  }
+
   reload(url?: string, origin = this.origin) {
     url ||= this.url || '';
     if (!url) {
       this.store.view.clear();
       return;
     }
-    this.newResponses.set(0);
+    this.newResponseUrls.set([]);
+    this.store.view.responses.set([]);
     this.refs.count({ url, obsolete: true }).subscribe(count => this.store.view.versions.set(count));
-    const fetchTop = (ref: Ref) => hasTag('plugin/thread', ref) || hasTag('plugin/comment', ref);
     const cached = this.store.view.ref();
-    (url === cached?.url && cached.origin !== undefined && (origin === undefined || cached.origin === origin)
+    this.loading?.unsubscribe();
+    this.loading = (url === cached?.url && cached.origin !== undefined && (origin === undefined || cached.origin === origin)
         ? of(cached)
         : origin === undefined
         ? this.refs.getCurrent(url)
@@ -159,30 +198,58 @@ export class RefPage implements HasChanges {
     ).pipe(
       catchError(err => err.status === 404 ? of(undefined) : throwError(() => err)),
       map(ref => ref || { url, tags: url?.startsWith('tag:/') ? ['plugin/lens'] : [] }),
-      tap(ref => this.markRead(ref)),
+      map(ref => this.markRead(ref)),
       tap(ref => this.watch(ref)),
-      switchMap(ref => !fetchTop(ref) ? of([ref, undefined])
-        : top(ref) === url ? of([ref, ref])
-        : top(ref) === this.store.view.top()?.url ? of([ref, this.store.view.top()])
-        : this.refs.getCurrent(top(ref)).pipe(
-          map(top => [ref, top]),
-          catchError(err => err.status === 404 ? of([ref, undefined]) : throwError(() => err)),
-        )),
-      tap(([ref, top]) => this.store.view.setRef(ref, top)),
+      switchMap(ref => this.loadParent(ref).pipe(map(parent => [ref, parent] as const))),
+      tap(([ref, parent]) => this.store.view.setRef(ref, parent)),
       takeUntilDestroyed(this.destroyRef),
     ).subscribe();
     if (this.config.websockets && this.watchResponsesKey !== url) {
       this.watchResponsesKey = url;
       this.watchResponses?.unsubscribe();
       this.watchResponses = this.stomp.watchResponse(url).pipe(
-        filter(url => url != this.store.view.url()),
-        filter(url => !url.startsWith('tag:')),
-        filter(url => !this.seen.has(url)),
+        filter(res => res !== url && !res.startsWith('tag:')),
+        filter(res => !this.newResponseUrls().includes(res) && !this.visible(res)),
         takeUntilDestroyed(this.destroyRef),
-      ).subscribe(url => {
-        this.seen.add(url);
-        this.newResponses.update(n => n + 1);
-      });
+      ).subscribe(res => this.newResponseUrls.update(urls => [...urls, res]));
+    }
+  }
+
+  private loadParent(ref: Ref): Observable<Ref | undefined> {
+    if (!hasTag('plugin/thread', ref) && !hasTag('plugin/comment', ref)) return of(undefined);
+    const url = top(ref);
+    if (url === ref.url) return of(ref);
+    if (url === this.store.view.top()?.url) return of(this.store.view.top());
+    this.parentFailed.set('');
+    return this.refs.getCurrent(url).pipe(
+      catchError(() => {
+        this.parentFailed.set(url);
+        return of(undefined);
+      }),
+    );
+  }
+
+  /**
+   * Responses already listed on the page were edited, not created.
+   */
+  private visible(url: string) {
+    if (this.query.page()?.content.some(ref => ref.url === url)) return true;
+    for (const refs of this.threadStore.cache().values()) {
+      if (refs.some(ref => ref.url === url)) return true;
+    }
+    return false;
+  }
+
+  /**
+   * Whether the current sub page lists this response.
+   */
+  private showsResponse(ref: Ref) {
+    switch (this.store.view.current()) {
+      case 'ref/comments': return hasTag('plugin/comment', ref);
+      case 'ref/thread': return hasTag('plugin/thread', ref);
+      case 'ref/errors': return hasTag('+plugin/log', ref);
+      case 'ref/responses': return !hasTag('internal', ref);
+      default: return hasTag('plugin/comment', ref) || hasTag('plugin/thread', ref) || !hasTag('internal', ref);
     }
   }
 
@@ -238,7 +305,7 @@ export class RefPage implements HasChanges {
   readonly isWiki = computed(() => !this.admin.isWikiExternal() && isWiki(this.store.view.url(), this.admin.getWikiPrefix()));
 
   markRead(ref: Ref) {
-    if (!ref.created) return;
-    markRead(this.admin, this.ts, ref);
+    if (!ref.created) return ref;
+    return markRead(this.admin, this.ts, ref);
   }
 }

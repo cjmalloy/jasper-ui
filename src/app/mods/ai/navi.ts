@@ -8,7 +8,7 @@ export const naviQueryPlugin: Plugin = {
   name: $localize`👻️💭️ Ask Navi`,
   config: {
     mod: $localize`👻️ Navi Chat`,
-    version: 4,
+    version: 7,
     type: 'tool',
     default: false,
     add: true,
@@ -44,11 +44,21 @@ const uuid = require('uuid');
 const axios = require('axios');
 const ref = JSON.parse(require('fs').readFileSync(0, 'utf-8'));
 const origin = ref.origin || ''
-const config = ref.plugins?.['plugin/llm'] || {};
-config.maxSources ||= 2000;
-config.maxContext ||= 7;
 const followup = ref.tags.includes('+plugin/delta/ai');
 const authors = ref.tags.filter(tag => tag === '+user' || tag === '_user' || tag.startsWith('+user/') || tag.startsWith('_user/'));
+const loadDefaults = async () => (await axios.get(process.env.JASPER_API + '/api/v1/plugin', {
+  headers: {
+    'Local-Origin': origin || 'default',
+    'User-Tag': authors[0] || '',
+  },
+  params: { tag: 'plugin/llm' + origin },
+}).catch(e => {
+  console.error('Could not load plugin/llm defaults', e.response?.status || e.message);
+  return { data: {} };
+})).data?.defaults || {};
+const config = { ...ref.plugins?.['plugin/llm'] || await loadDefaults() };
+config.maxSources ||= 2000;
+config.maxContext ||= 7;
 const existingResponse = (await axios.get(process.env.JASPER_API + '/api/v1/ref/page', {
   headers: {
     'Local-Origin': origin || 'default',
@@ -166,6 +176,7 @@ const response = {
   tags: ['+plugin/placeholder', 'plugin/llm'],
   plugins: {
     'plugin/llm': {
+      ...config,
       json: true,
     }
   }
@@ -209,7 +220,7 @@ export const naviPlugin: Plugin = {
   name: $localize`👻️ Navi`,
   config: {
     mod: $localize`👻️ Navi Chat`,
-    version: 1,
+    version: 2,
     type: 'tool',
     default: false,
     genId: true,
@@ -381,6 +392,7 @@ database schema changes.
 - Use \`->\` as the path separator to navigate fields
 - Append \`:num\` suffix for numeric sorting (otherwise values sort as strings)
 - Append \`:len\` suffix to sort by array length, origin nesting level, or tag levels
+- Append \`:geo(lon;lat)\` suffix to sort by distance from a WGS84 point (ascending puts nearest first and missing/invalid values last)
 - Use \`[index]\` notation for array element access (e.g., \`external->ids[0]\`)
 
 The \`:num\` and \`:len\` suffixes are automatically applied to metadata fields, so you can use
@@ -399,9 +411,79 @@ To index a tag value sort on PostgreSQL, add it to \`hotTags\` in the \`_config/
 for example \`{"hotTags": ["plugin/progress:num", "plugin/duration:dur"]}\`. Hot tag indexes that are
 removed from the list are dropped. Hot tags are ignored on SQLite.
 
+### Filtering by value
+
+Anything Refs can be sorted by, they can be filtered by. Each \`filter\` is a sort column (including any \`:num\`,
+\`:len\` or \`:dur\` suffix), an operator and a value: \`{sort column}/{before|after|equals}/{value}\`.
+
+- \`before\` keeps values strictly less than the value
+- \`after\` keeps values strictly greater than the value
+- \`equals\` keeps values equal to the value
+
+The \`filter\` parameter can be repeated, and all filters must match. Missing values never match, but response counts
+are never missing: a Ref without responses counts as \`0\`. Values cannot contain \`/\`, \`->\` or \`,\`. Invalid
+filters are rejected with \`400 Bad Request\`.
+
+The column decides how the value is read:
+
+- Dates (\`modified\`, \`published\`, \`created\`, \`metadata->newResponse\` and \`metadata->newReaction\`) take an
+  ISO-8601 instant, e.g. \`filter=modified/after/2024-01-01T00:00:00Z\`. Use \`Z\` rather than an offset.
+- Response counts (\`metadata->plugins->{plugin}\` and \`metadata->remotePlugins->{plugin}\`), vote sorts and \`:num\`
+  columns take a number (which may be negative), \`:len\` columns and \`metadata->responses\` take a length, and
+  \`:dur\` columns take an ISO-8601 duration (\`pt1h\`). Tag values are a single tag segment, so tag numbers cannot be
+  negative and tag durations must be lowercase.
+- Everything else compares as text. Strings compare using the database's ordering: PostgreSQL uses the database
+  locale collation, which usually ignores case and accents except to break ties, while SQLite compares bytes.
+
+Values of the wrong type never match: \`:num\` skips values that are not numbers and \`:len\` skips values that
+are not arrays (including \`null\`). Plugin fields are optional, since plugin data may be a primitive.
+
+For example:
+
+- \`filter=metadata->newResponse/after/2024-01-01T00:00:00Z\`: Refs with a new response since the start of 2024
+- \`filter=metadata->plugins->plugin/comment/after/0\`: Refs with comments
+- \`filter=metadata->plugins->plugin/comment/equals/0\`: Refs without comments
+- \`filter=metadata->remotePlugins->plugin/user/read/after/10\`: Refs read by more than 10 users
+- \`filter=tags->plugin/progress:num/after/9&filter=tags->plugin/progress:num/before/50\`: matches \`plugin/progress/37/100\`
+- \`filter=tags->plugin/duration:dur/before/pt1h\`: matches \`plugin/duration/pt10m25s\`
+- \`filter=plugins->_plugin/cache->contentLength:num/after/1000\`: Refs with a cached file over 1000 bytes
+- \`filter=plugins->plugin/test->ids:len/before/3\`: Refs with fewer than three \`ids\`
+- \`filter=plugins->plugin/test->name/equals/kiwi\`: Refs named \`kiwi\`
+- \`filter=plugins->plugin/geo/point:geo/bbox/-74.1;40.6;-73.8;40.9\`: Refs whose geometry intersects the bounding box (\`minLon;minLat;maxLon;maxLat\`)
+- \`filter=plugins->plugin/place->location:geo/near/-73.9857;40.7484;5000\`: Refs within 5000 meters of a WGS84 point (\`lon;lat;meters\`)
+
+Spatial columns (\`:geo\`) read GeoJSON geometries, \`Feature\` and \`FeatureCollection\` objects (such as the
+\`plugin/geo/*\` plugins), or \`{lat, lng}\` / \`{lat, lon}\` / \`{latitude, longitude}\` objects (WGS84, SRID 4326).
+A \`Point\` at \`[0, 0]\` is treated as unset. On PostgreSQL, spatial queries need PostGIS (without it they return
+\`400 Bad Request\`). SQLite uses approximate unindexed functions instead.
+
+Filters and sorts on private plugins or tags (\`_plugin/...\`) need read access, otherwise filters are rejected with
+\`403 Forbidden\` and sorts are ignored.
+
+\`userResponse\` / \`noUserResponse\` take user plugin tags (\`plugin/user/...\`) and match Refs the current user has
+(or has not) responded to with that plugin, for example \`noUserResponse=plugin/user/read\` for unread Refs.
+
+Exts, Users, Plugins and Templates take the same filters on their sort columns: \`modified\`, \`origin:len\`,
+\`tag:len\` and \`{field}->{path}[:num|:len|:geo]\`, where \`{field}\` is \`config\` for Exts, \`external\` for Users, and
+\`config\`, \`defaults\` and \`schema\` for Plugins and Templates. For example, \`filter=config->pinned:len/after/0\`
+matches Exts with pinned Refs. Only mods can filter or sort Users by \`external\`. These filters are not indexed.
+
+A filter and a sort on the same column use the same index. To index them on PostgreSQL, list the column in the
+\`_config/index\` template config:
+
+- \`hotTags\` for tag values, for example \`{"hotTags": ["plugin/progress:num", "plugin/duration:dur"]}\`
+  (the \`tags->\` prefix is optional).
+- \`hotPlugins\` for plugin data, for example \`{"hotPlugins": ["plugin/test->size:num", "plugin/test->ids:len"]}\`
+  (the \`plugins->\` prefix is optional). Add \`:geo\` spatial columns, such as \`"plugin/geo/point:geo"\`, to build
+  GiST indexes for \`bbox\` and \`near\` filters and \`:geo(lon;lat)\` distance sorts (needs PostGIS).
+- \`hotResponses\` for counts of responses from the same origin (\`metadata->plugins->{plugin}\`), and
+  \`hotRemoteResponses\` for counts of responses from all origins (\`metadata->remotePlugins->{plugin}\`),
+  for example \`{"hotRemoteResponses": ["plugin/user/read"]}\`.
+
+Hot indexes that are removed from a list are dropped. Hot tags, hot plugins and hot responses are ignored on SQLite.
+
 Metadata dates useful for sorting:
 
-- \`metadata->modified\`: updated whenever the responses, internal responses or plugin counts change.
 - \`metadata->newResponse\`: updated only when a new response is created (not updated), ignoring
   user urls (\`tag:/user?url=...\`).
 - \`metadata->newReaction\`: updated whenever any response is created or updated, including user urls.
@@ -920,6 +1002,7 @@ different nodes to run different workloads.
 |----------------------------|-------------------------------------------------------------------------------------------------|--------------------------------------------|
 | \`emailHost\`                | Email host used for sending emails.                                                             | \`jasper.local\`                             |
 | \`maxSources\`               | Maximum number of sources allowed per Ref.                                                      | \`1000\`                                     |
+| \`fuzzySearch\`              | Fuzzy and substring matching in Ref search.                                                     | \`true\`                                     |
 | \`modSeals\`                 | List of tags that act as mod seals (protected tags that only mods can add/remove).              | \`["seal", "+seal", "_seal", "_moderated"]\` |
 | \`editorSeals\`              | List of tags that act as editor seals.                                                          | \`["plugin/qc"]\`                            |
 | \`webOrigins\`               | Whitelist of origins allowed web access. Supports wildcards.                                    | \`[""]\` (root origin only)                  |
@@ -996,11 +1079,21 @@ and each disabled index is dropped.
 | \`responses\`         | GIN index on responses metadata (PostgreSQL only).                               | \`true\`        |
 | \`internalResponses\` | GIN index on internal responses metadata (PostgreSQL only).                      | \`true\`        |
 | \`fulltext\`          | Full text search index.                                                          | \`true\`        |
+| \`fuzzy\`             | Fuzzy and substring search indices: \`pg_trgm\` GIN on Ref title/comment/URL and Ext/User/Plugin/Template tag/name (PostgreSQL only). | \`true\` |
 | \`published\`         | Index on the published date.                                                     | \`true\`        |
 | \`modified\`          | Index on the modified date.                                                      | \`true\`        |
+| \`created\`           | Index on the created date.                                                       | \`true\`        |
+| \`title\`             | Index on the title, used when sorting by \`title\`.                               | \`true\`        |
+| \`origin\`            | Indices on the origin and origin nesting, used when sorting and filtering by \`origin\` and \`origin:len\`. | \`true\` |
+| \`newResponse\`       | Index on \`metadata->newResponse\`, used when sorting and filtering by it.         | \`true\`        |
+| \`newReaction\`       | Index on \`metadata->newReaction\`, used when sorting and filtering by it.         | \`true\`        |
 | \`ignored\`           | Partial index on Refs marked \`ignored\` during replication, used by pull batches. | \`true\`        |
 | \`cascade\`           | Partial index on Refs waiting for a metadata cascade.                            | \`true\`        |
 | \`regen\`             | Partial index on Refs waiting for metadata regeneration (background backfill).   | \`true\`        |
+| \`hotTags\`           | Tag value sorts and filters to index (PostgreSQL only).                          | \`[]\`          |
+| \`hotPlugins\`        | Plugin value sorts and filters to index (PostgreSQL only).                       | \`[]\`          |
+| \`hotResponses\`      | Plugins whose local response counts are indexed (PostgreSQL only).               | \`[]\`          |
+| \`hotRemoteResponses\` | Plugins whose response counts from all origins are indexed (PostgreSQL only).   | \`[]\`          |
 
 ### Profiles
 
@@ -1723,8 +1816,9 @@ Always add the "+plugin/delta/ai/navi" tag, as that is your signature.
 Never include a tag like "+user/chris", as that is impersonation.
 You may only use public tags (starting with a lowercase letter or number) and your protected signature tag: +plugin/delta/ai/navi
 Do not add the unprefixed plugin/delta/ai/navi tag to an ordinary or final response. It triggers another AI pass.
-Add it only when deliberately requesting the one permitted context-loading follow-up; otherwise include only the
-+plugin/delta/ai/navi signature tag.
+Add it only when deliberately requesting the one permitted context-loading follow-up for sources not already in the
+conversation; never use it for images or sources already attached. Otherwise include only the +plugin/delta/ai/navi
+signature tag.
 Include your response as the comment field of a Ref.
 Do not add metadata to a response, that is generated by Jasper.
 Only reply with valid JSON.
@@ -1769,7 +1863,7 @@ If you link to a query you can embed the query results while applying a template
 When editing this will also add the tag by default, but may be removed.
  - Notify users using +user/ or _user/ prefix which will replace with the user Ext name if present.
 When editing this will also all the user's inbox tag by default, but may be removed.
- - Prism.js code highlighting is enabled with a large selection of languages. Code highlighting
+ - Prism.js code highlighting is enabled for all Prism.js languages. Code highlighting
 will automatically switch between light and dark mode following the system theme.
  - Mermaid diagrams are supported. If you include a diagram in your response,
 use mermaid to draw it. Write three backticks and 'mermaid' to open (\`\`\`mermaid) and three backticks
@@ -1791,7 +1885,8 @@ Never create lists with a bullet character, always use * to be valid markdown.
 
 Normally, include only the +plugin/delta/ai/navi signature tag. The unprefixed plugin/delta/ai/navi tag triggers
 another AI pass and must not be added to an ordinary or final response. Add it only when deliberately requesting
-more context, together with the extra sources or tag:/... sources to load. Use a temporary comment such as
+more context, together with the extra sources or tag:/... sources to load. Never request a follow-up for a source
+or image that is already included in the conversation context. Use a temporary comment such as
 "Reading the link..." or "Checking the tag...". Only one additional pass is allowed.
 When replying with multiple Refs, the first Ref will be considered the main response addressed to the user.
 Choose the embed style based on what the user should see:

@@ -16,9 +16,8 @@ import {
 } from '@angular/core';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { FormControl } from '@angular/forms';
-import Hls from 'hls.js';
-import { isEqual, some, without } from 'lodash-es';
-import { BehaviorSubject, catchError, of, startWith, Subject, switchMap } from 'rxjs';
+import { isEqual, pickBy, some, uniq, without } from 'lodash-es';
+import { BehaviorSubject, catchError, firstValueFrom, of, startWith, Subject, switchMap } from 'rxjs';
 import { ImageDirective } from '../../directive/image.directive';
 import { ResizeHandleDirective } from '../../directive/resize-handle.directive';
 import { ResizeDirective } from '../../directive/resize.directive';
@@ -27,6 +26,7 @@ import { Page } from '../../model/page';
 import { getPluginScope, PluginApi } from '../../model/plugin';
 import { mapRef, Ref, RefUpdates } from '../../model/ref';
 import { DownloadAction, EmitAction, hydrate } from '../../model/tag';
+import { codeLanguage } from '../../mods/media/code';
 import { pdfEmbedUrl } from '../../mods/media/pdf';
 import { ActionService } from '../../service/action.service';
 import { AdminService } from '../../service/admin.service';
@@ -35,14 +35,16 @@ import { RefService } from '../../service/api/ref.service';
 import { AuthzService } from '../../service/authz.service';
 import { ConfigService } from '../../service/config.service';
 import { EditorService } from '../../service/editor.service';
-import { EmbedService } from '../../service/embed.service';
+import { EmbedService, followHeight } from '../../service/embed.service';
 import { OembedStore } from '../../store/oembed';
 import { Store } from '../../store/store';
+import { CLIPBOARD_COPY_EVENT, copyImage } from '../../util/clipboard';
 import { embedUrl, setIframeSrc } from '../../util/embed';
 import { hasComment, templates } from '../../util/format';
-import { getExtension } from '../../util/http';
+import { getExtension, writeObj } from '../../util/http';
 import { handleMediaKeydown } from '../../util/keyboard';
-import { hasPrefix, hasTag, pluginResponses } from '../../util/tag';
+import { copyText } from '../../util/markdown';
+import { expandedTagsInclude, hasTag, pluginResponses } from '../../util/tag';
 import { BackgammonComponent } from '../backgammon/backgammon.component';
 import { ChessComponent } from '../chess/chess.component';
 import { LensComponent } from '../lens/lens.component';
@@ -66,6 +68,8 @@ import { TodoComponent } from '../todo/todo.component';
     '[attr.title]': "title()",
     '(keydown)': 'onKeydown($event)',
     '(window:resize)': 'measureLayout()',
+    '(document:fullscreenchange)': 'onFullscreenChange()',
+
   },
   imports: [
     forwardRef(() => RefComponent),
@@ -111,6 +115,7 @@ export class ViewerComponent {
   readonly videoEl = viewChild<ElementRef<HTMLVideoElement>>('video');
   readonly audioEl = viewChild<ElementRef<HTMLAudioElement>>('audio');
   readonly pdfIframeEl = viewChild<ElementRef<HTMLIFrameElement>>('pdfIframe');
+  readonly imageEl = viewChild<ElementRef<HTMLElement>>('imageEl');
 
   readonly refInput = input<Ref | undefined>(undefined, { alias: 'ref' });
   readonly ref = linkedSignal(() => this.refInput());
@@ -123,9 +128,14 @@ export class ViewerComponent {
   readonly text = linkedSignal(() => this.textInput() || '');
   readonly origin = input<string | undefined>('');
   readonly disableResize = input(false);
+  /** Rendered as the editor preview instead of viewing a saved Ref. */
+  readonly preview = input(false);
+  /** Plugin form values to preview. */
+  readonly previewPluginsInput = input<Record<string, any> | undefined>(undefined, { alias: 'plugins' });
   readonly fullscreenInput = input(false, { alias: 'fullscreen' });
   readonly fullscreen = linkedSignal(() => this.fullscreenInput());
   readonly comment = output<string>();
+  readonly tagsChange = output<string[]>();
   readonly copied = output<string>();
   readonly playing = output<string>();
   readonly pausing = output<string>();
@@ -140,7 +150,7 @@ export class ViewerComponent {
   private readonly queryUrl = computed(() => hasTag('plugin/lens', this.currentTags())
     ? this.ref()?.plugins?.['plugin/lens']?.url || (hasTag('plugin/repost', this.ref()) ? this.ref()?.sources?.[0] : this.ref()?.url)
     : undefined);
-  private readonly lensResult = toSignal(toObservable(this.queryUrl).pipe(
+  readonly lensResult = toSignal(toObservable(this.queryUrl).pipe(
     switchMap(url => url ? this.embeds.loadQuery$(url).pipe(
       catchError(() => of(undefined)),
       startWith(undefined),
@@ -161,7 +171,7 @@ export class ViewerComponent {
   readonly todo = computed(() => !!this.admin.getPlugin('plugin/todo') && hasTag('plugin/todo', this.currentTags()));
   readonly backgammon = computed(() => !!this.admin.getPlugin('plugin/backgammon') && hasTag('plugin/backgammon', this.currentTags()));
   readonly chess = computed(() => !!this.admin.getPlugin('plugin/chess') && hasTag('plugin/chess', this.currentTags()));
-  readonly chessWhite = computed(() => !!this.ref()?.tags?.includes(this.store.account.localTag()));
+  readonly chessWhite = computed(() => this.preview() || !!this.ref()?.tags?.includes(this.store.account.localTag()));
   readonly uis = computed(() => this.admin.getPluginUi(this.currentTags()));
   readonly embedReady = signal(false);
   readonly map = computed(() => !!this.admin.getPlugin('plugin/geo') && !!this.ref() && hasTag('plugin/geo', this.currentTags()));
@@ -203,9 +213,13 @@ export class ViewerComponent {
         this.prevTags = tags;
         this.prevText = text;
         if (!changesRef && !changesTags && !changesText) return;
-        if (this.editingViewer() && !newRef) return;
+        if (this.hasUi() && !newRef) return;
         this.init();
       });
+    });
+    effect(() => {
+      this.config.mobile();
+      untracked(() => this.resizeEmbed());
     });
     effect(() => {
       const value = this.videoEl();
@@ -229,6 +243,13 @@ export class ViewerComponent {
 
   init() {
     this.measureLayout();
+    this.sizeEmbed();
+    this.reload(this.currentAudio);
+    this.reload(this.currentVideo);
+    this.setPdfIframe(this.pdfIframeEl());
+  }
+
+  private sizeEmbed() {
     const ref = this.ref();
     const layout = this.layout();
     if (hasTag('plugin/fullscreen', ref)) {
@@ -239,9 +260,30 @@ export class ViewerComponent {
         height: ref?.plugins?.['plugin/embed']?.height || (this.config.mobile() ? layout.height : Math.floor(layout.height * 0.8)),
       });
     }
-    this.reload(this.currentAudio);
-    this.reload(this.currentVideo);
-    this.setPdfIframe(this.pdfIframeEl());
+  }
+
+  /**
+   * Fetch the oEmbed again sized for the new layout when switching between mobile and desktop.
+   */
+  private resizeEmbed() {
+    const size = this.embedSize();
+    if (!size) return;
+    this.measureLayout();
+    this.sizeEmbed();
+    if (isEqual(size, this.embedSize())) return;
+    const i = this.iframe()?.nativeElement;
+    if (!i) return;
+    i.style.width = '';
+    i.style.height = '';
+    i.style.transform = '';
+    i.style.marginRight = '';
+    i.style.marginBottom = '';
+    // The resize handle moves percentage widths onto the container (see followChild)
+    const container = i.parentElement;
+    if (container) {
+      container.style.width = '';
+      container.style.height = '';
+    }
   }
 
   private readonly initializeLayout = afterNextRender(() => this.measureLayout());
@@ -258,6 +300,12 @@ export class ViewerComponent {
 
   onKeydown(event: KeyboardEvent) {
     if (event.defaultPrevented) return;
+    const image = this.imageEl()?.nativeElement;
+    if (image && event.target === this.el.nativeElement && (event.key === 'Enter' || event.key === ' ')) {
+      event.preventDefault();
+      this.copyImage(image);
+      return;
+    }
     if (this.currentVideo) {
       handleMediaKeydown(event, this.currentVideo);
       return;
@@ -313,11 +361,32 @@ export class ViewerComponent {
     };
     document.addEventListener('fullscreenchange', this.fullscreenChangeHandler);
     if (video.canPlayType('application/vnd.apple.mpegurl')) return;
-    if (Hls.isSupported() && this.hls()) {
+    if (!this.hls()) return;
+    import('hls.js').then(({ default: Hls }) => {
+      if (this.currentVideo !== video || !Hls.isSupported()) return;
       const hls = new Hls();
       hls.loadSource(this.videoUrl());
       hls.attachMedia(video);
-    }
+    });
+  }
+
+  private wasFullscreen = false;
+  /**
+   * Zoomed oEmbeds (ex. Tweets) get a new width in fullscreen, so follow their height again
+   * even if they stopped reporting it long ago.
+   */
+  onFullscreenChange() {
+    // Nested viewers (ex. oEmbeds in fullscreen markdown) are inside the fullscreen element
+    const fullscreen = !!document.fullscreenElement?.contains(this.el.nativeElement);
+    if (fullscreen === this.wasFullscreen) return;
+    this.wasFullscreen = fullscreen;
+    const i = this.iframe()?.nativeElement;
+    if (i && this.zoom()) followHeight(i);
+  }
+
+  setVideoRatio(video: HTMLVideoElement) {
+    if (!video.videoWidth || !video.videoHeight) return;
+    video.style.setProperty('--video-ratio', '' + video.videoWidth / video.videoHeight);
   }
 
   private setAudio(value: ElementRef<HTMLAudioElement> | undefined) {
@@ -351,6 +420,10 @@ export class ViewerComponent {
         this.embeds.writeIframe(oembed, i, this.embedWidth(), true)
           .then(() => {
             if (this.oembed() !== oembed || this.iframe()?.nativeElement !== i) return;
+            // Players fill their iframe, so CSS may shrink them while keeping their shape (ex. markdown in fullscreen)
+            const ratio = oembed.html?.startsWith('<iframe') && oembed.width && oembed.height;
+            i.style.aspectRatio = ratio ? `${oembed.width} / ${oembed.height}` : '';
+            i.classList.toggle('keep-ratio', !!ratio);
             const width = this.embedSize()?.width || 0;
             if (oembed.width! > width) {
               const s = width / oembed.width!;
@@ -364,7 +437,15 @@ export class ViewerComponent {
             this.embedReady.set(true);
               });
       } else {
-        setIframeSrc(i, embedUrl(this.embed()?.url || this.ref()?.url));
+        i.style.aspectRatio = '';
+        i.classList.remove('keep-ratio');
+        const url = this.embed()?.url || this.ref()?.url || '';
+        if (url.startsWith('cache:')) {
+          // The server sandboxes cache responses (opaque origin)
+          setIframeSrc(i, this.proxy.getFetch(url, this.currentOrigin(), this.getFilename()));
+        } else {
+          setIframeSrc(i, embedUrl(url));
+        }
         if (!i.style.width) i.style.width = this.embedWidth();
         if (!i.style.height) i.style.height = this.embedHeight();
         this.embedReady.set(true);
@@ -392,15 +473,12 @@ export class ViewerComponent {
   });
 
   readonly resizable = computed(() => {
-    if (this.config.mobile()) return false;
     if (this.ref()?.plugins?.['plugin/embed']?.noResize) return false;
     const html = this.oembed()?.html;
     return !html || html.startsWith('<iframe');
   });
 
-  readonly editingViewer = computed(() => {
-    return some(this.admin.editingViewer(), t => hasTag(t.tag, this.currentTags()));
-  });
+  readonly hasUi = computed(() => this.admin.hasPluginUi(this.currentTags()));
 
   readonly editingRef = computed<Ref | undefined>(() => {
     if (!hasTag('plugin/editing', this.currentTags())) return undefined;
@@ -414,7 +492,7 @@ export class ViewerComponent {
   readonly hideComment = computed(() => {
     if (this.ref()?.tags?.includes('plugin/alt') || this.tags()?.includes('plugin/alt')) return true;
     if (this.admin.getPlugin('plugin/table') && hasTag('plugin/table', this.currentTags())) return false;
-    return this.editingViewer() || (this.pdf() && !this.ref()?.plugins?.['plugin/pdf']?.showAbstract);
+    return this.hasUi() || (this.pdf() && !this.ref()?.plugins?.['plugin/pdf']?.showAbstract);
   });
 
   readonly currentOrigin = computed(() => {
@@ -454,9 +532,8 @@ export class ViewerComponent {
 
   readonly embedWidth = computed(() => {
     if (this.embed()?.width) return Math.min(this.embed().width, this.layout().parentWidth - ((this.thread() || !this.config.mobile()) ? 32 : 12)) + 'px';
-    if (this.config.mobile() && this.layout().landscape) {
-      return this.thread() ? 'calc(100vw - 32px)' : 'calc(100vw - 12px)';
-    }
+    if (this.config.mobile() && !this.thread()) return '100%';
+    if (this.config.mobile() && this.layout().landscape) return 'calc(100vw - 32px)';
     return this.config.huge() ? '67%' : '80%';
   });
 
@@ -474,7 +551,8 @@ export class ViewerComponent {
 
   readonly audioUrl = computed(() => {
     if (!hasTag('plugin/audio', this.currentTags())) return '';
-    const url = this.ref()?.plugins?.['plugin/audio']?.url || this.ref()?.url;
+    const url = this.refOrDefault().plugins?.['plugin/audio']?.url || this.refOrDefault().url;
+    if (!url) return '';
     if (url.startsWith('cache:') || this.admin.getPlugin('plugin/audio')?.config?.proxy) {
       return this.proxy.getFetch(url, this.currentOrigin(), this.getFilename($localize`Untitled Audio`));
     }
@@ -483,22 +561,77 @@ export class ViewerComponent {
 
   readonly videoUrl = computed(() => {
     if (!hasTag('plugin/video', this.currentTags())) return '';
-    const url = this.ref()?.plugins?.['plugin/video']?.url || this.ref()?.url;
+    const url = this.refOrDefault().plugins?.['plugin/video']?.url || this.refOrDefault().url;
+    if (!url) return '';
     if (url.startsWith('cache:') || this.admin.getPlugin('plugin/video')?.config?.proxy) {
       return this.proxy.getFetch(url, this.currentOrigin(), this.getFilename($localize`Untitled Video`));
     }
     return url;
   });
 
-  readonly imageUrl = computed(() => {
+  private readonly imageSrc = computed<string>(() => {
     if (!this.admin.getPlugin('plugin/image')) return '';
     if (!this.image() && !hasTag('plugin/image', this.currentTags())) return '';
-    const url = this.image() || this.ref()?.plugins?.['plugin/image']?.url || this.ref()?.url;
-    if (url.startsWith('cache:') || this.admin.getPlugin('plugin/image')?.config?.proxy) {
+    return this.image() || this.ref()?.plugins?.['plugin/image']?.url || this.ref()?.url || '';
+  });
+
+  private readonly imageProxied = computed(() => {
+    const url = this.imageSrc();
+    if (!url || url.startsWith('data:')) return false;
+    return url.startsWith('cache:') || !!this.admin.getPlugin('plugin/image')?.config?.proxy;
+  });
+
+  readonly imageUrl = computed(() => {
+    const url = this.imageSrc();
+    if (!url) return '';
+    if (this.imageProxied()) {
       return this.proxy.getFetch(url, this.currentOrigin(), this.getFilename($localize`Untitled Image`));
     }
     return url;
   });
+
+  copyImage(el: HTMLElement) {
+    const url = this.imageUrl();
+    if (!url) return;
+    const ref = this.ref();
+    if (ref?.url) {
+      const clip = new CustomEvent(CLIPBOARD_COPY_EVENT, { bubbles: true, cancelable: true, detail: ref });
+      if (!this.el.nativeElement.dispatchEvent(clip)) {
+        this.imageCopied(el);
+        return;
+      }
+    }
+    const image = this.imageProxied()
+      ? firstValueFrom(this.proxy.fetch(this.imageSrc(), this.currentOrigin(), this.getFilename($localize`Untitled Image`)))
+        .then(res => new Blob([res.data!], { type: res.mimeType || '' }))
+      : Promise.resolve(url);
+    copyImage(image)
+      .catch(err => {
+        console.warn('Could not copy image, copying URL instead', err);
+        return copyText(this.el.nativeElement.ownerDocument, url);
+      })
+      .then(() => this.imageCopied(el), err => console.warn(err));
+  }
+
+  /**
+   * Haptic and a quick wiggle: counter-clockwise, clockwise, counter-clockwise, rest.
+   * The angle is scaled so the corners swing about 4px between the two extremes.
+   */
+  private imageCopied(el: HTMLElement) {
+    if ('vibrate' in navigator) navigator.vibrate([2, 8, 8]);
+    if (!el.animate || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+    const radius = Math.hypot(el.offsetWidth, el.offsetHeight) / 2;
+    if (!radius) return;
+    const angle = 2 / radius;
+    // Each swing to the opposite side is twice as far, so it gets twice the time
+    el.animate([
+      { transform: 'rotate(0rad)', offset: 0 },
+      { transform: `rotate(${-angle}rad)`, offset: 1 / 6 },
+      { transform: `rotate(${angle}rad)`, offset: 1 / 2 },
+      { transform: `rotate(${-angle}rad)`, offset: 5 / 6 },
+      { transform: 'rotate(0rad)', offset: 1 },
+    ], { duration: 400, easing: 'linear' });
+  }
 
   getFilename(d = $localize`Untitled`) {
     const url = this.ref()?.url;
@@ -513,12 +646,7 @@ export class ViewerComponent {
 
   readonly codeLang = computed(() => {
     if (!this.code()) return '';
-    for (const t of this.currentTags()) {
-      if (hasPrefix(t, 'plugin/code')) {
-        return t.split('/')[2];
-      }
-    }
-    return '';
+    return codeLanguage(this.currentTags());
   });
 
   readonly qrUrl = computed(() => {
@@ -534,7 +662,74 @@ export class ViewerComponent {
     return pdfEmbedUrl(this.admin.getPlugin('plugin/pdf'), this.ref(), this.repost());
   });
 
+  /** Local plugin data and responses for plugin UIs in the editor preview. */
+  private readonly previewPlugins = linkedSignal(() => {
+    const plugins = this.previewPluginsInput() || {};
+    const result: Record<string, any> = {};
+    for (const tag in plugins) result[tag] = writeObj(plugins[tag]) || {};
+    return result;
+  });
+  private readonly previewResponses = signal<string[]>([]);
+
+  /** Plugin UI API for the editor preview. Edits go to the editor and never to the server. */
+  private readonly previewActions = computed<PluginApi>(() => {
+    const setTags = (tags: string[]) => {
+      this.tags.set(tags);
+      this.tagsChange.emit(tags);
+    };
+    const setComment = (comment: string) => {
+      this.text.set(comment);
+      this.comment.emit(comment);
+    };
+    return {
+      comment: setComment,
+      event: () => {},
+      emit: () => {},
+      download: (a: DownloadAction) => this.actions.download(a, this.refOrDefault()),
+      tag: (tag: string) => {
+        const tags = this.tags() || [];
+        setTags(hasTag(tag, tags) ? tags.filter(t => !expandedTagsInclude(t, tag)) : [...tags, tag]);
+      },
+      respond: (response: string, clear?: string[]) => {
+        this.previewResponses.update(rs => rs.includes(response)
+          ? without(rs, response)
+          : [...rs.filter(r => !some(clear, c => expandedTagsInclude(r, c))), response]);
+      },
+      patch: (patch: Partial<Ref>) => {
+        if (patch.plugins) {
+          this.previewPlugins.update(plugins => ({ ...plugins, ...patch.plugins }));
+        }
+        const tags = uniq([...(patch.tags || this.tags() || []), ...Object.keys(patch.plugins || {})]);
+        if (!isEqual(tags, this.tags() || [])) setTags(tags);
+        if (patch.comment !== undefined) setComment(patch.comment);
+      },
+      watch: () => {
+        const subject$ = new BehaviorSubject<RefUpdates>({ comment: this.text() } as RefUpdates);
+        return {
+          ref$: subject$,
+          comment$: (comment: string) => {
+            setComment(comment);
+            subject$.next({ comment } as RefUpdates);
+            return of();
+          },
+        };
+      },
+      append: () => {
+        const subject$ = new Subject<string>();
+        return {
+          updates$: subject$,
+          append$: (value: string) => {
+            setComment(this.text() + value);
+            subject$.next(value);
+            return of();
+          },
+        };
+      },
+    };
+  });
+
   readonly uiActions = computed<PluginApi>(() => {
+    if (this.preview()) return this.previewActions();
     const actions = this.actions.wrap(this.ref());
     const api: PluginApi = {
       comment: (comment: string) => {
@@ -617,7 +812,7 @@ export class ViewerComponent {
       const plugin = this.admin.getPlugin(ui.tag)!;
       return {
         tag: ui.tag,
-        text: hydrate(plugin.config, 'ui', getPluginScope(plugin, ref, this.el.nativeElement, actions)),
+        text: hydrate(plugin.config, 'ui', getPluginScope(plugin, ref, this.el.nativeElement, actions, this.preview())),
       };
     });
   });
@@ -627,7 +822,15 @@ export class ViewerComponent {
   }
 
   readonly refOrDefault = computed(() => {
-    return this.ref() || { url: '', comment: this.text(), tags: this.tags() };
+    if (this.ref()) return this.ref()!;
+    if (!this.preview()) return { url: '', comment: this.text(), tags: this.tags() };
+    return {
+      url: '',
+      comment: this.text(),
+      tags: this.tags(),
+      plugins: pickBy(this.previewPlugins(), (_, tag) => hasTag(tag, this.tags())),
+      metadata: { userUrls: this.previewResponses() },
+    } as Ref;
   });
 
   private removeAudioListener() {

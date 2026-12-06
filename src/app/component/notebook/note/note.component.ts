@@ -298,11 +298,11 @@ export class NoteComponent {
         if (err.status === 409) {
           return this.refs.get(this.ref().url, this.store.account.origin()).pipe(
             switchMap(existing => {
-              if (equalsRef(existing, copied) || confirm('An old version already exists. Overwrite it?')) {
+              if (equalsRef(existing, copied) || confirm($localize`An old version already exists. Overwrite it?`)) {
                 // TODO: Show diff and merge or split
                 return this.refs.update({ ...copied, modifiedString: existing.modifiedString });
               } else {
-                return throwError(() => 'Cancelled')
+                return throwError(() => $localize`Cancelled`)
               }
             })
           );

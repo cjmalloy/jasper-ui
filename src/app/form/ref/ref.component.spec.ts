@@ -165,4 +165,49 @@ describe('RefFormComponent', () => {
 
     expect(component.title().value).toBe('Typed While Pending');
   });
+
+  it('scrapes plugins from a source that was just added', () => {
+    const channel = 'https://www.youtube.com/@channel';
+    component.url().setValue('https://www.youtube.com/feeds/videos.xml?channel_id=abc');
+    component.tagsFormComponent().addTag('plugin/repost');
+    component.sourcesFormComponent().addLink(channel);
+
+    component.scrapePlugins(channel);
+
+    const req = httpMock.expectOne(request => request.url.includes('/api/v1/scrape/web'));
+    expect(req.request.params.get('url')).toBe(channel);
+    req.flush({ url: channel, tags: [], plugins: { 'plugin/thumbnail': { url: 'https://yt3.example/thumb.jpg' } } });
+
+    expect(component.ref()?.plugins?.['plugin/thumbnail']).toEqual({ url: 'https://yt3.example/thumb.jpg' });
+  });
+
+  it('merges plugin defaults under scraped plugins', () => {
+    const channel = 'https://www.youtube.com/@channel';
+    component.url().setValue('https://www.youtube.com/feeds/videos.xml?channel_id=abc');
+    component.tagsFormComponent().addTag('plugin/repost');
+    component.sourcesFormComponent().addLink(channel);
+
+    component.scrapePlugins(channel, { 'plugin/thumbnail': { radius: 24 } });
+
+    httpMock.expectOne(request => request.url.includes('/api/v1/scrape/web'))
+      .flush({ url: channel, tags: [], plugins: { 'plugin/thumbnail': { url: 'https://yt3.example/thumb.jpg' } } });
+
+    expect(component.ref()?.plugins?.['plugin/thumbnail']).toEqual({ url: 'https://yt3.example/thumb.jpg', radius: 24 });
+  });
+
+  it('adds derived plugins from the scraped plugins', () => {
+    const site = 'https://blog.example';
+    component.url().setValue('https://blog.example/feed.xml');
+
+    component.scrapePlugins(site, { 'plugin/thumbnail': { radius: 4 } }, scraped => ({
+      'plugin/script/feed': { defaultThumbnail: scraped['plugin/thumbnail'] },
+    }));
+
+    httpMock.expectOne(request => request.url.includes('/api/v1/scrape/web'))
+      .flush({ url: site, tags: [], plugins: { 'plugin/thumbnail': { url: 'https://blog.example/icon.png' } } });
+
+    expect(component.ref()?.plugins?.['plugin/script/feed']).toEqual({
+      defaultThumbnail: { url: 'https://blog.example/icon.png', radius: 4 },
+    });
+  });
 });

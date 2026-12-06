@@ -46,6 +46,7 @@ import { closedRings, LocationList, locationLists, LocationPicker } from './loca
              (mapError)="onMapError($event)"
              (dragstart)="$event.preventDefault()"
              appResizeHandle
+             [vertical]="resizeVertical()"
              [hitArea]="config.mobile() ? 48 : 20" />
   `,
   styleUrls: ['./location-map.component.scss'],
@@ -59,6 +60,9 @@ export class LocationMapComponent {
   private geocoder = inject(GeocodeService);
 
   readonly picker = input.required<LocationPicker>();
+
+  /** Only resize the height, such as in the sidebar. */
+  readonly resizeVertical = input(false);
 
   readonly fitBoundsOptions = { padding: 40, maxZoom: 15 };
 
@@ -111,21 +115,24 @@ export class LocationMapComponent {
     const location = this.center;
     if (location) {
       style.center = location;
-      style.zoom = Math.max(style.zoom ?? 0, 10);
+      style.zoom = this.picker().zoom?.() ?? Math.max(style.zoom ?? 0, 10);
     }
     return style;
   }
 
   /**
-   * Fit the map to the locations being edited, or to the Ref's other geo
-   * plugins when no location is set.
+   * Fit the map to the picker's area, the locations being edited, or to the
+   * Ref's other geo plugins when no location is set.
    */
   readonly bounds = computed((): LngLatBounds | undefined => {
     this.picker();
     return untracked(() => {
-      const bbox = locationBounds(this.locations.map(c => c.value))
+      const bbox = this.picker().fit?.();
+      if (bbox) return new LngLatBounds([bbox[0], bbox[1]], [bbox[2], bbox[3]]);
+      if (this.center && this.picker().zoom?.() !== undefined) return undefined;
+      const fit = locationBounds(this.locations.map(c => c.value))
         || locationBounds(this.contextData.features.map(f => (f.geometry as any).coordinates));
-      return bbox ? new LngLatBounds([bbox[0], bbox[1]], [bbox[2], bbox[3]]) : undefined;
+      return fit ? new LngLatBounds([fit[0], fit[1]], [fit[2], fit[3]]) : undefined;
     });
   });
 
@@ -138,8 +145,8 @@ export class LocationMapComponent {
    */
   get center(): [number, number] | undefined {
     const active = this.picker().active?.value;
-    if (hasLocation(active)) return [active[0], active[1]];
-    const first = this.locations.map(c => c.value).find(hasLocation);
+    if (this.picker().isSet(active)) return [active[0], active[1]];
+    const first = this.locations.map(c => c.value).find(v => this.picker().isSet(v));
     return first && [first[0], first[1]];
   }
 
@@ -402,10 +409,10 @@ export class LocationMapComponent {
     const changed = active !== this.lastActive || !isEqual(value, this.lastActiveValue);
     this.lastActive = active;
     this.lastActiveValue = Array.isArray(value) ? [...value] : value;
-    if (!this.map || !changed || !hasLocation(value)) return;
+    if (!this.map || !changed || !this.picker().isSet(value)) return;
     // Keep the view steady while the location is already visible
     if (this.map.getBounds().contains([value[0], value[1]])) return;
-    this.map.easeTo({ center: [value[0], value[1]], zoom: Math.max(this.map.getZoom(), 10) });
+    this.map.easeTo({ center: [value[0], value[1]], zoom: this.picker().zoom?.() !== undefined ? this.map.getZoom() : Math.max(this.map.getZoom(), 10) });
   }
 
   /**
@@ -434,7 +441,7 @@ export class LocationMapComponent {
     const seen = new Set<AbstractControl>();
     for (const control of this.locations) {
       const location = control.value;
-      if (!hasLocation(location)) continue;
+      if (!this.picker().isSet(location)) continue;
       seen.add(control);
       let marker = this.markers.get(control);
       if (!marker) {

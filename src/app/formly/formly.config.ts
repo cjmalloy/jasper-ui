@@ -1,5 +1,5 @@
 import { AbstractControl } from '@angular/forms';
-import { FormlyExtension, FormlyFieldConfig, provideFormlyCore, withFormlyFieldExpression } from '@ngx-formly/core';
+import { ConfigOption, FormlyExtension, FormlyFieldConfig, provideFormlyCore, withFormlyFieldExpression } from '@ngx-formly/core';
 import { v4 as uuid } from 'uuid';
 import {
   ORIGIN_REGEX,
@@ -14,6 +14,7 @@ import {
   URI_REGEX,
   USER_REGEX
 } from '../util/format';
+import { isPosition } from '../util/geo';
 import { FormlyFieldBbox } from './bbox.type';
 import { FormlyFieldBookmarkInput } from './bookmark.type';
 import { FormlyFieldCheckbox } from './checkbox.type';
@@ -23,6 +24,7 @@ import { FormlyFieldDuration } from './duration.type';
 import { FormlyFieldEditor } from './editor.type';
 import { FormlyWrapperFormField } from './form-field.wrapper';
 import { FormlyWrapperFormGroup } from './form-group.wrapper';
+import { formlyType } from './formly.type';
 import { FormlyFieldGeoStyle } from './geo-style.type';
 import { FormlyFieldGeometries } from './geometries.type';
 import { FormlyFieldInput } from './input.type';
@@ -34,6 +36,8 @@ import { FormlyFieldRadio } from './radio.type';
 import { FormlyFieldRange } from './range.type';
 import { FormlyFieldRefInput } from './ref.type';
 import { FormlyFieldSelect } from './select.type';
+import { matchesInputTag, parseInputTag } from '../util/input-tag';
+import { FormlyFieldStencil } from './stencil.type';
 import { FormlyFieldTagInput } from './tag.type';
 import { FormlyFieldTextArea } from './textarea.type';
 import { FormlyFieldUserMap } from './user-map.type';
@@ -54,19 +58,53 @@ export class IdPrefixExtension implements FormlyExtension {
   }
 }
 
+/**
+ * Start a range at its minimum, so a range with a minimum above zero
+ * doesn't start out of range.
+ */
+export class RangeDefaultExtension implements FormlyExtension {
+  prePopulate(field: FormlyFieldConfig) {
+    if (field.type !== 'range' || 'defaultValue' in field) return;
+    const min = field.props?.min ?? 0;
+    field.defaultValue = isFinite(+min) ? +min : 0;
+  }
+}
+
+/**
+ * Clear the sibling fields listed in props.resets when the user changes this field,
+ * such as a model name that only makes sense for the previous provider.
+ */
+export class ResetsExtension implements FormlyExtension {
+  prePopulate(field: FormlyFieldConfig) {
+    const resets: string[] | undefined = field.props?.resets;
+    if (!resets?.length || (field.props as any).resetsChange) return;
+    const change = field.props!.change;
+    (field.props as any).resetsChange = true;
+    field.props!.change = (f: FormlyFieldConfig, event?: any) => {
+      change?.(f, event);
+      for (const key of resets) {
+        if (f.model) delete f.model[key];
+        f.form?.get(key)?.setValue(undefined);
+      }
+    };
+  }
+}
+
 const formlyFieldExpressionConfig = withFormlyFieldExpression();
 
 export function provideJasperFormly() {
-  return provideFormlyCore({
+  const config: ConfigOption = {
     extensions: [
       ...(formlyFieldExpressionConfig.extensions || []),
       { name: 'id-prefix', extension: new IdPrefixExtension() },
+      { name: 'range-default', extension: new RangeDefaultExtension() },
+      { name: 'resets', extension: new ResetsExtension() },
     ],
     validationMessages: [
-      { name: 'required', message: 'This field is required' },
+      { name: 'required', message: $localize`This field is required` },
       { name: 'step', message: (error: { step: number, base: number }) => error.base
-          ? `Must be ${error.base} plus a multiple of ${error.step}`
-          : `Must be a multiple of ${error.step}` },
+          ? $localize`Must be ${error.base} plus a multiple of ${error.step}`
+          : $localize`Must be a multiple of ${error.step}` },
     ],
     wrappers: [{
       name: 'form-field',
@@ -87,7 +125,6 @@ export function provideJasperFormly() {
       component: FormlyFieldRange,
       wrappers: ['form-field'],
       defaultOptions: {
-        defaultValue: 0,
         props: {
           min: 0,
           max: 10,
@@ -111,6 +148,7 @@ export function provideJasperFormly() {
       defaultOptions: {
         props: {
           type: 'number',
+          step: 1,
         },
       },
     }, {
@@ -261,7 +299,6 @@ export function provideJasperFormly() {
             { value: 'PT5M', label: $localize`5 mins` },
             { value: 'PT15M', label: $localize`15 mins` },
             { value: 'PT30M', label: $localize`30 mins` },
-            { value: 'PT30M', label: $localize`30 mins` },
             { value: 'PT1H', label: $localize`1 hour` },
             { value: 'PT2H', label: $localize`2 hours` },
             { value: 'PT6H', label: $localize`6 hours` },
@@ -319,6 +356,23 @@ Protected tags start with a plus sign.
 Private tags start with an underscore.
 (i.e. "science", "my/tag", or "_my/private/tag")`,
           }
+        },
+      },
+    }, {
+      name: 'stencil',
+      component: FormlyFieldStencil,
+      wrappers: ['form-field'],
+      defaultOptions: {
+        validators: {
+          stencil: {
+            expression: (c: AbstractControl, field: FormlyFieldConfig) => {
+              if (!c.value) return true;
+              // A hierarchical field has the tag filled out up to each line
+              const tag = Array.isArray(c.value) ? c.value[c.value.length - 1] : c.value;
+              return matchesInputTag(parseInputTag(field.props?.template || ''), tag);
+            },
+            message: $localize`Fill out every part of the tag.`,
+          },
         },
       },
     }, {
@@ -727,9 +781,15 @@ Private tags start with an underscore.
       component: FormlyFieldLocation,
       wrappers: ['form-field'],
       defaultOptions: {
-        defaultValue: [0, 0],
         props: {
           label: $localize`Location: `,
+        },
+        validators: {
+          location: {
+            // A blank point in a list of points would not be a valid position
+            expression: (c: AbstractControl, field: FormlyFieldConfig) => isPosition(c.value) || !c.value && !field.parent?.fieldArray,
+            message: $localize`Pick a location.`,
+          },
         },
       },
     }, {
@@ -738,6 +798,13 @@ Private tags start with an underscore.
     }, {
       name: 'geometries',
       component: FormlyFieldGeometries,
+      defaultOptions: {
+        props: {
+          label: $localize`Features:`,
+          addText: $localize`+ Add Feature`,
+          parent: 'plugin/geo',
+        },
+      },
     }, {
       name: 'geo-style',
       component: FormlyFieldGeoStyle,
@@ -751,5 +818,8 @@ Private tags start with an underscore.
         },
       },
     }],
-  });
+  };
+  return provideFormlyCore([config, {
+    types: [formlyType(config.types!)],
+  }]);
 }

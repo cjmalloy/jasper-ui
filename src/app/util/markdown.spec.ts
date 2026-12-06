@@ -2,6 +2,8 @@
 import {
   bestSrcset,
   copyText,
+  escapeHtml,
+  loadPrism,
   markIslands,
   matchBlocks,
   MdIsland,
@@ -10,11 +12,99 @@ import {
   mdBlocks,
   mediaToPlaceholders,
   parseSrcset,
+  plainText,
+  prismHydrator,
   sanitizeMarkdown,
   wrapTables
 } from './markdown';
 
 describe('markdown util', () => {
+  describe('plainText', () => {
+    it('joins nested token text without rendering', () => {
+      expect(plainText([
+        { type: 'strong', raw: '**a**', text: 'a', tokens: [{ type: 'text', raw: 'a', text: 'a' }] },
+        { type: 'br', raw: '\\\n' },
+        { type: 'hashTag', raw: '#b', text: '#b', tokens: [] },
+        { type: 'preserveMath', raw: '$c$', tokens: [] },
+      ])).toBe('a\n#b$c$');
+    });
+
+    it('escapes the result, keeping character references only in text', () => {
+      expect(plainText([
+        { type: 'codespan', raw: '`&copy;<`', text: '&copy;<' },
+        { type: 'escape', raw: '\\&', text: '&' },
+        { type: 'text', raw: 'copy; &copy; "', text: 'copy; &copy; "' },
+      ])).toBe('&amp;copy;&lt;&amp;copy; &copy; &quot;');
+    });
+  });
+
+  describe('prismHydrator', () => {
+    const ctx = {} as any;
+
+    it('does not load Prism without code blocks', () => {
+      const host = document.createElement('div');
+      host.innerHTML = '<p>text</p>';
+      expect(prismHydrator(host, ctx)).toBeUndefined();
+    });
+
+    it('highlights code once Prism and the language load', async () => {
+      const host = document.createElement('div');
+      host.innerHTML = '<pre><code class="language-typescript">const x: number = 1;</code></pre><pre><code>plain</code></pre>';
+      prismHydrator(host, ctx);
+      expect(host.querySelector('.token')).toBeNull();
+      await vi.waitFor(() => expect(host.querySelector('.token.builtin')?.textContent).toBe('number'));
+      expect(host.querySelectorAll('pre code')[1].classList).toContain('language-none');
+    });
+
+    it('highlights code moved out of the host', async () => {
+      const host = document.createElement('div');
+      host.innerHTML = '<pre><code class="language-py">def f(): pass</code></pre>';
+      const target = document.createElement('div');
+      prismHydrator(host, ctx);
+      target.append(...Array.from(host.childNodes));
+      await vi.waitFor(() => expect(target.querySelector('.token.keyword')?.textContent).toBe('def'));
+    });
+
+    it('highlights inline code with a language', async () => {
+      const host = document.createElement('div');
+      host.innerHTML = '<p><code class="language-rust">fn f() {}</code> <code>plain</code></p><div class="lang-elixir"><code>defmodule A do end</code></div>';
+      prismHydrator(host, ctx);
+      await vi.waitFor(() => expect(host.querySelector('p .token.keyword')?.textContent).toBe('fn'));
+      await vi.waitFor(() => expect(host.querySelector('.lang-elixir .token.keyword')?.textContent).toBe('defmodule'));
+      expect(host.querySelectorAll('p code')[1].className).toBe('');
+    });
+
+    it('skips highlighting after cleanup', async () => {
+      const host = document.createElement('div');
+      host.innerHTML = '<pre><code class="language-typescript">const x = 1;</code></pre>';
+      prismHydrator(host, ctx)!();
+      await loadPrism('typescript');
+      expect(host.querySelector('.token')).toBeNull();
+    });
+
+    it('loads languages by alias with their dependencies', async () => {
+      const Prism = await loadPrism('tsx', 'rb', 'unknown');
+      expect(Prism.languages.tsx).toBeDefined();
+      expect(Prism.languages.jsx).toBeDefined();
+      expect(Prism.languages.typescript).toBeDefined();
+      expect(Prism.languages.ruby).toBeDefined();
+    });
+  });
+
+  describe('escapeHtml', () => {
+    it('escapes markup and quotes', () => {
+      expect(escapeHtml(`<a href="x" title='y'>&`)).toBe('&lt;a href=&quot;x&quot; title=&#39;y&#39;&gt;&amp;');
+    });
+
+    it('keeps existing character references', () => {
+      expect(escapeHtml('A &amp; B &#38; C &#x26; D &copy;')).toBe('A &amp; B &#38; C &#x26; D &copy;');
+    });
+
+    it('escapes ampersands that are not character references', () => {
+      expect(escapeHtml('a&b &; &#; &#x; &amp')).toBe('a&amp;b &amp;; &amp;#; &amp;#x; &amp;amp');
+    });
+  });
+
   describe('parseSrcset', () => {
     it('parses candidates with descriptors', () => {
       expect(parseSrcset('a.png 1x, b.png 2x')).toEqual([
@@ -129,6 +219,19 @@ describe('markdown util', () => {
       expect(span.style.top).toBe('1em');
       expect(span.style.height).toBe('2em');
       expect(span.style.verticalAlign).toBe('-0.5em');
+    });
+
+    it('keeps longhands of allowed shorthands', () => {
+      const doc = new DOMParser().parseFromString(
+        '<p style="text-align: center; white-space: pre-wrap; border-radius: 4px; font-variant: small-caps; border: 1px solid red; list-style: disc inside">a</p>', 'text/html');
+      sanitizeMarkdown(doc);
+      const p = doc.body.querySelector('p')!;
+      expect(p.style.textAlign).toBe('center');
+      expect(p.style.whiteSpace).toBe('pre-wrap');
+      expect(p.style.borderRadius).toBe('4px');
+      expect(p.style.fontVariant).toBe('small-caps');
+      expect(p.style.borderTopColor).toBe('red');
+      expect(p.style.listStyleType).toBe('disc');
     });
   });
 

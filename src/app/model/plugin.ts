@@ -44,6 +44,11 @@ export interface Plugin extends Config {
      */
     submitText?: boolean,
     /**
+     * Submit with the text page, showing inputs for these tag templates,
+     * such as `+plugin/secret/<Name>`. See the inputTag query param.
+     */
+    inputTags?: string[],
+    /**
      * Nest this plugin within its parent.
      */
     submitChild?: string,
@@ -65,10 +70,6 @@ export interface Plugin extends Config {
      * Add tab on the settings page for this plugin using this label.
      */
     settings?: string,
-    /**
-     * Disable the editor and use the viewer to edit.
-     */
-    editingViewer?: boolean;
     /**
      * Provides custom editor.
      */
@@ -192,10 +193,11 @@ export interface PluginScope {
   plugin: Plugin;
 }
 
-export function getPluginScope(plugin?: Config, ref: Ref = { url: '' }, el?: Element, actions?: PluginApi): PluginScope {
+export function getPluginScope(plugin?: Config, ref: Ref = { url: '' }, el?: Element, actions?: PluginApi, preview = false): PluginScope {
   return {
     el,
     actions,
+    preview,
     ref: cloneDeep(ref),
     plugin: cloneDeep(plugin),
     ...cloneDeep(plugin && ref.plugins?.[plugin.tag || ''] || {}),

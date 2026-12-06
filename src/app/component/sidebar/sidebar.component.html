@@ -6,7 +6,7 @@
     @if (store.view.type()) {
       <div class="wide">
         @if (expanded() && store.view.showRemotesCheckbox()) {
-          <app-search></app-search>
+          <app-search />
           @if (admin.getPlugin('+plugin/origin')) {
             <div class="show-remotes">
               <input id="show-remotes" #sr type="checkbox" [checked]="store.view.showRemotes()" (input)="showRemotes = sr.checked">
@@ -14,7 +14,7 @@
             </div>
           }
         } @else {
-          <app-search class="centered"></app-search>
+          <app-search class="centered" />
         }
       </div>
     }
@@ -22,9 +22,9 @@
   @if (store.view.type()) {
     @if (tag() && (store.view.tag() || store.view.template())) {
       @if (!user()) {
-        <app-query [query]="tag()" class="breadcrumbs"></app-query>
+        <app-query [query]="tag()" class="breadcrumbs" />
       } @else {
-        <app-nav class="center" [url]="'tag:/' + tag()"></app-nav>
+        <app-nav class="center" [url]="'tag:/' + tag()" />
         <div class="tag-select row center">
           <div class="submit-button"
                routerLinkActive="toggled"
@@ -45,25 +45,39 @@
   @if (expanded()) {
     @if (store.view.type()) {
       <div class="row mini-col reverse">
-        <app-filter [type]="store.view.type()!" [activeExts]="activeExts()"></app-filter>
-        <app-sort [type]="store.view.type()!"></app-sort>
+        <app-filter [type]="store.view.type()!" [activeExts]="activeExts()" />
+        <app-sort [type]="store.view.type()!" />
       </div>
     }
-    <app-debug></app-debug>
+    <app-debug />
+    @if (store.view.type() === 'ref') {
+      <app-index-helper />
+    }
     @if (store.view.type()) {
       <app-bulk [type]="store.view.type()!"
                 [viewExt]="ext()"
-                [activeExts]="activeExts()"></app-bulk>
+                [activeExts]="activeExts()" />
     }
   }
   <span class="button-bar">
     @if (videoChat()) {
-      <app-chat-video [url]="store.view.ref()?.url || 'tag:/chat'"></app-chat-video>
+      <app-chat-video [url]="store.view.ref()?.url || 'tag:/chat'" />
     }
-    @if (!dm() && !user() && canAddTag() && !plugin()?.config?.reply && store.account.user && (store.view.type() === 'ref' || store.view.current() === 'ref/summary')) {
-      @if (plugin()?.config?.submitText || rootConfig()?.submitText) {
+    @if (pluginSubmits().length && !dm() && !user() && store.account.user && store.view.type() === 'ref') {
+      @for (submit of pluginSubmits(); track submit.tag) {
+        <div class="submit-button plugin-submit" tabindex="0"
+             [routerLink]="submit.link"
+             [queryParams]="submit.params">
+          <span i18n-title title="Submit" i18n>📝️</span> <label i18n>Submit
+          &nbsp;
+          &nbsp;
+          {{ submit.label }}</label>
+        </div>
+      }
+    } @else if (!dm() && !user() && canAddTag() && !plugin()?.config?.reply && store.account.user && (store.view.type() === 'ref' || store.view.current() === 'ref/summary')) {
+      @if (plugin()?.config?.submitText || rootConfig()?.submitText || submitInputTags().length) {
         <div class="submit-button" routerLink="/submit/text" tabindex="0"
-             [queryParams]="{ tag: addTags(), location: location() }">
+             [queryParams]="submitTextParams()">
         <span i18n-title title="Submit" i18n>📝️</span> <label i18n>Submit
         &nbsp;
         &nbsp;
@@ -195,63 +209,86 @@
       }
       @if (store.account.signedIn() && tag() && tag() !== '@*' && tag() != '*' && admin.getTemplate('user')) {
         <div class="row center">
-          @if (inBookmarks()) {
-            <button type="button"
-                    class="bookmark"
-                    i18n-title title="Remove from top bar"
-                    [disabled]="savingBookmark()"
-                    (click)="removeBookmark()" i18n>&ndash; bookmark</button>
-          } @else {
-            <button type="button"
-                    (click)="addBookmark()"
-                    i18n-title title="Add to top bar"
-                    [disabled]="savingBookmark()"
-                    class="bookmark" i18n>+ bookmark</button>
-          }
-          @if (admin.home()) {
-            @if (user()) {
-              @if (inSubs()) {
-                <button type="button"
-                        class="subscribe"
-                        i18n-title title="Remove from home screen"
-                        [disabled]="savingSub()"
-                        (click)="unsubscribe()" i18n>&ndash; unfollow</button>
-              } @else {
-                <button type="button"
-                        (click)="subscribe()"
-                        i18n-title title="Add to home screen"
-                        [disabled]="savingSub()"
-                        class="subscribe" i18n>+ follow</button>
-              }
+          <span class="saving-wrapper">
+            @if (inBookmarks()) {
+              <button type="button"
+                      class="bookmark"
+                      i18n-title title="Remove from top bar"
+                      [disabled]="savingBookmark()"
+                      [class.saving]="savingBookmark()"
+                      (click)="removeBookmark()" i18n>&ndash; bookmark</button>
             } @else {
-              @if (inSubs()) {
-                <button type="button"
-                        class="subscribe"
-                        i18n-title title="Remove from home screen"
-                        [disabled]="savingSub()"
-                        (click)="unsubscribe()" i18n>&ndash; unsubscribe</button>
-              } @else {
-                <button type="button"
-                        (click)="subscribe()"
-                        i18n-title title="Add to home screen"
-                        [disabled]="savingSub()"
-                        class="subscribe" i18n>+ subscribe</button>
-              }
+              <button type="button"
+                      (click)="addBookmark()"
+                      i18n-title title="Add to top bar"
+                      [disabled]="savingBookmark()"
+                      [class.saving]="savingBookmark()"
+                      class="bookmark" i18n>+ bookmark</button>
             }
+            @if (savingBookmark()) {
+              <app-loading class="saving-placeholder" />
+            }
+          </span>
+          @if (admin.home()) {
+            <span class="saving-wrapper">
+              @if (user()) {
+                @if (inSubs()) {
+                  <button type="button"
+                          class="subscribe"
+                          i18n-title title="Remove from home screen"
+                          [disabled]="savingSub()"
+                          [class.saving]="savingSub()"
+                          (click)="unsubscribe()" i18n>&ndash; unfollow</button>
+                } @else {
+                  <button type="button"
+                          (click)="subscribe()"
+                          i18n-title title="Add to home screen"
+                          [disabled]="savingSub()"
+                          [class.saving]="savingSub()"
+                          class="subscribe" i18n>+ follow</button>
+                }
+              } @else {
+                @if (inSubs()) {
+                  <button type="button"
+                          class="subscribe"
+                          i18n-title title="Remove from home screen"
+                          [disabled]="savingSub()"
+                          [class.saving]="savingSub()"
+                          (click)="unsubscribe()" i18n>&ndash; unsubscribe</button>
+                } @else {
+                  <button type="button"
+                          (click)="subscribe()"
+                          i18n-title title="Add to home screen"
+                          [disabled]="savingSub()"
+                          [class.saving]="savingSub()"
+                          class="subscribe" i18n>+ subscribe</button>
+                }
+              }
+              @if (savingSub()) {
+                <app-loading class="saving-placeholder" />
+              }
+            </span>
           }
-          @if (inAlarms()) {
-            <button type="button"
-                    class="alarm"
-                    i18n-title title="Remove alarm"
-                    [disabled]="savingAlarm()"
-                    (click)="removeAlarm()" i18n>🔇</button>
-          } @else {
-            <button type="button"
-                    (click)="addAlarm()"
-                    i18n-title title="Add alarm"
-                    [disabled]="savingAlarm()"
-                    class="alarm" i18n>🔔</button>
-          }
+          <span class="saving-wrapper">
+            @if (inAlarms()) {
+              <button type="button"
+                      class="alarm"
+                      i18n-title title="Remove alarm"
+                      [disabled]="savingAlarm()"
+                      [class.saving]="savingAlarm()"
+                      (click)="removeAlarm()" i18n>🔇</button>
+            } @else {
+              <button type="button"
+                      (click)="addAlarm()"
+                      i18n-title title="Add alarm"
+                      [disabled]="savingAlarm()"
+                      [class.saving]="savingAlarm()"
+                      class="alarm" i18n>🔔</button>
+            }
+            @if (savingAlarm()) {
+              <app-loading class="saving-placeholder" />
+            }
+          </span>
         </div>
       }
     </div>
@@ -260,20 +297,20 @@
     <app-md class="hide ui"
             [disableSanitizer]="true"
             [origin]="ext()!.origin || ''"
-            [text]="uiMarkdown()"></app-md>
+            [text]="uiMarkdown()" />
   }
   @if (root()) {
     <div class="hide template-root">
       @if (ext()?.config?.sidebar) {
-        <app-md [origin]="ext()?.origin || ''" [text]="ext()!.config!.sidebar"></app-md>
+        <app-md [origin]="ext()?.origin || ''" [text]="ext()!.config!.sidebar" />
       }
     </div>
   }
   @if (!home() && expanded()) {
     @for (res of queryExts(); track res.x.tag) {
-      <h5>{{ res.x.name || res.x.tag}} Tags:</h5>
+      <h5 i18n>{{ res.x.name || res.x.tag }} Tags:</h5>
       @for (x of res.children; track x.tag + x.origin) {
-        <app-ext [ext]="x" [useEditPage]="true"></app-ext>
+        <app-ext [ext]="x" [useEditPage]="true" />
       }
       @if (res.more) {
         <a [routerLink]="['/tags', res.x.tag]"
@@ -284,7 +321,11 @@
       }
     }
     @if (chat()) {
-      <app-chat query="chat" [responseOf]="store.view.ref()"></app-chat>
+      @defer {
+        <app-chat query="chat" [responseOf]="store.view.ref()" />
+      } @placeholder {
+        <app-loading />
+      }
     } @else if (store.view.ref() && admin.getPlugin('plugin/chat')) {
       <a class="fake-link load-more" (click)="startChat()" i18n>chat</a>
     }

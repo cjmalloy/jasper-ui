@@ -6,6 +6,7 @@ import { difference, uniq } from 'lodash-es';
 import { forkJoin, map, Observable, of, switchMap } from 'rxjs';
 import { TagsFormComponent } from '../form/tags/tags.component';
 import { Ext } from '../model/ext';
+import { getUser } from '../mods/mailbox';
 import { Store } from '../store/store';
 import { getMailboxes } from '../util/editor';
 import { getPath } from '../util/http';
@@ -101,6 +102,36 @@ export class EditorService {
       }
       return '';
     };
+    const startsWithWhitespace = (node: Node, skip: Set<string>): boolean | undefined => {
+      if (node.nodeType === Node.TEXT_NODE) return node.textContent ? /^\s/.test(node.textContent) : undefined;
+      if (node.nodeType !== Node.ELEMENT_NODE) return undefined;
+      const el = node as HTMLElement;
+      const tag = el.tagName.toUpperCase();
+      if (skip.has(tag) || el.style?.display === 'none' || el.style?.visibility === 'hidden') return undefined;
+      if (tag === 'IMG' || tag === 'AUDIO' || tag === 'VIDEO') return mediaSource(el, tag) ? false : undefined;
+      if (tag === 'BR') return false;
+      for (const child of Array.from(el.childNodes)) {
+        const ws = startsWithWhitespace(child, skip);
+        if (ws !== undefined) return ws;
+      }
+      return undefined;
+    };
+    const trimTrailingWhitespace = (conversion: Parameters<NonNullable<PluginConverter['endTag']>>[0]): string => {
+      const left = conversion.left.replace(/[ \t]+$/, '');
+      let last = conversion.last || '';
+      let trimmed = '';
+      let hardBreak = false;
+      while (true) {
+        const ws = last.match(/[ \t]+$/)?.[0] || (left && last.endsWith(left) ? left : '');
+        if (!ws) break;
+        trimmed += ws;
+        last = last.substring(0, last.length - ws.length);
+        if (ws === left && / {2,}$/.test(last)) hardBreak = true;
+      }
+      conversion.last = last;
+      conversion.atNoWhitespace = false;
+      return hardBreak ? '  \n' : trimmed.includes('\n') ? '\n' : trimmed ? ' ' : '';
+    };
     const emphasisConverter = (marker: string, intrawordMarker = marker): PluginConverter => ({
       startTag(conversion, context): boolean {
         const { element } = conversion;
@@ -117,19 +148,9 @@ export class EditorService {
       },
       endTag(conversion, context) {
         if (!context.has('marker')) return;
-        const left = conversion.left.replace(/[ \t]+$/, '');
-        let last = conversion.last || '';
-        let trimmed = '';
-        while (true) {
-          const ws = last.match(/[ \t]+$/)?.[0] || (left && last.endsWith(left) ? left : '');
-          if (!ws) break;
-          trimmed += ws;
-          last = last.substring(0, last.length - ws.length);
-        }
-        conversion.last = last;
-        conversion.atNoWhitespace = false;
+        const trailing = trimTrailingWhitespace(conversion);
         conversion.output(context.get<string>('marker')!);
-        if (trimmed) conversion.output(trimmed.includes('\n') ? '\n' : ' ');
+        conversion.output(trailing, { preserveLeadingWhitespace: true });
       },
     });
     const emphasisProvider = (api: PluginApi): Plugin => {
@@ -193,6 +214,7 @@ export class EditorService {
             }
 
             context.set('value', value);
+            if (startsWithWhitespace(element.node(), conversion.skipTagNames) && !conversion.atNoWhitespace) conversion.output(' ');
             conversion.output('[');
             conversion.atNoWhitespace = true;
 
@@ -201,7 +223,9 @@ export class EditorService {
 
           endTag(conversion, context) {
             if (context.has('value')) {
+              const trailing = trimTrailingWhitespace(conversion);
               conversion.output(`]${context.get<string>('value')}`);
+              conversion.output(trailing, { preserveLeadingWhitespace: true });
 
               // Unset inline flag
               // @ts-ignore
@@ -371,6 +395,7 @@ export class EditorService {
               if (x.tag === '_user') return of({ ...x, name: (longestMatch.config?.view || longestMatch.name || longestMatch.tag) + ' / ' + $localize`🥷 Root` });
             }
             if (x.tag === longestMatch.tag) return of(longestMatch);
+            if (setPublic(x.tag) === longestMatch.tag) return of({ tag: x.tag, name: x.name || longestMatch.config?.view || longestMatch.name || longestMatch.tag });
             const childTag = removePrefix(x.tag, longestMatch.tag.split('/').length);
             return of({ tag: x.tag, name: (longestMatch.config?.view || longestMatch.name || longestMatch.tag) + ' / ' + (x.name || childTag) });
           }
@@ -388,13 +413,19 @@ export class EditorService {
               const origin = childTag.substring(0, childTag.indexOf('/'));
               const remoteTag = childTag.substring(origin.length + 1);
               const originFormat = origin ? ' @' + origin : '';
-              return this.exts.getCachedExt(remoteTag, origin).pipe(
-                map(c => ({ tag: x.tag, name: (longestMatch.name || longestMatch.tag) + ' / ' + (c.name || c.tag) + originFormat })),
+              return this.exts.getCachedExt(this.admin.recipientSignature(remoteTag), origin).pipe(
+                map(c => ({ tag: x.tag, name: (longestMatch.name || longestMatch.tag) + ' / ' + (c.name || this.admin.getTemplate(c.tag)?.name || c.tag) + originFormat })),
+              );
+            }
+            if (longestMatch.tag === 'plugin/inbox') {
+              const recipient = this.admin.recipientSignature(getUser(x.tag, '')!);
+              return this.exts.getCachedExt(recipient, defaultOrigin).pipe(
+                map(c => ({ tag: x.tag, name: (longestMatch.config?.view || longestMatch.name || longestMatch.tag) + ' / ' + (c.name || this.admin.getTemplate(recipient)?.name || recipient) })),
               );
             }
             let a = access(x.tag) || '+';
             return this.exts.getCachedExt(a + setPublic(childTag), defaultOrigin).pipe(
-              map(c => ({ tag: x.tag, name: (longestMatch.config?.view || longestMatch.name || longestMatch.tag) + ' / ' + (c.name || setPublic(childTag)) })),
+              map(c => ({ tag: x.tag, name: (longestMatch.config?.view || longestMatch.name || longestMatch.tag) + ' / ' + (c.name || childTag) })),
             );
           }
         }
@@ -407,6 +438,17 @@ export class EditorService {
   getTagsPreview(tags: string[], defaultOrigin = ''): Observable<TagPreview[]> {
     return forkJoin(tags.map( t => this.getTagPreview(t, defaultOrigin))).pipe(
       map(xs => xs.filter(x => !!x)),
+    );
+  }
+
+  /**
+   * Display names of tags from their Ext, template or plugin, keyed by tag. Tags without a name are left out.
+   */
+  getTagNames(tags: string[], defaultOrigin = ''): Observable<Map<string, string>> {
+    tags = uniq(tags.filter(t => !!t));
+    if (!tags.length) return of(new Map());
+    return forkJoin(tags.map(t => this.getTagPreview(t, defaultOrigin).pipe(map(p => [t, p?.name] as const)))).pipe(
+      map(names => new Map(names.filter((n): n is readonly [string, string] => !!n[1]))),
     );
   }
 

@@ -2,14 +2,15 @@ import { Component, computed, ElementRef, inject, input, linkedSignal, viewChild
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
-import { filter, uniq } from 'lodash-es';
-import { DateTime, Duration } from 'luxon';
+import { filter, isEqual, uniq } from 'lodash-es';
+import { DateTime } from 'luxon';
 import { combineLatest, map, of, startWith, switchMap } from 'rxjs';
 import { Ext } from '../../model/ext';
 import { FilterConfig } from '../../model/tag';
 import { KanbanConfig } from '../../mods/org/kanban';
 import { RootConfig } from '../../mods/root';
 import { UserConfig } from '../../mods/user';
+import { AccountService } from '../../service/account.service';
 import { AdminService } from '../../service/admin.service';
 import { AuthzService } from '../../service/authz.service';
 import { BookmarkService } from '../../service/bookmark.service';
@@ -17,15 +18,40 @@ import { EditorService } from '../../service/editor.service';
 import { Store } from '../../store/store';
 import { Type } from '../../store/view';
 import { emoji } from '../../util/emoji';
-import { convertFilter, FilterGroup, FilterItem, negatable, toggle, UrlFilter } from '../../util/query';
+import {
+  convertFilter,
+  convertSort,
+  filterColumnTag,
+  FilterGroup,
+  FilterItem,
+  centerGeoValue,
+  filterLabel,
+  filterTags,
+  GeoOp,
+  geoNumber,
+  negatable,
+  parseGeoFilter,
+  parseValueFilter,
+  switchFilter,
+  toggle,
+  UrlFilter,
+  validColumnFilter,
+  validFilterColumn,
+  validGeoFilter,
+  valueFilterConfig
+} from '../../util/query';
+import { currentLocation, parseMapView } from '../../util/geo';
 import { hasPrefix } from '../../util/tag';
+import { GeoValueComponent } from '../geo-value/geo-value.component';
+import { RelativeDateComponent } from '../relative-date/relative-date.component';
+import { ValueFilterComponent } from '../value-filter/value-filter.component';
 
 @Component({
   selector: 'app-filter',
   templateUrl: './filter.component.html',
   styleUrls: ['./filter.component.scss'],
   host: { 'class': 'filter form-group' },
-  imports: [ReactiveFormsModule, FormsModule]
+  imports: [ReactiveFormsModule, FormsModule, ValueFilterComponent, RelativeDateComponent, GeoValueComponent]
 })
 export class FilterComponent {
   router = inject(Router);
@@ -34,6 +60,7 @@ export class FilterComponent {
   private auth = inject(AuthzService);
   private bookmarks = inject(BookmarkService);
   private editor = inject(EditorService);
+  private account = inject(AccountService);
 
 
   readonly create = viewChild<ElementRef<HTMLSelectElement>>('create');
@@ -63,8 +90,18 @@ export class FilterComponent {
       ]), ext.origin || '').pipe(map(previews => ({ key: ext.tag + (ext.origin || ''), previews })));
     })).pipe(startWith([])) : of([])),
   ), { initialValue: [] });
+  private readonly tagNames = toSignal(toObservable(computed(() => uniq(this.filters().flatMap(filterTags)), { equal: isEqual })).pipe(
+    switchMap(tags => this.editor.getTagNames(tags, this.store.account.origin()).pipe(startWith(new Map<string, string>()))),
+  ), { initialValue: new Map<string, string>() });
+  private readonly knownSorts = computed(() => (this.type() === 'ref' ? this.admin.refSorts() : this.admin.tagSorts()).map(convertSort));
   readonly allFilters = computed(() => this.buildFilters());
 
+  /**
+   * Query of the page without filters, to find the range of value filters in.
+   */
+  readonly rangeQuery = computed(() => this.store.view.current() === 'home'
+    ? this.account.homeQuery() || ''
+    : this.store.view.tag());
 
   emoji = emoji($localize`🪄️`) || $localize`🔍️`;
 
@@ -78,7 +115,8 @@ export class FilterComponent {
       }
     };
     const load = (config: FilterConfig) => {
-      if ((config.query || config.response) && !this.auth.queryReadAccess(config.query || config.response)) return;
+      const query = config.query || config.response || filterColumnTag(config);
+      if (query && !this.auth.queryReadAccess(query)) return;
       push({ label: config.group || '', filters: [convertFilter(config)] });
     };
     if (this.type() === 'ref') {
@@ -194,9 +232,28 @@ export class FilterComponent {
     const dates = ['modified', 'response', 'published', 'created'];
     for (const value of this.filters()) {
       const datePrefix = dates.flatMap(date => [`${date}/before/`, `${date}/after/`]).find(prefix => value.startsWith(prefix));
+      const v = parseValueFilter(value);
+      const g = parseGeoFilter(value);
+      const bound = (f: string) => {
+        const p = parseValueFilter(f) || parseGeoFilter(f);
+        return p && { column: p.column, dir: 'dir' in p ? p.dir : p.op };
+      };
+      const b = bound(value);
+      // Show the value in an unused option for the same bound, so repeated bounds each keep an option
+      const sameValueFilter = (item: FilterItem) => {
+        const i = bound(item.filter);
+        return !!b && i?.column === b.column && i?.dir === b.dir && !this.filters().includes(item.filter);
+      };
       if (datePrefix) {
         groups = groups.map(group => ({ ...group, filters: group.filters.map(item =>
           item.filter.startsWith(datePrefix) ? { ...item, filter: value } : item) }));
+      } else if (b && !groups.some(group => group.filters.some(item => item.filter === value)) && groups.some(group => group.filters.some(sameValueFilter))) {
+        let replaced = false;
+        groups = groups.map(group => ({ ...group, filters: group.filters.map(item => {
+          if (replaced || !sameValueFilter(item)) return item;
+          replaced = true;
+          return { ...item, filter: value };
+        }) }));
       } else if (!groups.some(group => group.filters.some(item => item.filter === value))) {
         const opposite = toggle(value);
         const match = groups.some(group => group.filters.some(item => item.filter === opposite));
@@ -205,6 +262,14 @@ export class FilterComponent {
           groups = groups.map(group => ({ ...group, filters: group.filters.map(item => item.filter === opposite
             ? { ...item, filter: value, label: item.label.startsWith(not) ? item.label.substring(not.length) : not + item.label }
             : item) }));
+        } else if (v) {
+          if (validFilterColumn(this.type() || 'ref', v.column) || validColumnFilter(this.type() || 'ref', value)) {
+            load({ ...valueFilterConfig(v, $localize`Filters 🕵️️`), label: this.filterLabel(value) });
+          }
+        } else if (g) {
+          if (validGeoFilter(this.type() || 'ref', value)) {
+            load({ group: $localize`Filters 🕵️️`, geo: g.column as FilterConfig['geo'], [g.op]: g.value, label: this.filterLabel(value) });
+          }
         } else if (value.startsWith('scheme/')) {
           load({ group: $localize`Schemes 🏳️️`, scheme: value.substring('scheme/'.length) });
         } else if (value.startsWith('sources/')) {
@@ -212,18 +277,23 @@ export class FilterComponent {
         } else if (value.startsWith('responses/')) {
           load({ group: $localize`Filters 🕵️️`, label: $localize`Responses ⤵️`, responses: value.substring('responses/'.length) });
         } else if (value.startsWith('!') || hasPrefix(value, 'plugin')) {
-          load({ group: $localize`Plugins 🧰️`, response: value as any });
+          load({ group: $localize`Plugins 🧰️`, response: value as any, label: this.filterLabel(value) });
         } else if (value.startsWith('user/')) {
-          load({ group: $localize`Filters 🕵️️`, user: value.substring('user/'.length) as any });
+          load({ group: $localize`Filters 🕵️️`, user: value.substring('user/'.length) as any, label: this.filterLabel(value) });
         } else if (value.startsWith('query/')) {
           const query = value.substring('query/'.length);
-          load({ group: $localize`Queries 🔎️️`, query, ...(query.startsWith('@') ? { label: $localize`🏛️ ${query}` } : {}) });
+          load({ group: $localize`Queries 🔎️️`, query, label: query.startsWith('@') ? $localize`🏛️ ${query}` : this.filterLabel(value) });
         }
       }
     }
     return groups;
   }
 
+
+  private filterLabel(filter: UrlFilter) {
+    const names = this.tagNames();
+    return filterLabel(filter, tag => names.get(tag) || this.admin.getPlugin(tag)?.name || this.admin.getTemplate(tag)?.name, this.knownSorts());
+  }
 
   readonly rootConfigs = computed(() => {
     if (!this.admin.getTemplate('')) return [];
@@ -246,10 +316,45 @@ export class FilterComponent {
 
   addFilter(value: UrlFilter) {
     if (value) {
+      const g = parseGeoFilter(value);
+      const atMap = g && this.mapGeoValue(g.op, g.value);
+      if (g && atMap) value = `${g.column}/${g.op}/${atMap}` as UrlFilter;
       this.filters.update(filters => [...filters || [], value]);
       this.create()!.nativeElement.selectedIndex = 0;
       this.setFilters();
+      if (g && !atMap) this.locate(this.filters().length - 1, value);
     }
+  }
+
+  /**
+   * Value of a new geo filter for the map being viewed: the visible area, or
+   * near its center. Undefined if no map is shown.
+   */
+  private mapGeoValue(op: GeoOp, value: string) {
+    const bounds = this.store.view.liveMapBounds();
+    if (!bounds) return undefined;
+    if (op === 'bbox') return bounds.map(geoNumber).join(';');
+    const center = parseMapView(this.store.view.liveMapView())?.center;
+    return center && centerGeoValue(op, value, ...center);
+  }
+
+  /**
+   * Rows of new geo filters waiting for the user's location.
+   */
+  private readonly locating = new Set<{ index: number }>();
+
+  /**
+   * Move a new geo filter to the user's location, if they allow it.
+   */
+  private async locate(index: number, filter: UrlFilter) {
+    const row = { index };
+    this.locating.add(row);
+    const location = await currentLocation();
+    if (!this.locating.delete(row)) return;
+    const g = parseGeoFilter(filter);
+    if (!location || !g || this.filters()[row.index] !== filter) return;
+    const value = centerGeoValue(g.op, g.value, ...location);
+    if (value) this.setGeo(row.index, filter, value);
   }
 
   setFilter(index: number, value: UrlFilter) {
@@ -275,28 +380,33 @@ export class FilterComponent {
     this.setFilters();
   }
 
-  lastFocused = false;
-  hasFocus() {
-    return this.lastFocused;
-  }
-  focus() {
-    this.lastFocused = true;
-    return true;
-  }
-  clearFocus() {
-    this.lastFocused = false;
-    return true;
-  }
-
   set(index: number, filter: UrlFilter, isoDate: string) {
-    this.clearFocus();
     if (!isoDate) return;
     const value = filter.substring(0, filter.lastIndexOf('/') + 1) + isoDate as UrlFilter;
     this.filters.update(filters => filters.map((f, i) => i === index ? value : f));
     this.setFilters();
   }
 
+  readonly parseValueFilter = parseValueFilter;
+  readonly switchFilter = switchFilter;
+
+  setValue(index: number, filter: UrlFilter, value: string) {
+    const v = parseValueFilter(filter);
+    if (v) this.setFilter(index, `${v.column}/${v.dir}/${value}` as UrlFilter);
+  }
+
+  readonly parseGeoFilter = parseGeoFilter;
+
+  setGeo(index: number, filter: UrlFilter, value: string) {
+    const g = parseGeoFilter(filter);
+    if (g) this.setFilter(index, `${g.column}/${g.op}/${value}` as UrlFilter);
+  }
+
   removeFilter(index: number) {
+    for (const row of this.locating) {
+      if (row.index === index) this.locating.delete(row);
+      else if (row.index > index) row.index--;
+    }
     this.filters.update(filters => filters.filter((f, i) => i !== index));
     this.setFilters();
   }
@@ -305,23 +415,8 @@ export class FilterComponent {
     this.bookmarks.setFilters(filter(this.filters(), f => !!f));
   }
 
-  toIso(date: string) {
-    return DateTime.fromISO(date).toISO()!;
-  }
-
-  toDate(filter: string) {
-    if (filter.includes('/')) filter = filter.substring(filter.lastIndexOf('/') + 1);
-    let dt: DateTime;
-    if (filter.toLowerCase() === 'now') {
-      dt = DateTime.now();
-    } else if (filter.toUpperCase().startsWith('P')) {
-      const duration = Duration.fromISO(filter.toUpperCase());
-      if (!duration.isValid) return '';
-      dt = DateTime.now().minus(duration);
-    } else {
-      dt = DateTime.fromISO(filter);
-    }
-    return dt.isValid ? dt.toFormat("yyyy-MM-dd'T'T") : '';
+  dateValue(filter: string) {
+    return filter.substring(filter.lastIndexOf('/') + 1);
   }
 
 }

@@ -344,6 +344,14 @@ describe('EditorComponent', () => {
     expect(component.loadingEvents()).toEqual({ independent: true, 'scrape-done': false });
   });
 
+  it('does not stay loading when a scrape finishes synchronously', () => {
+    const scrape = vi.fn();
+    component.scrape.subscribe(scrape);
+    component.fireEvent({ event: 'scrape', eventDone: 'scrape-done' });
+    expect(scrape).toHaveBeenCalled();
+    expect(component.loadingEvents()['scrape-done']).toBeFalsy();
+  });
+
   it('should scroll the fullscreen preview to the selected source position', () => {
     component.preview.set(true);
     component.control().setValue('# One\n\nTwo\n\nThree');
@@ -386,7 +394,7 @@ describe('EditorComponent', () => {
 
 @Component({
   selector: 'app-on-push-editor-host',
-  template: `<app-editor [control]="control"></app-editor>`,
+  template: `<app-editor [control]="control" />`,
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [EditorComponent],
 })

@@ -36,11 +36,11 @@
      [class.redundant]="redundantLink()"
      [attr.title]="altText()">
   @if (tagLink()) {
-    <app-nav [url]="url()" [text]="title()"></app-nav>
+    <app-nav [url]="url()" [readUrl]="ref().url" [text]="title()" (read)="setRead()" />
   } @else if (editingLink()) {
     <a [routerLink]="editingLink()!.routerLink" [queryParams]="editingLink()!.queryParams">{{ title() }}</a><wbr>
   } @else if (clickableLink()) {
-    <app-nav [url]="link()" [text]="title()" [external]="true"></app-nav>
+    <app-nav [url]="link()" [readUrl]="ref().url" [text]="title()" [external]="true" (read)="setRead()" />
   } @else {
     <a [routerLink]="defaultView() ? [store.view.subviewPath(defaultView()), url(), defaultView()] : [store.view.refPath(), url()]"
        [queryParams]="{ origin: obsoleteOrigin() }"
@@ -86,7 +86,7 @@
         <app-nav css="user tag"
                  [url]="'tag:/' + t"
                  [title]="formatAuthor(t)"
-                 [shortUser]="true"></app-nav>
+                 [shortUser]="true" />
       }
     </span>
   }
@@ -95,7 +95,7 @@
       @for (t of tags(); track t) {
         <app-nav css="tag"
                  [url]="'tag:/' + t"
-                 [origin]="origin()"></app-nav>
+                 [origin]="origin()" />
       }
     </span>
   }
@@ -105,7 +105,7 @@
         <app-nav css="user tag"
                  [url]="'tag:/' + t"
                  [title]="formatAuthor(t)"
-                 [shortUser]="true"></app-nav>
+                 [shortUser]="true" />
       }
     </span>
   }
@@ -128,12 +128,12 @@
     <app-md class="inline-ui"
             [disableSanitizer]="true"
             [origin]="ref().origin"
-            [text]="ui.text"></app-md>
+            [text]="ui.text" />
   }
   @if (ref().created && !local()) {
     <span i18n>
       on
-      <app-nav css="origin tag" [url]="'tag:/' + (origin() || '*')"></app-nav>
+      <app-nav css="origin tag" [url]="'tag:/' + (origin() || '*')" />
     </span>
   }
   @if (local()) {
@@ -164,8 +164,8 @@
               [tags]="plugins() || viewerTags()"
               [disableResize]="disableResize()"
               [fullscreen]="fullscreen()"
-              (contextmenu)="unlockViewer($event)"
-              (copied)="copied.emit($event)"></app-viewer>
+              (appLongPress)="unlockViewer($event)"
+              (copied)="copied.emit($event)" />
 }
 <div class="actions"
      [class.expanded]="actionsExpanded()"
@@ -261,7 +261,8 @@
                    [repostRef]="repostRef()"
                    [mediaAttachment]="mediaAttachment()"
                    [groupedActions]="groupedActions()"
-                   [groupedAdvancedActions]="groupedAdvancedActions()"></app-action-list>
+                   [groupedAdvancedActions]="groupedAdvancedActions()"
+                   (print)="printViewer()" />
 </div>
 <div class="toggle actions-toggle"
      (click)="actionsExpanded.set(!actionsExpanded())">⚙️</div>
@@ -296,7 +297,7 @@
                      [showCancel]="true"
                      [selectResponseType]="!thread() && !comment() && !dm()"
                      [tags]="replyTags()"
-                     (save)="onReply($event)"></app-comment-reply>
+                     (save)="onReply($event)" />
 }
 @if (expanded() && !expandInline() && !editing() && !viewSource()) {
   <app-viewer #viewer class="viewer-below"
@@ -304,14 +305,14 @@
               [tags]="plugins() || viewerTags()"
               [disableResize]="disableResize()"
               [fullscreen]="fullscreen()"
-              (contextmenu)="unlockViewer($event)"
-              (copied)="copied.emit($event)"></app-viewer>
+              (appLongPress)="unlockViewer($event)"
+              (copied)="copied.emit($event)" />
 }
 
 @if (editing()) {
   <form class="form" [formGroup]="editForm" (ngSubmit)="save()">
 
-    <app-ref-form [group]="editForm" [ref]="ref()"></app-ref-form>
+    <app-ref-form [group]="editForm" [ref]="ref()" />
 
     @for (e of serverError(); track e) {
       <span><!-- Unexpected Error --></span>
@@ -327,7 +328,7 @@
         </div>
       }
       @if (submitting()) {
-        <app-loading [inline]="true"></app-loading>
+        <app-loading [inline]="true" />
       }
       <button type="submit" [disabled]="submitting() || submitted() && !editFormValid()" i18n>save</button>
       <button type="button" [disabled]="submitting()" (click)="discard()" i18n>cancel</button>
@@ -335,15 +336,14 @@
   </form>
 } @else if (viewSource()) {
   <form class="form" [formGroup]="editForm">
-    <app-ref-form [group]="editForm" [ref]="ref()" [origin]="origin()"></app-ref-form>
+    <app-ref-form [group]="editForm" [ref]="ref()" [origin]="origin()" />
   </form>
 } @else if (diffing() && diffOriginal() && diffModified()) {
   <div class="diff-view form">
     <app-diff #diffEditor
               [original]="diffOriginal()!"
               [modified]="diffModified()!"
-              [readOnly]="!local() && !!ref().metadata?.obsolete">
-    </app-diff>
+              [readOnly]="!local() && !!ref().metadata?.obsolete" />
 
     @if (local() || !ref().metadata?.obsolete) {
       <span><!-- Buttons --></span>
@@ -355,7 +355,7 @@
           </div>
         }
         @if (submitting()) {
-          <app-loading [inline]="true"></app-loading>
+          <app-loading [inline]="true" />
         }
         <button type="button" [disabled]="submitting()" (click)="saveDiff()" i18n>save</button>
         <button type="button" [disabled]="submitting()" (click)="setDiffing(false)" i18n>cancel</button>

@@ -40,7 +40,8 @@ import { OembedStore } from '../../store/oembed';
 import { Store } from '../../store/store';
 import { controlState, controlValue } from '../../util/form';
 import { getScheme, getTitleFromFilename } from '../../util/http';
-import { addAllHierarchicalTags, hasMedia, hasPrefix, hasTag } from '../../util/tag';
+import { codeLanguage, monacoLanguage } from '../../mods/media/code';
+import { addAllHierarchicalTags, hasMedia, hasTag } from '../../util/tag';
 import { EditorComponent } from '../editor/editor.component';
 import { LinksFormComponent } from '../links/links.component';
 import { pluginsForm, PluginsFormComponent, syncPluginsForm } from '../plugins/plugins.component';
@@ -153,6 +154,11 @@ export class RefFormComponent {
     return this.group().get('tags') as UntypedFormArray;
   });
 
+  readonly plugins = computed(() => {
+    this.rootControlState();
+    return this.group().get('plugins') || undefined;
+  });
+
   readonly sources = computed(() => {
     this.rootControlState();
     return this.group().get('sources') as UntypedFormArray;
@@ -216,7 +222,7 @@ export class RefFormComponent {
     this.rootControlState();
     this.controlState3();
     // TODO: Move to config
-    if (hasTag('+plugin/secret', this.tags().value)) return $localize`Secret Key`;
+    if (hasTag('+plugin/secret', this.tags().value) || hasTag('_plugin/secret', this.tags().value)) return $localize`Secret Key`;
     if (hasTag('plugin/alt', this.tags().value)) return $localize`Alt Text`;
     return $localize`Abstract`;
   });
@@ -233,16 +239,11 @@ export class RefFormComponent {
 
   readonly codeLang = computed(() => {
     this.rootControlState();
-    for (const t of this.tagsValue() || []) {
-      if (hasPrefix(t, 'plugin/code')) {
-        return t.split('/')[2];
-      }
-    }
-    return '';
+    return codeLanguage(this.tagsValue());
   });
 
   readonly codeOptions = computed(() => ({
-    language: this.codeLang(),
+    language: monacoLanguage(this.codeLang()),
     theme: this.store.darkTheme() ? 'vs-dark' : 'vs',
     automaticLayout: true,
   }), { equal: isEqual });
@@ -290,9 +291,19 @@ export class RefFormComponent {
   }
 
   get scrape$() {
+    return this.scrapeUrl$();
+  }
+
+  /**
+   * Scrapes the given URL, or the source of a repost, or the URL.
+   * Pass the URL when it was just added to the form, as links are only
+   * written to the form when it renders.
+   */
+  private scrapeUrl$(url?: string) {
     const scraped = this.scraped();
     if (scraped) return of(scraped);
-    return this.scrape.webScrape(hasTag('plugin/repost', this.tags().value) ? this.sources().value?.[0] : this.url().value).pipe(
+    url ||= hasTag('plugin/repost', this.tags().value) ? this.sources().value?.[0] : this.url().value;
+    return this.scrape.webScrape(url!).pipe(
       tap(s => {
         this.scraped.set(s);
         const current = this.ref();
@@ -378,19 +389,29 @@ export class RefFormComponent {
     }
   }
 
-  scrapePlugins() {
+  /**
+   * Scrapes plugins from the URL. Defaults are merged under the scraped
+   * value of each plugin that was found. The derive callback may return
+   * additional plugin values computed from the scraped plugins.
+   */
+  scrapePlugins(url?: string, defaults: Record<string, any> = {}, derive?: (scraped: Record<string, any>) => Record<string, any>) {
     if (this.oembed()) {
       // TODO: oEmbed
     } else {
-      this.scrape$.subscribe(s => {
+      this.scrapeUrl$(url).subscribe(s => {
         for (const t of s.tags || []) {
           if (!hasTag(t, this.tags().value)) this.togglePlugin(t);
+        }
+        const scraped: Record<string, any> = { ...s.plugins || {} };
+        for (const t in scraped) {
+          if (defaults[t]) scraped[t] = { ...defaults[t], ...scraped[t] };
         }
         this.ref.update(ref => ({
           ...ref,
           plugins: {
-            ...this.group().value.plugins || {},
-            ...s.plugins || {},
+            ...this.pluginsFormComponent().getValue(),
+            ...scraped,
+            ...derive?.(scraped) || {},
           },
         } as Ref));
       });

@@ -1,12 +1,12 @@
-import { inject, Injectable, ViewContainerRef } from '@angular/core';
+import { ElementRef, inject, Injectable, ViewContainerRef } from '@angular/core';
 import { escape, maxBy, uniq } from 'lodash-es';
-import { marked, MarkedExtension, Renderer, RendererObject, Token, Tokens, TokensList } from 'marked';
-import markedKatex from 'marked-katex-extension';
+import { marked, MarkedExtension, Renderer, Token, TokenizerAndRendererExtension, Tokens, TokensList } from 'marked';
+import type markedKatex from 'marked-katex-extension';
 import { catchError, EMPTY, forkJoin, map, Observable, of, retry, Subscription, switchMap } from 'rxjs';
 import { Ext } from '../model/ext';
 import { Oembed } from '../model/oembed';
 import { Page } from '../model/page';
-import { Ref, RefSort } from '../model/ref';
+import { Ref, RefPageArgs, RefSort } from '../model/ref';
 import { wikiUriFormat } from '../mods/org/wiki';
 import { OembedStore } from '../store/oembed';
 import { Store } from '../store/store';
@@ -16,6 +16,7 @@ import {
   assignSourceMap,
   attachMarkdown,
   clipboardHydrator,
+  escapeHtml,
   fixUserTags,
   MdBlock,
   MdContext,
@@ -23,8 +24,10 @@ import {
   MdIsland,
   MdIslands,
   markIslands,
+  markLinkToggles,
   mediaToPlaceholders,
   mermaidHydrator,
+  plainText,
   prismHydrator,
   removeToggleLabels,
   sanitizeMarkdown,
@@ -38,6 +41,7 @@ import { ExtService } from './api/ext.service';
 import { RefService } from './api/ref.service';
 import { ConfigService } from './config.service';
 import { EditorService } from './editor.service';
+import { VisibilityService } from './visibility.service';
 
 /**
  * marked is a global singleton, so KaTeX is gated per parse instead of
@@ -53,8 +57,10 @@ export interface MdRoot {
   islands: MdIslands;
 }
 
-function gatedKatex(): MarkedExtension {
-  const ext = markedKatex({ throwOnError: false });
+let katexLoaded: Promise<void> | undefined;
+
+function gatedKatex(katex: typeof markedKatex): MarkedExtension {
+  const ext = katex({ throwOnError: false, nonStandard: true });
   return {
     extensions: ext.extensions!.map((e: any) => ({
       ...e,
@@ -79,6 +85,7 @@ export class EmbedService {
   private exts = inject(ExtService);
   private oembeds = inject(OembedStore);
   private store = inject(Store);
+  private vis = inject(VisibilityService);
 
   /**
    * Ordered registry of hydrators run on rendered markdown after it is attached.
@@ -131,10 +138,11 @@ export class EmbedService {
         blockquote: sourceMap('blockquote'),
         table     : sourceMap('table'),
         tablerow  : sourceMap('tablerow'),
-        image({href, title, text}: Tokens.Image): string {
+        image({href, title, text, tokens}: Tokens.Image): string {
+          text = tokens ? plainText(tokens) : escapeHtml(text);
           const cleanHref = cleanUrl(href);
           if (cleanHref === null) {
-            return escape(text);
+            return text;
           }
           href = cleanHref;
           if (href.startsWith(config.base) || !href.startsWith('http')) {
@@ -142,7 +150,7 @@ export class EmbedService {
           }
           let out = `<img src="${href}" alt="${text}"`;
           if (title) {
-            out += ` title="${escape(title)}"`;
+            out += ` title="${escapeHtml(title)}"`;
           }
           out += '>';
           return out;
@@ -160,18 +168,26 @@ export class EmbedService {
           href = cleanHref;
           let out = '<a href="' + href + '"';
           if (title) {
-            out += ' title="' + (escape(title)) + '"';
+            out += ' title="' + escapeHtml(title) + '"';
           }
           out += '>' + text + '</a>';
-          if (admin.getPluginsForUrl(href).length || ['ref', 'tag'].includes(editor.getUrlType(href))) {
-            return out + `<span class="toggle embed" title="${href}"><span class="toggle-plus">＋</span></span>`;
+          if (admin.getEmbedPluginsForUrl(href).length || ['ref', 'tag'].includes(editor.getUrlType(href))) {
+            return out + `<span class="toggle toggle-embed" title="${href}"><span class="toggle-plus">＋</span></span>`;
           }
           return out;
         }
-      } as RendererObject,
+      },
       extensions: this.extensions,
     });
-    marked.use(gatedKatex());
+  }
+
+  /**
+   * Load KaTeX on first use. Until it has loaded LaTeX renders as text.
+   */
+  loadKatex(): Promise<void> {
+    return katexLoaded ??= import('marked-katex-extension').then(m => {
+      marked.use(gatedKatex(m.default));
+    });
   }
 
   /**
@@ -265,6 +281,7 @@ export class EmbedService {
     mediaToPlaceholders(doc);
     wrapTables(doc);
     removeToggleLabels(doc);
+    markLinkToggles(doc);
     fixUserTags(doc, origin, this.store.origins.originMap().get(origin || ''));
     return doc;
   }
@@ -295,7 +312,7 @@ export class EmbedService {
     return () => cleanup.forEach(fn => fn());
   }
 
-  private get extensions() {
+  private get extensions(): TokenizerAndRendererExtension[] {
     const self = this;
     return [{
       name: 'userTag',
@@ -319,7 +336,7 @@ export class EmbedService {
         return undefined;
       },
       renderer(token: any): string {
-        return `<a class="user tag" href="${token.href}" title="${token.title}">${token.text}</a>`;
+        return `<a class="user tag" href="${escapeHtml(token.href)}" title="${escapeHtml(token.title || '')}">${escapeHtml(token.text)}</a>`;
       }
     }, {
       name: 'hashTag',
@@ -345,7 +362,7 @@ export class EmbedService {
         return undefined;
       },
       renderer(token: any): string {
-        return `<a class="tag" href="${token.href}" title="${token.title}">${token.text}</a>`;
+        return `<a class="tag" href="${escapeHtml(token.href)}" title="${escapeHtml(token.title || '')}">${escapeHtml(token.text)}</a>`;
       }
     }, {
       name: 'wiki',
@@ -371,9 +388,9 @@ export class EmbedService {
       },
       renderer(token: any): string {
         if (self.admin.isWikiExternal()) {
-          return `<a target="_blank" href="${token.href}">${token.text}</a>`;
+          return `<a target="_blank" href="${escapeHtml(token.href)}">${escapeHtml(token.text)}</a>`;
         } else {
-          return `<a class="wiki ref" href="${token.href}">${token.text}</a>`;
+          return `<a class="wiki ref" href="${escapeHtml(token.href)}">${escapeHtml(token.text)}</a>`;
         }
       }
     }, {
@@ -398,9 +415,9 @@ export class EmbedService {
       },
       renderer(token: any): string {
         if (self.admin.isWikiExternal()) {
-          return `<a target="_blank" href="${token.href}">${token.text}</a>`;
+          return `<a target="_blank" href="${escapeHtml(token.href)}">${escapeHtml(token.text)}</a>`;
         } else {
-          return `<div class="loading inline-embed">${token.href}</div>`;
+          return `<div class="loading inline-embed">${escapeHtml(token.href)}</div>`;
         }
       }
     }, {
@@ -421,11 +438,11 @@ export class EmbedService {
       },
       renderer(token: any): string {
         if (token.text?.trim() === '=') {
-          return `<div class="loading inline-ref" title="${token.title}">${token.href}</div>`;
+          return `<div class="loading inline-ref" title="${escapeHtml(token.title || '')}">${escapeHtml(token.href)}</div>`;
         } else if (token.text?.trim() === '+') {
-          return `<span class="toggle embed" title="${token.href}"><span class="toggle-plus">＋</span></span>`;
+          return `<span class="toggle toggle-embed" title="${escapeHtml(token.href)}"><span class="toggle-plus">＋</span></span>`;
         } else {
-          return `<div class="loading inline-embed" title="${token.title}">${token.href}</div>`;
+          return `<div class="loading inline-embed" title="${escapeHtml(token.title || '')}">${escapeHtml(token.href)}</div>`;
         }
       }
     }, {
@@ -460,15 +477,13 @@ export class EmbedService {
             type: 'superscript',
             text,
             raw: match[0],
-            // @ts-ignore
             tokens: this.lexer.inlineTokens(text, []),
           };
         }
         return undefined;
       },
       renderer(token: any): string {
-        // @ts-ignore
-        return `<sup>${this.parser.parseInline(token.tokens)}</sup>`;
+        return `<sup>${this.parser.parseInline(token.tokens!)}</sup>`;
       }
     }];
   }
@@ -535,8 +550,8 @@ export class EmbedService {
       const title = t.title;
       const type = this.editor.getUrlType(url);
       if (type === 'tag') {
-        subscriptions.push(this.loadQuery$(url).subscribe(({params, page, ext}) => {
-          const c = createLens(vc, params, page, this.editor.getQuery(url), ext);
+        subscriptions.push(this.loadQuery$(url).subscribe(({params, page, ext, args}) => {
+          const c = createLens(vc, params, page, this.editor.getQuery(url), ext, args);
           if (title) c.location.nativeElement.title = title;
           this.insert(t, c.location.nativeElement);
           t.remove();
@@ -553,7 +568,7 @@ export class EmbedService {
               this.insert(t, c.location.nativeElement);
               t.remove();
             } else {
-              const embeds = this.admin.getPluginsForUrl(url);
+              const embeds = this.admin.getEmbedPluginsForUrl(url);
               if (embeds.length) {
                 const c = createEmbed(vc, { url, origin, tags: embeds.map(p => p.tag) });
                 if (title) c.location.nativeElement.title = title;
@@ -685,17 +700,17 @@ export class EmbedService {
               console.error(err);
               return EMPTY;
             }),
-          ).subscribe(({params, page, ext}) =>
-            done(createLens(vc, params, page, this.editor.getQuery(url), ext).location.nativeElement));
+          ).subscribe(({params, page, ext, args}) =>
+            done(createLens(vc, params, page, this.editor.getQuery(url), ext, args).location.nativeElement));
         }
         return done();
       }));
     });
-    host.querySelectorAll<HTMLElement>('.toggle.embed').forEach(t => {
+    host.querySelectorAll<HTMLElement>('.toggle.toggle-embed').forEach(t => {
       // TODO: Don't use title to store url
       const url = t.title;
       cleanup.push(this.toggle(t, done => {
-        const embeds = this.admin.getPluginsForUrl(url);
+        const embeds = this.admin.getEmbedPluginsForUrl(url);
         if (embeds.length) {
           return done(createEmbed(vc, { url, origin, tags: embeds.map(p => p.tag) }).location.nativeElement);
         }
@@ -705,8 +720,8 @@ export class EmbedService {
               console.error(err);
               return EMPTY;
             }),
-          ).subscribe(({params, page, ext}) =>
-            done(createLens(vc, params, page, this.editor.getQuery(url), ext).location.nativeElement));
+          ).subscribe(({params, page, ext, args}) =>
+            done(createLens(vc, params, page, this.editor.getQuery(url), ext, args).location.nativeElement));
         }
         return this.refOrWarning$(url, vc, true).subscribe(el => done(el));
       }));
@@ -716,6 +731,7 @@ export class EmbedService {
 
   private hydrateLinks(host: HTMLElement, { vc }: MdContext) {
     const imagesEnabled = !!this.admin.getPlugin('plugin/image');
+    const cleanup: (() => void)[] = [];
     host.querySelectorAll<HTMLAnchorElement>('a[href]').forEach(t => {
       const href = t.getAttribute('href') || '';
       const embeds = t.querySelectorAll<HTMLElement>('.md-embed');
@@ -731,10 +747,47 @@ export class EmbedService {
         t.remove();
         return;
       }
+      const hasToggle = t.dataset.embedToggle !== undefined;
       const c = createLink(vc, href, t.textContent || '', t.title, t.className);
       this.insert(t, c.location.nativeElement);
       t.remove();
+      if (!hasToggle && this.isExternalUrl(href)) cleanup.push(this.refToggle(c.location.nativeElement, href, vc));
     });
+    return () => cleanup.forEach(fn => fn());
+  }
+
+  private isExternalUrl(url: string) {
+    if (url.startsWith(this.config.base)) return false;
+    if (url.toLowerCase().startsWith('tag:')) return false;
+    return /^[a-z][a-z0-9+.-]*:/i.test(url);
+  }
+
+  /**
+   * Add an embed toggle after a link to an existing Ref with embeds,
+   * such as a web page tagged plugin/pdf.
+   * @return cleanup function
+   */
+  private refToggle(link: HTMLElement, url: string, vc: ViewContainerRef) {
+    let sub: Subscription | undefined;
+    let toggleCleanup: (() => void) | undefined;
+    const unobserve = this.vis.notifyVisible(new ElementRef(link), () => {
+      sub = this.refs.getCurrent(url).pipe(
+        catchError(() => of(null)),
+      ).subscribe(ref => {
+        const tags = this.admin.getEmbeds(ref);
+        if (!ref || !tags.length) return;
+        const t = document.createElement('span');
+        t.className = 'toggle toggle-embed';
+        t.title = url;
+        this.insert(link, t, true);
+        toggleCleanup = this.toggle(t, done => done(createEmbed(vc, { ...ref, tags }).location.nativeElement));
+      });
+    });
+    return () => {
+      unobserve();
+      sub?.unsubscribe();
+      toggleCleanup?.();
+    };
   }
 
   private get iframeBg() {
@@ -764,13 +817,15 @@ export class EmbedService {
     setIframeSrc(iframe, dataUrl(transparentIframe(html, this.iframeBg, scroll ? 'auto' : 'hidden')));
   }
 
-  loadQuery$(url: string):  Observable<{params: any, page: Page<Ref>, ext?: Ext}> {
+  loadQuery$(url: string):  Observable<{params: any, page: Page<Ref>, ext?: Ext, args: RefPageArgs}> {
     const query = this.editor.getQuery(url);
     const params = parseBookmarkParams(url);
     const view: string = params.view;
+    const args = getArgs(query, getArray(params.sort) as RefSort[], getArray(params.filter) as UrlFilter[], params.search, params.pageNumber, params.pageSize);
     return forkJoin({
       params: of(params),
-      page: this.refs.page(getArgs(query, getArray(params.sort) as RefSort[], getArray(params.filter) as UrlFilter[], params.search, params.pageNumber, params.pageSize)),
+      args: of(args),
+      page: this.refs.page(args),
       ext: this.exts.getCachedExts(uniq([
         ...topAnds(query),
         ...topAnds(query).map(queryPrefix),
@@ -801,7 +856,7 @@ export class EmbedService {
  * Resolves once the content is at least 300px high, or has not changed for 5 seconds.
  * Keeps following the height until it has not changed for 30 seconds.
  */
-function followHeight(iframe: HTMLIFrameElement) {
+export function followHeight(iframe: HTMLIFrameElement) {
   return new Promise<void>(resolve => {
     let settled = setTimeout(resolve, 5_000);
     let stop = setTimeout(() => unlisten(), 30_000);
@@ -810,7 +865,8 @@ function followHeight(iframe: HTMLIFrameElement) {
       if (typeof h !== 'number' || !Number.isFinite(h) || h <= 0) return;
       clearTimeout(stop);
       stop = setTimeout(() => unlisten(), 30_000);
-      if (iframe.ownerDocument.fullscreenElement) return;
+      // Fullscreen forces the height, except zoomed oEmbeds (ex. Tweets) which follow their content
+      if (iframe.ownerDocument.fullscreenElement && !iframe.closest('.zoom')) return;
       iframe.style.height = h + 'px';
       clearTimeout(settled);
       if (h >= 300) {
@@ -859,13 +915,24 @@ export function transparentIframe(content: string, bgColor: string, overflow = '
           parent.postMessage({ jasperIframeHeight: height }, ${JSON.stringify(location.origin)});
         };
         // Keep reporting until the height has not changed for 30 seconds
-        let last = Date.now();
-        const timer = setInterval(() => {
-          const old = height;
-          report();
-          if (height !== old) last = Date.now();
-          if (Date.now() - last > 30_000) clearInterval(timer);
-        }, 100);
+        let last = 0;
+        let timer = 0;
+        const follow = () => {
+          last = Date.now();
+          if (timer) return;
+          timer = setInterval(() => {
+            const old = height;
+            report();
+            if (height !== old) last = Date.now();
+            if (Date.now() - last > 30_000) {
+              clearInterval(timer);
+              timer = 0;
+            }
+          }, 100);
+        };
+        // A new width (ex. entering fullscreen) reflows the content long after it loaded
+        addEventListener('resize', follow);
+        follow();
         report();
       })();
     </script></body>

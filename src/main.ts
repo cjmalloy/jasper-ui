@@ -11,7 +11,14 @@ import {
   provideZonelessChangeDetection
 } from '@angular/core';
 import { bootstrapApplication } from '@angular/platform-browser';
-import { provideRouter, UrlSerializer, withInMemoryScrolling, withRouterConfig } from '@angular/router';
+import {
+  PreloadAllModules,
+  provideRouter,
+  UrlSerializer,
+  withInMemoryScrolling,
+  withPreloading,
+  withRouterConfig
+} from '@angular/router';
 import { provideServiceWorker, SwRegistrationOptions } from '@angular/service-worker';
 import { Settings } from 'luxon';
 import { NGX_MONACO_EDITOR_CONFIG } from 'ngx-monaco-editor';
@@ -99,7 +106,7 @@ bootstrapApplication(AppComponent, {
       onSameUrlNavigation: 'reload',
     }), withInMemoryScrolling({
       scrollPositionRestoration: 'enabled',
-    })),
+    }), withPreloading(PreloadAllModules)),
     { provide: UrlSerializer, useClass: CustomUrlSerializer },
     { provide: NGX_MONACO_EDITOR_CONFIG, useValue: {} },
     provideJasperFormly(),

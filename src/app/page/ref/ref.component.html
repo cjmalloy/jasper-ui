@@ -71,28 +71,46 @@
   </app-tabs>
   <app-sidebar [ext]="store.view.viewExt()"
                [tag]="store.view.tag()"
-               [activeExts]="store.view.activeExts()"></app-sidebar>
+               [activeExts]="store.view.activeExts()" />
 }
 @if (store.view.ref()) {
-  @if ((thread() || comment()) && store.view.top() && store.view.ref()!.url !== store.view.top()!.url && store.view.current() !== 'ref/sources' && !store.view.repost()) {
-    <app-ref class="print-hide"
-             [class.thread]="thread()"
-             [class.parent-ref]="true"
-             [ref]="store.view.top()"
-             [showToggle]="false"
-             [expanded]="false"
-             (copied)="reload()"></app-ref>
-    @if (thread()) {
-      <a class="parent-link print-hide" [routerLink]="[store.view.refPath(), store.view.top()!.url, 'thread']" (click)="store.view.preloadRef(store.view.top()!)" i18n>full thread</a>
-    } @else if (comment() && store.view.current() === 'ref/comments') {
-      <a class="parent-link print-hide" [routerLink]="[store.view.refPath(), store.view.top()!.url, 'comments']" (click)="store.view.preloadRef(store.view.top()!)" i18n>full comments</a>
+  @if (parentUrl()) {
+    @if (parent(); as parent) {
+      <app-ref class="print-hide"
+               [class.thread]="thread()"
+               [class.parent-ref]="true"
+               [ref]="parent"
+               [showToggle]="false"
+               [expanded]="false"
+               (copied)="reload()" />
     } @else {
-      <a class="parent-link print-hide" [routerLink]="[store.view.refPath(), store.view.top()!.url]" (click)="store.view.preloadRef(store.view.top()!)" i18n>parent</a>
+      <div class="ref list-item parent-ref parent-placeholder print-hide"
+           [class.thread]="thread()"
+           [class.unavailable]="parentFailed() === parentUrl()">
+        <div class="link">
+          <a [routerLink]="[store.view.refPath(), parentUrl()]">{{ parentUrl() }}</a>
+        </div>
+        <div class="info">
+          @if (parentFailed() === parentUrl()) {
+            <span class="no-access" i18n>🔒️ no access</span>
+          } @else {
+            <span i18n>loading…</span>
+          }
+        </div>
+        <div class="actions">&nbsp;</div>
+      </div>
+    }
+    @if (thread()) {
+      <a class="parent-link print-hide" [routerLink]="[store.view.refPath(), parentUrl(), 'thread']" (click)="preloadParent()" i18n>full thread</a>
+    } @else if (comment() && store.view.current() === 'ref/comments') {
+      <a class="parent-link print-hide" [routerLink]="[store.view.refPath(), parentUrl(), 'comments']" (click)="preloadParent()" i18n>full comments</a>
+    } @else {
+      <a class="parent-link print-hide" [routerLink]="[store.view.refPath(), parentUrl()]" (click)="preloadParent()" i18n>parent</a>
     }
   }
   @if (store.view.browser()) {
     <app-viewer class="browse"
-                [ref]="store.view.ref()"></app-viewer>
+                [ref]="store.view.ref()" />
   } @else {
     <app-ref #ref class="full-page"
              [class.thread]="thread()"
@@ -100,7 +118,7 @@
              [showToggle]="!thread()"
              [expandInline]="!config.mobile() || !!thread()"
              [expanded]="expandedOnLoad() || !!thread()"
-             (copied)="reload()"></app-ref>
+             (copied)="reload()" />
   }
   @if (newResponses()) {
     <div class="warning print-hide" i18n>
@@ -135,15 +153,15 @@
   @if (store.view.browser()) {
     @if (admin.getPlugin('plugin/comment')) {
       <hr>
-      <app-ref-comments></app-ref-comments>
+      <app-ref-comments />
     } @else if (admin.getPlugin('plugin/thread')) {
       <hr>
-      <app-ref-thread></app-ref-thread>
+      <app-ref-thread />
     }
   } @else if (store.view.ref()!.created || store.view.versions() || store.view.current() !== 'ref/summary') {
     <hr>
-    <router-outlet></router-outlet>
+    <router-outlet />
   }
 } @else {
-  <app-loading></app-loading>
+  <app-loading />
 }

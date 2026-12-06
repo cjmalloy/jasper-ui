@@ -5,6 +5,7 @@ import {
   geoFeatures,
   isLinearRing,
   locationBounds,
+  mapBbox,
   parseLocation
 } from './geo';
 
@@ -180,6 +181,24 @@ describe('geo', () => {
       { type: 'Feature', properties: { color: 'blue' }, geometry: { type: 'Point', coordinates: [3, 4] } },
     ] };
     expect(geoFeatures(value).map(f => f.properties)).toEqual([{ color: 'red' }, { color: 'blue' }]);
+  });
+
+  describe('mapBbox', () => {
+    it('keeps a view inside the world', () => {
+      expect(mapBbox(-64, 44, -63, 45)).toEqual([-64, 44, -63, 45]);
+    });
+
+    it('wraps a view on another world copy', () => {
+      expect(mapBbox(296, 44, 297, 45)).toEqual([-64, 44, -63, 45]);
+    });
+
+    it('cuts a view at the antimeridian', () => {
+      expect(mapBbox(165, -10, 190, 10)).toEqual([165, -10, 180, 10]);
+    });
+
+    it('covers the world when zoomed out', () => {
+      expect(mapBbox(-300, -95, 400, 95)).toEqual([-180, -90, 180, 90]);
+    });
   });
 
   describe('parseLocation', () => {

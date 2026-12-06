@@ -51,7 +51,7 @@ import { EditorService } from '../../service/editor.service';
 import { Store } from '../../store/store';
 import { readFileAsDataURL, readFileAsString } from '../../util/async';
 import { URI_REGEX } from '../../util/format';
-import { getArgs } from '../../util/query';
+import { dateRange, getArgs } from '../../util/query';
 import { braces, hasTag, tagOrigin } from '../../util/tag';
 import { LoadingComponent } from '../loading/loading.component';
 import { ChatEntryComponent } from './chat-entry/chat-entry.component';
@@ -108,7 +108,7 @@ export class ChatComponent implements HasChanges {
 
   cursors = new Map<string, string | undefined>();
   readonly loadingPrev = linkedSignal(() => { this.query(); this.responseUrl(); return false; });
-  readonly plugins = linkedSignal(() => this.store.account.defaultEditors(['plugin/latex']));
+  readonly plugins = linkedSignal(() => untracked(() => this.admin.defaultEditors(['plugin/latex'])));
   readonly lastPoll = signal<DateTime>(DateTime.now());
   initialSize = 50;
   readonly messages = linkedSignal<Ref[] | undefined>(() => { this.query(); this.responseUrl(); return undefined; });
@@ -123,7 +123,9 @@ export class ChatComponent implements HasChanges {
   readonly tags = linkedSignal(() => {
     this.query();
     this.responseUrl();
-    return this.store.account.defaultEditors(this.editors());
+    const editors = this.editors();
+    // Toggling a remembered editor updates the user config, which should not reseed this session
+    return untracked(() => this.admin.defaultEditors(editors));
   });
 
   private timeoutId?: number;
@@ -204,7 +206,7 @@ export class ChatComponent implements HasChanges {
     }
     this.lastPoll.set(DateTime.now());
     const query = braces(this.query()) + ':' + (origin || '@');
-    this.refs.page({
+    this.refs.page(dateRange({
       ...getArgs(
         query,
         'modified,ASC',
@@ -214,8 +216,7 @@ export class ChatComponent implements HasChanges {
         this.store.view.pageSize(),
       ),
       responses: this.responseOf()?.url,
-      modifiedAfter: this.cursors.get(origin!)
-    }).pipe(
+    }, 'modified', this.cursors.get(origin!))).pipe(
       catchError(err => {
         this.setPoll(true);
         this.messages.update(messages => [...messages || []]);
@@ -242,7 +243,7 @@ export class ChatComponent implements HasChanges {
     if (this.loadingPrev()) return;
     this.loadingPrev.set(true);
     this.lastPoll.set(DateTime.now());
-    this.refs.page({
+    this.refs.page(dateRange({
       ...getArgs(
         this.query(),
         'modified,DESC',
@@ -252,8 +253,7 @@ export class ChatComponent implements HasChanges {
         Math.max(this.store.view.pageSize(), !this.cursors.size ? this.initialSize : 0),
       ),
       responses: this.responseOf()?.url,
-      modifiedBefore: this.messages()?.[0]?.modifiedString,
-    }).pipe(
+    }, 'modified', undefined, this.messages()?.[0]?.modifiedString)).pipe(
       catchError(err => {
         this.loadingPrev.set(false);
         this.setPoll(true);
@@ -351,10 +351,10 @@ export class ChatComponent implements HasChanges {
       ...this.plugins(),
       ...(this.latex() ? ['plugin/latex'] : []),
       ...(this.store.account.localTag() ? [this.store.account.localTag()] : []),
-    ]).filter(t => !!t);
+    ]).filter(t => !!t && (t !== 'plugin/latex' || this.latex()));
     if (URI_REGEX.test(text)) {
       const url = this.editor.getRefUrl(text);
-      newTags.push(...this.admin.getPluginsForExtension(url).filter(p => !newTags.includes(p.tag)));
+      newTags.push(...this.admin.getPluginsForExtension(url).map(p => p.tag).filter(t => !newTags.includes(t)));
       this.send({
         url,
         origin: this.store.account.origin(),

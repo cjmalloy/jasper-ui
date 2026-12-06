@@ -9,10 +9,16 @@ export function isPosition(p: any): p is Position {
  * A position other than the unset [0, 0] default.
  */
 export function hasLocation(v: any): v is [number, number] {
+  return isLonLat(v) && (v[0] !== 0 || v[1] !== 0);
+}
+
+/**
+ * Valid longitude and latitude, including [0, 0] for queries.
+ */
+export function isLonLat(v: any): v is [number, number] {
   return isPosition(v)
     && v[0] >= -180 && v[0] <= 180
-    && v[1] >= -90 && v[1] <= 90
-    && (v[0] !== 0 || v[1] !== 0);
+    && v[1] >= -90 && v[1] <= 90;
 }
 
 /**
@@ -325,4 +331,29 @@ export function parseLocation(value?: string | null): [number, number] | undefin
   if (!isFinite(lng) || !isFinite(lat)) return undefined;
   if (Math.abs(lng) > 180 || Math.abs(lat) > 90) return undefined;
   return [lng, lat];
+}
+
+/**
+ * Bounding box `[west, south, east, north]` of a map view, kept within WGS84.
+ * A view crossing the antimeridian is cut at it.
+ */
+export function mapBbox(west: number, south: number, east: number, north: number): number[] {
+  const clamp = (n: number, max: number) => Math.min(Math.max(n, -max), max);
+  if (east - west >= 360) return [-180, clamp(south, 90), 180, clamp(north, 90)];
+  const shift = 360 * Math.round(((west + east) / 2) / 360);
+  return [clamp(west - shift, 180), clamp(south, 90), clamp(east - shift, 180), clamp(north, 90)];
+}
+
+/**
+ * The user's location, or undefined if unavailable or permission was not given.
+ */
+export function currentLocation(): Promise<[number, number] | undefined> {
+  return new Promise(resolve => {
+    if (!navigator.geolocation) return resolve(undefined);
+    navigator.geolocation.getCurrentPosition(
+      pos => resolve([pos.coords.longitude, pos.coords.latitude]),
+      () => resolve(undefined),
+      { maximumAge: 10 * 60 * 1000, timeout: 30 * 1000 },
+    );
+  });
 }

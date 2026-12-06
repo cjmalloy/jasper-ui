@@ -16,11 +16,11 @@
                   (pendingUsed)="usePending($event)"
                   (togglePlugin)="togglePlugin.emit($event)"
                   (setPlugin)="pending[$event.tag] = $event.value"
-                  [children]="admin.getPluginSubForms(plugin.tag)"></app-form-gen>
+                  [children]="admin.getPluginSubForms(plugin.tag)" />
   }
 }
 @if (empty()) {
-  <div class="empty-plugins">
+  <div class="empty-plugins" i18n>
     no plugins
   </div>
 }

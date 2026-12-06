@@ -22,7 +22,7 @@
                 i18n-title title="Stacked or side by side layout toggle"
                 i18n>/</button>
       }
-      @if (fullscreen() || currentText()) {
+      @if (fullscreen() || currentText() || uiPreview()) {
         <button type="button"
                 (click)="togglePreview()"
                 i18n-title title="Show preview"
@@ -33,7 +33,7 @@
           @if (button.eventDone && loadingEvents()[button.eventDone]) {
             <app-loading class="event-loading"
                          [inline]="true"
-                         [title]="button.title || button.label || ''"></app-loading>
+                         [title]="button.title || button.label || ''" />
           } @else {
             <button type="button"
                     (click)="fireEvent(button)"
@@ -81,7 +81,7 @@
                 @if (upload.error) {
                   <span class="upload-error">{{ upload.error }}</span>
                 } @else if (upload.completed) {
-                  <span class="upload-complete">✅️ Complete</span>
+                  <span class="upload-complete" i18n>✅️ Complete</span>
                 } @else {
                   <progress class="upload-progress-bar" max="100" [value]="upload.progress"></progress>
                   <span class="upload-percentage">{{ upload.progress }}%</span>
@@ -105,7 +105,7 @@
           </div>
         }
       </div>
-      <app-loading class="upload-loading" [batch]="true"></app-loading>
+      <app-loading class="upload-loading" [batch]="true" />
     } @else if (uploadErrors().length) {
       <div class="upload-progress upload-errors">
         <div class="upload-list">
@@ -120,35 +120,59 @@
         </div>
       </div>
     }
-    <textarea #editor
-              [disabled]="!!uploads().length"
-              [id]="id()"
-              [formControl]="control()"
-              (focusin)="setEditing(true)"
-              (pointerup)="onSelect($event)"
-              (select)="onSelect()"
-              (selectionchange)="onSelect()"
-              (input)="setText($any($event).target.value)"
-              (blur)="blurText($any($event).target.value)"
-              (focus)="focusText()"
-              [class.dropping]="dropping()"
-              (dragenter)="dropping.set(true)"
-              (dragleave)="dragLeave(editor, $any($event.target))"
-              (drop)="drop($event, $event.dataTransfer?.items)"
-              (paste)="drop($event, $event.clipboardData?.items)"
-              [appAutofocus]="autoFocus()"></textarea>
+    @if (monaco()) {
+      <ngx-monaco-editor class="monaco"
+                         [formControl]="control()"
+                         [options]="monacoOptions()"
+                         (onInit)="monacoInit($event)"
+                         [class.dropping]="dropping()"
+                         (dragenter)="dropping.set(true)"
+                         (dragleave)="dragLeave($any($event.currentTarget), $any($event.target))"
+                         (dragover)="dragOver($event)"
+                         (drop)="drop($event, $event.dataTransfer?.items)"
+                         [style.height]="'min(200px, 90vh)'"
+                         appResizeHandle
+                         [hitArea]="config.mobile() ? 48 : 20" />
+    } @else {
+      <textarea #editor
+                [disabled]="!!uploads().length"
+                [id]="id()"
+                [formControl]="control()"
+                (focusin)="setEditing(true)"
+                (pointerup)="onSelect($event)"
+                (select)="onSelect()"
+                (selectionchange)="onSelect()"
+                (input)="setText($any($event).target.value)"
+                (blur)="blurText($any($event).target.value)"
+                (focus)="focusText()"
+                [class.dropping]="dropping()"
+                (dragenter)="dropping.set(true)"
+                (dragleave)="dragLeave(editor, $any($event.target))"
+                (drop)="drop($event, $event.dataTransfer?.items)"
+                (paste)="drop($event, $event.clipboardData?.items)"
+                [appAutofocus]="autoFocus() && !editorSwitched()"></textarea>
+    }
     <div class="floating-toggles">
     </div>
   </div>
-  @if (showPreview()) {
+  @if (showPreview() && uiPreview()) {
+    <app-viewer class="preview expand"
+                [preview]="true"
+                [origin]="store.account.origin()"
+                [text]="currentText()"
+                [tags]="allTags()"
+                [plugins]="pluginsValue()"
+                (comment)="syncText($event)"
+                (tagsChange)="updateTags($event)" />
+  } @else if (showPreview()) {
     <app-md #md
-            class="expand"
+            class="preview expand"
             [origin]="store.account.origin()"
             [text]="currentText()"
             [plugins]="allTags()"
             [progressive]="true"
             (postProcessMarkdown)="postProcessMarkdown()"
-            (pointerup)="onSelectPreview()"></app-md>
+            (pointerup)="onSelectPreview()" />
     <textarea #hiddenMeasure
               class="measurer"></textarea>
   }

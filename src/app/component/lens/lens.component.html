@@ -1,31 +1,35 @@
 @if (header()) {
-  <app-viewer class="lens-header" [text]="header()"></app-viewer>
+  <app-viewer class="lens-header" [text]="header()" />
 }
-  @if (query.responseOf()) {
-    <div class="list-container responses-of">
-      <div class="label" i18n>Responses Of:</div>
-      <app-ref class="full-page"
-               [ref]="query.responseOf()"
-               [showToggle]="true"
-               (copied)="query.refresh()"></app-ref>
-    </div>
-  }
-  @if (query.sourcesOf()) {
-    <div class="list-container sources-of">
-      <div class="label" i18n>Sources Of:</div>
-      <app-ref class="full-page"
-               [ref]="query.sourcesOf()"
-               [showToggle]="true"
-               (copied)="query.refresh()"></app-ref>
-    </div>
-  }
-@if (isTemplate('graph')) {
-  @defer {
-    <app-force-directed #lens
-                        [tag]="tag()"
-                        [content]="page()?.content || []"></app-force-directed>
-  } @placeholder {
-    <app-loading></app-loading>
+@if (responseOf() || sourcesOf()) {
+  <div class="lens-targets">
+    @if (responseOf()) {
+      <div class="list-container responses-of">
+        <div class="label" i18n>Responses Of:</div>
+        <app-ref class="full-page"
+                 [ref]="responseOf()"
+                 [showToggle]="true"
+                 (copied)="query.refresh()" />
+      </div>
+    }
+    @if (sourcesOf()) {
+      <div class="list-container sources-of">
+        <div class="label" i18n>Sources Of:</div>
+        <app-ref class="full-page"
+                 [ref]="sourcesOf()"
+                 [showToggle]="true"
+                 (copied)="query.refresh()" />
+      </div>
+    }
+  </div>
+}
+@if (uiTemplates().length) {
+  @for (ui of uiHosts(); track ui) {
+    <app-md class="ui"
+            [class]="'ui ' + cssClass(ext()?.tag)"
+            [disableSanitizer]="true"
+            [origin]="ext()?.origin || ''"
+            [text]="ui.text" />
   }
 } @else if (isTemplate('grid')) {
   @defer {
@@ -34,37 +38,53 @@
               [ext]="ext()!"
               [page]="page()"
               [pageControls]="pageControls()"
-              [cols]="cols()"></app-grid>
+              [cols]="cols()" />
   } @placeholder {
-    <app-loading></app-loading>
+    <app-loading />
   }
 } @else if (isTemplate('notes')) {
-  <app-notebook #lens
-                [class]="cssClass(ext()?.tag)"
-                [ext]="ext()"
-                [page]="page()"
-                [pageControls]="pageControls()"
-                [plugins]="plugins()"
-                [cols]="cols()"></app-notebook>
+  @defer {
+    <app-notebook #lens
+                  [class]="cssClass(ext()?.tag)"
+                  [ext]="ext()"
+                  [page]="page()"
+                  [pageControls]="pageControls()"
+                  [plugins]="plugins()"
+                  [cols]="cols()" />
+  } @placeholder {
+    <app-loading />
+  }
 } @else if (isTemplate('kanban')) {
-  <app-kanban #lens
-              [query]="tag()"
-              [ext]="ext()!"
-              [fullPage]="fullPage()"
-              [pageControls]="pageControls()"
-              [size]="size()"
-              [sort]="sort()"
-              [filter]="filter()"
-              [search]="search()"></app-kanban>
+  @defer {
+    <app-kanban #lens
+                [query]="tag()"
+                [ext]="ext()!"
+                [fullPage]="fullPage()"
+                [pageControls]="pageControls()"
+                [size]="size()"
+                [sort]="sort()"
+                [filter]="filter()"
+                [search]="search()" />
+  } @placeholder {
+    <app-loading />
+  }
 } @else if (isTemplate('blog')) {
-  <app-blog #lens
-            [ext]="ext()!"
-            [page]="page()"
-            [pageControls]="pageControls()"
-            [cols]="cols()"></app-blog>
+  @defer {
+    <app-blog #lens
+              [ext]="ext()!"
+              [page]="page()"
+              [pageControls]="pageControls()"
+              [cols]="cols()" />
+  } @placeholder {
+    <app-loading />
+  }
 } @else if (isTemplate('chat')) {
-  <app-chat #lens
-            [query]="tag()"></app-chat>
+  @defer {
+    <app-chat #lens
+              [query]="tag()" />
+  } @placeholder {
+    <app-loading />
+  }
 } @else if (isTemplate('map')) {
   @defer {
     <app-map #lens
@@ -72,15 +92,15 @@
              [ext]="ext()"
              [page]="page()"
              [saveView]="fullPage()"
-             [pageControls]="pageControls()"></app-map>
+             [pageControls]="pageControls()" />
   } @placeholder {
-    <app-loading></app-loading>
+    <app-loading />
   }
 } @else if (isTemplate('folder')) {
   <app-folder #lens
               [page]="page()"
               [tag]="tag()"
-              [ext]="ext()!"></app-folder>
+              [ext]="ext()!" />
 } @else {
   <app-ref-list #lens
                 class="expand"
@@ -91,5 +111,5 @@
                 [plugins]="plugins()"
                 [cols]="cols()"
                 [showAlarm]="showAlarm()"
-                [showVotes]="showVotes()"></app-ref-list>
+                [showVotes]="showVotes()" />
 }

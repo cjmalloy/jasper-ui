@@ -1,5 +1,6 @@
-import { inject, Injectable } from '@angular/core';
-import { delay, isArray, uniq, without } from 'lodash-es';
+import { computed, inject, Injectable } from '@angular/core';
+import { rxResource } from '@angular/core/rxjs-interop';
+import { delay, isArray, isEqual, uniq, without } from 'lodash-es';
 import { DateTime } from 'luxon';
 import {
   catchError,
@@ -27,6 +28,7 @@ import { cursorSettingsUrl, getMailbox } from '../mods/mailbox';
 import { UserConfig } from '../mods/user';
 import { Store } from '../store/store';
 import { escapePath } from '../util/json-patch';
+import { dateRange } from '../util/query';
 import { hasPrefix, localTag, setPublic, subOrigin, tagOrigin } from '../util/tag';
 import { AdminService } from './admin.service';
 import { ExtService } from './api/ext.service';
@@ -157,7 +159,7 @@ export class AccountService {
   }
 
   private get user$(): Observable<User | undefined> {
-    if (!this.store.account.signedIn()) return throwError(() => 'Not signed in');
+    if (!this.store.account.signedIn()) return throwError(() => $localize`Not signed in`);
     if (!this._user$) {
       this._user$ = this.users.get(this.store.account.tag()).pipe(
         tap(user => this.store.account.access.set(user)),
@@ -170,7 +172,7 @@ export class AccountService {
   }
 
   private get userExt$(): Observable<Ext> {
-    if (!this.store.account.signedIn()) return throwError(() => 'Not signed in');
+    if (!this.store.account.signedIn()) return throwError(() => $localize`Not signed in`);
     if (!this._userExt$) {
       this._userExt$ = this.exts.get(this.store.account.tag()).pipe(
         tap(ext => this.store.account.ext.set(ext)),
@@ -180,6 +182,19 @@ export class AccountService {
     }
     return this._userExt$;
   }
+
+  private readonly forYouQuery = rxResource({
+    params: () => this.store.view.forYou() ? this.store.account.subs() : undefined,
+    equal: isEqual,
+    stream: () => this.forYouQuery$,
+  });
+
+  /**
+   * Query for the home page, or undefined while it loads.
+   */
+  readonly homeQuery = computed(() => this.store.view.forYou()
+    ? (this.forYouQuery.hasValue() ? this.forYouQuery.value() : undefined)
+    : this.store.account.subscriptionQuery());
 
   get forYouQuery$(): Observable<string> {
     const followers = this.store.account.userSubs()
@@ -230,8 +245,8 @@ export class AccountService {
   }
 
   addSub$(tag: string): Observable<any> {
-    if (!this.store.account.signedIn()) throw 'Not signed in';
-    if (!this.admin.getTemplate('user')) throw 'User template not installed';
+    if (!this.store.account.signedIn()) throw $localize`Not signed in`;
+    if (!this.admin.getTemplate('user')) throw $localize`User template not installed`;
     return this.addConfigArray$('subscriptions', tag).pipe(
       tap(() => this.clearCache()),
       switchMap(() => this.subscriptions$),
@@ -239,8 +254,8 @@ export class AccountService {
   }
 
   removeSub$(tag: string): Observable<any> {
-    if (!this.store.account.signedIn()) throw 'Not signed in';
-    if (!this.admin.getTemplate('user')) throw 'User template not installed';
+    if (!this.store.account.signedIn()) throw $localize`Not signed in`;
+    if (!this.admin.getTemplate('user')) throw $localize`User template not installed`;
     return this.subscriptions$.pipe(
       switchMap(() => this.removeConfigArray$('subscriptions', tag)),
       tap(() => this.clearCache()),
@@ -249,8 +264,8 @@ export class AccountService {
   }
 
   addBookmark$(tag: string): Observable<any> {
-    if (!this.store.account.signedIn()) throw 'Not signed in';
-    if (!this.admin.getTemplate('user')) throw 'User template not installed';
+    if (!this.store.account.signedIn()) throw $localize`Not signed in`;
+    if (!this.admin.getTemplate('user')) throw $localize`User template not installed`;
     return this.addConfigArray$('bookmarks', tag).pipe(
       tap(() => this.clearCache()),
       switchMap(() => this.bookmarks$),
@@ -258,8 +273,8 @@ export class AccountService {
   }
 
   removeBookmark$(tag: string): Observable<any> {
-    if (!this.store.account.signedIn()) throw 'Not signed in';
-    if (!this.admin.getTemplate('user')) throw 'User template not installed';
+    if (!this.store.account.signedIn()) throw $localize`Not signed in`;
+    if (!this.admin.getTemplate('user')) throw $localize`User template not installed`;
     return this.bookmarks$.pipe(
       switchMap(() => this.removeConfigArray$('bookmarks', tag)),
       tap(() => this.clearCache()),
@@ -268,8 +283,8 @@ export class AccountService {
   }
 
   addAlarm$(tag: string): Observable<any> {
-    if (!this.store.account.signedIn()) throw 'Not signed in';
-    if (!this.admin.getTemplate('user')) throw 'User template not installed';
+    if (!this.store.account.signedIn()) throw $localize`Not signed in`;
+    if (!this.admin.getTemplate('user')) throw $localize`User template not installed`;
     return this.addConfigArray$('alarms', tag).pipe(
       tap(() => {
         this.clearCache();
@@ -280,8 +295,8 @@ export class AccountService {
   }
 
   removeAlarm$(tag: string): Observable<any> {
-    if (!this.store.account.signedIn()) throw 'Not signed in';
-    if (!this.admin.getTemplate('user')) throw 'User template not installed';
+    if (!this.store.account.signedIn()) throw $localize`Not signed in`;
+    if (!this.admin.getTemplate('user')) throw $localize`User template not installed`;
     return this.alarms$.pipe(
       switchMap(() => this.removeConfigArray$('alarms', tag)),
       tap(() => {
@@ -293,8 +308,8 @@ export class AccountService {
   }
 
   checkNotifications() {
-    if (!this.store.account.signedIn()) throw 'Not signed in';
-    if (!this.admin.getTemplate('user')) throw 'User template not installed';
+    if (!this.store.account.signedIn()) throw $localize`Not signed in`;
+    if (!this.admin.getTemplate('user')) throw $localize`User template not installed`;
     this.check?.unsubscribe();
     this.check = this.loadNotificationCursors$().pipe(
       switchMap(streams => this.aliasCursors$().pipe(map(borrowed => ({ streams, borrowed })))),
@@ -304,7 +319,7 @@ export class AccountService {
           return forkJoin([
             this.countNotifications$(this.notificationQueries(stream, borrowed)),
             stream.alarmQuery
-              ? this.refs.count({ query: stream.alarmQuery, modifiedAfter })
+              ? this.refs.count(dateRange({ query: stream.alarmQuery }, 'modified', modifiedAfter))
               : of(0),
           ]);
         });
@@ -326,11 +341,11 @@ export class AccountService {
         const queries = [...streams, this.otherNotifications(streams)]
           .flatMap(stream => this.notificationQueries(stream, borrowed));
         return from(queries).pipe(
-          mergeMap(query => this.refs.page({
-            ...query,
+          mergeMap(query => this.refs.page(dateRange({
+            query: query.query,
             sort: ['modified,ASC'],
             size,
-          }), CURSOR_CONCURRENCY),
+          }, 'modified', query.modifiedAfter)), CURSOR_CONCURRENCY),
           toArray(),
         );
       }),
@@ -376,8 +391,8 @@ export class AccountService {
    * while a string read date is used as an exact server cursor.
    */
   clearNotifications(readDate: DateTime | string = DateTime.now(), origins?: string[]): Promise<void> {
-    if (!this.store.account.signedIn()) throw 'Not signed in';
-    if (!this.admin.getTemplate('user')) throw 'User template not installed';
+    if (!this.store.account.signedIn()) throw $localize`Not signed in`;
+    if (!this.admin.getTemplate('user')) throw $localize`User template not installed`;
     const cursor = typeof readDate === 'string' ? readDate : readDate.plus({ millisecond: 1 }).toISO()!;
     origins = origins?.map(origin => origin || '');
     for (const origin of origins || []) this.otherOrigins.add(origin);
@@ -407,11 +422,10 @@ export class AccountService {
    */
   private discoverOtherOrigins$(readCursor: string): Observable<unknown> {
     const page$ = () => this.loadNotificationCursors$().pipe(
-      switchMap(streams => this.refs.page({
+      switchMap(streams => this.refs.page(dateRange({
         query: this.otherNotifications(streams).query,
-        modifiedBefore: DateTime.fromISO(readCursor).plus({ millisecond: 1 }),
         size: DISCOVER_PAGE_SIZE,
-      })),
+      }, 'modified', undefined, DateTime.fromISO(readCursor).plus({ millisecond: 1 })))),
       map(page => {
         const found = uniq(page.content.map(ref => ref.origin || ''))
           .filter(origin => !this.store.account.notificationCursors.has(origin) && !this.otherOrigins.has(origin));
@@ -499,7 +513,7 @@ export class AccountService {
   }
 
   private countNotifications$(queries: NotificationQuery[], modifiedBefore?: DateTime): Observable<number> {
-    return forkJoin(queries.map(query => this.refs.count({ ...query, ...(modifiedBefore ? { modifiedBefore } : {}) }))).pipe(
+    return forkJoin(queries.map(query => this.refs.count(dateRange({ query: query.query }, 'modified', query.modifiedAfter, modifiedBefore)))).pipe(
       map(counts => counts.reduce((sum, count) => sum + count, 0)),
     );
   }

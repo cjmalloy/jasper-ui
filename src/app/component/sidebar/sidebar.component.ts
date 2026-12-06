@@ -43,13 +43,16 @@ import { getAddTags } from '../../util/add-tags';
 import { parseMapView } from '../../util/geo';
 import { encodeBookmarkParams, printError } from '../../util/http';
 import { getModels, getZipOrTextFile } from '../../util/zip';
+import { parseInputTag } from '../../util/input-tag';
 import { hasPrefix, hasTag, isQuery, localTag, setProtected, setPublic } from '../../util/tag';
 import { BulkComponent } from '../bulk/bulk.component';
+import { LoadingComponent } from '../loading/loading.component';
 import { ChatVideoComponent } from '../chat/chat-video/chat-video.component';
 import { ChatComponent } from '../chat/chat.component';
 import { DebugComponent } from '../debug/debug.component';
 import { ExtComponent } from '../ext/ext.component';
 import { FilterComponent } from '../filter/filter.component';
+import { IndexHelperComponent } from '../index-helper/index-helper.component';
 import { MdComponent } from '../md/md.component';
 import { NavComponent } from '../nav/nav.component';
 import { QueryComponent } from '../query/query.component';
@@ -74,12 +77,14 @@ import { SortComponent } from '../sort/sort.component';
     FilterComponent,
     SortComponent,
     DebugComponent,
+    IndexHelperComponent,
     BulkComponent,
     RouterLink,
     ChatComponent,
     NavComponent,
     RouterLinkActive,
     ChatVideoComponent,
+    LoadingComponent,
   ]
 })
 export class SidebarComponent {
@@ -104,6 +109,7 @@ export class SidebarComponent {
   readonly tagInput = input('', { alias: 'tag' });
   readonly tag = linkedSignal(() => this.tagInput() || this.ext()?.tag || '');
   readonly activeExts = input<Ext[]>([]);
+  readonly group = input<Plugin[]>([]);
   readonly showToggle = input(true);
   readonly home = input(false);
   readonly floating = input(true);
@@ -123,8 +129,56 @@ export class SidebarComponent {
     catchError(() => of(undefined)),
   ) : of(undefined))), { initialValue: undefined });
   readonly writeAccess = computed(() => !!this.tag() && this.auth.tagWriteAccess(this.tag()));
-  readonly ui = computed(() => this.tag() ? this.admin.getTemplateUi(this.tag()) : []);
+  readonly ui = computed(() => this.tag() ? this.admin.getTemplateSidebarUi(this.tag()) : []);
   genUrl = 'internal:' + uuid();
+  readonly submitInputTags = computed(() => [...this.inputTags(this.plugin()), ...this.hierarchicalTags()]);
+  readonly submitTextParams = computed(() => this.textParams(this.plugin(), this.addTags(), this.genUrl));
+  /**
+   * One submit button per plugin when several plugins are merged into one settings tab.
+   * The settings tab Ext is one of the plugins, so only each plugin's own stencils are used.
+   */
+  readonly pluginSubmits = computed(() => {
+    if (this.group().length < 2) return [];
+    return this.group()
+      .filter(p => this.auth.canAddTag(p.tag) && !p.config?.reply)
+      .map(p => {
+        const addTags = getAddTags(p.tag, p, this.rootConfig(), this.home())
+          .filter(tag => this.auth.canAddTag(tag));
+        const genUrl = 'internal:' + uuid();
+        const label = p.config?.submit || p.name || p.tag;
+        if (p.config?.submitText || this.rootConfig()?.submitText || p.config?.inputTags?.length) {
+          return { tag: p.tag, label, link: '/submit/text', params: this.textParams(p, addTags, genUrl, p.config?.inputTags || [], []) };
+        }
+        if (p.config?.submit && p.config?.genId) {
+          return { tag: p.tag, label, link: '/submit/web', params: { tag: addTags, url: genUrl, location: this.location() } };
+        }
+        return { tag: p.tag, label, link: '/submit', params: { tag: addTags, location: this.location() } };
+      });
+  });
+
+  /**
+   * Stencils from the plugin and the Ext.
+   */
+  inputTags(plugin: Plugin | undefined) {
+    return uniq([...plugin?.config?.inputTags || [], ...this.rootConfig()?.inputTags || []].filter(t => t));
+  }
+
+  /**
+   * Hierarchical stencils from the Ext.
+   */
+  readonly hierarchicalTags = computed(() => uniq((this.rootConfig()?.hierarchicalTags || []).filter(t => t)));
+
+  private textParams(plugin: Plugin | undefined, addTags: string[], genUrl: string, inputTags = this.inputTags(plugin), hierarchicalTags = this.hierarchicalTags()) {
+    if (!inputTags.length && !hierarchicalTags.length) return { tag: addTags, location: this.location() };
+    const prefixes = [...inputTags, ...hierarchicalTags].flatMap(t => parseInputTag(t)[0].options || []);
+    return {
+      tag: addTags.filter(t => !prefixes.includes(t)),
+      location: this.location(),
+      inputTag: inputTags.length ? inputTags : undefined,
+      hierarchicalTag: hierarchicalTags.length ? hierarchicalTags : undefined,
+      url: plugin?.config?.genId ? genUrl : undefined,
+    };
+  }
 
   readonly savingBookmark = signal(false);
   readonly savingSub = signal(false);
@@ -310,7 +364,7 @@ export class SidebarComponent {
   });
   readonly uiMarkdown = computed(() => {
     if (!this.ext()) return '';
-    return this.ui().map(t => hydrate(t.config, 'ui', getTemplateScope(this.store.account.roles(), t, this.ext()!, this.el.nativeElement))).join();
+    return this.ui().map(t => hydrate(t.config, 'sidebarUi', getTemplateScope(this.store.account.roles(), t, this.ext()!, this.el.nativeElement))).join();
   });
 
   subscribe() {
@@ -355,8 +409,10 @@ export class SidebarComponent {
     ).subscribe();
   }
 
-  readonly inSubs = computed(() => {
-    return this.store.account.subs().includes(this.tag()!);
+  // Hold the previous state while saving so the hidden button label doesn't change under the loading placeholder
+  readonly inSubs = linkedSignal<{ saving: boolean, value: boolean }, boolean>({
+    source: () => ({ saving: this.savingSub(), value: this.store.account.subs().includes(this.tag()!) }),
+    computation: (src, prev) => src.saving && prev ? prev.value : src.value,
   });
 
   readonly bookmark = computed(() => {
@@ -364,12 +420,14 @@ export class SidebarComponent {
     return qs ? `${this.tag()}?${qs}` : this.tag()!;
   });
 
-  readonly inBookmarks = computed(() => {
-    return this.store.account.bookmarks().includes(this.bookmark());
+  readonly inBookmarks = linkedSignal<{ saving: boolean, value: boolean }, boolean>({
+    source: () => ({ saving: this.savingBookmark(), value: this.store.account.bookmarks().includes(this.bookmark()) }),
+    computation: (src, prev) => src.saving && prev ? prev.value : src.value,
   });
 
-  readonly inAlarms = computed(() => {
-    return this.store.account.alarms().includes(this.tag()!);
+  readonly inAlarms = linkedSignal<{ saving: boolean, value: boolean }, boolean>({
+    source: () => ({ saving: this.savingAlarm(), value: this.store.account.alarms().includes(this.tag()!) }),
+    computation: (src, prev) => src.saving && prev ? prev.value : src.value,
   });
 
   set showRemotes(value: boolean) {
