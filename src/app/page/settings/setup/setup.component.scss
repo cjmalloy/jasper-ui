@@ -1,4 +1,6 @@
-.update {
+@use '../../../../theme/stacked-form';
+
+.update, .config {
   margin-left: 10px;
   font-size: 80%;
 }
@@ -20,6 +22,14 @@ label {
 .log {
   flex: 1;
   margin: 10px;
+  &.mobile-hide {
+    position: sticky;
+    top: 10px;
+    align-self: flex-start;
+    box-sizing: border-box;
+    max-height: calc(100vh - 20px);
+    overflow-y: auto;
+  }
 }
 
 .merge-title {
@@ -53,8 +63,71 @@ label {
   min-height: 0;
 }
 
-.merge-buttons {
+.merge-buttons, .mod-config-buttons {
   align-items: center;
   flex: none;
   margin-top: 10px;
+}
+
+.mod-changes-retry {
+  margin-top: 8px;
+}
+
+.mod-config-panel {
+  container-type: inline-size;
+  margin-bottom: 16px;
+  outline: none;
+}
+
+// Let wide fields (like the markdown editor) shrink to the log column
+.mod-config-forms,
+.mod-config-forms ::ng-deep :is(.form, formly-list-section .form-array > formly-field > formly-group) {
+  grid-template-columns: min-content minmax(0, 1fr);
+  min-width: 0 !important;
+  max-width: 100% !important;
+}
+.mod-config-forms ::ng-deep :is(.editor.add-button, .fill-editor > textarea, .fill-editor > ngx-monaco-editor) {
+  min-width: 0;
+}
+.mod-config-forms ::ng-deep textarea {
+  box-sizing: border-box;
+  max-width: 100%;
+}
+
+// The log column can be much narrower than the viewport, so stack the form
+// based on the panel width instead of waiting for the mobile breakpoint
+@container (max-width: 500px) {
+  .mod-config-forms {
+    padding: 0;
+  }
+  :host ::ng-deep .mod-config-forms {
+    @include stacked-form.stacked-form;
+  }
+  .mod-config-forms ::ng-deep :is(.form-group, formly-list-section .form-array > formly-field > formly-group) {
+    display: flex !important;
+    flex-direction: column;
+    min-width: 0;
+    max-width: 100%;
+  }
+  .mod-config-forms ::ng-deep label {
+    text-align: left !important;
+  }
+  .mod-config-forms ::ng-deep :is(.nested-footer-left, .nested-footer-right) {
+    left: 0;
+    width: 100%;
+  }
+  .mod-config-forms ::ng-deep :is(select, input:not([type=checkbox], [type=radio]), textarea, div.form-array, .cdk-drop-list) {
+    min-width: 0;
+    max-width: 100%;
+  }
+}
+
+.mod-config-title {
+  font-weight: bold;
+}
+
+.mod-config-entity {
+  font-size: 90%;
+  font-weight: bold;
+  margin-top: 8px;
 }

@@ -1,5 +1,5 @@
 /// <reference types="vitest/globals" />
-import { provideHttpClient, withInterceptorsFromDi } from '@angular/common/http';
+import { provideHttpClient, withInterceptorsFromDi, withXhr } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
@@ -13,17 +13,29 @@ describe('ActionListComponent', () => {
     await TestBed.configureTestingModule({
       imports: [ActionListComponent,],
       providers: [
-        provideHttpClient(withInterceptorsFromDi()),
+        provideHttpClient(withXhr(), withInterceptorsFromDi()),
         provideHttpClientTesting(),
         provideRouter([]),
       ],
     }).compileComponents();
     fixture = TestBed.createComponent(ActionListComponent);
     component = fixture.componentInstance;
+    fixture.componentRef.setInput('ref', { url: 'test:1' });
     fixture.detectChanges();
   });
 
   it('should create', () => {
     expect(component).toBeTruthy();
+  });
+
+  it('renders plugin actions inline', () => {
+    fixture.componentRef.setInput('groupedActions', {
+      One: [{ event: 'one' }],
+      Two: [{ event: 'two' }],
+      Three: [{ event: 'three' }],
+    });
+    fixture.detectChanges();
+    const actions = fixture.nativeElement.querySelectorAll('.list-action');
+    expect(actions.length).toBe(3);
   });
 });

@@ -25,15 +25,17 @@ body {
   --warning: #c1c500;
   --mod: #136500;
   --card: #f3ebc7;
+  --card-dragging: #ede7dc;
   --placeholder: #efebdf;
   --deleting: #ffa9a9;
+  --sidebar-width: 416px;
 }
 
 html, body {
   font-family: Arial, Helvetica, sans-serif;
   margin: 0;
   padding: 0;
-  overflow-x: hidden;
+  overflow-x: clip;
   font-size: 16px;
 }
 
@@ -49,6 +51,14 @@ body.fullscreen {
 
 .cdk-overlay-backdrop.hide {
   opacity: 0;
+}
+
+input[type=color].cleared {
+  background-color: var(--bg);
+  --checker: color-mix(in srgb, var(--border) 20%, transparent);
+  background-image: conic-gradient(var(--checker) 25%, transparent 0 50%, var(--checker) 0 75%, transparent 0);
+  background-size: 12px 12px;
+  border-style: dashed;
 }
 
 input[type=color].cleared::-moz-color-swatch {
@@ -147,6 +157,7 @@ textarea {
   color: var(--active);
 }
 
+.pinned > .link,
 .pinned > .row > .stack > .link {
   :link, :visited, :active {
     color: var(--mod) !important;
@@ -206,6 +217,13 @@ hr {
   }
 }
 
+body.textarea-resizing {
+  &, * {
+    cursor: nwse-resize !important;
+    user-select: none !important;
+  }
+}
+
 .nowrap {
   white-space: nowrap;
 }
@@ -230,6 +248,14 @@ hr {
 :link:hover,
 .fake-link:hover {
   text-decoration: underline;
+}
+
+h5[routerLink],
+span[routerLink] {
+  cursor: pointer;
+  &:hover {
+    text-decoration: underline;
+  }
 }
 
 .no-underline {
@@ -670,7 +696,6 @@ video.qr-preview {
   margin: 8px;
 }
 
-
 .submit-button {
   white-space: nowrap;
   text-transform: capitalize;
@@ -885,6 +910,7 @@ video.qr-preview {
 
 .tabs {
   display: flex;
+  box-sizing: border-box;
   user-select: none;
   flex-wrap: wrap;
   min-height: 60px;
@@ -1016,7 +1042,7 @@ video.qr-preview {
   float: right;
   overflow: hidden;
   transition: width .5s;
-  width: 416px;
+  width: var(--sidebar-width);
   margin-bottom: 100px;
   margin-left: 4px;
   border-bottom-left-radius: 4px;
@@ -1025,7 +1051,8 @@ video.qr-preview {
     float: none;
     position: absolute;
     right: 0;
-    top: 86px;
+    // Stay in the static position below the tabs, since the header height depends on the font
+    top: auto;
   }
 
   .toggle {
@@ -1182,7 +1209,7 @@ video.qr-preview {
 
   .ref {
     max-width: 100vw;
-    .row {
+    & > * {
       max-width: calc(100vw - 12px);
     }
     .info, .actions {
@@ -1253,6 +1280,9 @@ details.advanced {
     }
   }
 }
+.plugins-form details.advanced summary > span{
+  border: none;
+}
 
 details.advanced[open] {
   max-height: 2000px;
@@ -1314,6 +1344,24 @@ details.mini:not([open]) {
   }
 }
 
+// The nowrap label leaves no room for the lens target card in a narrow column, so stack them
+.lens-targets {
+  container: lens-targets / inline-size;
+}
+@container lens-targets (max-width: 600px) {
+  .list-container.responses-of,
+  .list-container.sources-of {
+    grid-template-columns: minmax(0, 1fr);
+    & > .label {
+      text-align: left;
+    }
+    & > app-ref {
+      min-width: 0;
+      max-width: 100%;
+    }
+  }
+}
+
 .backup {
   .list-container .list-number {
     max-height: 48px;
@@ -1326,7 +1374,7 @@ details.mini:not([open]) {
   flex-basis: 100% !important;
   display: flex;
   flex-direction: column;
-  input {
+  input:not([type=checkbox], [type=radio]) {
     flex: 1;
     flex-basis: 100% !important;
   }
@@ -1342,12 +1390,38 @@ progress.grow {
 
 .max-form-width,
 .form,
-formly-list-section .form-array > formly-field > formly-group {
+formly-list-section .form-array > formly-field > formly-group,
+formly-field-geometries .geometry-item > formly-field > formly-group {
   max-width: 600px;
 }
 
+.form:has(.fill-editor > :is(textarea, ngx-monaco-editor)) {
+  min-width: min-content;
+}
+
+.form:has(.fill-editor > :is(textarea, ngx-monaco-editor):is([style^="width"], [style*=" width"], [style*=";width"])) {
+  width: fit-content;
+  max-width: none;
+}
+
+.fill-editor {
+  & > textarea,
+  & > ngx-monaco-editor {
+    width: 100%;
+    min-width: min(504px, 100vw - 32px);
+  }
+  & > ngx-monaco-editor {
+    contain: inline-size;
+  }
+}
+
+.editor-field .editor:not(.bubble, .fullscreen) {
+  padding-inline: 0 !important;
+}
+
 .form,
-formly-list-section .form-array > formly-field > formly-group {
+formly-list-section .form-array > formly-field > formly-group,
+formly-field-geometries .geometry-item > formly-field > formly-group {
   display: grid !important;
   grid-template-columns: min-content auto;
   grid-auto-rows: min-content;
@@ -1355,6 +1429,7 @@ formly-list-section .form-array > formly-field > formly-group {
   .shrink select {
     margin-top: 2px;
   }
+
   .nested-title {
     text-align: left;
     margin: 12px 4px 0;
@@ -1380,6 +1455,7 @@ formly-list-section .form-array > formly-field > formly-group {
       line-height: 24px;
     }
   }
+
   & > * {
     margin: 4px;
   }
@@ -1458,12 +1534,61 @@ formly-list-section .form-array > formly-field > formly-group {
   &.skip-margin * {
     margin-right: 0 !important;
   }
-  input {
+  input:not([type=checkbox], [type=radio]) {
     flex: 1;
     flex-basis: 100%;
   }
   select {
     margin-left: 0;
+  }
+}
+
+.buttons.floating {
+  position: sticky;
+  bottom: 8px;
+  z-index: 10;
+  grid-column: 1 / -1;
+  container-type: scroll-state;
+  &.top {
+    top: 8px;
+    bottom: auto;
+  }
+  &::before {
+    content: '';
+    position: absolute;
+    inset: -8px;
+    z-index: -1;
+    pointer-events: none;
+    border-radius: 8px;
+  }
+  &.stuck::before {
+    border: 1px dashed var(--border);
+    box-shadow: 0 0 4px 2px rgba(0, 0, 0, 0.1);
+    backdrop-filter: blur(1px);
+  }
+  @container scroll-state((stuck: top) or (stuck: bottom)) {
+    &::before {
+      border: 1px dashed var(--border);
+      box-shadow: 0 0 4px 2px rgba(0, 0, 0, 0.1);
+      backdrop-filter: blur(1px);
+    }
+  }
+  @media (max-width: 740px), (pointer: coarse) {
+    grid-column: auto;
+    // Forms are flush with the screen edge, so stay within the 4px margin
+    &::before {
+      inset: -8px -4px;
+    }
+    // iOS hides the island under the keyboard. Android resizes the viewport,
+    // so the island is unstuck while the keyboard is open.
+    body:not(.ios):not(.android) &,
+    body.keyboard-open & {
+      position: static;
+      container-type: normal;
+      &::before {
+        display: none;
+      }
+    }
   }
 }
 
@@ -1506,6 +1631,10 @@ formly-list-section > .form-group {
       visibility: hidden;
     }
   }
+}
+
+.list-drag > formly-field > formly-list-section > .form-group {
+  flex: 1;
 }
 
 formly-list-section .form-array:not(:nth-child(2)) > formly-field > formly-group {
@@ -1629,14 +1758,59 @@ formly-field-radio, formly-field-multicheckbox {
 }
 
 .list-item {
-  display: block;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
   max-width: 100vw;
   border: 1px solid transparent;
   margin: 2px;
   padding: 2px;
+}
 
-  .link-below {
-    display: flex;
+.ref.list-item {
+  grid-template-columns:
+    [voting] auto
+    [thumbnail] auto
+    [toggle] auto
+    [main] minmax(0, 1fr)
+    [actions-toggle] auto
+    [nav-toggle] auto
+    [end];
+  grid-auto-rows: min-content;
+
+  & > * {
+    grid-column: 1 / -1;
+  }
+  & > .voting {
+    grid-area: 1 / voting / span 4;
+  }
+  & > .thumbnail {
+    grid-area: 1 / thumbnail / span 4;
+  }
+  & > .link {
+    grid-column: toggle / end;
+  }
+  & > button.toggle {
+    grid-column: toggle;
+    grid-row: span 2;
+  }
+  & > .info,
+  & > .viewer-inline,
+  & > .actions {
+    grid-column: main;
+  }
+  & > .toggle.actions-toggle {
+    grid-area: 2 / actions-toggle;
+  }
+  & > .toggle.threads,
+  & > .toggle.comments,
+  & > .toggle.view {
+    grid-area: 2 / nav-toggle;
+  }
+  & > .comment-reply {
+    justify-self: start;
+  }
+  & > .form {
+    min-width: 0;
   }
 }
 
@@ -1650,17 +1824,13 @@ formly-field-radio, formly-field-multicheckbox {
 }
 
 .email {
-  & > .row .thumbnail,
-  & > .row > .stack > .link {
+  & > .thumbnail,
+  & > .link {
     display: none;
   }
   &.list-item > .embed > .expand {
     border: none;
   }
-}
-
-.ext {
-  display: block;
 }
 
 .ref.thread,
@@ -1718,8 +1888,7 @@ formly-field-radio, formly-field-multicheckbox {
 .md .ref.plugin_thread:not(.ref-list-item),
 .parent-ref.thread,
 .full-page.ref.thread {
-  & > .embed > .expand,
-  & > .row > .stack > .link-below > .stack > .embed > .expand {
+  & > .embed > .expand {
     border: none !important;
   }
 }
@@ -1767,7 +1936,7 @@ formly-field-radio, formly-field-multicheckbox {
   --thread-sent: rgba(39, 78, 124, 0.58);
   --thread-recieved: rgba(128, 128, 128, 0.5);
   border-radius: 32px;
-  overflow: hidden;
+  overflow: clip;
   &.sent {
     margin-left: 40px;
     background-color: var(--thread-sent);
@@ -1782,26 +1951,24 @@ formly-field-radio, formly-field-multicheckbox {
   &.last-selected {
     border: 1px dashed var(--border);
   }
-  & > .row > .thumbnail {
+  & > .thumbnail {
     display: none;
   }
-  & > .row > .stack > .link-below > .stack {
-    & > .info, & > .actions {
-      margin-left: -8px;
-      padding: 0 8px 3px;
-      mask-image: linear-gradient(90deg, rgba(255, 255, 255, 0), rgba(255, 255, 255, 0.1) 2px, white 8px, white calc(100% - 18px), rgba(255, 255, 255, 0.1) calc(100% - 6px), rgba(255, 255, 255, 0));
-    }
+  & > .info, & > .actions {
+    margin-left: -8px;
+    padding: 0 8px 3px;
+    mask-image: linear-gradient(90deg, rgba(255, 255, 255, 0), rgba(255, 255, 255, 0.1) 2px, white 8px, white calc(100% - 18px), rgba(255, 255, 255, 0.1) calc(100% - 6px), rgba(255, 255, 255, 0));
   }
 }
 .parent-ref.thread {
-  & > .row > .stack > .link-below > .toggle {
+  & > .toggle {
     display: none;
   }
 }
 .thread > .ref-list > .list-container > .ref,
 .full-page.ref.thread {
-  & > .row > .stack > .comment-title,
-  & > .row > .stack > .link-below > .toggle {
+  & > .comment-title,
+  & > .toggle {
     display: none;
   }
 }
@@ -1813,8 +1980,8 @@ formly-field-radio, formly-field-multicheckbox {
     margin-left: -8px;
     transform: translate(12px, 8px);
   }
-  & > .ref > .row {
-    & > .stack > .link.redundant,
+  & > .ref {
+    & > .link.redundant,
     & > .thumbnail {
       display: none;
     }
@@ -1867,9 +2034,15 @@ formly-field-radio, formly-field-multicheckbox {
     margin: 4px 8px 4px 8px;
   }
 
-  &.inline, &.embed {
+  &.inline, &.toggle-embed {
     display: inline-block;
     margin: 4px;
+  }
+}
+
+.playlist-container {
+  audio, video {
+    margin: auto;
   }
 }
 
@@ -1972,10 +2145,13 @@ formly-field-radio, formly-field-multicheckbox {
 }
 
 .actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
   padding: 2px 0;
-  height: 14px;
+  min-height: 14px;
   user-select: none;
-  white-space: nowrap;
+  white-space: normal;
 
   a, .fake-link {
     margin: 2px 6px 2px 0;
@@ -2019,16 +2195,24 @@ formly-field-radio, formly-field-multicheckbox {
   }
 }
 
+// Wrap confirm text in the overflow popup so yes / no stay on screen
+.advanced-actions app-confirm-action {
+  &, * {
+    height: auto;
+    white-space: normal;
+  }
+}
+
 .hotkey .action.force-delete .fake-link {
   color: var(--active) !important;
 }
 
-.ref.parent-ref > .row {
-  margin-left: 20px;
+.ref.parent-ref {
+  padding-left: 20px;
   & > .thumbnail {
     display: none;
   }
-  & > .stack > .link {
+  & > .link {
     &:before {
       content: '⤴️';
       font-size: 80%;
@@ -2042,13 +2226,11 @@ formly-field-radio, formly-field-multicheckbox {
       font-size: 70%;
     }
   }
-  & > .stack > .link-below > .stack {
-    & > .info {
-      font-size: 70%;
-    }
-    & > .actions {
-      display: none;
-    }
+  & > .info {
+    font-size: 70%;
+  }
+  & > .actions {
+    display: none;
   }
 }
 
@@ -2076,6 +2258,10 @@ formly-field-radio, formly-field-multicheckbox {
   .expand {
     border: 1px solid var(--border);
   }
+}
+
+.ref.list-item.expand {
+  display: grid;
 }
 
 .image-expand {
@@ -2107,6 +2293,19 @@ formly-field-radio, formly-field-multicheckbox {
 
   &.inline-embed, &.embed-container {
     height: 600px;
+  }
+
+  // Wait before showing the placeholder, so a fast oEmbed request doesn't flash it
+  &.embed-container {
+    animation-name: image-loading, loading-delay;
+    animation-duration: 4s, 0.5s;
+    animation-iteration-count: infinite, 1;
+    animation-timing-function: linear, step-end;
+  }
+}
+@keyframes loading-delay {
+  from, to {
+    opacity: 0;
   }
 }
 @keyframes image-loading {
@@ -2229,6 +2428,30 @@ footer {
   }
 }
 
+.pele {
+  --pele-bg: var(--bg);
+  --pele-fg: var(--text);
+  --pele-muted: var(--info);
+  --pele-line: var(--text);
+  --pele-surface: var(--placeholder);
+  --pele-surface-alt: var(--card);
+  --pele-border: var(--border-accent);
+  --pele-error: var(--error);
+}
+
+.md-pre {
+  position: relative;
+
+  .markdown-clipboard-toolbar {
+    position: absolute;
+    top: .5em;
+    right: .5em;
+    z-index: 1;
+    display: flex;
+    gap: 4px;
+  }
+}
+
 .md, .md blockquote {
   max-width: 60em;
   overflow-wrap: break-word;
@@ -2322,10 +2545,25 @@ footer {
   & > * {
     margin: auto;
   }
+  // The iframe follows the height of its content (ex. a Tweet), so it doesn't leave empty space below,
+  // and the container grows with it in the normal flow so fullscreen can scroll to the bottom
   & > .embed-container.zoom,
   & > .embed-container.zoom > iframe {
+    position: relative;
     width: 50vw !important;
-    height: 50vh !important;
+  }
+  & > .embed-container.zoom {
+    height: auto !important;
+    min-height: 50vh;
+    // Undo the zoom on narrow screens, or posts with a minimum width (ex. a Tweet) are cut off on the right
+    @media (max-width: 740px) {
+      zoom: 50%;
+      min-height: 100vh;
+      &,
+      & > iframe {
+        width: 100vw !important;
+      }
+    }
   }
   & > *:not(.zoom) {
     zoom: 50%;
@@ -2338,6 +2576,70 @@ footer {
   & > .audio-expand {
     width: 100vw !important;
     height: 45vh !important;
+  }
+  // Markdown stays zoomed, so shrink images sized for the normal view to fit the screen
+  // until they are resized by hand
+  & > .md-container {
+    img, .loading {
+      max-width: 100%;
+      max-height: 45vh;
+    }
+    .image-expand.keep-ratio:not(.loading):not(.resized) {
+      max-width: min(100%, 45vh * var(--image-ratio, 1000));
+      height: auto !important;
+    }
+    // Same height as the normal view, narrower when the column is
+    .video-expand:not(.resized) {
+      width: min(100%, 240px * var(--video-ratio, 16 / 9)) !important;
+      height: auto !important;
+      aspect-ratio: var(--video-ratio, 16 / 9);
+      @media (max-width: 740px) {
+        width: min(100%, 480px * var(--video-ratio, 16 / 9)) !important;
+      }
+    }
+    // Undo the zoom on narrow screens, or Chrome hides the controls in the overflow menu
+    .video-expand {
+      @media (max-width: 740px) {
+        zoom: 50%;
+      }
+    }
+    // Mobile forces videos to full width, so let the manual height set the width through the video's ratio
+    .video-expand.resized {
+      @media (max-width: 740px) {
+        width: auto !important;
+      }
+    }
+    .embed-container:not(.loading),
+    .embed-container > iframe,
+    .list-item {
+      max-width: 100%;
+    }
+    // Grid items default to min-width: auto, which lets the image widen the card
+    .ref.list-item > .viewer-inline,
+    .ref.list-item > .viewer-below {
+      min-width: 0;
+      max-width: 100%;
+    }
+    .embed-container:not(.resized):has(> iframe.keep-ratio) {
+      height: auto !important;
+    }
+    .embed-container:not(.resized) > iframe.keep-ratio {
+      height: auto !important;
+    }
+    // The normal view scales wide players down, which fullscreen undoes even after a manual resize
+    .embed-container > iframe.keep-ratio {
+      transform: none !important;
+      margin: 0 !important;
+    }
+    .qr-expand:not(.resized) {
+      max-width: 100%;
+      height: auto;
+      aspect-ratio: 1;
+    }
+    .katex-display {
+      max-width: 100%;
+      overflow: auto hidden;
+    }
   }
   & > .code {
     display: contents;
@@ -2362,6 +2664,7 @@ ngx-monaco-diff-editor {
     border-radius: 4px;
   }
   .editor-container {
+    display: block !important;
     height: 100% !important;
   }
   .monaco-diff-editor {

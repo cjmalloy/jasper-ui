@@ -30,6 +30,24 @@ export const refSchema: Schema = {
   }
 };
 
+export const refViewSchema: Schema = {
+  optionalProperties: {
+    url: { type: 'string' },
+    origin: { type: 'string' },
+    tags: { elements: { type: 'string' } },
+    title: { type: 'string' },
+    comment: { type: 'string' },
+    sources: { elements: { type: 'string' } },
+    alternateUrls: { elements: { type: 'string' } },
+    plugins: {},
+    metadata: {},
+    published: { type: 'string' },
+    modified: { type: 'string' },
+    modifiedString: { type: 'string' },
+    created: { type: 'string' },
+  }
+};
+
 /**
  * Sent in response to websocket subscription.
  *
@@ -54,9 +72,19 @@ export interface RefNode extends Ref {
 
 export interface Metadata {
   modified?: string;
+  newResponse?: string;
+  newReaction?: string;
   responses?: number;
   internalResponses?: number;
+  /**
+   * Plugin response counts from the same origin as this Ref.
+   */
   plugins?: Record<string, number>;
+  /**
+   * Plugin response counts from all origins under the root origin.
+   * Missing if the metadata was generated before remote counts were tracked.
+   */
+  remotePlugins?: Record<string, number>;
   userUrls?: string[];
   obsolete?: boolean;
 }
@@ -68,9 +96,12 @@ export interface Metadata {
  */
 export interface MetadataUpdates {
   modified?: string;
+  newResponse?: string;
+  newReaction?: string;
   responses?: number;
   internalResponses?: number;
   plugins?: Record<string, number>;
+  remotePlugins?: Record<string, number>;
   obsolete?: boolean;
 }
 
@@ -82,28 +113,20 @@ type FilterObj = {
 
 export type RefFilter = FilterObj & {
   query?: string;
-  noDescendents?: string;
   nesting?: number,
   scheme?: string;
-  pluginResponse?: string[];
-  noPluginResponse?: string[];
   userResponse?: string[];
   noUserResponse?: string[];
   url?: string;
   obsolete?: boolean | null;
-  noResponses?: string;
   responses?: string;
   sources?: string;
-  noSources?: string;
   search?: string;
-  modifiedAfter?: string | DateTime;
-  modifiedBefore?: string | DateTime;
-  publishedAfter?: string | DateTime;
-  publishedBefore?: string | DateTime;
-  createdAfter?: string | DateTime;
-  createdBefore?: string | DateTime;
-  responseAfter?: string | DateTime;
-  responseBefore?: string | DateTime;
+  /**
+   * Keep Refs where the sort column is before, after or equal to the value:
+   * `{sort column}/{before|after|equals}/{value}`.
+   */
+  filter?: string[];
 };
 
 export type RefPageArgs = RefFilter & {
@@ -125,8 +148,10 @@ export type RefSort = '' | 'rank' | 'rank,DESC' |
   'comment' | 'comment,ASC' | 'comment,DESC' |
   'tags:len' | 'tags:len,ASC' | 'tags:len,DESC' |
   'sources:len' | 'sources:len,ASC' | 'sources:len,DESC' |
+  'alternateUrls:len' | 'alternateUrls:len,ASC' | 'alternateUrls:len,DESC' |
   `metadata->${string}` | `metadata->${string},ASC` | `metadata->${string},DESC` |
-  `plugins->${string}` | `plugins->${string},ASC` | `plugins->${string},DESC`;
+  `plugins->${string}` | `plugins->${string},ASC` | `plugins->${string},DESC` |
+  `tags->${string}` | `tags->${string},ASC` | `tags->${string},DESC`;
 
 export function mapRef(obj: any): Ref {
   obj.origin ||= '';

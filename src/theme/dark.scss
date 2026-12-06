@@ -74,7 +74,7 @@ body.dark-theme {
   &,
   .embed::backdrop,
   figure::backdrop,
-  .editor.fullscreen app-md {
+  .editor.fullscreen > .preview {
     background-color: var(--bg);
     background-image: url("../assets/bg-dark.png");
     background-blend-mode: soft-light;
@@ -90,6 +90,10 @@ body.dark-theme {
 
   :not(.actions) :visited {
     color: var(--visited);
+  }
+
+  .parent-link {
+    color: var(--info) !important;
   }
 
   a:active {
@@ -188,6 +192,11 @@ body.dark-theme {
     select:hover {
       background-color: #a7a7a7;
     }
+
+    .mobile-tab-select option {
+      color: black;
+      background-color: var(--unselected-tab);
+    }
   }
 
   .sidebar {
@@ -205,6 +214,16 @@ body.dark-theme {
   .editor:focus-within, .bubble, .plugins-form > *, blockquote, .full-page .todo-list {
     background-color: var(--bg-accent);
     backdrop-filter: blur(1px);
+  }
+
+  .buttons.floating.stuck::before {
+    background-color: var(--bg-accent);
+  }
+
+  @container scroll-state((stuck: top) or (stuck: bottom)) {
+    .buttons.floating::before {
+      background-color: var(--bg-accent);
+    }
   }
 
   .thumbnail, .image-expand, video:not(:fullscreen), .embed-expand, .qr-expand {

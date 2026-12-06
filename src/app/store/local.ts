@@ -29,7 +29,7 @@ export class LocalStore {
     return value === 'true';
   }
 
-  setRefToggled(url: string, value= true) {
+  setRefToggled(url: string, value = true) {
     localStorage.setItem(`toggled:${url}`, ''+value);
   }
 
@@ -170,7 +170,7 @@ export class LocalStore {
         results.push({
           key: tag,
           tag: cacheKeyToTag(tag),
-          value: 'cached'
+          value: $localize`cached`
         });
       }
     }

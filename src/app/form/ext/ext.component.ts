@@ -1,17 +1,7 @@
 import { CdkDropListGroup } from '@angular/cdk/drag-drop';
+import { Component, computed, effect, forwardRef, inject, input, linkedSignal, output, signal, untracked } from '@angular/core';
+import { rxResource, takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import {
-  ChangeDetectorRef,
-  Component,
-  ElementRef,
-  EventEmitter,
-  forwardRef,
-  Input,
-  OnDestroy,
-  Output,
-  ViewChild
-} from '@angular/core';
-import {
-  FormArray,
   FormControl,
   ReactiveFormsModule,
   UntypedFormBuilder,
@@ -21,22 +11,37 @@ import {
 } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { FormlyFieldConfig, FormlyForm, FormlyFormOptions } from '@ngx-formly/core';
-import { cloneDeep, defer, uniq } from 'lodash-es';
+import { cloneDeep, uniq } from 'lodash-es';
 import { DateTime } from 'luxon';
-import { catchError, of, Subject, takeUntil } from 'rxjs';
+import { catchError, of, switchMap } from 'rxjs';
 import { v4 as uuid } from 'uuid';
 import { LoadingComponent } from '../../component/loading/loading.component';
 import { RefComponent } from '../../component/ref/ref.component';
+import { RelativeDateComponent } from '../../component/relative-date/relative-date.component';
+import { ValueFilterComponent } from '../../component/value-filter/value-filter.component';
 import { Ext } from '../../model/ext';
 import { Ref } from '../../model/ref';
 import { getMailbox } from '../../mods/mailbox';
 import { AdminService } from '../../service/admin.service';
 import { RefService } from '../../service/api/ref.service';
 import { Store } from '../../store/store';
+import { controlValue } from '../../util/form';
 import { TAG_REGEX } from '../../util/format';
-import { convertFilter, convertSort, defaultDesc, negatable, toggle, UrlFilter } from '../../util/query';
+import {
+  convertFilter,
+  convertSort,
+  defaultDesc,
+  FilterItem,
+  negatable,
+  parseValueFilter,
+  relativeDate,
+  relativeDateLabel,
+  relativeDatePreset,
+  switchFilter,
+  toggle,
+  UrlFilter
+} from '../../util/query';
 import { hasPrefix } from '../../util/tag';
-import { EditorComponent } from '../editor/editor.component';
 import { linksForm } from '../links/links.component';
 import { themesForm, ThemesFormComponent } from '../themes/themes.component';
 
@@ -47,41 +52,79 @@ import { themesForm, ThemesFormComponent } from '../themes/themes.component';
   host: { 'class': 'nested-form' },
   imports: [
     forwardRef(() => RefComponent),
-    forwardRef(() => EditorComponent),
     ReactiveFormsModule,
     FormlyForm,
     CdkDropListGroup,
     RouterLink,
     ThemesFormComponent,
     LoadingComponent,
+    ValueFilterComponent,
+    RelativeDateComponent,
   ],
 })
-export class ExtFormComponent implements OnDestroy {
-  private destroy$ = new Subject<void>();
-  allSorts = this.admin.refSorts.map(convertSort);
-  allFilters = this.admin.filters.map(convertFilter);
+export class ExtFormComponent  {
+  admin = inject(AdminService);
+  store = inject(Store);
+  private refs = inject(RefService);
 
-  @Input()
-  group!: UntypedFormGroup;
-  @Input()
-  showClear = false;
-  @Output()
-  clear = new EventEmitter<void>();
+  private readonly rootControlState = controlValue(() => this.group());
 
-  @ViewChild('fillPopover')
-  fillPopover?: ElementRef;
-  @ViewChild('fillSidebar')
-  fillSidebar?: ElementRef;
-  @ViewChild('mainFormlyForm')
-  mainFormlyForm?: FormlyForm;
-  @ViewChild('advancedFormlyForm')
-  advancedFormlyForm?: FormlyForm;
+  private readonly controlState0 = controlValue(() => this.group().get('tag')!);
+  private readonly controlState1 = controlValue(() => this.themes());
+
+  readonly allSorts = signal(this.admin.refSorts().map(convertSort));
+  readonly allFilters = signal<FilterItem[]>([
+    { filter: `modified/before/${DateTime.now().toISO()}`, label: $localize`🕓️ modified before` },
+    { filter: `modified/after/${DateTime.now().toISO()}`, label: $localize`🕓️ modified after` },
+    { filter: `response/before/${DateTime.now().toISO()}`, label: $localize`🧵️ response before` },
+    { filter: `response/after/${DateTime.now().toISO()}`, label: $localize`🧵️ response after` },
+    { filter: `published/before/${DateTime.now().toISO()}`, label: $localize`📅️ published before` },
+    { filter: `published/after/${DateTime.now().toISO()}`, label: $localize`📅️ published after` },
+    { filter: `created/before/${DateTime.now().toISO()}`, label: $localize`✨️ created before` },
+    { filter: `created/after/${DateTime.now().toISO()}`, label: $localize`✨️ created after` },
+    ...this.admin.filters().map(convertFilter),
+  ]);
+
+  readonly group = input.required<UntypedFormGroup>();
+  /**
+   * The Ext the form was filled from. Formly fields are built from its config.
+   */
+  readonly ext = input<Ext | undefined>(undefined);
+  readonly showClear = input(false);
+  readonly clear = output<void>();
 
   id = 'ext-' + uuid();
-  form?: FormlyFieldConfig[];
-  advancedForm?: FormlyFieldConfig[];
-  loadingDefaults = false;
-  defaults?: Ref;
+  readonly form = linkedSignal(() => {
+    const tag = this.ext()?.tag;
+    this.group();
+    return tag === undefined ? undefined : cloneDeep(this.admin.getTemplateForm(tag));
+  });
+  readonly advancedForm = linkedSignal(() => {
+    const tag = this.ext()?.tag;
+    this.group();
+    return tag === undefined ? undefined : cloneDeep(this.admin.getTemplateAdvancedForm(tag));
+  });
+  /**
+   * Formly model for the template fields. Formly writes the model into the
+   * form, so values already in the form group (a hidden draft) take precedence
+   * over the Ext.
+   */
+  readonly model = computed(() => {
+    const group = this.group();
+    const config = this.ext()?.config;
+    return untracked(() => ({
+      ...cloneDeep(config),
+      ...cloneDeep(group.get('config')?.getRawValue()),
+    }));
+  });
+  private readonly defaultsResource = rxResource({
+    params: () => this.ext()?.config?.defaults ? this.ext()!.tag : undefined,
+    stream: ({ params: tag }) => this.refs.getCurrent('tag:/' + tag).pipe(
+      catchError(() => of(undefined)),
+    ),
+  });
+  readonly loadingDefaults = linkedSignal(() => this.defaultsResource.isLoading());
+  readonly defaults = linkedSignal<Ref | undefined>(() => this.defaultsResource.hasValue() ? this.defaultsResource.value() : undefined);
 
   options: FormlyFormOptions = {
     formState: {
@@ -90,184 +133,235 @@ export class ExtFormComponent implements OnDestroy {
     }
   };
 
-  private tag?: string;
-
-  constructor(
-    public admin: AdminService,
-    public store: Store,
-    private refs: RefService,
-    private cd: ChangeDetectorRef,
-  ) { }
-
-  ngOnDestroy() {
-    this.destroy$.next();
-    this.destroy$.complete();
+  constructor() {
+    // Sync the Ext config into the formly form state
+    effect(() => {
+      this.options.formState.config = this.ext()?.config;
+    });
+    toObservable(this.config).pipe(
+      switchMap(config => config.valueChanges),
+      takeUntilDestroyed(),
+    ).subscribe(value => {
+      if (value.defaults) {
+        if (!this.defaults()) this.createDefaults();
+      } else {
+        this.defaults.set(undefined);
+        this.loadingDefaults.set(false);
+      }
+    });
   }
 
-  get user() {
+  readonly user = computed(() => {
+    this.rootControlState();
+    this.controlState0();
     if (!this.admin.getTemplate('user')) return false;
-    return hasPrefix(this.group.get('tag')!.value, 'user');
-  }
+    return hasPrefix(this.group().get('tag')!.value, 'user');
+  });
 
-  get config() {
-    return this.group.get('config') as UntypedFormGroup;
-  }
+  readonly config = computed(() => {
+    this.rootControlState();
+    return this.group().get('config') as UntypedFormGroup;
+  });
 
-  get inbox() {
+  readonly inbox = computed(() => {
+    this.rootControlState();
+    this.controlState0();
     if (!this.admin.getPlugin('plugin/inbox')) return null;
-    return getMailbox(this.group.get('tag')!.value, this.store.account.origin);
+    return getMailbox(this.group().get('tag')!.value, this.store.account.origin());
+  });
+
+  readonly modmail = computed(() => {
+    this.rootControlState();
+    return this.config().get('modmail') as FormControl<boolean>;
+  });
+
+  readonly defaultSort = computed(() => {
+    this.rootControlState();
+    return this.config().get('defaultSort') as FormControl<string[]>;
+  });
+
+  readonly defaultFilter = computed(() => {
+    this.rootControlState();
+    return this.config().get('defaultFilter') as FormControl<UrlFilter[]>;
+  });
+  protected readonly defaultSortValue = controlValue(this.defaultSort);
+  protected readonly defaultFilterValue = controlValue(this.defaultFilter);
+
+  /**
+   * Set a value from a custom control, which doesn't mark the form as dirty itself.
+   */
+  private edit<T>(control: FormControl<T>, value: T) {
+    control.setValue(value);
+    control.markAsDirty();
   }
 
-  get modmail() {
-    return this.config.get('modmail') as FormControl<boolean>;
+  addSort(value: string, select: HTMLSelectElement) {
+    if (!value) return;
+    this.edit(this.defaultSort(), [
+      ...this.defaultSort().value || [],
+      value + ',' + (defaultDesc(value) ? 'DESC' : 'ASC'),
+    ]);
+    select.selectedIndex = 0;
   }
 
-  get defaultSort() {
-    return this.config.get('defaultSort') as FormArray<FormControl<string>>;
+  sortCol(sort: string) {
+    if (!sort.includes(',')) return sort;
+    return sort.split(',')[0];
   }
 
-  get defaultFilter() {
-    return this.config.get('defaultFilter') as FormArray<FormControl<string>>;
+  sortDir(sort: string) {
+    if (!sort.includes(',')) return defaultDesc(sort) ? 'DESC' : 'ASC';
+    return sort.split(',')[1].toUpperCase() === 'DESC' ? 'DESC' : 'ASC';
   }
 
-  get sortCol() {
-    if (!this.defaultSort.value?.[0]) return undefined;
-    if (!this.defaultSort.value[0].includes(',')) return this.defaultSort.value[0];
-    return this.defaultSort.value[0].split(',')[0];
+  setSortCol(index: number, value: string) {
+    const sorts = [...this.defaultSort().value];
+    sorts[index] = value + ',' + this.sortDir(value);
+    this.edit(this.defaultSort(), sorts);
   }
 
-  get sortDir() {
-    if (!this.defaultSort.value?.[0]) return undefined;
-    if (!this.defaultSort.value[0].includes(',')) return defaultDesc(this.defaultSort.value[0]) ? 'DESC' : 'ASC';
-    return this.defaultSort.value[0].split(',')[1].toUpperCase() === 'DESC' ? 'DESC' : 'ASC';
+  setSortDir(index: number, value: string) {
+    const sorts = [...this.defaultSort().value];
+    sorts[index] = this.sortCol(sorts[index]) + ',' + value;
+    this.edit(this.defaultSort(), sorts);
   }
 
-  get filter(): UrlFilter | undefined {
-    return this.defaultFilter.value[0] as UrlFilter;
+  removeSort(index: number) {
+    const sorts = [...this.defaultSort().value];
+    sorts.splice(index, 1);
+    this.edit(this.defaultSort(), sorts);
   }
 
-  setSortCol(value: string) {
-    this.defaultSort.setValue([value + ',' + this.sortDir]);
+  addFilter(value: UrlFilter, select: HTMLSelectElement) {
+    if (!value) return;
+    this.edit(this.defaultFilter(), [...this.defaultFilter().value || [], value]);
+    select.selectedIndex = 0;
   }
 
-  setSortDir(value: string) {
-    this.defaultSort.setValue([this.sortCol + ',' + value]);
+  setFilter(index: number, value: UrlFilter) {
+    const filters = [...this.defaultFilter().value];
+    filters[index] = value;
+    this.edit(this.defaultFilter(), filters);
   }
 
-  setFilter(value: string | null) {
-    if (value) {
-      this.defaultFilter.setValue([value]);
-    } else {
-      this.defaultFilter.setValue([]);
-    }
+  removeFilter(index: number) {
+    const filters = [...this.defaultFilter().value];
+    filters.splice(index, 1);
+    this.edit(this.defaultFilter(), filters);
   }
 
-  toggleFilter() {
-    if (!this.filter) return;
-    this.defaultFilter.setValue([toggle(this.filter)]);
+  toggleFilter(index: number) {
+    const filters = [...this.defaultFilter().value];
+    filters[index] = toggle(filters[index])!;
+    this.edit(this.defaultFilter(), filters);
   }
 
-  get sidebar() {
-    return this.config.get('sidebar') as UntypedFormControl;
+  setFilterDate(index: number, filter: UrlFilter, date: string) {
+    if (!date) return;
+    this.setFilter(index, (filter.substring(0, filter.lastIndexOf('/') + 1) + DateTime.fromISO(date).toISO()) as UrlFilter);
   }
 
-  get popover() {
-    return this.config.get('popover') as UntypedFormControl;
+  filterOption(filter: UrlFilter) {
+    const v = parseValueFilter(filter);
+    if (!v && !this.filterIsDate(filter)) return filter;
+    const prefix = v ? `${v.column}/${v.dir}/` : filter.substring(0, filter.lastIndexOf('/') + 1);
+    return this.allFilters().find(option => option.filter.startsWith(prefix))?.filter || filter;
   }
 
-  get themes() {
-    return this.config.get('themes') as UntypedFormGroup;
+  filterOptionLabel(filter: UrlFilter) {
+    const option = negatable(filter) && this.allFilters().find(item => item.filter === toggle(filter));
+    return option ? this.store.account.querySymbol('!') + (option.label || option.filter) : filter;
   }
 
-  get userTheme() {
-    return this.config.get('userTheme') as UntypedFormGroup;
+  hasFilterOption(filter: UrlFilter) {
+    const selected = this.filterOption(filter);
+    return this.allFilters().some(option => option.filter === selected);
   }
 
-  get themeValues() {
-    return uniq([...Object.keys(this.themes?.value || {}), ...this.admin.themes.flatMap(p => Object.keys(p.config?.themes || {}))]);
+  readonly parseValueFilter = parseValueFilter;
+  readonly switchFilter = switchFilter;
+
+  setFilterValue(index: number, filter: UrlFilter, value: string) {
+    const v = parseValueFilter(filter);
+    if (v) this.setFilter(index, `${v.column}/${v.dir}/${value}` as UrlFilter);
   }
 
-  get userThemeValues() {
-    return uniq([...Object.keys(this.themes?.value || {}), ...this.admin.themes.flatMap(p => Object.keys(p.config?.themes || {}))]);
+  filterIsDate(filter: UrlFilter) {
+    return /^(modified|response|published|created)\/(before|after)\//.test(filter);
   }
 
-  get pinned() {
-    return this.config.get('pinned') as UntypedFormControl;
+  filterDateValue(filter: UrlFilter) {
+    return filter.substring(filter.lastIndexOf('/') + 1);
   }
+
+  filterDateLabel(filter: UrlFilter) {
+    return relativeDateLabel(this.filterDateValue(filter));
+  }
+
+  filterSpecialDate(filter: UrlFilter) {
+    return relativeDate(this.filterDateValue(filter));
+  }
+
+  filterDatePreset(filter: UrlFilter) {
+    return relativeDatePreset(this.filterDateValue(filter));
+  }
+
+  setFilterDatePreset(index: number, filter: UrlFilter, preset: string) {
+    this.setFilter(index, (filter.substring(0, filter.lastIndexOf('/') + 1) + preset) as UrlFilter);
+  }
+
+  readonly themes = computed(() => {
+    this.rootControlState();
+    return this.config().get('themes') as UntypedFormGroup;
+  });
+
+  readonly userTheme = computed(() => {
+    this.rootControlState();
+    return this.config().get('userTheme') as UntypedFormGroup;
+  });
+
+  readonly themeValues = computed(() => {
+    this.rootControlState();
+    this.controlState1();
+    return uniq([...Object.keys(this.themes()?.value || {}), ...this.admin.themes().flatMap(p => Object.keys(p.config?.themes || {}))]);
+  });
+
+  readonly userThemeValues = computed(() => {
+    this.rootControlState();
+    this.controlState1();
+    return uniq([...Object.keys(this.themes()?.value || {}), ...this.admin.themes().flatMap(p => Object.keys(p.config?.themes || {}))]);
+  });
+
+  readonly pinned = computed(() => {
+    this.rootControlState();
+    return this.config().get('pinned') as UntypedFormControl;
+  });
 
   negatable(filter: string) {
     return negatable(filter);
   }
 
-  setValue(ext: Ext) {
-    this.tag = ext.tag;
-    if (ext.config?.defaults) {
-      this.loadingDefaults = true;
-      this.refs.getCurrent('tag:/' + ext.tag)
-        .subscribe(ref => {
-          this.defaults = ref;
-          this.loadingDefaults = false;
-        });
-    }
-    if (!this.form) {
-      this.form = cloneDeep(this.admin.getTemplateForm(ext.tag));
-    }
-    if (!this.advancedForm) {
-      this.advancedForm = cloneDeep(this.admin.getTemplateAdvancedForm(ext.tag));
-    }
-    this.setModel(ext);
-  }
-
-  private setModel(ext: Ext) {
-    if (!this.mainFormlyForm || !this.advancedFormlyForm) {
-      this.cd.markForCheck();
-      defer(() => this.setModel(ext));
-      return;
-    }
-    this.group!.patchValue(ext);
-    this.options.formState.config = ext.config;
-    this.mainFormlyForm!.model = ext.config;
-    // TODO: Why aren't changed being detected?
-    // @ts-ignore
-    this.mainFormlyForm.builder.build(this.mainFormlyForm.field);
-    if (this.advancedFormlyForm) {
-      this.advancedFormlyForm!.model = ext.config;
-      // TODO: Why aren't changed being detected?
-      // @ts-ignore
-      this.advancedFormlyForm.builder.build(this.advancedFormlyForm.field);
-    }
-    this.config.valueChanges.pipe(
-      takeUntil(this.destroy$),
-    ).subscribe(value => {
-      if (value.defaults) {
-        if (!this.defaults) this.createDefaults();
-      } else {
-        delete this.defaults;
-        this.loadingDefaults = false;
-      }
-    });
-    this.cd.markForCheck();
-  }
-
   createDefaults() {
-    this.loadingDefaults = true;
-    this.refs.getCurrent('tag:/' + this.tag).pipe(
+    this.loadingDefaults.set(true);
+    this.refs.getCurrent('tag:/' + this.ext()?.tag).pipe(
       catchError(err => {
-        this.defaults = {
-          origin: this.store.account.origin,
-          url: 'tag:/' + this.tag,
-          tags: ['internal', this.store.account.localTag],
+        this.defaults.set({
+          origin: this.store.account.origin(),
+          url: 'tag:/' + this.ext()?.tag,
+          tags: ['internal', this.store.account.localTag()],
           created: DateTime.now(),
           published: DateTime.now(),
           modified: DateTime.now(),
-        };
-        this.refs.create(this.defaults).subscribe(cursor => this.defaults!.modifiedString = cursor);
-        return of(this.defaults);
+        });
+        this.refs.create(this.defaults()!).subscribe(cursor => {
+          this.defaults.update(defaults => defaults && { ...defaults, modifiedString: cursor });
+        });
+        return of(this.defaults());
       })
     ).subscribe(ref => {
-      if (!this.loadingDefaults) return;
-      this.defaults = ref;
-      this.loadingDefaults = false;
+      if (!this.loadingDefaults()) return;
+      this.defaults.set(ref);
+      this.loadingDefaults.set(false);
     });
   }
 }
@@ -277,6 +371,7 @@ export function extForm(fb: UntypedFormBuilder, ext: Ext | undefined, admin: Adm
   if (admin.getTemplate('') && !hasPrefix(ext?.tag, 'config')) {
     configControls = {
       ...configControls,
+      header: [''],
       defaultSort: [[]],
       defaultFilter: [[]],
       sidebar: [''],
@@ -287,9 +382,10 @@ export function extForm(fb: UntypedFormBuilder, ext: Ext | undefined, admin: Adm
       theme: [''],
     };
   }
-  if (admin.home && hasPrefix(ext?.tag, 'config/home')) {
+  if (admin.home() && hasPrefix(ext?.tag, 'config/home')) {
     configControls = {
       ...configControls,
+      header: [''],
       defaultSort: [[]],
       defaultFilter: [[]],
       sidebar: [''],

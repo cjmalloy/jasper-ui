@@ -1,11 +1,9 @@
-import { Injectable } from '@angular/core';
-import { makeAutoObservable, observable } from 'mobx';
-import { RouterStore } from 'mobx-angular';
+import { computed, inject, Injectable, signal } from '@angular/core';
 import { AccountStore } from './account';
 import { EventBus } from './bus';
-import { GraphStore } from './graph';
 import { LocalStore } from './local';
 import { OriginStore } from './origin';
+import { RouterStore } from './router';
 import { SubmitStore } from './submit';
 import { VideoStore } from './video';
 import { ViewStore } from './view';
@@ -14,6 +12,8 @@ import { ViewStore } from './view';
   providedIn: 'root'
 })
 export class Store {
+  private route = inject(RouterStore);
+
 
   local = new LocalStore();
   eventBus = new EventBus();
@@ -22,23 +22,13 @@ export class Store {
   view = new ViewStore(this.route, this.account);
   video = new VideoStore();
   submit = new SubmitStore(this.route, this.eventBus);
-  graph = new GraphStore(this.route);
-  theme = 'init-theme';
-  hotkey = false;
-  offline = false;
-  viewportHeight = screen.height;
-  helpSteps = 0;
-  helpStepIndex = -1;
 
-  constructor(
-    private route: RouterStore,
-  ) {
-    makeAutoObservable(this, {
-      local: observable.ref,
-    });
-  }
+  readonly theme = signal('init-theme');
+  readonly hotkey = signal(false);
+  readonly offline = signal(false);
+  readonly viewportHeight = signal(screen.height);
+  readonly helpSteps = signal(0);
+  readonly helpStepIndex = signal(-1);
 
-  get darkTheme() {
-    return this.theme === 'dark-theme';
-  }
+  readonly darkTheme = computed(() => this.theme() === 'dark-theme');
 }

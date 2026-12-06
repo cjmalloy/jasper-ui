@@ -1,48 +1,69 @@
 /// <reference types="@angular/localize" />
 
-import { DragDropModule } from '@angular/cdk/drag-drop';
-import { FullscreenOverlayContainer, OverlayContainer, OverlayModule } from '@angular/cdk/overlay';
-import { ScrollingModule } from '@angular/cdk/scrolling';
-import { HTTP_INTERCEPTORS, provideHttpClient, withInterceptorsFromDi } from '@angular/common/http';
+import { FullscreenOverlayContainer, OverlayContainer } from '@angular/cdk/overlay';
+import { provideHttpClient, withInterceptors, withXhr } from '@angular/common/http';
 import {
-  APP_INITIALIZER,
-  enableProdMode,
-  importProvidersFrom,
-  isDevMode,
-  provideZoneChangeDetection
+  ApplicationInitStatus,
+  ApplicationRef,
+  inject,
+  provideAppInitializer,
+  provideCheckNoChangesConfig,
+  provideZonelessChangeDetection
 } from '@angular/core';
-import { ReactiveFormsModule } from '@angular/forms';
-import { bootstrapApplication, BrowserModule, HAMMER_GESTURE_CONFIG, HammerModule } from '@angular/platform-browser';
-import { ServiceWorkerModule } from '@angular/service-worker';
+import { bootstrapApplication } from '@angular/platform-browser';
+import { PreloadAllModules, provideRouter, UrlSerializer, withPreloading, withRouterConfig } from '@angular/router';
+import { provideServiceWorker, SwRegistrationOptions } from '@angular/service-worker';
 import { Settings } from 'luxon';
-import { MobxAngularModule } from 'mobx-angular';
-import { MarkdownModule } from 'ngx-markdown';
-import { MonacoEditorModule } from 'ngx-monaco-editor';
-import { retry, switchMap, timer } from 'rxjs';
+import { NGX_MONACO_EDITOR_CONFIG } from 'ngx-monaco-editor';
+import { filter, from, race, retry, switchMap, timer } from 'rxjs';
 import { tap } from 'rxjs/operators';
-import { AppRoutingModule } from './app/app-routing.module';
 import { AppComponent } from './app/app.component';
-import { JasperFormlyModule } from './app/formly/formly.module';
-import { HammerConfig } from './app/hammer.config';
-import { AuthInterceptor } from './app/http/auth.interceptor';
-import { CsrfInterceptor } from './app/http/csrf.interceptor';
-import { RateLimitInterceptor } from './app/http/rate-limit.interceptor';
+import { CustomUrlSerializer, routes } from './app/app.routes';
+import { provideJasperFormly } from './app/formly/formly.config';
+import { authInterceptor } from './app/http/auth.interceptor';
+import { csrfInterceptor } from './app/http/csrf.interceptor';
+import { rateLimitInterceptor } from './app/http/rate-limit.interceptor';
 import { AccountService } from './app/service/account.service';
 import { AdminService } from './app/service/admin.service';
 import { ExtService } from './app/service/api/ext.service';
+import { OEmbedService } from './app/service/api/oembed.service';
+import { ScrapeService } from './app/service/api/scrape.service';
+import { StompService } from './app/service/api/stomp.service';
 import { ConfigService } from './app/service/config.service';
 import { DebugService } from './app/service/debug.service';
 import { ModService } from './app/service/mod.service';
 import { OriginMapService } from './app/service/origin-map.service';
-
-
 import { environment } from './environments/environment';
 
-import 'hammerjs';
-
-const loadFactory = (config: ConfigService, debug: DebugService, admin: AdminService, account: AccountService, origins: OriginMapService, mods: ModService, exts: ExtService) => () =>
-  config.load$.pipe(
+function load() {
+  const config = inject(ConfigService);
+  const debug = inject(DebugService);
+  const admin = inject(AdminService);
+  const account = inject(AccountService);
+  const origins = inject(OriginMapService);
+  const mods = inject(ModService);
+  const exts = inject(ExtService);
+  const stomp = inject(StompService);
+  // Listen for *:defaults before the first admin run fires it
+  inject(OEmbedService);
+  inject(ScrapeService);
+  return config.load$.pipe(
+    tap(() => stomp.initialize()),
     tap(() => console.log('-{1}- Loading Jasper')),
+    tap(() => {
+      if (!config.pwa) {
+        if ('serviceWorker' in navigator) {
+          navigator.serviceWorker.getRegistration()
+            .then(registration => registration?.unregister())
+            .catch(err => console.error(err));
+        }
+        if ('caches' in window) {
+          caches.keys()
+            .then(keys => keys.filter(key => key.startsWith('ngsw:')).forEach(key => caches.delete(key)))
+            .catch(err => console.error(err));
+        }
+      }
+    }),
     tap(() => Settings.defaultLocale = document.documentElement.lang),
     switchMap(() => debug.init$),
     tap(() => console.log('-{2}- Authorizing')),
@@ -67,45 +88,41 @@ const loadFactory = (config: ConfigService, debug: DebugService, admin: AdminSer
     switchMap(() => mods.init$),
     tap(() => console.log('-{9}- Ready')),
   );
-
-if (environment.production) {
-  enableProdMode();
 }
 
 bootstrapApplication(AppComponent, {
   providers: [
-    provideZoneChangeDetection({ eventCoalescing: true, runCoalescing: true }),
-    importProvidersFrom(
-      BrowserModule,
-      HammerModule,
-      AppRoutingModule,
-      ReactiveFormsModule,
-      MobxAngularModule,
-      MarkdownModule.forRoot(),
-      MonacoEditorModule.forRoot(),
-      DragDropModule,
-      OverlayModule,
-      ScrollingModule,
-      JasperFormlyModule,
-      ServiceWorkerModule.register('ngsw-worker.js', {
-        scope: '.',
-        enabled: !isDevMode() && location.hostname != 'localhost',
-        // Register the ServiceWorker as soon as the application is stable
-        // or after 30 seconds (whichever comes first).
-        registrationStrategy: 'registerWhenStable:30000'
-      })),
-    provideHttpClient(withInterceptorsFromDi()),
-    { provide: HTTP_INTERCEPTORS, useClass: AuthInterceptor, multi: true },
-    { provide: HTTP_INTERCEPTORS, useClass: CsrfInterceptor, multi: true },
-    { provide: HTTP_INTERCEPTORS, useClass: RateLimitInterceptor, multi: true },
-    { provide: OverlayContainer, useClass: FullscreenOverlayContainer },
-    { provide: HAMMER_GESTURE_CONFIG, useClass: HammerConfig },
+    provideZonelessChangeDetection(),
+    ...(environment.checkNoChanges ? [provideCheckNoChangesConfig({ exhaustive: true })] : []),
+    provideRouter(routes, withRouterConfig({
+      paramsInheritanceStrategy: 'always',
+      onSameUrlNavigation: 'reload',
+    }), withPreloading(PreloadAllModules)),
+    { provide: UrlSerializer, useClass: CustomUrlSerializer },
+    { provide: NGX_MONACO_EDITOR_CONFIG, useValue: {} },
+    provideJasperFormly(),
+    provideServiceWorker('ngsw-worker.js'),
     {
-      provide: APP_INITIALIZER,
-      useFactory: loadFactory,
-      deps: [ConfigService, DebugService, AdminService, AccountService, OriginMapService, ModService, ExtService],
-      multi: true,
+      provide: SwRegistrationOptions,
+      useFactory: (): SwRegistrationOptions => {
+        const config = inject(ConfigService);
+        const init = inject(ApplicationInitStatus);
+        const app = inject(ApplicationRef);
+        return {
+          scope: '.',
+          enabled: environment.production && location.hostname != 'localhost',
+          // Wait for config.json to load, then register the ServiceWorker if enabled
+          // as soon as the application is stable or after 30 seconds (whichever comes first).
+          registrationStrategy: () => from(init.donePromise).pipe(
+            filter(() => config.pwa),
+            switchMap(() => race(from(app.whenStable()), timer(30_000))),
+          ),
+        };
+      },
     },
+    provideHttpClient(withXhr(), withInterceptors([authInterceptor, csrfInterceptor, rateLimitInterceptor])),
+    { provide: OverlayContainer, useClass: FullscreenOverlayContainer },
+    provideAppInitializer(load),
   ]
 })
   .catch(err => console.error(err));

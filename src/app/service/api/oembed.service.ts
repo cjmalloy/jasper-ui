@@ -1,6 +1,5 @@
 import { HttpClient } from '@angular/common/http';
-import { Injectable } from '@angular/core';
-import { autorun } from 'mobx';
+import { inject, Injectable } from '@angular/core';
 import { catchError, map, Observable } from 'rxjs';
 import { Oembed } from '../../model/oembed';
 import { Store } from '../../store/store';
@@ -12,15 +11,17 @@ import { LoginService } from '../login.service';
   providedIn: 'root'
 })
 export class OEmbedService {
+  private http = inject(HttpClient);
+  private config = inject(ConfigService);
+  private login = inject(LoginService);
+  private store = inject(Store);
 
-  constructor(
-    private http: HttpClient,
-    private config: ConfigService,
-    private login: LoginService,
-    private store: Store,
-  ) {
-    autorun(() => {
-      if (store.eventBus.event === '+plugin/oembed:defaults' || this.store.eventBus.event === '*:defaults') {
+
+  constructor() {
+    const store = this.store;
+
+    store.eventBus.events.subscribe(event => {
+      if (event.event === '+plugin/oembed:defaults' || event.event === '*:defaults') {
         this.defaults().subscribe();
       }
     });

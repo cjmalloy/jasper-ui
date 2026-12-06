@@ -1,5 +1,5 @@
 /// <reference types="vitest/globals" />
-import { provideHttpClient, withInterceptorsFromDi } from '@angular/common/http';
+import { provideHttpClient, withInterceptorsFromDi, withXhr } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { forwardRef } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
@@ -20,7 +20,7 @@ describe('SubmitPage', () => {
         forwardRef(() => SubmitPage),
       ],
       providers: [
-        provideHttpClient(withInterceptorsFromDi()),
+        provideHttpClient(withXhr(), withInterceptorsFromDi()),
         provideHttpClientTesting(),
         provideRouter([]),
         {
@@ -41,5 +41,11 @@ describe('SubmitPage', () => {
 
   it('should create', () => {
     expect(component).toBeTruthy();
+  });
+
+  it('selects the plugin from the tag query param without a url', () => {
+    component.store.view.route.routeSnapshot.set({ queryParams: { tag: ['science', 'plugin/test'] } } as any);
+    TestBed.tick();
+    expect(component.plugin()).toBe('plugin/test');
   });
 });

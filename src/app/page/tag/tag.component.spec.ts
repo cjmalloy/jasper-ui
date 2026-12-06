@@ -1,5 +1,5 @@
 /// <reference types="vitest/globals" />
-import { provideHttpClient, withInterceptorsFromDi } from '@angular/common/http';
+import { provideHttpClient, withInterceptorsFromDi, withXhr } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { forwardRef } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
@@ -15,7 +15,7 @@ describe('TagPage', () => {
     await TestBed.configureTestingModule({
       imports: [forwardRef(() => TagPage)],
       providers: [
-        provideHttpClient(withInterceptorsFromDi()),
+        provideHttpClient(withXhr(), withInterceptorsFromDi()),
         provideHttpClientTesting(),
         provideRouter([]),
       ],
@@ -23,10 +23,27 @@ describe('TagPage', () => {
 
     fixture = TestBed.createComponent(TagPage);
     component = fixture.componentInstance;
-    fixture.detectChanges();
   });
 
   it('should create', () => {
+    fixture.detectChanges();
+
     expect(component).toBeTruthy();
+  });
+
+  it('should include internal refs for an origin-qualified plugin query', () => {
+    component.store.view.route.routeSnapshot.set({
+      queryParams: {},
+      firstChild: {
+        params: { tag: 'plugin/test@remote' },
+        url: [{ path: 'tag' }],
+      },
+    } as any);
+    const getPlugins = vi.spyOn(component.admin, 'getPlugins').mockReturnValue([{} as any]);
+
+    fixture.detectChanges();
+
+    expect(getPlugins).toHaveBeenCalledWith(['plugin/test']);
+    expect(component.query.args()?.query).not.toContain('!internal');
   });
 });

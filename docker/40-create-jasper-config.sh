@@ -26,9 +26,12 @@ config="
   \"maxPlugins\": ${JASPER_MAX_PLUGINS-0},
   \"maxTemplates\": ${JASPER_MAX_TEMPLATES-0},
   \"maxOrigins\": ${JASPER_MAX_ORIGINS-0},
+  \"maxEmbedNesting\": ${JASPER_MAX_EMBED-0},
   \"fetchBatch\": ${JASPER_FETCH_BATCH-0},
   \"token\": \"${JASPER_TOKEN}\",
-  \"prefetch\": ${JASPER_PREFETCH-false}
+  \"prefetch\": ${JASPER_PREFETCH:-false},
+  \"pwa\": ${JASPER_PWA:-false},
+  \"installDefaults\": ${JASPER_INSTALL_DEFAULTS:-true}
 }
 "
 echo "$config"

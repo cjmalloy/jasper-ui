@@ -1,10 +1,7 @@
-import { Component, inject, OnDestroy, OnInit, ViewChild } from '@angular/core';
-import { defer, uniq } from 'lodash-es';
-import { autorun, IReactionDisposer } from 'mobx';
-import { MobxAngularModule } from 'mobx-angular';
+import { Component, computed, effect, inject, viewChild } from '@angular/core';
+import { without } from 'lodash-es';
 import { RefListComponent } from '../../../component/ref/ref-list/ref-list.component';
 import { HasChanges } from '../../../guard/pending-changes.guard';
-import { Plugin } from '../../../model/plugin';
 import { AdminService } from '../../../service/admin.service';
 import { AuthzService } from '../../../service/authz.service';
 import { ModService } from '../../../service/mod.service';
@@ -16,72 +13,74 @@ import { getArgs } from '../../../util/query';
   selector: 'app-settings-ref-page',
   templateUrl: './ref.component.html',
   styleUrls: ['./ref.component.scss'],
-  imports: [MobxAngularModule, RefListComponent],
+  imports: [RefListComponent],
 })
-export class SettingsRefPage implements OnInit, OnDestroy, HasChanges {
-  private disposers: IReactionDisposer[] = [];
+export class SettingsRefPage implements HasChanges {
+  private mod = inject(ModService);
+  private admin = inject(AdminService);
+  private auth = inject(AuthzService);
+  store = inject(Store);
+  query = inject(QueryStore);
 
-  plugin?: Plugin;
-  writeAccess = false;
 
-  @ViewChild('list')
-  list?: RefListComponent;
+  /**
+   * The plugins merged into this settings tab, or the plugin for the route.
+   */
+  readonly plugins = computed(() => {
+    const group = this.store.view.settingsGroup();
+    if (group.length) return group;
+    const plugin = this.admin.getPlugin(this.store.view.settingsTag());
+    return plugin ? [plugin] : [];
+  });
+  readonly plugin = computed(() => this.plugins()[0]);
+  readonly writeAccess = computed(() => this.plugins().some(p => this.auth.canAddTag(p.tag)) || this.auth.canAddTag(this.store.view.settingsTag()));
+  readonly hasDefaults = computed(() => this.plugins().some(p => p.config?.hasDefaults));
+  readonly hasClearCache = computed(() => this.plugins().find(p => p.config?.hasClearCache)?.config?.hasClearCache);
+  readonly settingsQuery = computed(() => {
+    const remotes = this.store.view.showRemotes();
+    const plugins = this.plugins();
+    if (!plugins.length) return this.store.view.settingsTag() + (remotes ? '' : '@');
+    return plugins.map(p => p.tag + (remotes ? '' : (p.origin || '@'))).join('|');
+  });
 
-  constructor(
-    private mod: ModService,
-    private admin: AdminService,
-    private auth: AuthzService,
-    public store: Store,
-    public query: QueryStore,
-  ) {
+  readonly list = viewChild<RefListComponent>('list');
+
+  constructor() {
+    const mod = this.mod;
+    const store = this.store;
+
     mod.setTitle($localize`Settings: `);
-    store.view.clear(['metadata->modified']);
-    query.clear();
+    store.view.clear(['metadata->newResponse']);
+    // Sync the document title
+    effect(() => this.mod.setTitle($localize`Settings: ${this.plugin()?.config?.settings || this.store.view.settingsTag()}`));
+    this.query.watch(() => getArgs(
+      this.settingsQuery(),
+      this.store.view.sort(),
+      [...without(this.store.view.filter(), 'obsolete', '!obsolete'), '!obsolete'],
+      this.store.view.search(),
+      this.store.view.pageNumber(),
+      this.store.view.pageSize(),
+    ));
   }
 
   saveChanges() {
-    return !this.list || this.list.saveChanges();
-  }
-
-  ngOnInit(): void {
-    this.disposers.push(autorun(() => {
-      this.plugin = this.admin.getPlugin(this.store.view.settingsTag);
-      this.writeAccess = this.auth.canAddTag(this.store.view.settingsTag);
-      this.mod.setTitle($localize`Settings: ${this.plugin?.config?.settings || this.store.view.settingsTag}`);
-      const args = getArgs(
-        this.store.view.settingsTag + (this.store.view.showRemotes ? '' : (this.plugin?.origin || '@')),
-        this.store.view.sort,
-        uniq(['!obsolete', ...this.store.view.filter]),
-        this.store.view.search,
-        this.store.view.pageNumber,
-        this.store.view.pageSize,
-      );
-      defer(() => this.query.setArgs(args));
-    }));
-  }
-
-  ngOnDestroy() {
-    this.query.close();
-    for (const dispose of this.disposers) dispose();
-    this.disposers.length = 0;
+    const list = this.list();
+    return !list || list.saveChanges();
   }
 
   loadDefaults() {
-    if (!this.plugin?.config?.defaultsConfirm || confirm(this.plugin?.config?.defaultsConfirm)) {
-      this.store.eventBus.fire(this.store.view.settingsTag + ':defaults');
-      this.store.eventBus.reset();
+    for (const p of this.plugins().filter(p => p.config?.hasDefaults)) {
+      if (!p.config?.defaultsConfirm || confirm(p.config.defaultsConfirm)) {
+        this.store.eventBus.fire(p.tag + ':defaults');
+      }
     }
   }
 
   clearCache() {
-    if (!this.plugin?.config?.clearCacheConfirm || confirm(this.plugin?.config?.clearCacheConfirm)) {
-      this.store.eventBus.fire(this.store.view.settingsTag + ':clear-cache');
-      this.store.eventBus.reset();
+    for (const p of this.plugins().filter(p => p.config?.hasClearCache)) {
+      if (!p.config?.clearCacheConfirm || confirm(p.config.clearCacheConfirm)) {
+        this.store.eventBus.fire(p.tag + ':clear-cache');
+      }
     }
   }
 }
-
-export const getSettings = () => {
-  const auth = inject(AuthzService);
-  return inject(AdminService).settings.find(p => auth.tagReadAccess(p.tag))?.tag || '';
-};

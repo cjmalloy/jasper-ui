@@ -1,5 +1,5 @@
 /// <reference types="vitest/globals" />
-import { provideHttpClient, withInterceptorsFromDi } from '@angular/common/http';
+import { provideHttpClient, withInterceptorsFromDi, withXhr } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { UntypedFormControl, UntypedFormGroup } from '@angular/forms';
@@ -16,7 +16,7 @@ describe('JsonComponent', () => {
     await TestBed.configureTestingModule({
       imports: [JsonComponent],
       providers: [
-        provideHttpClient(withInterceptorsFromDi()),
+        provideHttpClient(withXhr(), withInterceptorsFromDi()),
         provideHttpClientTesting(),
         provideRouter([]),
         {
@@ -29,10 +29,10 @@ describe('JsonComponent', () => {
     fixture = TestBed.createComponent(JsonComponent);
     component = fixture.componentInstance;
     // Create a FormGroup for the component with all required controls
-    component.group = new UntypedFormGroup({
+    fixture.componentRef.setInput('group', new UntypedFormGroup({
       json: new UntypedFormControl(''),
       source: new UntypedFormControl('')
-    });
+    }));
     fixture.detectChanges();
   });
 

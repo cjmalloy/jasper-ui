@@ -1,8 +1,7 @@
 import { HttpClient } from '@angular/common/http';
-import { Injectable } from '@angular/core';
+import { inject, Injectable } from '@angular/core';
 import { delay } from 'lodash-es';
-import { autorun } from 'mobx';
-import { catchError, concat, first, map, Observable, of } from 'rxjs';
+import { catchError, concat, first, map, Observable, of, switchMap } from 'rxjs';
 import { tap } from 'rxjs/operators';
 import { mapPage, Page } from '../../model/page';
 import { mapRef, Ref, RefFilter, RefPageArgs, writeEdit, writeRef } from '../../model/ref';
@@ -18,18 +17,18 @@ export const REF_CACHE_MS = 15 * 60 * 1000;
   providedIn: 'root',
 })
 export class RefService {
+  private http = inject(HttpClient);
+  private config = inject(ConfigService);
+  private store = inject(Store);
+  private login = inject(LoginService);
+
 
   private _cache = new Map<string, boolean>();
 
-  constructor(
-    private http: HttpClient,
-    private config: ConfigService,
-    private store: Store,
-    private login: LoginService,
-  ) {
-    autorun(() => {
-      if (this.store.eventBus.event === 'reload') {
-        this.store.eventBus.catchError$(this.get(this.store.eventBus.ref!.url, this.store.eventBus.ref!.origin!))
+  constructor() {
+    this.store.eventBus.events.subscribe(event => {
+      if (event.event === 'reload') {
+        this.store.eventBus.catchError$(this.get(event.ref!.url, event.ref!.origin!))
           .subscribe(ref => this.store.eventBus.refresh(ref));
       }
     });
@@ -128,15 +127,22 @@ export class RefService {
     );
   }
 
+  /**
+   * Your draft of a URL. Prefers the draft in your origin. A draft replicated from another
+   * origin keeps its origin, so its tags resolve correctly, but is returned without its
+   * cursor, since saving it creates a new draft in your origin.
+   */
   getEditing(url: string): Observable<Ref | undefined> {
-    if (!this.store.account.localTag) return of(undefined);
-    return this.page({
-      url,
-      query: this.store.account.localTag + ':plugin/editing',
-      size: 1,
-      obsolete: null,
-    }).pipe(
+    if (!this.store.account.localTag()) return of(undefined);
+    const origin = this.store.account.origin();
+    const draft = (query: string) => this.page({ url, query, size: 1, obsolete: null }).pipe(
       map(page => page.content[0]),
+    );
+    const query = this.store.account.localTag() + ':plugin/editing';
+    return draft(query + ':' + (origin || '@')).pipe(
+      switchMap(local => local ? of(local) : draft(query).pipe(
+        map(remote => remote && { ...remote, modified: undefined, modifiedString: undefined }),
+      )),
       catchError(() => of(undefined)),
     );
   }
@@ -144,15 +150,15 @@ export class RefService {
   startEditing(ref: Ref) {
     return this.create({
       url: ref.url,
-      origin: this.store.account.origin,
-      tags: [this.store.account.localTag, 'plugin/editing'],
+      origin: this.store.account.origin(),
+      tags: [this.store.account.localTag(), 'plugin/editing'],
       plugins: { 'plugin/editing': writeEdit(ref) }
     });
   }
 
   saveEdit(ref: Ref, cursor?: string): Observable<string> {
     if (!cursor) return this.startEditing(ref);
-    return this.patch(ref.url, this.store.account.origin, cursor, [{
+    return this.patch(ref.url, this.store.account.origin(), cursor, [{
       op: 'add',
       path: '/plugins/' + escapePath('plugin/editing'),
       value: writeEdit(ref),

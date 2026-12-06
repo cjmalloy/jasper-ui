@@ -25,6 +25,7 @@ body.light-theme {
   --warning: #883;
   --mod: #136500;
   --card: #f3ebc7;
+  --card-dragging: #ede7dc;
   --placeholder: #efebdf;
   --deleting: #ffa9a9;
   --quote: #af5800;
@@ -35,7 +36,7 @@ body.light-theme {
   &,
   .embed::backdrop,
   figure::backdrop,
-  .editor.fullscreen app-md {
+  .editor.fullscreen > .preview {
     background-color: var(--bg);
     background-image: url("../assets/bg-light.png");
     background-blend-mode: darken;
@@ -45,9 +46,14 @@ body.light-theme {
     color: blue;
   }
 
+  .parent-link {
+    color: var(--info) !important;
+  }
+
   a:active {
     color: var(--text);
   }
+
   .debug footer p {
     filter: brightness(3);
   }
