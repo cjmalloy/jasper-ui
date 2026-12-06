@@ -280,6 +280,12 @@ export class EditorComponent {
     computation: () => undefined,
   });
 
+  readonly wysiwygImage = (url: string) => {
+    if (/^(https?|data|blob):/.test(url)) return url;
+    if (url.startsWith('cache:')) return this.proxy.getFetch(url, this.store.account.origin());
+    return '';
+  };
+
   wysiwygInit(editor: Editor) {
     this.wysiwygEditor.set(editor);
     this.wysiwygListeners?.abort();
@@ -292,6 +298,14 @@ export class EditorComponent {
       this.focusText();
     });
     editor.on('blur', () => this.blurText(editor.getMarkdown()));
+    // Toolbar images go through the upload pipeline instead of being inlined as base64
+    editor.addHook('addImageBlobHook', (blob, callback) => {
+      if (this.admin.getPlugin('plugin/code') || this.admin.getPlugin('plugin/file')) {
+        this.upload([blob as File]);
+      } else {
+        readFileAsDataURL(blob as File).subscribe(url => callback(url, (blob as File).name || ''));
+      }
+    });
     editor.on('change', () => {
       moveCaretToEnd();
       this.setText(editor.getMarkdown());
@@ -766,7 +780,7 @@ export class EditorComponent {
     this.upload(files);
   }
 
-  upload(files?: FileList | null) {
+  upload(files?: FileList | File[] | null) {
     if (!files) return;
     this.uploadErrors.set([]);
     const hasActiveUploads = this.uploads().some(upload => !upload.completed && !upload.error);

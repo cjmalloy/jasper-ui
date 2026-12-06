@@ -4,7 +4,7 @@ import { mod, test } from './setup';
 test.describe.serial('WYSIWYG Editor', () => {
 
   test('enable mods', async ({ page }) => {
-    await mod(page, '#mod-plugin\\/wysiwyg', '#mod-plugin\\/code');
+    await mod(page, '#mod-plugin\\/wysiwyg', '#mod-plugin\\/code', '#mod-cache', '#mod-filecache', '#mod-images');
   });
 
   test('toggles wysiwyg from the editor ribbon', async ({ page }) => {
@@ -91,5 +91,32 @@ test.describe.serial('WYSIWYG Editor', () => {
     await expect(wysiwyg).not.toHaveClass(/dropping/);
     await editor.locator('.editor-toggle label[title="WYSIWYG Editor"]').click();
     await expect(editor.locator('.text-wrapper > textarea')).toHaveValue(/!\[=\]\(internal:/);
+  });
+
+  test('uploads a toolbar image', async ({ page }) => {
+    await page.goto('/submit/text?debug=ADMIN', { waitUntil: 'networkidle' });
+    const editor = page.locator('.fill-editor .editor');
+    await editor.locator('.editor-toggle label[title="WYSIWYG Editor"]').click();
+    const wysiwyg = editor.locator('.text-wrapper > app-wysiwyg');
+    const content = wysiwyg.locator('.toastui-editor-ww-container [contenteditable]');
+    await content.click();
+    await page.keyboard.press('ControlOrMeta+a');
+    await page.keyboard.press('Delete');
+    const image = wysiwyg.locator('.toastui-editor-toolbar-icons.image');
+    // Narrow toolbars move overflow buttons into the "more" dropdown
+    if (!await image.isVisible()) await wysiwyg.locator('.toastui-editor-toolbar-icons.more').click();
+    await image.click();
+    await wysiwyg.locator('#toastuiImageFileInput').setInputFiles({
+      name: 'toolbar.png',
+      mimeType: 'image/png',
+      buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64'),
+    });
+    await wysiwyg.locator('.toastui-editor-ok-button').click();
+    // cache: URLs are displayed through the proxy
+    await expect(content.locator('img[src]')).toHaveAttribute('src', /\/api\/v1\/proxy.*url=cache%3A/);
+    await editor.locator('.editor-toggle label[title="WYSIWYG Editor"]').click();
+    const textarea = editor.locator('.text-wrapper > textarea');
+    await expect(textarea).toHaveValue(/\]\(cache:/);
+    await expect(textarea).not.toHaveValue(/data:image/);
   });
 });

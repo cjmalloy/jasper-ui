@@ -14,7 +14,7 @@
   .text-wrapper {
     height: 100% !important;
   }
-  textarea, ngx-monaco-editor, app-wysiwyg {
+  textarea, ngx-monaco-editor, app-wysiwyg, .wysiwyg-placeholder {
     width: 100% !important;
     height: calc(100% - 42px) !important;
   }
@@ -159,4 +159,10 @@ app-loading.upload-loading  {
     margin-top: 8px;
     text-align: center;
   }
+}
+
+.wysiwyg-placeholder {
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }

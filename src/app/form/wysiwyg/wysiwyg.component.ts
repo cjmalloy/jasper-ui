@@ -13,7 +13,7 @@ import {
   ViewEncapsulation
 } from '@angular/core';
 import { ControlValueAccessor, NG_VALUE_ACCESSOR } from '@angular/forms';
-import Editor from '@toast-ui/editor';
+import Editor, { type ImageNode } from '@toast-ui/editor';
 
 /**
  * Markdown WYSIWYG editor form control, used by the plugin/wysiwyg editor toggle.
@@ -40,6 +40,11 @@ export class WysiwygComponent implements ControlValueAccessor {
 
   readonly dark = input(false);
   readonly readOnly = input(false);
+  /**
+   * Maps a markdown image URL to a loadable src. Returning an empty string
+   * shows the URL as text, for refs the browser can't load (internal:, ...).
+   */
+  readonly resolveImage = input<(url: string) => string>(url => url);
   readonly init = output<Editor>();
 
   readonly disabled = signal(false);
@@ -55,12 +60,16 @@ export class WysiwygComponent implements ControlValueAccessor {
         // Toast UI sets the height on its element, so mount it inside the resizable host
         el: this.container().nativeElement,
         height: '100%',
+        // Let the resize handle shrink the host below Toast UI's 200px default
+        minHeight: '0px',
         initialEditType: 'wysiwyg',
         initialValue: this.value,
         hideModeSwitch: true,
         autofocus: false,
         theme: this.dark() ? 'dark' : 'light',
         usageStatistics: false,
+        // Only changes how images are displayed, the markdown keeps the original URL
+        plugins: [() => ({ wysiwygNodeViews: { image: node => ({ dom: this.renderImage(node), stopEvent: () => true }) } })],
       });
       editor.on('change', () => {
         if (this.writing) return;
@@ -77,6 +86,21 @@ export class WysiwygComponent implements ControlValueAccessor {
       this.el.nativeElement.querySelector('.toastui-editor-defaultUI')?.classList.toggle('toastui-editor-dark', dark);
     });
     inject(DestroyRef).onDestroy(() => this.editor()?.destroy());
+  }
+
+  private renderImage({ attrs }: ImageNode) {
+    const src = this.resolveImage()(attrs.imageUrl);
+    if (!src) {
+      const placeholder = document.createElement('span');
+      placeholder.className = 'wysiwyg-image';
+      placeholder.title = attrs.imageUrl;
+      placeholder.textContent = attrs.altText || attrs.imageUrl;
+      return placeholder;
+    }
+    const image = document.createElement('img');
+    image.src = src;
+    if (attrs.altText) image.alt = attrs.altText;
+    return image;
   }
 
   writeValue(value?: string | null) {

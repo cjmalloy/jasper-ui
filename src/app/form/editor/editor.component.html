@@ -139,6 +139,7 @@
                      [formControl]="control()"
                      [dark]="store.darkTheme()"
                      [readOnly]="!!uploads().length"
+                     [resolveImage]="wysiwygImage"
                      (init)="wysiwygInit($event)"
                      [class.dropping]="dropping()"
                      (dragenter)="dropping.set(true)"
@@ -147,8 +148,12 @@
                      [style.height]="'min(300px, 90vh)'"
                      appResizeHandle
                      [hitArea]="config.mobile() ? 48 : 20" />
+      } @placeholder {
+        <div class="wysiwyg-placeholder" [style.height]="'min(300px, 90vh)'"></div>
       } @loading {
-        <app-loading [inline]="true" />
+        <div class="wysiwyg-placeholder" [style.height]="'min(300px, 90vh)'">
+          <app-loading [inline]="true" />
+        </div>
       }
     } @else {
       <textarea #editor

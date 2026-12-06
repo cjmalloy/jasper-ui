@@ -8,6 +8,13 @@ app-wysiwyg {
   .wysiwyg-container {
     height: 100%;
   }
+  .wysiwyg-image {
+    display: inline-block;
+    padding: 0 4px;
+    border: 1px dashed currentColor;
+    border-radius: 4px;
+    opacity: 0.7;
+  }
   &[inert] {
     opacity: 0.6;
   }

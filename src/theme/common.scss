@@ -1407,7 +1407,8 @@ formly-field-geometries .geometry-item > formly-field > formly-group {
 .fill-editor {
   & > textarea,
   & > ngx-monaco-editor,
-  & > app-wysiwyg {
+  & > app-wysiwyg,
+  & > .wysiwyg-placeholder {
     width: 100%;
     min-width: min(504px, 100vw - 32px);
   }
