@@ -1058,9 +1058,17 @@ export class RefComponent implements HasChanges {
     return top(this.ref());
   });
 
+  /**
+   * Sources that are parents. The first source of a repost is the reposted URL, not a parent.
+   */
+  readonly parents = computed(() => {
+    const sources = this.repost() ? this.ref().sources!.slice(1) : this.ref().sources;
+    return uniq(sources).filter(s => s != this.ref().url);
+  });
+
   readonly parent = computed(() => {
-    const sources = uniq(this.ref().sources).filter(s => s != this.ref().url);
-    if (sources.length === 1) return sources[0];
+    const parents = this.parents();
+    if (parents.length === 1) return parents[0];
     return false;
   });
 

@@ -289,6 +289,14 @@ export class BlogEntryComponent implements HasChanges {
     return sources.length || 0;
   });
 
+  /**
+   * Sources that are parents. The first source of a repost is the reposted URL, not a parent.
+   */
+  readonly parents = computed(() => {
+    const sources = this.repost() ? this.ref().sources!.slice(1) : this.ref().sources;
+    return uniq(sources).filter(s => s != this.ref().url);
+  });
+
   formatAuthor(user: string) {
     if (this.store.account.origin() && tagOrigin(user) === this.store.account.origin()) {
       user = user.replace(this.store.account.origin(), '');

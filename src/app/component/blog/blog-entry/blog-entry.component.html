@@ -73,9 +73,9 @@
           @if (responses()) {
             <a [routerLink]="['/ref', ref().url, 'responses']" [queryParams]="{ origin: nonLocalOrigin() }" (click)="saveRef()" i18n>{responses(), plural, =1 {1&thinsp;citation} other {{{ responses() }}&thinsp;citations}}</a>
           }
-          @if (sources() === 1) {
-            <a [routerLink]="['/ref', ref().sources?.[0]]" i18n>parent</a>
-          } @else if (sources() > 1) {
+          @if (parents().length === 1) {
+            <a [routerLink]="['/ref', parents()[0]]" [queryParams]="{ origin: nonLocalOrigin() }" i18n>parent</a>
+          } @else if (parents().length > 1) {
             <a [routerLink]="['/ref', ref().url, 'sources']" [queryParams]="{ origin: nonLocalOrigin() }" (click)="saveRef()" i18n>{{ sources() }}&thinsp;sources</a>
           }
           @if (store.account.mod || taggingAccess()) {
