@@ -58,6 +58,40 @@ describe('LensComponent', () => {
     });
   });
 
+  describe('pins', () => {
+    beforeEach(() => {
+      vi.spyOn(TestBed.inject(RefService), 'getCurrent').mockImplementation(url => of({ url, title: 'Pinned ' + url }));
+    });
+
+    it('shows pins for views that do not show them', async () => {
+      vi.spyOn(TestBed.inject(AdminService), 'getTemplate').mockImplementation(tag => tag === 'kanban' ? { tag: 'kanban' } as Template : undefined);
+      fixture.componentRef.setInput('ext', { tag: 'kanban/test', origin: '', config: { pinned: ['https://example.com/pin'] } });
+      fixture.detectChanges();
+
+      await vi.waitFor(() => {
+        expect(fixture.nativeElement.querySelector('.lens-pins .pinned')?.textContent).toContain('Pinned https://example.com/pin');
+      });
+    });
+
+    it('shows pins from the page in list view', async () => {
+      fixture.componentRef.setInput('pinned', ['https://example.com/pin']);
+      fixture.detectChanges();
+
+      await vi.waitFor(() => {
+        expect(fixture.nativeElement.querySelector('.lens-pins .pinned')).not.toBeNull();
+      });
+    });
+
+    it('lets the ref list show its own Ext pins', async () => {
+      fixture.componentRef.setInput('ext', { tag: 'science', origin: '', config: { pinned: ['https://example.com/pin'] } });
+      fixture.componentRef.setInput('pinned', ['https://example.com/pin']);
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(fixture.nativeElement.querySelector('.lens-pins')).toBeNull();
+    });
+  });
+
   it('ignores the page query targets in embeds', async () => {
     (component.query.responseOf as WritableSignal<Ref | undefined>).set({ url: 'https://example.com/host' });
     (component.query.sourcesOf as WritableSignal<Ref | undefined>).set({ url: 'https://example.com/host' });

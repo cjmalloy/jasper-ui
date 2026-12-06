@@ -36,8 +36,9 @@
   }
   @for (ref of page()?.content; track ref.origin + '@' + ref.url; let i = $index) {
     @if (!hide()?.includes($any(ref.modified?.valueOf()) || 0)) {
-      <div class="list-number">{{ getNumber(i) }}</div>
+      <div class="list-number">{{ pins() ? '•' : getNumber(i) }}</div>
       <app-ref class="ref-list-item"
+               [class.pinned]="pins()"
                [ref]="ref"
                [scrollToLatest]="true"
                [plugins]="plugins()"

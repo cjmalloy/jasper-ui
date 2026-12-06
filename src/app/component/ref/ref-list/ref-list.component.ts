@@ -83,6 +83,8 @@ export class RefListComponent implements HasChanges {
   readonly newRefs$ = input<Observable<Ref | undefined>>();
   readonly insertNewAtTop = input(false);
   readonly showPrev = input(true);
+  /** Show {@link page} as pinned Refs. */
+  readonly pins = input(false);
 
   readonly list = viewChildren(RefComponent);
   private readonly moreEl = viewChild<ElementRef<HTMLElement>>('more');
