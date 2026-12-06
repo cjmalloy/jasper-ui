@@ -3,11 +3,12 @@ import { provideHttpClient, withInterceptorsFromDi, withXhr } from '@angular/com
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { forwardRef } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { Location } from '@angular/common';
+import { provideRouter, Router } from '@angular/router';
 
 import { Page } from '../../model/page';
 import { Ref } from '../../model/ref';
-import { MapComponent } from './map.component';
+import { formatMapView, MapComponent, minimalLngInterval, parseMapView } from './map.component';
 
 describe('MapComponent', () => {
   let component: MapComponent;
@@ -70,7 +71,47 @@ describe('MapComponent', () => {
     });
   });
 
+  describe('saved view', () => {
+    let jumpTo: ReturnType<typeof vi.fn>;
+    let router: Router;
+
+    beforeEach(async () => {
+      router = TestBed.inject(Router);
+      await router.navigateByUrl('/?map=1,2,3');
+      fixture.componentRef.setInput('saveView', true);
+      jumpTo = vi.fn();
+      (component as any).map = {
+        jumpTo,
+        off: vi.fn(),
+        remove: vi.fn(),
+        getCenter: () => ({ wrap: () => ({ lng: 10, lat: 20 }) }),
+        getZoom: () => 5,
+        getBounds: () => ({ getWest: () => 0, getSouth: () => 0, getEast: () => 1, getNorth: () => 1 }),
+      };
+    });
+
+    it('keeps the current view when navigating with the old view', async () => {
+      await router.navigate([], { queryParams: { filter: 'x' }, queryParamsHandling: 'merge' });
+      expect(jumpTo).not.toHaveBeenCalled();
+      expect(TestBed.inject(Location).path()).toContain('map=10,20,5');
+    });
+
+    it('moves to the view of a link', async () => {
+      await router.navigateByUrl('/?map=4,5,6');
+      expect(jumpTo).toHaveBeenCalledWith({ center: [4, 5], zoom: 6 });
+    });
+  });
+
   describe('page', () => {
+    it('keeps the map while the next page loads', () => {
+      const page = Page.of<Ref>([]);
+      fixture.componentRef.setInput('page', page);
+      fixture.detectChanges();
+      fixture.componentRef.setInput('page', undefined);
+      fixture.detectChanges();
+      expect(component.shownPage()).toBe(page);
+    });
+
     it('should fetch source refs for bare repost map data', () => {
       const repostRef: Ref = {
         url: 'tag:/repost/1',
@@ -93,7 +134,8 @@ describe('MapComponent', () => {
         },
       };
 
-      component.page = Page.of([repostRef]);
+      fixture.componentRef.setInput('page', Page.of([repostRef]));
+      fixture.detectChanges();
 
       const req = http.expectOne(request =>
         request.url.endsWith('/api/v1/ref/page')
@@ -102,7 +144,7 @@ describe('MapComponent', () => {
       );
       req.flush(Page.of([sourceRef]));
 
-      expect(component.mapData).toEqual([[
+      expect(component.mapData()).toEqual([[
         expect.objectContaining({
           url: repostRef.url,
           title: sourceRef.title,
@@ -143,7 +185,8 @@ describe('MapComponent', () => {
         },
       };
 
-      component.page = Page.of([repostRef]);
+      fixture.componentRef.setInput('page', Page.of([repostRef]));
+      fixture.detectChanges();
 
       const req = http.expectOne(request =>
         request.url.endsWith('/api/v1/ref/page')
@@ -151,7 +194,7 @@ describe('MapComponent', () => {
       );
       req.flush(Page.of([sourceRef]));
 
-      const [ref, bareRepost] = component.mapData[0];
+      const [ref, bareRepost] = component.mapData()[0];
       expect(ref).toEqual(expect.objectContaining({
         url: repostRef.url,
         title: sourceRef.title,
@@ -179,9 +222,10 @@ describe('MapComponent', () => {
         },
       };
 
-      component.page = Page.of([repostRef]);
+      fixture.componentRef.setInput('page', Page.of([repostRef]));
+      fixture.detectChanges();
 
-      expect(component.mapData).toEqual([[repostRef]]);
+      expect(component.mapData()).toEqual([[repostRef]]);
     });
 
     it('should cancel previous bare repost source fetches when page changes', () => {
@@ -211,13 +255,15 @@ describe('MapComponent', () => {
         },
       };
 
-      component.page = Page.of([firstRepost]);
+      fixture.componentRef.setInput('page', Page.of([firstRepost]));
+      fixture.detectChanges();
       const firstReq = http.expectOne(request =>
         request.url.endsWith('/api/v1/ref/page')
         && request.params.get('url') === firstRepost.sources![0]
       );
 
-      component.page = Page.of([secondRepost]);
+      fixture.componentRef.setInput('page', Page.of([secondRepost]));
+      fixture.detectChanges();
 
       expect(firstReq.cancelled).toBe(true);
       const secondReq = http.expectOne(request =>
@@ -226,14 +272,47 @@ describe('MapComponent', () => {
       );
       secondReq.flush(Page.of([secondSource]));
 
-      expect(component.mapData).toEqual([[
+      expect(component.mapData()).toEqual([[
         expect.objectContaining({
           url: secondRepost.url,
           title: secondSource.title,
         }),
         secondRepost,
       ]]);
-      expect(component.mapData.some(([ref]) => ref.url === firstRepost.sources![0])).toBe(false);
+      expect(component.mapData().some(([ref]) => ref.url === firstRepost.sources![0])).toBe(false);
     });
+  });
+});
+
+describe('minimalLngInterval', () => {
+  it('should return plain interval when not crossing antimeridian', () => {
+    expect(minimalLngInterval([10, -20, 5])).toEqual([-20, 10]);
+  });
+
+  it('should cross the antimeridian when shorter', () => {
+    expect(minimalLngInterval([179, -179])).toEqual([179, 181]);
+  });
+
+  it('should handle a single longitude', () => {
+    expect(minimalLngInterval([42])).toEqual([42, 42]);
+  });
+});
+
+describe('map view URL param', () => {
+  it('should round trip a view', () => {
+    const value = formatMapView({ center: [-63.5712345, 44.6512345], zoom: 9.876 });
+    expect(value).toBe('-63.57123,44.65123,9.88');
+    expect(parseMapView(value)).toEqual({ center: [-63.57123, 44.65123], zoom: 9.88 });
+  });
+
+  it('should ignore invalid views', () => {
+    expect(parseMapView(undefined)).toBeUndefined();
+    expect(parseMapView('')).toBeUndefined();
+    expect(parseMapView('1,2')).toBeUndefined();
+    expect(parseMapView('1,,3')).toBeUndefined();
+    expect(parseMapView('a,2,3')).toBeUndefined();
+    expect(parseMapView('0,91,3')).toBeUndefined();
+    expect(parseMapView('181,0,3')).toBeUndefined();
+    expect(parseMapView('0,0,30')).toBeUndefined();
   });
 });

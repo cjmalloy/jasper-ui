@@ -1,10 +1,10 @@
 import { FormlyFieldConfig } from '@ngx-formly/core';
 import { Schema } from 'jtd';
+import { cloneDeep } from 'lodash-es';
 import { DateTime } from 'luxon';
-import { toJS } from 'mobx';
 import { Observable } from 'rxjs';
 import { Ref, RefSort, RefUpdates } from './ref';
-import { Config, EmitAction } from './tag';
+import { Config, DownloadAction, EmitAction } from './tag';
 
 export interface Plugin extends Config {
   config?: Config['config'] & {
@@ -44,9 +44,20 @@ export interface Plugin extends Config {
      */
     submitText?: boolean,
     /**
+     * Submit with the text page, showing inputs for these tag templates,
+     * such as `+plugin/secret/<Name>`. See the inputTag query param.
+     */
+    inputTags?: string[],
+    /**
      * Nest this plugin within its parent.
      */
     submitChild?: string,
+    /**
+     * Hide this plugin from the child plugin dropdown of its parent plugin,
+     * unless it is already selected. It can still be added in other ways,
+     * such as a feature of a FeatureCollection.
+     */
+    hideChild?: boolean,
     /**
      * Add to the sort dropdown.
      */
@@ -59,10 +70,6 @@ export interface Plugin extends Config {
      * Add tab on the settings page for this plugin using this label.
      */
     settings?: string,
-    /**
-     * Disable the editor and use the viewer to edit.
-     */
-    editingViewer?: boolean;
     /**
      * Provides custom editor.
      */
@@ -147,6 +154,8 @@ export interface PluginApi {
   comment: (comment: string) => void;
   event: (event: string) => void;
   emit: (a: EmitAction) => void;
+  download: (a: DownloadAction) => void;
+  patch?: (patch: Partial<Ref>) => void;
   tag: (tag: string) => void;
   respond: (response: string, clear?: string[]) => void;
   watch: (delimiter?: string) => { ref$: Observable<RefUpdates>, comment$: (comment: string) => Observable<string> },
@@ -184,12 +193,13 @@ export interface PluginScope {
   plugin: Plugin;
 }
 
-export function getPluginScope(plugin?: Config, ref: Ref = { url: '' }, el?: Element, actions?: PluginApi): PluginScope {
+export function getPluginScope(plugin?: Config, ref: Ref = { url: '' }, el?: Element, actions?: PluginApi, preview = false): PluginScope {
   return {
     el,
     actions,
-    ref: toJS(ref),
-    plugin: toJS(plugin),
-    ...toJS(plugin && ref.plugins?.[plugin.tag || ''] || {}),
+    preview,
+    ref: cloneDeep(ref),
+    plugin: cloneDeep(plugin),
+    ...cloneDeep(plugin && ref.plugins?.[plugin.tag || ''] || {}),
   };
 }

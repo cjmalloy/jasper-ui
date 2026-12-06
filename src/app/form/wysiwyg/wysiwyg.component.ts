@@ -1,0 +1,106 @@
+import {
+  afterNextRender,
+  Component,
+  DestroyRef,
+  effect,
+  ElementRef,
+  forwardRef,
+  inject,
+  input,
+  viewChild,
+  output,
+  signal,
+  ViewEncapsulation
+} from '@angular/core';
+import { ControlValueAccessor, NG_VALUE_ACCESSOR } from '@angular/forms';
+import Editor from '@toast-ui/editor';
+
+/**
+ * Markdown WYSIWYG editor form control, used by the plugin/wysiwyg editor toggle.
+ * Emits the Toast UI editor instance on init, similar to ngx-monaco-editor.
+ */
+@Component({
+  selector: 'app-wysiwyg',
+  template: '<div #container class="wysiwyg-container"></div>',
+  styleUrl: './wysiwyg.component.scss',
+  encapsulation: ViewEncapsulation.None,
+  host: {
+    'class': 'wysiwyg',
+    '[attr.inert]': 'readOnly() || disabled() ? "" : null',
+  },
+  providers: [{
+    provide: NG_VALUE_ACCESSOR,
+    useExisting: forwardRef(() => WysiwygComponent),
+    multi: true,
+  }],
+})
+export class WysiwygComponent implements ControlValueAccessor {
+  private el = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly container = viewChild.required<ElementRef<HTMLDivElement>>('container');
+
+  readonly dark = input(false);
+  readonly readOnly = input(false);
+  readonly init = output<Editor>();
+
+  readonly disabled = signal(false);
+  private readonly editor = signal<Editor | undefined>(undefined);
+  private value = '';
+  private writing = false;
+  private onChange = (value: string) => {};
+  private onTouched = () => {};
+
+  constructor() {
+    afterNextRender(() => {
+      const editor = new Editor({
+        // Toast UI sets the height on its element, so mount it inside the resizable host
+        el: this.container().nativeElement,
+        height: '100%',
+        initialEditType: 'wysiwyg',
+        initialValue: this.value,
+        hideModeSwitch: true,
+        autofocus: false,
+        theme: this.dark() ? 'dark' : 'light',
+        usageStatistics: false,
+      });
+      editor.on('change', () => {
+        if (this.writing) return;
+        this.value = editor.getMarkdown();
+        this.onChange(this.value);
+      });
+      editor.on('blur', () => this.onTouched());
+      this.editor.set(editor);
+      this.init.emit(editor);
+    });
+    effect(() => {
+      const dark = this.dark();
+      if (!this.editor()) return;
+      this.el.nativeElement.querySelector('.toastui-editor-defaultUI')?.classList.toggle('toastui-editor-dark', dark);
+    });
+    inject(DestroyRef).onDestroy(() => this.editor()?.destroy());
+  }
+
+  writeValue(value?: string | null) {
+    this.value = value || '';
+    const editor = this.editor();
+    if (!editor || editor.getMarkdown() === this.value) return;
+    // Normalizing the markdown should not mark the form as changed
+    this.writing = true;
+    try {
+      editor.setMarkdown(this.value, false);
+    } finally {
+      this.writing = false;
+    }
+  }
+
+  registerOnChange(fn: (value: string) => void) {
+    this.onChange = fn;
+  }
+
+  registerOnTouched(fn: () => void) {
+    this.onTouched = fn;
+  }
+
+  setDisabledState(disabled: boolean) {
+    this.disabled.set(disabled);
+  }
+}

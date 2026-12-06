@@ -1,30 +1,25 @@
 import { Overlay, OverlayRef } from '@angular/cdk/overlay';
-import { FakeLinkDirective } from '../../../directive/fake-link.directive';
 import { TemplatePortal } from '@angular/cdk/portal';
 import { KeyValuePipe } from '@angular/common';
 import {
-  AfterViewInit,
   Component,
-  ElementRef,
-  HostListener,
-  Input,
-  NgZone,
-  OnChanges,
-  SimpleChanges,
+  computed,
+  DestroyRef,
+  inject,
+  input,
+  output,
   TemplateRef,
-  ViewChild,
-  ViewContainerRef,
-  ChangeDetectionStrategy
+  viewChild,
+  ViewContainerRef
 } from '@angular/core';
-import { defer } from 'lodash-es';
-import { Subscription } from 'rxjs';
+import { filter, Subscription } from 'rxjs';
+import { FakeLinkDirective } from '../../../directive/fake-link.directive';
 import { TitleDirective } from '../../../directive/title.directive';
 import { Ref, writeRef } from '../../../model/ref';
 import { Action } from '../../../model/tag';
 import { ActionService } from '../../../service/action.service';
-import { ConfigService } from '../../../service/config.service';
-import { downloadRef } from '../../../util/download';
-import { memo, MemoCache } from '../../../util/memo';
+import { ProxyService } from '../../../service/api/proxy.service';
+import { downloadRef, downloadUrl } from '../../../util/download';
 import { ConfirmActionComponent } from '../confirm-action/confirm-action.component';
 import { InlineButtonComponent } from '../inline-button/inline-button.component';
 
@@ -32,152 +27,108 @@ import { InlineButtonComponent } from '../inline-button/inline-button.component'
   selector: 'app-action-list',
   templateUrl: './action-list.component.html',
   styleUrl: './action-list.component.scss',
-  changeDetection: ChangeDetectionStrategy.Eager,
+  host: { 'class': 'action-list' },
   imports: [FakeLinkDirective, ConfirmActionComponent, TitleDirective, InlineButtonComponent, KeyValuePipe]
 })
-export class ActionListComponent implements AfterViewInit, OnChanges {
+export class ActionListComponent {
+  private proxy = inject(ProxyService);
+  private acts = inject(ActionService);
+  private overlay = inject(Overlay);
+  private viewContainerRef = inject(ViewContainerRef);
 
-  @Input()
-  ref!: Ref;
-  @Input()
-  repostRef?: Ref;
-  @Input()
-  showDownload = true;
-  @Input()
-  mediaAttachment = '';
-  @Input()
-  groupedActions?: { [key: string]: Action[] } = {};
-  @Input()
-  groupedAdvancedActions?: { [key: string]: Action[] };
 
-  @ViewChild('actionsMenu')
-  actionsMenu!: TemplateRef<any>;
+  readonly ref = input.required<Ref>();
+  readonly repostRef = input<Ref>();
+  readonly showDownload = input(true);
+  readonly mediaAttachment = input('');
+  readonly groupedActions = input<Record<string, Action[]> | undefined>({});
+  readonly groupedAdvancedActions = input<Record<string, Action[]>>();
+  readonly print = output();
 
-  hiddenActions = 0;
+  readonly actionsMenu = viewChild.required<TemplateRef<any>>('actionsMenu');
+
   overlayRef?: OverlayRef;
 
   private overlayEvents?: Subscription;
-  private overlayResizeObserver? = window.ResizeObserver && new ResizeObserver(() => this.overlayRef?.updatePosition()) || undefined;
-  private resizeObserver? = window.ResizeObserver && new ResizeObserver(() => this.onResize()) || undefined;
+  private overlayResize?: ResizeObserver;
 
-  constructor(
-    private config: ConfigService,
-    private acts: ActionService,
-    private overlay: Overlay,
-    private el: ElementRef<HTMLElement>,
-    private viewContainerRef: ViewContainerRef,
-    private zone: NgZone,
-  ) { }
+  constructor() {
+    const destroyRef = inject(DestroyRef);
 
-  ngAfterViewInit() {
-    this.resizeObserver?.observe(this.el.nativeElement!.parentElement!);
+    destroyRef.onDestroy(() => {
+      this.closeAdvanced();
+    });
   }
 
-  ngOnChanges(changes: SimpleChanges) {
-    MemoCache.clear(this);
-    defer(() => this.onResize());
-  }
-
-  @memo
-  get advanced() {
-    return this.groupedAdvancedActions && Object.keys(this.groupedAdvancedActions as any).length > 0;
-  }
+  readonly advanced = computed(() => {
+    const actions = this.groupedAdvancedActions();
+    return !!actions && Object.keys(actions).length > 0;
+  });
 
   apply$ = (actions: Action[]) => () => {
     this.closeAdvanced();
-    return this.acts.apply$(actions, this.ref, this.repostRef);
+    const print = (a: Action) => 'event' in a && a.event === 'print';
+    if (actions.some(print)) this.print.emit();
+    return this.acts.apply$(actions.filter(a => !print(a)), this.ref(), this.repostRef());
   }
 
   download() {
-    downloadRef(writeRef(this.ref));
+    downloadRef(writeRef(this.ref()));
   }
 
   downloadMedia() {
-    if (!this.mediaAttachment) return;
-    window.open(this.mediaAttachment, "_blank");
-  }
-
-  @HostListener('window:resize')
-  onResize() {
-    if (!this.actions) return;
-    this.measureVisible();
-  }
-
-  measureVisible() {
-    if (!this.actions) return;
-    this.hiddenActions = this.actions - this.visible;
-  }
-
-  @memo
-  get actions() {
-    return Object.keys(this.groupedActions as any).length;
-  }
-
-  @memo
-  get actionWidths() {
-    const el = this.el.nativeElement;
-    const result: number[] = [];
-    for (let i = 0; i < el.children.length; i++) {
-      const e = el.children[i] as HTMLElement;
-      const s = getComputedStyle(e);
-      result.push(e.offsetWidth + parseInt(s.marginLeft) + parseInt(s.marginRight));
-    }
-    return result;
-  }
-
-  get visible() {
-    if (this.config.mobile) return this.actions;
-    const el = this.el.nativeElement;
-    const parentWidth = el.parentElement!.offsetWidth;
-    let result = 0;
-    let childWidth = 0;
-    for (let i = 0; i < el.parentElement!.children.length - 1; i++) {
-      const e = el.parentElement!.children[i] as HTMLElement;
-      const s = getComputedStyle(e);
-      childWidth += e.offsetWidth + parseInt(s.marginLeft) + parseInt(s.marginRight);
-    }
-    for (const w of this.actionWidths) {
-      childWidth += w;
-      if (childWidth < parentWidth) result++;
-    }
-    return result;
+    if (!this.mediaAttachment()) return;
+    downloadUrl(this.proxy, this.mediaAttachment());
   }
 
   showAdvanced(event: MouseEvent) {
     this.closeAdvanced();
-    const origin = event.detail === 0
-      ? event.currentTarget as HTMLElement
-      : {x: event.x, y: event.y};
-    defer(() => {
-      const positionStrategy = this.overlay.position()
-        .flexibleConnectedTo(origin)
-        .withPositions([{
-          originX: 'center',
-          originY: 'center',
-          overlayX: 'start',
-          overlayY: 'top',
-        }]);
-      this.overlayRef = this.overlay.create({
-        positionStrategy,
-        scrollStrategy: this.overlay.scrollStrategies.close(),
-      });
-      this.overlayRef.attach(new TemplatePortal(this.actionsMenu, this.viewContainerRef));
-      this.overlayEvents = this.overlayRef.outsidePointerEvents().subscribe((event: MouseEvent) => {
-        switch (event.type) {
-          case 'click':
-          case 'pointerdown':
-          case 'touchstart':
-          case 'mousedown':
-          case 'contextmenu':
-            this.zone.run(() => this.closeAdvanced());
-        }
-      });
-      this.overlayResizeObserver?.observe(this.overlayRef.overlayElement);
+    const positionStrategy = this.overlay.position()
+      .flexibleConnectedTo(event.currentTarget as HTMLElement)
+      .withPositions([{
+        originX: 'center',
+        originY: 'center',
+        overlayX: 'start',
+        overlayY: 'top',
+      }, {
+        originX: 'center',
+        originY: 'center',
+        overlayX: 'start',
+        overlayY: 'bottom',
+      }])
+      .withFlexibleDimensions(false)
+      .withPush(true)
+      .withViewportMargin(8);
+    this.overlayRef = this.overlay.create({
+      positionStrategy,
+      scrollStrategy: this.overlay.scrollStrategies.reposition(),
+      // CDK will not push an overlay wider than the viewport, and it pushes the right edge
+      // in by both viewport margins, so leave room for 8px on each side plus the extra 8px
+      maxWidth: 'calc(100% - 24px)',
     });
+    this.overlayRef.attach(new TemplatePortal(this.actionsMenu(), this.viewContainerRef));
+    if (window.ResizeObserver) {
+      // Reposition when the menu content resizes (e.g. confirm text) so it stays on screen
+      const overlayRef = this.overlayRef;
+      this.overlayResize = new ResizeObserver(() => overlayRef.updatePosition());
+      this.overlayResize.observe(overlayRef.overlayElement.firstElementChild || overlayRef.overlayElement);
+    }
+    this.overlayEvents = this.overlayRef.outsidePointerEvents().subscribe((event: MouseEvent) => {
+      switch (event.type) {
+        case 'click':
+        case 'pointerdown':
+        case 'touchstart':
+        case 'mousedown':
+        case 'contextmenu':
+          this.closeAdvanced();
+      }
+    });
+    this.overlayRef.keydownEvents().pipe(filter(e => e.key === 'Escape')).subscribe(() => this.closeAdvanced());
   }
 
   closeAdvanced() {
-    if (this.overlayRef?.overlayElement) this.overlayResizeObserver?.unobserve(this.overlayRef?.overlayElement);
+    this.overlayResize?.disconnect();
+    this.overlayResize = undefined;
     this.overlayRef?.dispose();
     this.overlayEvents?.unsubscribe();
     this.overlayRef = undefined;

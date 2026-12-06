@@ -1,4 +1,4 @@
-import jsQR, { QRCode } from 'jsqr';
+import type { QRCode } from 'jsqr';
 import { FacingMode, getCameraStream, stopVideoStream } from './webcam';
 
 export interface ScanRegion {
@@ -8,7 +8,12 @@ export interface ScanRegion {
   height: number;
 }
 
-export function scanImage(image: HTMLImageElement): QRCode | null {
+async function loadJsQr() {
+  return (await import('jsqr')).default;
+}
+
+export async function scanImage(image: HTMLImageElement): Promise<QRCode | null> {
+  const jsQR = await loadJsQr();
   const canvas = document.createElement('canvas');
   canvas.width = image.width;
   canvas.height = image.height;
@@ -19,7 +24,8 @@ export function scanImage(image: HTMLImageElement): QRCode | null {
   return jsQR(imageData.data, canvas.width, canvas.height);
 }
 
-function scanCanvas(canvas: HTMLCanvasElement) {
+async function scanCanvas(canvas: HTMLCanvasElement) {
+  const jsQR = await loadJsQr();
   const imageData = canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height);
   const result = jsQR(imageData.data, canvas.width, canvas.height);
   return result?.data;
@@ -434,7 +440,8 @@ export class QrScanner {
 
       try {
         videoToCanvas(this.$video, this._scanRegion, this.$canvas);
-        const result = scanCanvas(this.$canvas);
+        const result = await scanCanvas(this.$canvas);
+        if (!this._active || this._paused || this._destroyed) return;
         if (result) this._onDecode(result);
       } catch (error) {
         if (!this._active) return;

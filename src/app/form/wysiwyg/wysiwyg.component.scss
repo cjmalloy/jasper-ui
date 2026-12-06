@@ -1,0 +1,14 @@
+@use '@toast-ui/editor/dist/toastui-editor.css';
+@use '@toast-ui/editor/dist/theme/toastui-editor-dark.css';
+
+app-wysiwyg {
+  display: block;
+  position: relative;
+  box-sizing: border-box;
+  .wysiwyg-container {
+    height: 100%;
+  }
+  &[inert] {
+    opacity: 0.6;
+  }
+}

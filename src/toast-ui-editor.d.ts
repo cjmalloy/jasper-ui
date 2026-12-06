@@ -1,18 +1,26 @@
+// The package exports map has no types condition, so bundler resolution cannot find its typings
 declare module '@toast-ui/editor' {
-  export class Editor {
-    constructor(options: {
-      el: HTMLElement;
-      height: string;
-      initialEditType: string;
-      initialValue: string;
-      previewStyle: string;
-      theme: string;
-    });
+  export interface EditorOptions {
+    el: HTMLElement;
+    height?: string;
+    minHeight?: string;
+    initialEditType?: 'markdown' | 'wysiwyg';
+    initialValue?: string;
+    hideModeSwitch?: boolean;
+    autofocus?: boolean;
+    theme?: string;
+    usageStatistics?: boolean;
+  }
 
-    destroy(): void;
+  export default class Editor {
+    constructor(options: EditorOptions);
+    on(type: 'change' | 'caretChange' | 'focus' | 'blur', handler: () => void): void;
     focus(): void;
+    blur(): void;
     getMarkdown(): string;
-    on(event: string, handler: () => void): void;
-    setMarkdown(markdown: string): void;
+    setMarkdown(markdown: string, cursorToEnd?: boolean): void;
+    getScrollTop(): number;
+    setScrollTop(value: number): void;
+    destroy(): void;
   }
 }

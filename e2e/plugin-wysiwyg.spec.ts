@@ -1,0 +1,95 @@
+import { expect } from '@playwright/test';
+import { mod, test } from './setup';
+
+test.describe.serial('WYSIWYG Editor', () => {
+
+  test('enable mods', async ({ page }) => {
+    await mod(page, '#mod-plugin\\/wysiwyg', '#mod-plugin\\/code');
+  });
+
+  test('toggles wysiwyg from the editor ribbon', async ({ page }) => {
+    await page.goto('/submit/text?debug=ADMIN', { waitUntil: 'networkidle' });
+    const editor = page.locator('.fill-editor .editor');
+    const textarea = editor.locator('.text-wrapper > textarea');
+    const wysiwyg = editor.locator('.text-wrapper > app-wysiwyg .toastui-editor-ww-container [contenteditable]');
+    const ribbon = editor.locator('.editor-toggle label[title="WYSIWYG Editor"]');
+    await expect(textarea).toBeVisible();
+    await expect(wysiwyg).toHaveCount(0);
+    await textarea.fill('Switch **rich** editors');
+
+    await ribbon.click();
+    await expect(ribbon).toHaveClass(/on/);
+    await expect(textarea).toHaveCount(0);
+    await expect(wysiwyg.locator('strong')).toHaveText('rich');
+    await expect(wysiwyg).toBeFocused();
+    await page.keyboard.press('ControlOrMeta+End');
+    await page.keyboard.type(' now');
+    await expect(wysiwyg).toContainText('Switch rich editors now');
+
+    await ribbon.click();
+    await expect(ribbon).not.toHaveClass(/on/);
+    await expect(wysiwyg).toHaveCount(0);
+    await expect(textarea).toHaveValue('Switch **rich** editors now');
+    await expect(textarea).toBeFocused();
+  });
+
+  test('uses wysiwyg to write a comment', async ({ page }) => {
+    await page.goto('/submit/text?debug=ADMIN', { waitUntil: 'networkidle' });
+    const editor = page.locator('.fill-editor .editor');
+    await editor.locator('.editor-toggle label[title="WYSIWYG Editor"]').click();
+    const wysiwyg = editor.locator('.text-wrapper > app-wysiwyg .toastui-editor-ww-container [contenteditable]');
+    await expect(wysiwyg).toBeVisible();
+
+    await page.locator('[name=title]').fill('WYSIWYG Comment');
+    await wysiwyg.click();
+    await page.keyboard.type('Hello ');
+    await page.keyboard.press('ControlOrMeta+b');
+    await page.keyboard.type('wysiwyg');
+
+    const published = page.waitForResponse(res =>
+      res.url().includes('/api/v1/ref') && ['POST', 'PUT'].includes(res.request().method()));
+    await page.locator('button[type=submit]', { hasText: 'Submit' }).click();
+    const response = await published;
+    expect(response.ok()).toBe(true);
+    expect(response.request().postDataJSON().comment).toBe('Hello **wysiwyg**');
+    expect(response.request().postDataJSON().tags).toContain('plugin/wysiwyg');
+  });
+
+  test('opens wysiwyg fullscreen', async ({ page }) => {
+    await page.goto('/submit/text?debug=ADMIN', { waitUntil: 'networkidle' });
+    const editor = page.locator('.fill-editor .editor');
+    await editor.locator('.editor-toggle label[title="WYSIWYG Editor"]').click();
+    await editor.locator('.text-wrapper > app-wysiwyg .toastui-editor-ww-container [contenteditable]').click();
+    await page.keyboard.type('Fullscreen');
+    await editor.getByTitle('Fullscreen editor', { exact: true }).click();
+    const fullscreen = page.locator('.editor.fullscreen .text-wrapper > app-wysiwyg');
+    await expect(fullscreen).toBeVisible();
+    await expect.poll(async () => (await fullscreen.boundingBox())?.height || 0).toBeGreaterThan(300);
+    await page.keyboard.type(' typing');
+    await page.keyboard.press('Escape');
+    await expect(page.locator('.editor.fullscreen')).toHaveCount(0);
+    await expect(editor.locator('app-wysiwyg .toastui-editor-ww-container')).toContainText('Fullscreen typing');
+  });
+
+  test('attaches a dropped file', async ({ page }) => {
+    await page.goto('/submit/text?debug=ADMIN', { waitUntil: 'networkidle' });
+    const editor = page.locator('.fill-editor .editor');
+    await editor.locator('.editor-toggle label[title="WYSIWYG Editor"]').click();
+    const wysiwyg = editor.locator('.text-wrapper > app-wysiwyg');
+    await wysiwyg.locator('.toastui-editor-ww-container [contenteditable]').click();
+    await wysiwyg.evaluate(el => {
+      const dataTransfer = new DataTransfer();
+      dataTransfer.items.add(new File(['dropped text'], 'dropped.txt', { type: 'text/plain' }));
+      el.dispatchEvent(new DragEvent('dragenter', { dataTransfer, bubbles: true, cancelable: true }));
+    });
+    await expect(wysiwyg).toHaveClass(/dropping/);
+    await wysiwyg.locator('.toastui-editor-ww-container [contenteditable]').evaluate(el => {
+      const dataTransfer = new DataTransfer();
+      dataTransfer.items.add(new File(['dropped text'], 'dropped.txt', { type: 'text/plain' }));
+      el.dispatchEvent(new DragEvent('drop', { dataTransfer, bubbles: true, cancelable: true }));
+    });
+    await expect(wysiwyg).not.toHaveClass(/dropping/);
+    await editor.locator('.editor-toggle label[title="WYSIWYG Editor"]').click();
+    await expect(editor.locator('.text-wrapper > textarea')).toHaveValue(/!\[=\]\(internal:/);
+  });
+});
