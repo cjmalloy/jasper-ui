@@ -1536,6 +1536,7 @@ export const llmPlugin: Plugin = {
       type: 'select',
       props: {
         label: $localize`Image Provider:`,
+        resets: ['imageApiKeyTag'],
         options: [
           { value: '', label: $localize`Default` },
           { value: 'gemini', label: $localize`Gemini` },
