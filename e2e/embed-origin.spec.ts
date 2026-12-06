@@ -269,6 +269,19 @@ test.describe.serial('Embed iframe origin', () => {
     await expect(page.locator('body')).not.toHaveAttribute('data-cache-probe');
   });
 
+  test('cache: Refs are embedded with an opaque origin', async ({ page, request }) => {
+    const url = await cache(request, `embed-${id}.html`, 'text/html', probeHtml('cacheRefProbe'));
+    const res = await request.post(`${api}/tags`, { headers: await headers(request), params: { url, tag: 'plugin/embed', origin: localOrigin() } });
+    expect(res.ok()).toBe(true);
+    await open(page, url);
+    await expectSandbox(page);
+    const result = await probe(page.frameLocator('.full-page.ref .embed-expand'));
+    expect(result.protocol).toBe('http:');
+    expect(result.origin).toBe('null');
+    expectIsolated(result);
+    await expect(page.locator('body')).not.toHaveAttribute('data-cache-ref-probe');
+  });
+
   test('cached HTML from our own cache gets an opaque origin in a tab', async ({ page, request }) => {
     const url = `${app}/api/v1/proxy/tab.html?url=${encodeURIComponent(await cache(request, 'tab.html', 'text/html', probeHtml('tabProbe')))}&origin=${encodeURIComponent(localOrigin())}`;
     await page.goto('/?debug=USER', { waitUntil: 'networkidle' });
