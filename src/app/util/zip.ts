@@ -1,11 +1,18 @@
-import JSZip from 'jszip';
+import type JSZip from 'jszip';
 import { isArray } from 'lodash-es';
 import { v4 as uuid } from 'uuid';
 import { Ext, mapExt } from '../model/ext';
 import { mapRef, Ref } from '../model/ref';
 import { Cursor } from '../model/tag';
+import { CACHE_FOLDER, isCacheId } from './cache';
 
-export function unzip(file: File) {
+export async function newZip() {
+  const { default: JSZip } = await import('jszip');
+  return new JSZip();
+}
+
+export async function unzip(file: File) {
+  const { default: JSZip } = await import('jszip');
   return JSZip.loadAsync(file).catch(() => {
     throw 'Could not read ZIP file.';
   });
@@ -17,6 +24,16 @@ export function zippedFile(zip: JSZip, fileName: string) {
       return '';
     }) ||
     Promise.resolve(undefined);
+}
+
+export function zippedCacheFiles(zip: JSZip) {
+  const result = new Map<string, JSZip.JSZipObject>();
+  zip.forEach((path, file) => {
+    if (file.dir || !path.startsWith(CACHE_FOLDER)) return;
+    const id = path.substring(CACHE_FOLDER.length);
+    if (isCacheId(id)) result.set(id, file);
+  });
+  return result;
 }
 
 export function getTextFile(file: File): Promise<string | undefined> {
@@ -46,15 +63,59 @@ export function filterModels<T extends Cursor>(models: T[]): FilteredModels {
   };
 }
 
+export const notModelsError = () => $localize`JSON is not a Ref, an Ext or a { ref, ext } bundle.`;
+
 export function getModels<T extends Cursor>(json?: string): T[] {
   if (!json) return [];
-  const models = JSON.parse(json);
-  return (isArray(models) ? models : [models]).map(m => {
+  const models = toModels(JSON.parse(json));
+  if (!models) throw notModelsError();
+  return models.map(m => {
     m.upload = true;
     delete m.created;
     if (!('tag' in m) && !m.url) m.url = 'comment:' + uuid();
     return m;
   });
+}
+
+export function isModelsJson(text?: string) {
+  const json = parseJson(text);
+  return json !== undefined && !!toModels(json)?.length;
+}
+
+export function isInvalidModelsJson(text?: string) {
+  const json = parseJson(text);
+  return !!json && typeof json === 'object' && !toModels(json);
+}
+
+function parseJson(text?: string) {
+  if (!text?.trim()) return undefined;
+  try {
+    return JSON.parse(text);
+  } catch {
+    return undefined;
+  }
+}
+
+function toModels(json: any): any[] | undefined {
+  if (isBundle(json)) return [...json.ext ?? [], ...json.ref ?? []];
+  const models = isArray(json) ? json : [json];
+  return models.every(isModel) ? models : undefined;
+}
+
+function isBundle(m: any) {
+  if (!m || typeof m !== 'object' || isArray(m)) return false;
+  if ('tag' in m || m.url || typeof m.comment === 'string') return false;
+  return (isArray(m.ref) || isArray(m.ext))
+    && Object.keys(m).every(k => (k === 'ref' || k === 'ext') && isArray(m[k]))
+    && (m.ref ?? []).every(isModel)
+    && (m.ext ?? []).every(isModel);
+}
+
+function isModel(m: any) {
+  if (!m || typeof m !== 'object' || isArray(m)) return false;
+  if ('tag' in m) return typeof m.tag === 'string';
+  if (m.url) return typeof m.url === 'string';
+  return typeof m.comment === 'string' && !!m.comment.trim();
 }
 
 export function parseModels(file: File): Promise<FilteredModels> {

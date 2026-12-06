@@ -1,7 +1,7 @@
 /// <reference types="vitest/globals" />
 import { provideHttpClient, withInterceptorsFromDi, withXhr } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
-import { forwardRef } from '@angular/core';
+import { forwardRef, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { Ext } from '../../../model/ext';
@@ -35,13 +35,13 @@ describe('ExtListComponent', () => {
   it('shows checked Ext bulk-selection cells in the grid', () => {
     const ext = { tag: 'selected', origin: '' } as Ext;
     const page = Page.of([ext]);
-    component.query.page = page;
+    TestBed.runInInjectionContext(() => component.query.show(signal(page)));
     fixture.componentRef.setInput('page', page);
     component.query.setBulkToolsOpen(true);
     fixture.detectChanges();
 
     const checkbox = fixture.nativeElement.querySelector('.bulk-select') as HTMLInputElement;
-    expect(component.gridTemplateColumns).toBe('min-content min-content auto');
+    expect(component.gridTemplateColumns()).toBe('min-content min-content auto');
     expect(checkbox.checked).toBe(true);
   });
 });

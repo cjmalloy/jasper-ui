@@ -184,10 +184,41 @@ saved games, and score tracking.
 49. **Help Popups:** Enable contextual help popups that guide users through different parts of
 the application.
 50. **Map:** View Refs on an interactive map. Includes GeoJSON and GeoPackage support for point,
-line, polygon, and multi-geometry data.
+line, polygon, and multi-geometry data. Addresses can be searched with OpenStreetMap (Nominatim),
+Photon, or Google Maps geocoding. A self-hosted Photon URL must be added to `CSP_CONNECT_SRC`.
 51. **Drafts:** Save edits to a Ref before publishing, then commit or revert them later.
 52. **Duration:** Store media duration metadata in a tag and display it in the Ref info area.
 53. **Grid:** View query results in a configurable multi-column grid.
+54. **Guitar Tab:** Display plain text tablature for guitar, bass, drums or any number of strings, and chord sheets.
+Whitespace alignment is kept and bars reflow to fit the screen, repeating the string names on
+each row. Chord lines above and lyrics or other annotations below a staff stay aligned with it.
+Chord sheets are supported too: chords stay above their lyrics as lines reflow, and section
+headers, chord fingerings and lines wrapped by copy and paste are recognized. Prints cleanly.
+
+### Mod Libraries
+Mods can share libraries without patching the client. Bundled libraries are loaded on demand from
+the client's own lazy chunks: `d3`, `hls.js`, `jsqr`, `jszip`, `katex`, `luxon`, `prismjs` and `xlsx`.
+Mods can also load their own scripts from a Ref (fetched through the API proxy, so no CSP changes are
+needed) or from a URL (which must be allowed by `CSP_CONNECT_SRC`). Scripts are run as CommonJS, where
+`require()` resolves libraries that have already loaded. A `name` can only be registered once, and
+bundled names cannot be replaced. Names cannot include a version (ex. `d3@7`).
+
+```js
+const d3 = await jasper.lib('d3@7'); // optional major version check
+const lodash = await jasper.lib({ ref: 'cache:...', integrity: 'sha384-...', name: 'lodash' });
+const chart = await jasper.lib([{ url: 'https://example.com/chart.js' }, { ref: 'cache:...' }]); // fallbacks
+jasper.libSync('d3'); // undefined if not loaded yet
+jasper.libs(); // { d3: '7.9.2', ... }
+```
+
+In Handlebars templates, `{{lib 'name'}}` starts loading a library and returns a
+stand-in that forwards to it once loaded. Use it inside `{{defer}}`, which waits for loading
+libraries. To use a library synchronously, list it in the Plugin or Template `config.libs` to load it
+before snippets run:
+
+```json
+{ "libs": ["d3@7", { "ref": "cache:...", "integrity": "sha384-...", "name": "lodash" }] }
+```
 
 ## Coming Soon
 1. **Voting:** Enables voting and sorting by vote when installed. Requires additions to the user
@@ -208,16 +239,15 @@ disputed, paid).
 7. **Table:** Create and edit spreadsheet-style tables with CSV data in Refs.
 8. **Poll:** Create multiple-choice polls and view results. Voting is done by adding a Ref
 response for each poll option.
-9. **Archive:** Generate and use external archive/unpaywalled links (e.g., archive.ph, 12ft.io) for Refs.
-10. **HTML Editor:** Format Ref comments as HTML instead of Markdown.
-11. **Chart:** Render tabular data as a graph in the embed viewer. When the `plugin/chart` is
+9. **HTML Editor:** Format Ref comments as HTML instead of Markdown.
+10. **Chart:** Render tabular data as a graph in the embed viewer. When the `plugin/chart` is
 applied to a Ref, add fields to define the chart type, labels, and data location. Adds an
 optional field to the Ref to use for the tabular data, if this is unspecified the URL of the
 Ref will be used to point to a TSV file.
-12. **Analytics:** Enables engagement tracking when installed. Reports links clicked, Refs expanded,
+11. **Analytics:** Enables engagement tracking when installed. Reports links clicked, Refs expanded,
 Ref action taken, Refs viewed, and queries searched. Adds data to the Ref to override analytic
 tracking for that ref.
-13. **Clipboard:** Manage in-browser clipboard bubbles for copied Refs, tags, queries, bookmarks,
+12. **Clipboard:** Manage in-browser clipboard bubbles for copied Refs, tags, queries, bookmarks,
 and local-only images.
 
 ## Deployment
@@ -234,7 +264,13 @@ file will be generated from environment variables:
 | `title`          | `JASPER_TITLE`           | Name to display in the title bar.                                                                 | `Jasper`                                                                                                |
 | `version`        | `JASPER_VERSION`         | Version string to display as a tooltip in the footer.                                             | `v1.0.0`                                                                                                |
 | `api`            | `JASPER_API`             | URL of the API server (no trailing slash)                                                         | `//jasperkm.info`                                                                                       |
-|                  | `JASPER_API_PROXY`       | Backend host to proxy on `/api`. Sets `JASPER_API` to `.`                                         | `http://web:80`                                                                                         |
+|                  | `JASPER_API_PROXY`       | Backend host to proxy on `/api`. Sets `JASPER_API` to `.`. The `Authorization` header is forwarded unchanged. | `http://web:80`                                                                                         |
+|                  | `JASPER_PROXY_USER_TAG`  | Value for the `User-Tag` header sent to `JASPER_API_PROXY`. Blank (default) strips it.            |                                                                                                         |
+|                  | `JASPER_PROXY_USER_ROLE` | Value for the `User-Role` header sent to `JASPER_API_PROXY`. Blank (default) strips it.           |                                                                                                         |
+|                  | `JASPER_PROXY_READ_ACCESS` | Value for the `Read-Access` header sent to `JASPER_API_PROXY`. Blank (default) strips it.         |                                                                                                         |
+|                  | `JASPER_PROXY_WRITE_ACCESS` | Value for the `Write-Access` header sent to `JASPER_API_PROXY`. Blank (default) strips it.        |                                                                                                         |
+|                  | `JASPER_PROXY_TAG_READ_ACCESS` | Value for the `Tag-Read-Access` header sent to `JASPER_API_PROXY`. Blank (default) strips it.     |                                                                                                         |
+|                  | `JASPER_PROXY_TAG_WRITE_ACCESS` | Value for the `Tag-Write-Access` header sent to `JASPER_API_PROXY`. Blank (default) strips it.    |                                                                                                         |
 | `logout`         | `JASPER_LOGOUT`          | Optional URL to log out.                                                                          | `//jasperkm.info/oauth2/sign_out?rd=https%3A%2F%2Fauth.jasperkm.info%2Fauthn%2Fauthentication%2Flogout` |
 | `login`          | `JASPER_LOGIN`           | Optional URL to log in. A redirect (`?rd=`) will be appended with the current page.               | `//jasperkm.info/oauth2/sign_in`                                                                        |
 | `signup`         | `JASPER_SIGNUP`          | Optional URL to sign up.                                                                          | `https://auth.jasperkm.info/authn/registration/form`                                                    |
@@ -247,10 +283,12 @@ file will be generated from environment variables:
 | `maxPlugins`     | `JASPER_MAX_PLUGINS`     | Maximum number of plugins to load before giving up and writing an error to the console.           | `1000`                                                                                                  |
 | `maxTemplates`   | `JASPER_MAX_TEMPLATES`   | Maximum number of templates to load before giving up and writing an error to the console.         | `1000`                                                                                                  |
 | `maxOrigins`     | `JASPER_MAX_ORIGINS`     | Maximum number of origins to load before giving up and writing an error to the console.           | `1000`                                                                                                  |
+| `maxEmbedNesting` | `JASPER_MAX_EMBED`      | Maximum nested embed depth.                                                                       | `3`                                                                                                     |
 | `fetchBatch`     | `JASPER_FETCH_BATCH`     | Batch size for fetching plugins, templates, and origins.                                          | `50`                                                                                                    |
 | `token`          | `JASPER_TOKEN`           | Set client bearer token.                                                                          |                                                                                                         |
 | `prefetch`       | `JASPER_PREFETCH`        | Prefetch proxied urls. Needed when not using cookies as image requests will not be authenticated. | `false`                                                                                                 |
 | `pwa`            | `JASPER_PWA`             | Enable the progressive web app service worker and manifest.                                       | `false`                                                                                                 |
+| `installDefaults` | `JASPER_INSTALL_DEFAULTS` | Install the default mods the first time an admin loads an empty origin. Defaults to `true`.     | `false`                                                                                                 |
 |                  | `BASE_HREF`              | Set the base href for the SPA.                                                                    | `/j/`                                                                                                   |
 |                  | `JASPER_LOCALE`          | One of 'en', or 'ja'. Default is 'en'.                                                            | `ja'`                                                                                                   |
 |                  | `CSP_DEFAULT_SRC`        | Additional URLS to add to the default content security policy.                                    | `https://accounts.google.com https://www.googleapis.com`                                                |

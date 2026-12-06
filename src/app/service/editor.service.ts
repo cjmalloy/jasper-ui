@@ -1,4 +1,4 @@
-import { Injectable } from '@angular/core';
+import { inject, Injectable } from '@angular/core';
 import { UntypedFormArray, UntypedFormBuilder, UntypedFormGroup } from '@angular/forms';
 import Europa from 'europa';
 import { Plugin, PluginApi, PluginConverter } from 'europa-core';
@@ -6,6 +6,7 @@ import { difference, uniq } from 'lodash-es';
 import { forkJoin, map, Observable, of, switchMap } from 'rxjs';
 import { TagsFormComponent } from '../form/tags/tags.component';
 import { Ext } from '../model/ext';
+import { getUser } from '../mods/mailbox';
 import { Store } from '../store/store';
 import { getMailboxes } from '../util/editor';
 import { getPath } from '../util/http';
@@ -20,13 +21,13 @@ export type TagPreview = { name?: string,  bookmark?: string, tag: string } | Ex
   providedIn: 'root'
 })
 export class EditorService {
+  private config = inject(ConfigService);
+  private admin = inject(AdminService);
+  private exts = inject(ExtService);
+  private store = inject(Store);
 
-  constructor(
-    private config: ConfigService,
-    private admin: AdminService,
-    private exts: ExtService,
-    private store: Store,
-  ) {
+
+  constructor() {
     const superscriptProvider = (api: PluginApi): Plugin => ({
       converters: {
         SUP: {
@@ -67,6 +68,124 @@ export class EditorService {
         SECTION: paragraphConverter,
       },
     });
+    const paragraphTags = new Set(['ADDRESS', 'ARTICLE', 'ASIDE', 'DIV', 'FIELDSET', 'FOOTER', 'HEADER', 'MAIN', 'NAV', 'P', 'SECTION']);
+    const blockTags = new Set(['BLOCKQUOTE', 'BR', 'DD', 'DETAILS', 'DT', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'HR', 'LI', 'PRE']);
+    const emphasisTags = new Set(['B', 'STRONG', 'CITE', 'DFN', 'EM', 'I', 'U', 'VAR']);
+    const delimiterTags = new Set(['CODE', 'KBD', 'Q', 'SAMP', 'SUP']);
+    const emitsBlock = (el: Element, tag: string) =>
+      blockTags.has(tag) || paragraphTags.has(tag) && !el.parentElement?.closest('a[href]:not([href=""])');
+    const mediaSource = (el: Element, tag: string) => tag === 'IMG'
+      ? el.getAttribute('src')
+      : el.querySelector('source')?.getAttribute('src') || el.getAttribute('src');
+    const firstMarkdownChar = (node: Node, skip: Set<string>): string => {
+      if (node.nodeType === Node.TEXT_NODE) return (node.textContent || '').match(/^./su)?.[0] || '';
+      if (node.nodeType !== Node.ELEMENT_NODE) return '';
+      const el = node as HTMLElement;
+      const tag = el.tagName.toUpperCase();
+      if (skip.has(tag) || el.style?.display === 'none' || el.style?.visibility === 'hidden') return '';
+      if (emitsBlock(el, tag)) return '\n';
+      if (tag === 'IMG' || tag === 'AUDIO' || tag === 'VIDEO') return mediaSource(el, tag) ? '!' : '';
+      if (emphasisTags.has(tag) ? !!el.textContent?.trim() : delimiterTags.has(tag) || tag === 'A' && !!el.getAttribute('href')) return '*';
+      for (const child of Array.from(el.childNodes)) {
+        const c = firstMarkdownChar(child, skip);
+        if (c) return c;
+      }
+      return '';
+    };
+    const nextMarkdownChar = (node: Node, skip: Set<string>): string => {
+      for (let n: Node | null = node; n; n = n.parentNode) {
+        if (n !== node && (n.nodeType !== Node.ELEMENT_NODE || emitsBlock(n as Element, (n as Element).tagName.toUpperCase()))) return '';
+        for (let s = n.nextSibling; s; s = s.nextSibling) {
+          const c = firstMarkdownChar(s, skip);
+          if (c) return c;
+        }
+      }
+      return '';
+    };
+    const startsWithWhitespace = (node: Node, skip: Set<string>): boolean | undefined => {
+      if (node.nodeType === Node.TEXT_NODE) return node.textContent ? /^\s/.test(node.textContent) : undefined;
+      if (node.nodeType !== Node.ELEMENT_NODE) return undefined;
+      const el = node as HTMLElement;
+      const tag = el.tagName.toUpperCase();
+      if (skip.has(tag) || el.style?.display === 'none' || el.style?.visibility === 'hidden') return undefined;
+      if (tag === 'IMG' || tag === 'AUDIO' || tag === 'VIDEO') return mediaSource(el, tag) ? false : undefined;
+      if (tag === 'BR') return false;
+      for (const child of Array.from(el.childNodes)) {
+        const ws = startsWithWhitespace(child, skip);
+        if (ws !== undefined) return ws;
+      }
+      return undefined;
+    };
+    const trimTrailingWhitespace = (conversion: Parameters<NonNullable<PluginConverter['endTag']>>[0]): string => {
+      const left = conversion.left.replace(/[ \t]+$/, '');
+      let last = conversion.last || '';
+      let trimmed = '';
+      let hardBreak = false;
+      while (true) {
+        const ws = last.match(/[ \t]+$/)?.[0] || (left && last.endsWith(left) ? left : '');
+        if (!ws) break;
+        trimmed += ws;
+        last = last.substring(0, last.length - ws.length);
+        if (ws === left && / {2,}$/.test(last)) hardBreak = true;
+      }
+      conversion.last = last;
+      conversion.atNoWhitespace = false;
+      return hardBreak ? '  \n' : trimmed.includes('\n') ? '\n' : trimmed ? ' ' : '';
+    };
+    const emphasisConverter = (marker: string, intrawordMarker = marker): PluginConverter => ({
+      startTag(conversion, context): boolean {
+        const { element } = conversion;
+        const text = element.text() || '';
+        if (!text.trim()) return true;
+        if (/^\s/.test(text) && !conversion.atNoWhitespace) conversion.output(' ');
+        const before = /^\s/.test(text) ? '' : ((conversion.last || '').match(/.$/su)?.[0] || '');
+        const after = /\s$/.test(text) ? '' : nextMarkdownChar(element.node(), conversion.skipTagNames);
+        const m = /[\p{L}\p{N}]/u.test(before + after) ? intrawordMarker : marker;
+        context.set('marker', m);
+        conversion.output(m);
+        conversion.atNoWhitespace = true;
+        return true;
+      },
+      endTag(conversion, context) {
+        if (!context.has('marker')) return;
+        const trailing = trimTrailingWhitespace(conversion);
+        conversion.output(context.get<string>('marker')!);
+        conversion.output(trailing, { preserveLeadingWhitespace: true });
+      },
+    });
+    const emphasisProvider = (api: PluginApi): Plugin => {
+      const bold = emphasisConverter('**');
+      const italic = emphasisConverter('_', '*');
+      return {
+        converters: {
+          B: bold,
+          STRONG: bold,
+          CITE: italic,
+          DFN: italic,
+          EM: italic,
+          I: italic,
+          U: italic,
+          VAR: italic,
+        },
+      };
+    };
+    const preformattedProvider = (api: PluginApi): Plugin => ({
+      converters: {
+        PRE: {
+          startTag(conversion): boolean {
+            const code = conversion.element.text();
+            const fence = '`'.repeat((code.match(/`+/g) || [])
+              .reduce((length, run) => Math.max(length, run.length + 1), 3));
+            conversion.appendParagraph().append(fence).append(conversion.left);
+            conversion.output(code, { preserveLeadingWhitespace: true });
+            if (!conversion.atLeft) conversion.append(conversion.left);
+            conversion.atLeft = conversion.atParagraph = false;
+            conversion.append(fence).appendParagraph();
+            return false;
+          },
+        },
+      },
+    });
     const linkProvider = (api: PluginApi): Plugin => ({
       converters: {
         A: {
@@ -95,6 +214,7 @@ export class EditorService {
             }
 
             context.set('value', value);
+            if (startsWithWhitespace(element.node(), conversion.skipTagNames) && !conversion.atNoWhitespace) conversion.output(' ');
             conversion.output('[');
             conversion.atNoWhitespace = true;
 
@@ -103,7 +223,9 @@ export class EditorService {
 
           endTag(conversion, context) {
             if (context.has('value')) {
+              const trailing = trimTrailingWhitespace(conversion);
               conversion.output(`]${context.get<string>('value')}`);
+              conversion.output(trailing, { preserveLeadingWhitespace: true });
 
               // Unset inline flag
               // @ts-ignore
@@ -114,11 +236,14 @@ export class EditorService {
       }
     });
     const audioProvider = (api: PluginApi): Plugin => ({
+      startConversion(conversion) {
+        conversion.skipTagNames.delete('AUDIO');
+      },
       converters: {
         AUDIO: {
           startTag(conversion): boolean {
             const { element } = conversion;
-            const source = element.find('source')?.attr('src');
+            const source = element.find('source')?.attr('src') || element.attr('src');
             if (!source) {
               return false; // No source found, skip
             }
@@ -135,11 +260,14 @@ export class EditorService {
       }
     });
     const videoProvider = (api: PluginApi): Plugin => ({
+      startConversion(conversion) {
+        conversion.skipTagNames.delete('VIDEO');
+      },
       converters: {
         VIDEO: {
           startTag(conversion): boolean {
             const { element } = conversion;
-            const source = element.find('source')?.attr('src');
+            const source = element.find('source')?.attr('src') || element.attr('src');
             if (!source) {
               return false; // No source found, skip
             }
@@ -157,6 +285,8 @@ export class EditorService {
     });
     Europa.registerPlugin(superscriptProvider);
     Europa.registerPlugin(paragraphProvider);
+    Europa.registerPlugin(emphasisProvider);
+    Europa.registerPlugin(preformattedProvider);
     Europa.registerPlugin(linkProvider);
     Europa.registerPlugin(audioProvider);
     Europa.registerPlugin(videoProvider);
@@ -241,11 +371,11 @@ export class EditorService {
 
   private syncMailboxes(fb: UntypedFormBuilder, group: UntypedFormGroup, previousComment = '') {
     const existingTags = [
-      ...getMailboxes(previousComment, this.store.account.origin),
+      ...getMailboxes(previousComment, this.store.account.origin()),
       ...(group.value.tags || []),
     ];
     const mailboxes = uniq(difference([
-      ...getMailboxes(group.value.comment, this.store.account.origin)], existingTags));
+      ...getMailboxes(group.value.comment, this.store.account.origin())], existingTags));
     for (const t of mailboxes) {
       (group.get('tags') as UntypedFormArray).push(fb.control(t, TagsFormComponent.validators));
     }
@@ -254,7 +384,7 @@ export class EditorService {
   getTagPreview(tag: string, defaultOrigin = '', returnDefault = true, loadTemplates = true, loadPlugins = true): Observable<{ name?: string, tag: string } | undefined> {
     return this.exts.getCachedExt(tag, defaultOrigin).pipe(
       switchMap(x => {
-        const localExists = x.modified && x.origin === (defaultOrigin || this.store.account.origin);
+        const localExists = x.modified && x.origin === (defaultOrigin || this.store.account.origin());
         if (loadTemplates) {
           const templates = this.admin.getTemplates(x.tag).filter(t => t.tag);
           if (templates.length) {
@@ -264,6 +394,7 @@ export class EditorService {
               if (x.tag === '_user') return of({ ...x, name: (longestMatch.config?.view || longestMatch.name || longestMatch.tag) + ' / ' + $localize`🥷 Root` });
             }
             if (x.tag === longestMatch.tag) return of(longestMatch);
+            if (setPublic(x.tag) === longestMatch.tag) return of({ tag: x.tag, name: x.name || longestMatch.config?.view || longestMatch.name || longestMatch.tag });
             const childTag = removePrefix(x.tag, longestMatch.tag.split('/').length);
             return of({ tag: x.tag, name: (longestMatch.config?.view || longestMatch.name || longestMatch.tag) + ' / ' + (x.name || childTag) });
           }
@@ -281,13 +412,19 @@ export class EditorService {
               const origin = childTag.substring(0, childTag.indexOf('/'));
               const remoteTag = childTag.substring(origin.length + 1);
               const originFormat = origin ? ' @' + origin : '';
-              return this.exts.getCachedExt(remoteTag, origin).pipe(
-                map(c => ({ tag: x.tag, name: (longestMatch.name || longestMatch.tag) + ' / ' + (c.name || c.tag) + originFormat })),
+              return this.exts.getCachedExt(this.admin.recipientSignature(remoteTag), origin).pipe(
+                map(c => ({ tag: x.tag, name: (longestMatch.name || longestMatch.tag) + ' / ' + (c.name || this.admin.getTemplate(c.tag)?.name || c.tag) + originFormat })),
+              );
+            }
+            if (longestMatch.tag === 'plugin/inbox') {
+              const recipient = this.admin.recipientSignature(getUser(x.tag, '')!);
+              return this.exts.getCachedExt(recipient, defaultOrigin).pipe(
+                map(c => ({ tag: x.tag, name: (longestMatch.config?.view || longestMatch.name || longestMatch.tag) + ' / ' + (c.name || this.admin.getTemplate(recipient)?.name || recipient) })),
               );
             }
             let a = access(x.tag) || '+';
             return this.exts.getCachedExt(a + setPublic(childTag), defaultOrigin).pipe(
-              map(c => ({ tag: x.tag, name: (longestMatch.config?.view || longestMatch.name || longestMatch.tag) + ' / ' + (c.name || setPublic(childTag)) })),
+              map(c => ({ tag: x.tag, name: (longestMatch.config?.view || longestMatch.name || longestMatch.tag) + ' / ' + (c.name || childTag) })),
             );
           }
         }
@@ -300,6 +437,17 @@ export class EditorService {
   getTagsPreview(tags: string[], defaultOrigin = ''): Observable<TagPreview[]> {
     return forkJoin(tags.map( t => this.getTagPreview(t, defaultOrigin))).pipe(
       map(xs => xs.filter(x => !!x)),
+    );
+  }
+
+  /**
+   * Display names of tags from their Ext, template or plugin, keyed by tag. Tags without a name are left out.
+   */
+  getTagNames(tags: string[], defaultOrigin = ''): Observable<Map<string, string>> {
+    tags = uniq(tags.filter(t => !!t));
+    if (!tags.length) return of(new Map());
+    return forkJoin(tags.map(t => this.getTagPreview(t, defaultOrigin).pipe(map(p => [t, p?.name] as const)))).pipe(
+      map(names => new Map(names.filter((n): n is readonly [string, string] => !!n[1]))),
     );
   }
 

@@ -1,13 +1,12 @@
 import { FormlyFieldConfig } from '@ngx-formly/core';
-import * as d3 from 'd3';
 import * as Handlebars from 'handlebars/dist/cjs/handlebars';
 import { Schema } from 'jtd';
-import { defer, isEqual, omitBy, uniqWith } from 'lodash-es';
-import { DateTime, Duration, DurationObjectUnits } from 'luxon';
-import { toJS } from 'mobx';
+import { cloneDeep, defer, isEmpty, isEqual, isPlainObject, omitBy, uniqWith } from 'lodash-es';
+import { DateTime, Duration } from 'luxon';
 import { v4 as uuid } from 'uuid';
-import { interestingTags } from '../util/format';
-import { hasAnyResponse, hasResponse, hasTag, prefix } from '../util/tag';
+import { dedent, formatDuration, interestingTags } from '../util/format';
+import { LibSpec, libProxy, libsReady } from '../util/lib';
+import { hasAnyResponse, hasQuery, hasResponse, hasTag, hasPrefix, prefix, remotePlugins, subOrigin } from '../util/tag';
 import { filterModels } from '../util/zip';
 import { Ext, extSchema } from './ext';
 import { Plugin, pluginSchema } from './plugin';
@@ -118,6 +117,11 @@ export interface Config extends Tag {
      */
     css?: string,
     /**
+     * Optional libraries to load before snippets run.
+     * Each entry may be a list of fallbacks.
+     */
+    libs?: (LibSpec | LibSpec[])[],
+    /**
      * Optional script to be added to <head> on load.
      */
     snippet?: string,
@@ -141,6 +145,23 @@ export interface Config extends Tag {
      * Extra formly config to hide in advanced tab.
      */
     advancedForm?: FormlyFieldConfig[],
+    /**
+     * Optional formly config for editing the config of this Plugin or
+     * Template in the admin editor. The model is the config object.
+     * If set, the raw JSON editors will be moved to the advanced tab.
+     */
+    adminForm?: FormlyFieldConfig[],
+    /**
+     * Extra formly config for the admin editor to hide in advanced tab.
+     * Augments the raw JSON editors without hiding them.
+     */
+    advancedAdminForm?: FormlyFieldConfig[],
+    /**
+     * Paths of string config fields (relative to config) which should be
+     * merged line-by-line instead of as a single value when merging local
+     * changes with mod updates.
+     */
+    subDiff?: string[],
     /**
      * Optional icons to add to refs based on tag triggers.
      */
@@ -220,7 +241,8 @@ export interface Visibility {
    */
   title?: string;
   /**
-   * Tag to show / hide.
+   * Tag to show / hide. May be a simple query using : (and), | (or),
+   * ! (not) and () (groups).
    */
   if?: string;
   /**
@@ -254,7 +276,7 @@ export interface Visibility {
 }
 
 export function visible(ref: Ref, v: Visibility, isAuthor: boolean, isRecipient: boolean) {
-  if (('if' in v) && !hasTag(v.if, ref)) return false;
+  if (('if' in v) && !hasQuery(v.if, ref)) return false;
   if (!v.visible) return true;
   if (isAuthor) return v.visible === 'author' || v.visible === 'participant';
   if (isRecipient) return v.visible === 'recipient' || v.visible === 'participant';
@@ -340,6 +362,68 @@ export interface FilterConfig {
    * If set, query and scheme must not be set.
    */
   user?: `plugin/user/${string}` | `+plugin/user/${string}` | `_plugin/user/${string}` | `!plugin/user/${string}` | `!+plugin/user/${string}` | `!_plugin/user/${string}`;
+  /**
+   * Filter based on where the value of a sort column falls in sort order, such as `tags->plugin/duration:dur`.
+   * Set before or after to the default value to compare against.
+   * If set, no other filter types must be set.
+   */
+  sort?: `tags->${string}` | `plugins->${string}` | `metadata->${string}`;
+  /**
+   * Keep Refs that sort before this value.
+   */
+  before?: string;
+  /**
+   * Keep Refs that sort after this value.
+   */
+  after?: string;
+  /**
+   * Filter based on the value of a field, such as `plugins->plugin/todo->status` or `tags->plugin/status`.
+   * Set equals to the default value.
+   * Use for values picked from a list, where before and after don't make sense.
+   * If set, no other filter types must be set.
+   */
+  field?: `tags->${string}` | `plugins->${string}` | `metadata->${string}`;
+  /**
+   * Keep Refs where the field is equal to this value.
+   */
+  equals?: string;
+  /**
+   * Filter based on a spatial plugin column, such as `plugins->plugin/geo/point:geo`.
+   * Set bbox or near to the default value.
+   * Needs PostGIS on PostgreSQL.
+   * If set, no other filter types must be set.
+   */
+  geo?: `plugins->${string}:geo`;
+  /**
+   * Keep Refs that intersect this bounding box: `{minLon};{minLat};{maxLon};{maxLat}`.
+   */
+  bbox?: string;
+  /**
+   * Keep Refs within a distance of a point: `{lon};{lat};{meters}`.
+   */
+  near?: string;
+  /**
+   * How to edit the value of a sort or field filter. Defaults to text.
+   * range: a slider over built-in stops for the unit, limited to the values found on the server.
+   * units: a number with a unit dropdown.
+   * select: a dropdown of the options. Defaults to the options of the plugin form field.
+   */
+  input?: 'text' | 'range' | 'units' | 'select';
+  /**
+   * Values to pick from with the select input.
+   */
+  options?: { value: string, label?: string }[];
+  /**
+   * Input shown instead of a range while the hotkey is held. Defaults to text.
+   * Holding the hotkey while dragging the range turns off snapping instead.
+   */
+  hotkeyInput?: 'text' | 'units';
+  /**
+   * Unit of the value of a sort filter, which sets the range stops, the unit dropdown
+   * and the shorthand (like 5m or 10mb) accepted in the URL.
+   * Defaults to duration for :dur columns.
+   */
+  unit?: 'duration' | 'bytes';
   label?: string;
   title?: string;
   group?: string;
@@ -410,7 +494,7 @@ export interface EditorButton {
   _on?: boolean;
 }
 
-export type Action = (TagAction | ResponseAction | EmitAction | EventAction) & {
+export type Action = (TagAction | ResponseAction | EmitAction | DownloadAction | EventAction) & {
   /**
    * Display confirm message.
    */
@@ -479,6 +563,17 @@ export interface EmitAction extends Visibility {
   label?: string;
 }
 
+export interface DownloadAction extends Visibility {
+  /**
+   * Download the templated json as a file.
+   */
+  download: string;
+  /**
+   * Handlebars template label.
+   */
+  label?: string;
+}
+
 export function active(ref: Ref, o: TagAction | ResponseAction | EventAction | Icon) {
   if (('tag' in o) && !hasTag(o.tag, ref)) return false;
   if (('response' in o) && !hasResponse(o.response, ref)) return false;
@@ -494,15 +589,15 @@ window.Handlebars = Handlebars as any;
 
 Handlebars.registerHelper('prefix', (p: string, r: string) => prefix(p, r));
 Handlebars.registerHelper('uuid', () => uuid());
-Handlebars.registerHelper('d3', () => d3);
+Handlebars.registerHelper('lib', (name: string) => libProxy(name));
 Handlebars.registerHelper('defer', (el: Element, fn: () => {}) => {
   // @ts-ignore
   if (el.defered) {
-    fn();
+    libsReady().then(fn);
   } else {
     // @ts-ignore
     el.deferred = true;
-    defer(fn);
+    defer(() => libsReady().then(fn));
   }
 });
 Handlebars.registerHelper('fromNow', (value: string) => DateTime.fromISO(value).toRelative());
@@ -516,29 +611,19 @@ Handlebars.registerHelper('duration', (ref: Ref, tag: string) => {
   const d = Duration.fromISO(value.toUpperCase());
   return d.isValid ? d : undefined;
 });
+Handlebars.registerHelper('progress', (ref: Ref, tag: string) => {
+  const p = tag + '/';
+  const t = ref?.tags?.find(t => t.startsWith(p));
+  if (!t) return undefined;
+  const [num, den = '100'] = t.substring(p.length).split('/');
+  if (!/^\d+$/.test(num) || !/^\d+$/.test(den)) return undefined;
+  const max = parseInt(den);
+  if (!max) return undefined;
+  const value = Math.min(parseInt(num), max);
+  return { value, max, percent: Math.floor(100 * value / max) };
+});
 Handlebars.registerHelper('human', (value: any) => {
   if (!value) return '';
-  const formatDuration = (d: Duration) => {
-    // Standard duration units ordered by scale
-    const units: (keyof DurationObjectUnits)[] = [
-      'years', 'months', 'weeks', 'days', 'hours', 'minutes', 'seconds'
-    ];
-    // Find the largest unit that has at least "1" of that unit
-    const largestUnitIndex = units.findIndex(unit => d.as(unit) >= 1);
-    // Fallback for durations < 1 second (e.g., "0.5 seconds" becomes "1 second")
-    if (largestUnitIndex === -1) {
-      return d.shiftTo('seconds').mapUnits(Math.round).toHuman({ listStyle: 'narrow', unitDisplay: 'short', showZeros: false });
-    }
-    const primaryUnit = units[largestUnitIndex];
-    const secondaryUnit = units[largestUnitIndex + 1];
-    // Build target units (e.g., ['years', 'months'] or ['seconds'])
-    const targetUnits = secondaryUnit ? [primaryUnit, secondaryUnit] : [primaryUnit];
-    return d
-      .shiftTo(...targetUnits)
-      .mapUnits(Math.round) // Rounds the smallest visible unit
-      .normalize()          // Handles carry-over (e.g., 60m -> 1h)
-      .toHuman({ listStyle: 'narrow', unitDisplay: 'short', showZeros: false });
-  };
   if (Duration.isDuration(value)) return formatDuration(value);
   if (DateTime.isDateTime(value)) return value.toRelative() ?? '';
   if (typeof value === 'string') {
@@ -554,11 +639,15 @@ Handlebars.registerHelper('number', (value: any) => {
   const num = typeof value === 'number' ? value : Number(value);
   return Number.isFinite(num) ? num.toLocaleString() : '';
 });
-Handlebars.registerHelper('plugins', (ref: Ref, plugin: string) => ref.metadata?.plugins?.[plugin]);
+Handlebars.registerHelper('plugins', (ref: Ref, plugin: string) => remotePlugins(ref)[plugin]);
 Handlebars.registerHelper('response', (ref: Ref, value: string) => ref.metadata?.userUrls?.includes(value));
 Handlebars.registerHelper('includes', (array: string[], value: string) => array?.includes(value));
 Handlebars.registerHelper('interestingTags', (tags: string[]) => interestingTags(tags));
 Handlebars.registerHelper('hasTag', (tag: string | undefined, ref: Ref | string[] | undefined) => hasTag(tag, ref));
+Handlebars.registerHelper('json', (value: any) => JSON.stringify(value ?? null));
+Handlebars.registerHelper('subOrigin', (local?: string, origin?: string) => subOrigin(local, origin));
+Handlebars.registerHelper('userTags', (tags: string[]) => tags?.filter(t => hasPrefix(t, '+user') || hasPrefix(t, '_user')) || []);
+Handlebars.registerHelper('first', (array: any[]) => array?.[0]);
 Handlebars.registerHelper('tail', (text: string) => text.split('\n').pop()!.trim());
 Handlebars.registerHelper('eq', (v1, v2) => v1 === v2);
 Handlebars.registerHelper('ne', (v1, v2) => v1 !== v2);
@@ -577,7 +666,7 @@ let hydrateError = false;
 export function hydrate(config: any, field: string, model: any): string {
   if (!config[field]) return '';
   config._cache ||= {};
-  config._cache[field] ||= Handlebars.compile(config[field]);
+  config._cache[field] ||= Handlebars.compile(dedent(config[field]));
   try {
     return config._cache[field](model);
   } catch (e) {
@@ -589,17 +678,36 @@ export function hydrate(config: any, field: string, model: any): string {
 
 export function emitModels(action: EmitAction, ref?: Ref, user?: string) {
   const hydrated = hydrate(action, 'emit', {
-    action: toJS(action),
-    ref: toJS(ref),
+    action: cloneDeep(action),
+    ref: cloneDeep(ref),
     user: user,
   });
   return filterModels(JSON.parse(hydrated));
 }
 
+export function downloadModel(action: DownloadAction, ref?: Ref, user?: string) {
+  return JSON.parse(hydrate(action, 'download', {
+    action: cloneDeep(action),
+    ref: cloneDeep(ref),
+    user: user,
+  }));
+}
+
+/**
+ * The server omits empty defaults (`null`, `{}`, `[]` or `""`), but keeps `0` and `false`.
+ */
+export function emptyDefaults(defaults: any) {
+  if (defaults === null || defaults === undefined || defaults === '') return true;
+  if (Array.isArray(defaults)) return !defaults.length;
+  return isPlainObject(defaults) && isEmpty(defaults);
+}
+
 export function clear<T extends Config>(c: T) {
-  const { tag } = c;
+  const { tag, defaults } = c;
   c = omitBy(c, i => !i) as any;
   if (tag !== undefined) c.tag = tag;
+  delete c.defaults;
+  if (!emptyDefaults(defaults)) c.defaults = defaults;
   c.config = omitBy(c.config, i => !i);
   delete c.config!.generated;
   delete c.config!._parent;
@@ -617,8 +725,10 @@ export type TagQueryArgs = {
   level?: number,
   deleted?: boolean,
   search?: string,
-  modifiedBefore?: string,
-  modifiedAfter?: string,
+  /**
+   * `{sort column}/{before|after|equals}/{value}`
+   */
+  filter?: string[],
 };
 
 export type TagPageArgs = TagQueryArgs & {

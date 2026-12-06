@@ -11,32 +11,36 @@
     </p>
 
     <span><!-- Buttons --></span>
-    <span class="buttons right">
-      @if (store.view.modUpdates.size) {
-        <button type="button" (click)="updateAll()" i18n>🌟️ Update All</button>
-      }
-      @if (selectAllToggle) {
-        <button type="button" (click)="selectAll()" i18n>Select None</button>
+    <span class="buttons right floating top">
+      @if (installingDefaults()) {
+        <app-loading class="install-defaults-loading" [inline]="true" title="Installing default mods..." i18n-title />
       } @else {
-        <button type="button" (click)="selectAll()" i18n>Select All</button>
+        @if (noMods()) {
+          <button type="button" class="install-defaults" (click)="installDefaults()" i18n>🔁️ Install Defaults</button>
+        }
+        @if (!modChangesLoaded() && !modChangesError().length) {
+          <app-loading class="mod-changes-loading" [inline]="true" title="Checking mods for local changes..." i18n-title />
+        } @else if (modChangesLoaded() && store.view.modUpdates().size) {
+          <button type="button" (click)="updateAll()" i18n>🌟️ Update All</button>
+        }
       }
-      <button type="button" (click)="install()" [disabled]="submitted && !adminForm.valid" i18n>Save</button>
+      @if (selectAllToggle()) {
+        <button type="button" (click)="selectAll()" [disabled]="installingDefaults()" i18n>Select None</button>
+      } @else {
+        <button type="button" (click)="selectAll()" [disabled]="installingDefaults()" i18n>Select All</button>
+      }
+      <button type="button" (click)="install()" [disabled]="installingDefaults() || (submitted() && !adminFormValid())" i18n>Save</button>
     </span>
 
-    @if (serverError.length || installMessages.length) {
+    @if (hasLog()) {
       <span class="mobile-block"><!-- Log --></span>
       <div class="log mobile-block">
-        @for (e of serverError; track e) {
-          <div class="error">{{ e }}</div>
-        }
-        @for (i of installMessages; track $index) {
-          <div>{{ i }}</div>
-        }
+        <ng-container *ngTemplateOutlet="log; context: { mobile: true }" />
       </div>
     }
 
     @for (group of modGroups | keyvalue; track group.key) {
-      <label [style.text-transform]="'capitalize'" i18n>{{ group.key }}</label>
+      <label>{{ modTypeLabel(group.key) }}</label>
       <div formGroupName="mods" class="bubble">
         @for (e of group.value; track e[0]) {
           @let key = e[0];
@@ -48,7 +52,12 @@
               @if (c.config?.experimental) {
                 <span>🧪️</span>
               }
-              @if (needsModUpdate(c) || canDiffMod(c)) {
+              @if (installed(c) && hasDefaultsForm(c)) {
+                <span class="config">
+                  <span class="fake-link no-select mod-config-link" (click)="configMod(c)" i18n>⚙️ config</span>
+                </span>
+              }
+              @if (modChangesLoaded() && (needsModUpdate(c) || canDiffMod(c))) {
                 <span class="update">
                   @if (needsModUpdate(c)) {
                     <span class="fake-link no-select mod-update-link" (click)="updateMod(c)" i18n>🌟️ update</span>
@@ -65,42 +74,87 @@
     }
 
   </form>
-  @if (serverError.length || installMessages.length) {
-    <span class="log mobile-hide">
-      @for (e of serverError; track $index) {
-        <div class="error">{{ e }}</div>
-      }
-      @for (i of installMessages; track $index) {
-        <div>{{ i }}</div>
-      }
-    </span>
+  @if (hasLog()) {
+    <div class="log mobile-hide">
+      <ng-container *ngTemplateOutlet="log; context: { mobile: false }" />
+    </div>
   }
 </div>
+
+<ng-template #log let-mobile="mobile">
+  @if (configState() && mobile === this.mobile()) {
+    <ng-container *ngTemplateOutlet="configPanel" />
+  }
+  @if (modChangesError().length) {
+    <div class="mod-changes-error">
+      @for (e of modChangesError(); track $index) {
+        <div class="error">{{ e }}</div>
+      }
+      <div class="error" i18n>Unable to check mods for local changes. Updates and diffs are unavailable.</div>
+      <button type="button" class="mod-changes-retry" (click)="loadModChanges()" i18n>retry</button>
+    </div>
+  }
+  @for (e of serverError(); track $index) {
+    <div class="error">{{ e }}</div>
+  }
+  @for (i of installMessages(); track $index) {
+    <div>{{ i }}</div>
+  }
+</ng-template>
 
 <ng-template #mergePopup>
   <div class="merge-popup">
     <div class="merge-popup-header">
-      <label class="merge-title">{{ mergeState!.mod }}</label>
+      <label class="merge-title">{{ mergeState()!.mod }}</label>
     </div>
-    @if (mergeState!.conflict) {
+    @if (mergeState()!.conflict) {
       <div class="warning merge-warning" i18n>Unable to merge automatically. Review the mod diff or overwrite your local changes.</div>
     } @else {
       <div class="warning merge-warning" i18n>Review the merged mod before saving or overwrite your local changes.</div>
     }
     <app-diff #mergeDiff
               class="mod-merge-diff"
-              [original]="mergeState!.diffBase"
-              [modified]="mergeState!.proposed"
+              [original]="mergeState()!.diffBase"
+              [modified]="mergeState()!.proposed"
               [fullHeight]="true"
-              [resizable]="false">
-    </app-diff>
+              [resizable]="false" />
     <span><!-- Buttons --></span>
     <span class="buttons right merge-buttons">
-      @if (mergeSaving) {
-        <app-loading [inline]="true"></app-loading>
+      @if (mergeSaving()) {
+        <app-loading [inline]="true" />
       }
-      <button type="button" [disabled]="mergeSaving" (click)="applyMerge(mergeDiff.getModifiedContent())" i18n>save</button>
-      <button type="button" [disabled]="mergeSaving" (click)="cancelMerge()" i18n>cancel</button>
+      <button type="button" [disabled]="mergeSaving()" (click)="applyMerge(mergeDiff.getModifiedContent())" i18n>save</button>
+      <button type="button" [disabled]="mergeSaving()" (click)="cancelMerge()" i18n>cancel</button>
     </span>
+  </div>
+</ng-template>
+
+<ng-template #configPanel>
+  <div class="mod-config-panel" tabindex="-1" aria-labelledby="mod-config-title" role="region">
+    <div id="mod-config-title" class="mod-config-title">{{ configState()!.mod }}</div>
+    <div class="mod-config-content" [attr.inert]="configSaving() ? '' : null">
+      <div class="form mod-config-forms">
+        @for (e of configState()!.entries; track e.type + e.entity.tag) {
+          @if (configState()!.entries.length > 1) {
+            <span><!-- Entity --></span>
+            <div class="mod-config-entity">{{ e.entity.name || e.entity.tag }}</div>
+          }
+          <app-admin-config class="mod-config-form"
+                            fieldName="defaults"
+                            [group]="e.group"
+                            [fields]="e.fields" />
+        }
+      </div>
+    </div>
+    <span class="buttons right floating mod-config-buttons">
+      @if (configSaving()) {
+        <app-loading [inline]="true" />
+      }
+      <button type="button" class="mod-config-save" [disabled]="configSaving()" (click)="saveConfig()" i18n>save</button>
+      <button type="button" class="mod-config-cancel" [disabled]="configSaving()" (click)="cancelConfig()" i18n>cancel</button>
+    </span>
+    @for (err of configErrors(); track $index) {
+      <div class="error mod-config-error">{{ err }}</div>
+    }
   </div>
 </ng-template>

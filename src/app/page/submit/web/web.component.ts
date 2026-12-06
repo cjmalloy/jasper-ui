@@ -1,16 +1,24 @@
+import { FloatingDirective } from '../../../directive/floating.directive';
+import { HttpErrorResponse } from '@angular/common/http';
 import {
-  HttpErrorResponse
-} from '@angular/common/http';
-import { AfterViewInit, Component, forwardRef, OnDestroy, ViewChild, ChangeDetectionStrategy } from '@angular/core';
+  afterNextRender,
+  Component,
+  effect,
+  forwardRef,
+  inject,
+  Injector,
+  signal,
+  untracked,
+  viewChild
+} from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ReactiveFormsModule, UntypedFormBuilder, UntypedFormGroup } from '@angular/forms';
 import { Router } from '@angular/router';
-import { defer, uniq, without } from 'lodash-es';
+import { uniq, without } from 'lodash-es';
 import { DateTime } from 'luxon';
-import { autorun, IReactionDisposer } from 'mobx';
-import { MobxAngularModule } from 'mobx-angular';
 import {
   catchError,
+  EMPTY,
   firstValueFrom,
   forkJoin,
   interval,
@@ -24,7 +32,6 @@ import { tap } from 'rxjs/operators';
 import { v4 as uuid } from 'uuid';
 import { LoadingComponent } from '../../../component/loading/loading.component';
 import { NavComponent } from '../../../component/nav/nav.component';
-import { LimitWidthDirective } from '../../../directive/limit-width.directive';
 import { writePlugins } from '../../../form/plugins/plugins.component';
 import { refForm, RefFormComponent } from '../../../form/ref/ref.component';
 import { HasChanges } from '../../../guard/pending-changes.guard';
@@ -40,7 +47,7 @@ import { EditorService } from '../../../service/editor.service';
 import { ModService } from '../../../service/mod.service';
 import { OembedStore } from '../../../store/oembed';
 import { Store } from '../../../store/store';
-import { scrollToFirstInvalid } from '../../../util/form';
+import { controlState, scrollToFirstInvalid } from '../../../util/form';
 import { interestingTags } from '../../../util/format';
 import { printError } from '../../../util/http';
 import { getVisibilityTags } from '../../../util/tag';
@@ -50,213 +57,222 @@ import { getVisibilityTags } from '../../../util/tag';
   templateUrl: './web.component.html',
   styleUrls: ['./web.component.scss'],
   host: { 'class': 'full-page-form' },
-  changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [
-    MobxAngularModule,
+  imports: [FloatingDirective, 
     ReactiveFormsModule,
-    LimitWidthDirective,
     NavComponent,
     LoadingComponent,
     forwardRef(() => RefFormComponent),
   ],
 })
-export class SubmitWebPage implements AfterViewInit, OnDestroy, HasChanges {
+export class SubmitWebPage implements HasChanges {
+  private mod = inject(ModService);
+  admin = inject(AdminService);
+  private router = inject(Router);
+  private store = inject(Store);
+  private editor = inject(EditorService);
+  private refs = inject(RefService);
+  private exts = inject(ExtService);
+  private ts = inject(TaggingService);
+  private oembeds = inject(OembedStore);
+  private scrape = inject(ScrapeService);
+  bookmarks = inject(BookmarkService);
+  private fb = inject(UntypedFormBuilder);
 
-  private disposers: IReactionDisposer[] = [];
 
-  submitted = false;
+  private readonly injector = inject(Injector);
+
+  readonly submitted = signal<boolean>(false);
   title = '';
   webForm: UntypedFormGroup;
-  serverError: string[] = [];
+  protected readonly webFormValid = controlState(() => this.webForm, c => c.valid);
+  protected readonly webFormPristine = controlState(() => this.webForm, c => c.pristine);
+  readonly serverError = signal<string[]>([]);
 
-  limitWidth?: HTMLElement;
-  submitting?: Subscription;
-  saving?: Subscription;
-  defaults?: { url: string, ref: Partial<Ref> };
-  loadingDefaults: Ext[] = [];
+  readonly submitting = signal(false);
+  private submittingSubscription?: Subscription;
+  readonly saving = signal(false);
+  private savingSubscription?: Subscription;
+  readonly defaults = signal<{ url: string, ref: Partial<Ref> } | undefined>(undefined);
+  readonly loadingDefaults = signal<Ext[]>([]);
+  readonly defaultsLoaded = signal(false);
+  readonly alreadyExists = signal<boolean>(false);
 
   private oldSubmit: string[] = [];
-  private _refForm?: RefFormComponent;
   private cursor?: string;
+  private hasDraft = false;
 
-  constructor(
-    private mod: ModService,
-    public admin: AdminService,
-    private router: Router,
-    private store: Store,
-    private editor: EditorService,
-    private refs: RefService,
-    private exts: ExtService,
-    private ts: TaggingService,
-    private oembeds: OembedStore,
-    private scrape: ScrapeService,
-    public bookmarks: BookmarkService,
-    private fb: UntypedFormBuilder,
-  ) {
+  constructor() {
+    const fb = this.fb;
+
     this.setTitle($localize`Submit: Web Link`);
     this.webForm = refForm(fb);
-    if (this.admin.editing) {
+    if (this.admin.editing()) {
       interval(5_000).pipe(
         takeUntilDestroyed(),
       ).subscribe(() => {
-        if (this.webForm.dirty) this.saveForLater();
+        if (this.webForm.dirty && !this.saving() && !this.submitting()) this.saveForLater();
       });
     }
   }
 
   async saveChanges() {
-    if (this.admin.editing && this.webForm.dirty) {
+    if (this.admin.editing() && this.webForm.dirty) {
       return firstValueFrom(this.refs.saveEdit(this.writeRef(), this.cursor)
         .pipe(map(() => true), catchError(() => of(false))));
     }
     return !this.webForm?.dirty;
   }
 
-  ngAfterViewInit(): void {
-    this.url = this.store.submit.url?.trim();
-    if (this.admin.editing && this.url) {
-      this.refs.getEditing(this.url).subscribe(draft => {
-        if (!draft) return;
-        this.cursor = draft.modifiedString;
-        this.refForm.setRef(draft.plugins?.['plugin/editing'] || {});
-      });
-    }
-    const allTags = [...this.store.submit.tags, ...(this.store.account.localTag ? [this.store.account.localTag] : [])];
-    this.exts.getCachedExts(allTags).pipe(
-      map(xs => xs.filter(x => x.config?.defaults) as Ext[]),
-      switchMap(xs => {
-        this.loadingDefaults = xs;
-        return this.refs.getDefaults(...xs.map(x => x.tag))
-      }),
-    ).subscribe(d => {
-      this.defaults = d;
-      this.loadingDefaults = [];
+  private readonly initializeView = afterNextRender(() => {
+    this.url = this.store.submit.url()?.trim();
+    const allTags = [...this.store.submit.tags(), ...(this.store.account.localTag() ? [this.store.account.localTag()] : [])];
+    // Load the draft before the defaults, so neither the defaults nor a scraped title overwrite it
+    (this.admin.editing() && this.url ? this.refs.getEditing(this.url) : of(undefined)).pipe(
+      switchMap(draft => this.exts.getCachedExts(allTags).pipe(
+        map(xs => xs.filter(x => x.config?.defaults) as Ext[]),
+        switchMap(xs => {
+          this.loadingDefaults.set(xs);
+          return this.refs.getDefaults(...xs.map(x => x.tag))
+        }),
+        map(d => ({ draft, d })),
+      )),
+    ).subscribe(({ draft, d }) => {
+      this.defaults.set(d);
+      this.loadingDefaults.set([]);
+      // Seed the location once so later tag changes keep any edits
+      const location = this.store.submit.location();
+      const point = location ? { type: 'Feature', geometry: { type: 'Point', coordinates: location } } : undefined;
       if (d) {
         this.oldSubmit = uniq([...allTags, ...Object.keys(d.ref.plugins || {})]);
         for (const k in d.ref.plugins) {
-          if (k === this.store.submit.plugin) continue;
+          if (k === this.store.submit.plugin()) continue;
           this.addPlugin(k, d.ref.plugins[k]);
         }
         this.refForm.setRef({
           ...d.ref,
-          tags: this.oldSubmit,
+          tags: point ? uniq([...this.oldSubmit, 'plugin/geo/point']) : this.oldSubmit,
+          plugins: point ? { ...d.ref.plugins || {}, 'plugin/geo/point': point } : d.ref.plugins,
         });
       }
-      if (this.store.account.localTag) this.addTag(this.store.account.localTag);
-      this.disposers.push(autorun(() => {
-        const tags = [...this.store.submit.tags, ...(this.store.account.localTag ? [this.store.account.localTag] : [])];
-        const added = without(tags, ...this.oldSubmit);
-        const removed = without(this.oldSubmit, ...tags);
-        if (added.length || removed.length) {
-          this.oldSubmit = uniq([...without(this.oldSubmit, ...removed), ...added]);
-          this.addTag(...this.oldSubmit);
-        }
-        if (this.store.submit.pluginUpload) {
-          this.addPlugin(this.store.submit.plugin, { url: this.store.submit.pluginUpload })
-          if (this.store.submit.plugin === 'plugin/image' || this.store.submit.plugin === 'plugin/video') {
-            this.addTag('plugin/thumbnail');
+      if (this.store.account.localTag()) this.addTag(this.store.account.localTag());
+      if (point && !d) this.addPlugin('plugin/geo/point', point);
+      if (draft) {
+        this.cursor = draft.modifiedString;
+        this.hasDraft = true;
+        this.refForm.setRef(draft.plugins?.['plugin/editing'] || {});
+      }
+      this.defaultsLoaded.set(true);
+      effect(() => {
+        this.store.submit.tags();
+        this.store.account.localTag();
+        this.store.submit.pluginUpload();
+        this.store.submit.plugin();
+        this.store.submit.title();
+        this.store.submit.url();
+        this.store.submit.repost();
+        this.store.submit.source();
+        this.store.submit.sources();
+        untracked(() => {
+          const tags = [...this.store.submit.tags(), ...(this.store.account.localTag() ? [this.store.account.localTag()] : [])];
+          const added = without(tags, ...this.oldSubmit);
+          const removed = without(this.oldSubmit, ...tags);
+          if (added.length || removed.length) {
+            this.oldSubmit = uniq([...without(this.oldSubmit, ...removed), ...added]);
+            this.addTag(...this.oldSubmit);
           }
-        }
-        if (this.admin.getPlugin('plugin/thumbnail') && (
-          this.store.submit.tags.includes('plugin/video') ||
-          this.store.submit.tags.includes('plugin/image'))) {
-          this.addTag('plugin/thumbnail')
-        }
-        if (this.origin) {
-          this.addTag('internal');
-          this.setTitle($localize`Replicate Remote Origin`);
-        } else if (this.feed) {
-          this.addTag('internal');
-          this.setTitle($localize`Submit: Feed`);
-        }
-        if (this.store.submit.title) {
-          this.webForm.get('title')!.setValue(this.store.submit.title);
-        }
-        let url = this.store.submit.url?.trim();
-        if (this.store.submit.repost) {
-          this.url = 'internal:' + uuid();
-          this.addTag('plugin/repost');
-          this.addSource(url);
-        } else if (this.feed) {
-          if (this.store.submit.tags.includes('public')) this.addFeedTags('public');
-          this.addFeedTags(...interestingTags(this.store.submit.tags));
-          this.scrape.rss(url).pipe(
-            switchMap(value => {
-              if (!value) return of(value);
-              return this.refs.page({ url: value, size: 1, query: this.store.account.origin || '*', obsolete: null }).pipe(
-                map(page => page.content.length > 0 ? undefined : value),
-                catchError(() => of(value))
-              );
-            })
-          ).subscribe(value => {
-            if (value) {
-              this.url = value;
-              this.addTag('plugin/repost');
-              this.addSource(url);
-              this.refForm.scrapePlugins();
-              if (url.startsWith('https://www.youtube.com/@') || url.startsWith('https://youtube.com/@')) {
-                const username = url.substring(url.indexOf('@'));
-                if (!this.store.submit.title) this.webForm.get('title')!.setValue(username);
-                const tag = username.toLowerCase().replace(/[^a-z0-9]+/, '');
-                this.addFeedTags(tag);
-              } else if (!this.store.submit.title) {
-                this.refForm.scrapeTitle();
+          if (this.store.submit.pluginUpload()) {
+            this.addPlugin(this.store.submit.plugin(), { url: this.store.submit.pluginUpload() })
+            if (this.store.submit.plugin() === 'plugin/image' || this.store.submit.plugin() === 'plugin/video') {
+              this.addTag('plugin/thumbnail');
+            }
+          }
+          if (this.admin.getPlugin('plugin/thumbnail') && (
+            this.store.submit.tags().includes('plugin/video') ||
+            this.store.submit.tags().includes('plugin/image'))) {
+            this.addTag('plugin/thumbnail')
+          }
+          if (this.origin) {
+            this.addTag('internal');
+            this.setTitle($localize`Replicate Remote Origin`);
+          } else if (this.feed) {
+            this.addTag('internal');
+            this.setTitle($localize`Submit: Feed`);
+          }
+          if (this.store.submit.title()) {
+            this.webForm.get('title')!.setValue(this.store.submit.title());
+          }
+          let url = this.store.submit.url()?.trim();
+          if (this.store.submit.repost()) {
+            this.url = 'internal:' + uuid();
+            this.addTag('plugin/repost');
+            this.addSource(url);
+          } else if (this.feed) {
+            if (this.store.submit.tags().includes('public')) this.addFeedTags('public');
+            this.addFeedTags(...interestingTags(this.store.submit.tags()));
+            this.scrape.rss(url).pipe(
+              switchMap(value => {
+                if (!value) return of(value);
+                return this.refs.page({ url: value, size: 1, query: this.store.account.origin() || '*', obsolete: null }).pipe(
+                  map(page => page.content.length > 0 ? undefined : value),
+                  catchError(() => of(value))
+                );
+              })
+            ).subscribe(value => {
+              if (value) {
+                this.url = value;
+                this.addTag('plugin/repost');
+                this.addSource(url);
+                if (url.startsWith('https://www.youtube.com/@') || url.startsWith('https://youtube.com/@')) {
+                  this.refForm.scrapePlugins(url, { 'plugin/thumbnail': { radius: 24 } }, this.feedDefaultThumbnail);
+                  const username = url.substring(url.indexOf('@'));
+                  if (!this.store.submit.title()) this.webForm.get('title')!.setValue(username);
+                  const tag = username.toLowerCase().replace(/[^a-z0-9]+/, '');
+                  this.addFeedTags(tag);
+                } else {
+                  this.refForm.scrapePlugins(url, { 'plugin/thumbnail': { radius: 4 } }, this.feedDefaultThumbnail);
+                  if (!this.store.submit.title() && !this.hasDraft) this.refForm.scrapeTitle();
+                }
+              } else {
+                // No RSS URL found or found value already exists
+                if (!this.store.submit.title() && !this.hasDraft) {
+                  this.refForm.scrapeTitle();
+                }
               }
-            } else {
-              // Feed url already exists, just post the page and drop the feed plugin
-              this.setTitle($localize`Submit: Web Link`);
-              this.removeTag('plugin/script/feed', 'internal');
-              this.bookmarks.tags = without(this.bookmarks.tags, 'plugin/script/feed', 'internal');
-              if (url.startsWith('https://www.youtube.com/@') || url.startsWith('https://youtube.com/@')) {
-                const username = url.substring(url.indexOf('@'));
-                if (!this.store.submit.title) this.webForm.get('title')!.setValue(username);
-              } else if (!this.store.submit.title) {
-                this.refForm.scrapeTitle();
+            });
+          } else {
+            this.oembeds.get(url).subscribe(oembed => {
+              if (!this.store.submit.title() && !this.hasDraft) this.refForm.scrapeTitle();
+              if (!oembed) return;
+              if (oembed?.thumbnail_url) {
+                this.addPlugin('plugin/thumbnail', { url: oembed.thumbnail_url });
               }
-            }
-          });
-        } else {
-          this.oembeds.get(url).subscribe(oembed => {
-            if (!this.store.submit.title) this.refForm.scrapeTitle();
-            if (!oembed) return;
-            if (oembed?.thumbnail_url) {
-              this.addPlugin('plugin/thumbnail', { url: oembed.thumbnail_url });
-            }
-            if (oembed?.author_url) {
-              this.addSource(oembed?.author_url);
-            }
-            if (oembed.url && oembed.type === 'photo') {
-              this.addPlugin('plugin/image', { url: oembed.url });
-            } else {
-              this.addTag('plugin/embed');
-            }
-            if (oembed?.provider_name === 'Twitter') {
-              let comment = oembed.html!.replace(/(<([^>]+)>)/gi, "").trim().replace(/\s+/gi, ' ');
-              if (comment.length > 140) comment = comment.substring(0, 139) + '…';
-              this.webForm.get('comment')!.setValue(comment);
-            }
-          });
-        }
-        if (this.store.submit.source) {
-          this.store.submit.sources.map(s => this.addSource(s));
-        }
-      }));
+              if (oembed?.author_url) {
+                this.addSource(oembed?.author_url);
+              }
+              if (oembed.url && oembed.type === 'photo') {
+                this.addPlugin('plugin/image', { url: oembed.url });
+              } else {
+                this.addTag('plugin/embed');
+              }
+              if (oembed?.provider_name === 'Twitter') {
+                let comment = oembed.html!.replace(/(<([^>]+)>)/gi, "").trim().replace(/\s+/gi, ' ');
+                if (comment.length > 140) comment = comment.substring(0, 139) + '…';
+                this.webForm.get('comment')!.setValue(comment);
+              }
+            });
+          }
+          if (this.store.submit.source()) {
+            this.store.submit.sources().map(s => this.addSource(s));
+          }
+        });
+      }, { injector: this.injector });
     });
-  }
+  });
 
-  ngOnDestroy() {
-    for (const dispose of this.disposers) dispose();
-    this.disposers.length = 0;
-  }
+  readonly refFormView = viewChild.required<RefFormComponent>('refForm');
 
   get refForm(): RefFormComponent {
-    return this._refForm!;
-  }
-
-  @ViewChild('refForm')
-  set refForm(value: RefFormComponent) {
-    this._refForm = value;
-    defer(() => this.limitWidth = value?.fill?.nativeElement);
+    return this.refFormView();
   }
 
   get feed() {
@@ -272,11 +288,7 @@ export class SubmitWebPage implements AfterViewInit, OnDestroy, HasChanges {
     if (plugins.length) {
       this.addTag(...plugins.map(p => p.tag));
     }
-    this.webForm.get('url')?.enable();
-    defer(() => {
-      this.webForm.get('url')?.setValue(value);
-      this.webForm.get('url')?.disable();
-    });
+    this.webForm.get('url')?.setValue(value);
   }
 
   get url() {
@@ -285,17 +297,19 @@ export class SubmitWebPage implements AfterViewInit, OnDestroy, HasChanges {
 
   saveForLater(leave = false) {
     const savedValue = JSON.stringify(this.webForm.value);
-    this.saving = this.refs.saveEdit(this.writeRef(), this.cursor)
+    this.saving.set(true);
+    this.savingSubscription = this.refs.saveEdit(this.writeRef(), this.cursor)
       .pipe(catchError(err => {
-        delete this.saving;
+        this.saving.set(false);
         return throwError(() => err);
       }))
       .subscribe(cursor => {
-        delete this.saving;
+        this.saving.set(false);
         this.cursor = cursor;
         if (JSON.stringify(this.webForm.value) === savedValue) this.webForm.markAsPristine();
         if (leave) this.router.navigate(['/inbox/ref', 'plugin/editing']);
       });
+    this.savingSubscription?.add(() => this.saving.set(false));
   }
 
   setTitle(title: string) {
@@ -305,35 +319,35 @@ export class SubmitWebPage implements AfterViewInit, OnDestroy, HasChanges {
 
   addTag(...values: string[]) {
     for (const value of values) {
-      this.refForm.tagsFormComponent.addTag(value);
+      this.refForm.tagsFormComponent().addTag(value);
     }
-    this.submitted = false;
+    this.submitted.set(false);
   }
 
   removeTag(...values: string[]) {
     for (const value of values) {
-      this.refForm.tagsFormComponent.removeTag(value);
+      this.refForm.tagsFormComponent().removeTag(value);
     }
-    this.submitted = false;
+    this.submitted.set(false);
   }
 
   addPlugin(tag: string, plugin: any) {
-    this.refForm.tagsFormComponent.addTag(tag);
-    this.refForm.pluginsFormComponent.setValue({
+    this.refForm.tagsFormComponent().addTag(tag);
+    this.refForm.pluginsFormComponent().setValue({
       ...this.webForm.value.plugins || {},
       [tag]: plugin,
     });
-    this.submitted = false;
+    this.submitted.set(false);
   }
 
   addSource(value = '') {
-    this.refForm.sourcesFormComponent.addLink(value);
-    this.submitted = false;
+    this.refForm.sourcesFormComponent().addLink(value);
+    this.submitted.set(false);
   }
 
   addAlt(value = '') {
-    this.refForm.altsFormComponent.addLink(value);
-    this.submitted = false;
+    this.refForm.altsFormComponent().addLink(value);
+    this.submitted.set(false);
   }
 
   syncEditor() {
@@ -344,19 +358,22 @@ export class SubmitWebPage implements AfterViewInit, OnDestroy, HasChanges {
     return {
       ...this.webForm.value,
       url: this.url, // Need to pull separately since control is locked
-      origin: this.store.account.origin,
+      origin: this.store.account.origin(),
       published: this.webForm.value.published ? DateTime.fromISO(this.webForm.value.published) : publish ? DateTime.now() : undefined,
       plugins: writePlugins(this.webForm.value.tags, this.webForm.value.plugins),
     };
   }
 
   submit() {
-    if (this.saving) {
-      this.saving.add(() => this.submit());
+    if (this.saving()) {
+      this.savingSubscription?.add(() => this.submit());
       return;
     }
-    this.serverError = [];
-    this.submitted = true;
+    if (!this.defaultsLoaded() || this.alreadyExists()) {
+      return;
+    }
+    this.serverError.set([]);
+    this.submitted.set(true);
     this.webForm.markAllAsTouched();
     this.syncEditor();
     if (!this.webForm.valid) {
@@ -366,7 +383,17 @@ export class SubmitWebPage implements AfterViewInit, OnDestroy, HasChanges {
     const published = this.webForm.value.published ? DateTime.fromISO(this.webForm.value.published) : DateTime.now();
     const ref = this.writeRef(true);
     const finalTags = ref.tags;
-    this.submitting = (this.cursor ? this.refs.update({ ...ref, modifiedString: this.cursor }) : this.refs.create(ref)).pipe(
+    this.submitting.set(true);
+    const cursor = this.cursor;
+    this.submittingSubscription = (cursor ? this.refs.update({ ...ref, modifiedString: cursor }) : this.refs.create(ref)).pipe(
+      catchError((res: HttpErrorResponse) => {
+        if (res.status !== 409) return throwError(() => res);
+        this.submitting.set(false);
+        this.serverError.set(printError(res));
+        // Updating a draft conflicts when it was modified, which does not mean the link was already submitted
+        if (!cursor) this.alreadyExists.set(true);
+        return EMPTY;
+      }),
       tap(() => {
         if (this.admin.getPlugin('plugin/user/vote/up')) {
           this.ts.createResponse('plugin/user/vote/up', this.url).subscribe();
@@ -375,32 +402,55 @@ export class SubmitWebPage implements AfterViewInit, OnDestroy, HasChanges {
       switchMap(res => {
         const finalVisibilityTags = getVisibilityTags(finalTags);
         if (!finalVisibilityTags.length) return of(res);
-        const taggingOps = this.refForm.completedUploads
+        const taggingOps = this.refForm.completedUploads()
           .map(upload => this.ts.patch(finalVisibilityTags, upload.url, upload.origin));
         if (!taggingOps.length) return of(res);
         return forkJoin(taggingOps).pipe(map(() => res));
       }),
       catchError((res: HttpErrorResponse) => {
-        delete this.submitting;
-        this.serverError = printError(res);
+        this.submitting.set(false);
+        this.serverError.set(printError(res));
         return throwError(() => res);
       }),
     ).subscribe(() => {
-      delete this.submitting;
+      this.submitting.set(false);
       this.webForm.markAsPristine();
-      this.refForm.completedUploads = [];
+      this.refForm.completedUploads.set([]);
 
       this.router.navigate(['/ref', this.url], { queryParams: { published }, replaceUrl: true});
     });
+    this.submittingSubscription?.add(() => this.submitting.set(false));
   }
+
+  prepareRepost() {
+    const url = this.url;
+    this.url = 'internal:' + uuid();
+    this.addTag('plugin/repost');
+    const sources = (this.webForm.value.sources || []).filter((source: string) => source !== url);
+    this.refForm.sourcesFormComponent().setLinks([url, ...sources]);
+    this.webForm.markAsDirty();
+    this.alreadyExists.set(false);
+    this.serverError.set([]);
+    this.submitted.set(false);
+  }
+
+  private readonly feedDefaultThumbnail = (scraped: Record<string, any>) => {
+    const thumbnail = scraped['plugin/thumbnail'];
+    if (!this.feed || !thumbnail) return {};
+    const feed = this.refForm.pluginsFormComponent().getValue()['plugin/script/feed'] || {};
+    const current = feed.defaultThumbnail || {};
+    if (current.url || current.emoji || current.color) return {};
+    return { 'plugin/script/feed': { ...feed, defaultThumbnail: { ...current, ...thumbnail } } };
+  };
 
   private addFeedTags(...tags: string[]) {
     if (!this.feed) return;
     tags = tags.filter(t => t !== 'plugin/script/feed');
-    const ref = this.webForm.value || {};
-    ref.plugins ||= {};
-    ref.plugins['plugin/script/feed'] ||= {};
-    ref.plugins['plugin/script/feed'].addTags = uniq([...ref.plugins['plugin/script/feed'].addTags || [], ...tags]);
-    this.refForm.pluginsFormComponent.setValue(ref.plugins);
+    const plugins = this.refForm.pluginsFormComponent().getValue();
+    const feed = plugins['plugin/script/feed'] || {};
+    this.refForm.pluginsFormComponent().setValue({
+      ...plugins,
+      'plugin/script/feed': { ...feed, addTags: uniq([...feed.addTags || [], ...tags]) },
+    });
   }
 }

@@ -1,5 +1,5 @@
-import { expect, type Page, test } from '@playwright/test';
-import { clearMods, openSidebar } from './setup';
+import { expect, type Page } from '@playwright/test';
+import { adminHeaders, localOrigin, mod, openTextSubmit, test } from './setup';
 
 test.describe.serial('Ref Actions', () => {
   let page: Page;
@@ -13,7 +13,7 @@ test.describe.serial('Ref Actions', () => {
   });
 
   test('clear mods', async () => {
-    await clearMods(page);
+    await mod(page, '#mod-error');
   });
 
   test('creates a ref', async () => {
@@ -29,9 +29,7 @@ test.describe.serial('Ref Actions', () => {
       await page.reload();
     }
     await page.goto('/?debug=MOD');
-    await openSidebar(page);
-    await page.locator('.sidebar .submit-button', { hasText: 'Submit' }).first().click();
-    await page.locator('.tabs a', { hasText: 'text' }).first().click();
+    await openTextSubmit(page, '+user/debug');
     await page.locator('[name=title]').fill('Title');
     await page.getByText('show advanced').click();
     await page.locator('[name=published]').fill('2020-01-01T00:00');
@@ -88,6 +86,156 @@ test.describe.serial('Ref Actions', () => {
     await expect(page.locator('.full-page.ref .link a')).toHaveText('Title');
   });
 
+  test('shows retry after a websocket error update in a thread', async ({ browser }) => {
+    const refUrl = await page.locator('.full-page.ref').getAttribute('data-ref-url');
+    expect(refUrl).toBeTruthy();
+    const origin = new URL(page.url()).origin;
+    await page.goto(`${origin}/ref/thread/e/${encodeURIComponent(refUrl!)}?debug=MOD`, { waitUntil: 'networkidle' });
+
+    const updaterContext = await browser.newContext();
+    const updater = await updaterContext.newPage();
+    try {
+      await updater.goto(`${origin}/ref/e/${encodeURIComponent(refUrl!)}?debug=ADMIN`, { waitUntil: 'networkidle' });
+      await updater.locator('.full-page.ref .actions .fake-link', { hasText: 'edit' }).first().click();
+      const tagList = updater.locator('.full-page.ref .form-group').filter({
+        has: updater.getByRole('button', { name: '+ Add another tag' }),
+      }).first();
+      await tagList.getByRole('button', { name: '+ Add another tag' }).click();
+      await tagList.locator('input').last().fill('+plugin/error');
+      const refUpdate = updater.waitForResponse(response =>
+        response.url().includes('/api/v1/ref')
+        && response.request().method() === 'PUT'
+        && response.ok());
+      await updater.locator('.full-page.ref form.form button', { hasText: 'save' }).click();
+      await refUpdate;
+
+      await expect(page.locator('.full-page.ref .info .icon', { hasText: '⚠️' })).toBeVisible();
+      const retry = page.locator('.full-page.ref .actions').getByText('retry', { exact: true });
+      await expect(retry).toBeVisible();
+      const retryUpdate = page.waitForResponse(response => {
+        const url = new URL(response.url());
+        return url.pathname.endsWith('/api/v1/tags')
+          && response.request().method() === 'DELETE'
+          && url.searchParams.get('tag') === '+plugin/error'
+          && response.ok();
+      });
+      await retry.click();
+      await retryUpdate;
+      await expect(page.locator('.full-page.ref .info .icon', { hasText: '⚠️' })).toHaveCount(0);
+    } finally {
+      await updaterContext.close();
+    }
+  });
+
+  test('keeps editing after a websocket update', async ({ browser }) => {
+    const refUrl = await page.locator('.full-page.ref').getAttribute('data-ref-url');
+    expect(refUrl).toBeTruthy();
+    const origin = new URL(page.url()).origin;
+    await page.goto(`${origin}/ref/e/${encodeURIComponent(refUrl!)}?debug=MOD`, { waitUntil: 'networkidle' });
+    await page.locator('.full-page.ref .actions .fake-link', { hasText: 'edit' }).first().click();
+    await page.locator('.full-page.ref [name=title]').fill('Edited Title');
+
+    const updaterContext = await browser.newContext();
+    const updater = await updaterContext.newPage();
+    try {
+      await updater.goto(`${origin}/ref/e/${encodeURIComponent(refUrl!)}?debug=ADMIN`, { waitUntil: 'networkidle' });
+      const tagUpdate = updater.waitForResponse(response =>
+        response.url().includes('/api/v1/tags')
+        && response.ok());
+      await updater.locator('.full-page.ref .actions .fake-link', { hasText: 'tag' }).first().click();
+      await updater.locator('.inline-tagging input').fill('websocket');
+      await updater.locator('.inline-tagging input').press('Enter');
+      await tagUpdate;
+    } finally {
+      await updaterContext.close();
+    }
+
+    await expect(page.locator('.full-page.ref .info .remote-edits')).toBeVisible();
+    await expect(page.locator('.full-page.ref [name=title]')).toHaveValue('Edited Title');
+
+    await page.locator('.full-page.ref .actions .fake-link', { hasText: 'edit' }).first().click();
+    await expect(page.locator('.full-page.ref [name=title]')).toHaveCount(0);
+    await expect(page.locator('.full-page.ref .actions .fake-link', { hasText: '*edit*' })).toBeVisible();
+    await expect(page.locator('.full-page.ref .info .remote-edits')).toBeVisible();
+
+    await page.locator('.full-page.ref .actions .fake-link', { hasText: '*edit*' }).click();
+    await expect(page.locator('.full-page.ref [name=title]')).toHaveValue('Edited Title');
+
+    await page.locator('.full-page.ref form.form button', { hasText: 'cancel' }).click();
+    await expect(page.locator('.full-page.ref .link a')).toHaveText('Title');
+    await expect(page.locator('.full-page.ref .info .remote-edits')).toHaveCount(0);
+    await expect(page.locator('.full-page.ref .tag', { hasText: 'websocket' })).toBeVisible();
+    await expect(page.locator('.full-page.ref .actions .fake-link', { hasText: '*edit*' })).toHaveCount(0);
+    await page.locator('.full-page.ref .actions .fake-link', { hasText: 'edit' }).first().click();
+    await expect(page.locator('.full-page.ref [name=title]')).toHaveValue('Title');
+    await page.locator('.full-page.ref form.form button', { hasText: 'cancel' }).click();
+  });
+
+  test('keeps the actions row collapsed and on one line on mobile', async ({ browser }) => {
+    const mobile = await browser.newPage({ viewport: { width: 390, height: 800 } });
+    try {
+      await mobile.goto('/tag/@*?search=Title&debug=MOD', { waitUntil: 'networkidle' });
+      const ref = mobile.locator('.ref-list .ref').filter({ has: mobile.locator('.link a', { hasText: /^Title$/ }) }).first();
+      const actions = ref.locator(':scope > .actions');
+      const height = () => actions.evaluate(e => e.getBoundingClientRect().height);
+      await expect.poll(height).toBe(0);
+      await ref.locator('.actions-toggle').click();
+      await expect(actions).toHaveClass(/\bexpanded\b/);
+      await actions.evaluate(e => Promise.all(e.getAnimations().map(a => a.finished)));
+      const rowHeight = await height();
+      expect(rowHeight).toBeGreaterThan(0);
+      await actions.locator('.fake-link', { hasText: /^tag$/ }).first().click();
+      await expect(actions.locator('.inline-tagging input')).toBeVisible();
+      const tops = await actions.locator(':scope > *').evaluateAll(es => es
+        .map(e => e.getBoundingClientRect())
+        .filter(r => r.height > 0)
+        .map(r => Math.round(r.top)));
+      expect(new Set(tops).size).toBe(1);
+      expect(await height()).toBe(rowHeight);
+    } finally {
+      await mobile.close();
+    }
+  });
+
+  test('fits the edit form and markdown link toggles in a ref list on mobile', async ({ browser, request }) => {
+    const api = (process.env.MAIN_API || 'http://localhost:8081') + '/api/v1';
+    await request.get(`${api}/plugin/page`);
+    const xsrf = (await request.storageState()).cookies.find(c => c.name === 'XSRF-TOKEN')?.value || '';
+    const title = 'Mobile Layout ' + Date.now();
+    const created = await request.post(`${api}/ref`, {
+      headers: { Authorization: 'Bearer ' + adminHeaders.jwt, 'X-XSRF-TOKEN': xsrf },
+      data: {
+        url: 'comment:' + title.replace(/ /g, '-'),
+        title,
+        comment: 'See [an internal link](/ref/comment:mobile-layout-target) inline.',
+        tags: ['public'],
+        origin: localOrigin(),
+      },
+    });
+    expect(created.ok(), await created.text()).toBeTruthy();
+    const mobile = await browser.newPage({ viewport: { width: 320, height: 800 } });
+    try {
+      await mobile.goto(`/tag/@*?search=${encodeURIComponent(title)}&debug=ADMIN`, { waitUntil: 'networkidle' });
+      const ref = mobile.locator('.ref-list .ref').filter({ has: mobile.locator('.link a', { hasText: title }) }).first();
+      const right = (e: Element) => e.getBoundingClientRect().right;
+      const left = (e: Element) => e.getBoundingClientRect().left;
+
+      await ref.locator(':scope > button.toggle').click();
+      const toggle = ref.locator('.md .toggle.toggle-embed');
+      await expect(toggle).toBeVisible();
+      const link = ref.locator('.md a', { hasText: 'an internal link' });
+      expect(await toggle.evaluate(left)).toBeGreaterThanOrEqual(await link.evaluate(right));
+
+      await ref.locator('.actions-toggle').click();
+      await ref.locator(':scope > .actions .fake-link', { hasText: /^edit$/ }).click();
+      const form = ref.locator(':scope > form.form');
+      await expect(form).toBeVisible();
+      expect(await form.evaluate(right)).toBeLessThanOrEqual(await ref.evaluate(right));
+    } finally {
+      await mobile.close();
+    }
+  });
+
   test.describe('New Comments/Threads/Replies Indicators', () => {
     test('should clear localStorage for clean test', async () => {
       await page.evaluate(() => localStorage.clear());
@@ -105,9 +253,7 @@ test.describe.serial('Ref Actions', () => {
         await page.reload();
       }
       await page.goto('/?debug=MOD');
-      await openSidebar(page);
-      await page.locator('.sidebar .submit-button', { hasText: 'Submit' }).first().click();
-      await page.locator('.tabs a', { hasText: 'text' }).first().click();
+      await openTextSubmit(page, '+user/debug');
       await page.locator('[name=title]').fill('Test Ref for New Indicators');
       await page.getByText('show advanced').click();
       await page.locator('[name=published]').fill('2020-02-01T00:00');

@@ -1,132 +1,77 @@
-import { HttpErrorResponse } from '@angular/common/http';
-import { Injectable } from '@angular/core';
+import { computed, DestroyRef, inject, Injectable, signal } from '@angular/core';
+import { rxResource } from '@angular/core/rxjs-interop';
 import { isEqual, omit } from 'lodash-es';
-import { action, makeAutoObservable, observable, runInAction } from 'mobx';
-import { catchError, EMPTY, Subscription } from 'rxjs';
+import { catchError, Observable, of } from 'rxjs';
 import { Page } from '../model/page';
 import { Ref, RefPageArgs } from '../model/ref';
 import { RefService } from '../service/api/ref.service';
+import { PageStore } from '../util/page-store';
+import { withStableDateSort } from '../util/query';
+
+interface PendingCursor {
+  args: RefPageArgs;
+  target: number;
+  request: Observable<Page<Ref>>;
+}
 
 @Injectable({
   providedIn: 'root'
 })
-export class QueryStore {
+export class QueryStore extends PageStore<RefPageArgs, Ref> {
+  private refs = inject(RefService);
 
-  args?: RefPageArgs = {} as any;
-  sourcesOf?: Ref = {} as any;
-  responseOf?: Ref = {} as any;
-  page?: Page<Ref> = {} as any;
-  error?: HttpErrorResponse = {} as any;
-  bulkToolsOpen = false;
-  bulkDeselectedRefKeys = new Set<string>();
+  private readonly relatedSource = signal<() => RefPageArgs | undefined>(() => undefined);
+  /** Args used only to load {@link sourcesOf} and {@link responseOf}, without loading a page. */
+  readonly relatedArgs = computed(() => this.relatedSource()(), { equal: isEqual });
+  private readonly related = computed(() => this.args() || this.relatedArgs());
 
-  private running?: Subscription;
-  private runningSources?: Subscription;
-  private runningResponses?: Subscription;
+  private readonly sourcesResource = rxResource({
+    params: () => this.related()?.sources,
+    stream: ({ params }) => this.refs.getCurrent(params).pipe(catchError(() => of(undefined))),
+  });
+  readonly sourcesOf = computed(() => this.sourcesResource.value());
 
-  constructor(
-    private refs: RefService,
-  ) {
-    makeAutoObservable(this, {
-      args: observable.struct,
-      page: observable.ref,
-      clear: action,
+  private readonly responseResource = rxResource({
+    params: () => this.related()?.responses,
+    stream: ({ params }) => this.refs.getCurrent(params).pipe(catchError(() => of(undefined))),
+  });
+  readonly responseOf = computed(() => this.responseResource.value());
+
+  private pendingCursor?: PendingCursor;
+
+  protected load(args: RefPageArgs) {
+    return this.takeCursor(args) ?? this.refs.page(withStableDateSort(args));
+  }
+
+  /**
+   * Load {@link sourcesOf} and {@link responseOf} for the given args without
+   * loading a page, until the calling component is destroyed.
+   * Must be called in an injection context.
+   */
+  watchRelated(args: () => RefPageArgs | undefined) {
+    this.relatedSource.set(args);
+    inject(DestroyRef).onDestroy(() => {
+      if (this.relatedSource() === args) this.relatedSource.set(() => undefined);
     });
-    this.clear(); // Initial observables may not be null for MobX
   }
 
-  clear() {
-    this.args = undefined;
-    this.page = undefined;
-    this.error = undefined;
-    this.sourcesOf = undefined;
-    this.responseOf = undefined;
-    this.setBulkToolsOpen(this.bulkToolsOpen);
-    this.running?.unsubscribe();
-    this.runningSources?.unsubscribe();
-    this.runningResponses?.unsubscribe();
+  /**
+   * Use a prefetched request when the args next change to the target page.
+   */
+  queueCursorPage(target: number, request: Observable<Page<Ref>>) {
+    const args = this.args();
+    if (!args) return;
+    this.pendingCursor = { args: { ...args }, target, request };
   }
 
-  bulkRefKey(ref: Ref) {
-    return `${ref.origin || ''}@${ref.url}`;
-  }
-
-  setBulkToolsOpen(open: boolean) {
-    this.bulkToolsOpen = open;
-    this.bulkDeselectedRefKeys = new Set<string>();
-  }
-
-  setBulkSelected(ref: Ref, selected: boolean) {
-    const keys = new Set(this.bulkDeselectedRefKeys);
-    if (selected) {
-      keys.delete(this.bulkRefKey(ref));
-    } else {
-      keys.add(this.bulkRefKey(ref));
-    }
-    this.bulkDeselectedRefKeys = keys;
-  }
-
-  isBulkSelected(ref: Ref) {
-    return !this.bulkDeselectedRefKeys.has(this.bulkRefKey(ref));
-  }
-
-  get bulkSelectedContent() {
-    if (!this.page?.content) return [];
-    if (!this.bulkToolsOpen) return this.page.content;
-    return this.page.content.filter(ref => this.isBulkSelected(ref));
-  }
-
-  close() {
-    if (this.running && !this.running.closed) this.clear()
-  }
-
-  setArgs(args: RefPageArgs) {
-    if (!isEqual(omit(this.args, 'search'), omit(args, 'search'))) this.clear();
-    this.args = args;
-    this.refresh();
-  }
-
-  setRelatedArgs(args: RefPageArgs) {
-    this.args = args;
-    this.runningSources?.unsubscribe();
-    if (args.sources) {
-      this.runningSources = this.refs.getCurrent(args.sources).pipe(
-        catchError(() => EMPTY),
-      ).subscribe(ref => runInAction(() => this.sourcesOf = ref));
-    } else {
-      this.sourcesOf = undefined;
-    }
-    this.runningResponses?.unsubscribe();
-    if (args.responses) {
-      this.runningResponses = this.refs.getCurrent(args.responses).pipe(
-        catchError(() => EMPTY),
-      ).subscribe(ref => runInAction(() => this.responseOf = ref));
-    } else {
-      this.responseOf = undefined;
-    }
-  }
-
-  refresh() {
-    if (this.args) {
-      this.running?.unsubscribe();
-      this.running = this.refs.page(this.args).pipe(
-        catchError((err: HttpErrorResponse) => {
-          runInAction(() => this.error = err);
-          return EMPTY;
-        }),
-      ).subscribe(p => runInAction(() => this.page = p));
-      this.runningSources?.unsubscribe();
-      if (this.args.sources) {
-        this.runningSources = this.refs.getCurrent(this.args.sources).pipe(
-          catchError(() => EMPTY),
-        ).subscribe(ref => runInAction(() => this.sourcesOf = ref));
-      }
-      this.runningResponses?.unsubscribe();
-      if (this.args.responses) {
-        this.runningResponses = this.refs.getCurrent(this.args.responses).pipe(
-          catchError(() => EMPTY),
-        ).subscribe(ref => runInAction(() => this.responseOf = ref));
-      }
-    }
+  private takeCursor(args: RefPageArgs): Observable<Page<Ref>> | undefined {
+    const pending = this.pendingCursor;
+    this.pendingCursor = undefined;
+    if (pending?.target !== Number(args.page)) return undefined;
+    if (!isEqual(
+      omit(pending.args, 'page', 'obsolete'),
+      omit(args, 'page', 'obsolete'),
+    )) return undefined;
+    return pending.request;
   }
 }

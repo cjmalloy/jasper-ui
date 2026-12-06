@@ -1,23 +1,26 @@
-@if (icons.length) {
+@if (icons().length) {
   <div>
-    @for (icon of icons; track icon) {
+    @for (icon of icons(); track icon) {
       <span class="icon"
             [appTitle]="icon"
-            [ref]="group.value">{{ icon.label || icon.thumbnail }}</span>
+            [ref]="rootControlState()">{{ icon.label || icon.thumbnail }}</span>
     }
   </div>
 }
-@for (plugin of forms; track plugin) {
+@for (plugin of forms(); track plugin) {
   @if (hasForm(plugin)) {
-    <app-form-gen #gen
-                  [plugins]="plugins"
+    <app-form-gen [plugins]="plugins()"
                   [plugin]="plugin"
-                  (togglePlugin)="togglePlugin.next($event)"
-                  [children]="admin.getPluginSubForms(plugin.tag)"></app-form-gen>
+                  [pending]="pending"
+                  [values]="values()"
+                  (pendingUsed)="usePending($event)"
+                  (togglePlugin)="togglePlugin.emit($event)"
+                  (setPlugin)="pending[$event.tag] = $event.value"
+                  [children]="admin.getPluginSubForms(plugin.tag)" />
   }
 }
-@if (empty) {
-  <div class="empty-plugins">
+@if (empty()) {
+  <div class="empty-plugins" i18n>
     no plugins
   </div>
 }
