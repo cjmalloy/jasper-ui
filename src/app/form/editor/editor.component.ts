@@ -23,6 +23,7 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { AbstractControl, FormBuilder, ReactiveFormsModule, UntypedFormArray, UntypedFormControl } from '@angular/forms';
 import { NavigationEnd, Router } from '@angular/router';
+import type Editor from '@toast-ui/editor';
 import Europa from 'europa';
 import { debounce, defer, delay, isEqual, sortedLastIndex, uniq, without } from 'lodash-es';
 import { MonacoEditorModule } from 'ngx-monaco-editor';
@@ -47,6 +48,7 @@ import { Store } from '../../store/store';
 import { readFileAsDataURL, readFileAsString } from '../../util/async';
 import { controlState, controlValue } from '../../util/form';
 import { expandedTagsInclude, hasTag, test } from '../../util/tag';
+import { WysiwygComponent } from '../wysiwyg/wysiwyg.component';
 
 export interface EditorUpload {
   id: string;
@@ -80,6 +82,7 @@ export interface EditorUpload {
     AutofocusDirective,
     MonacoEditorModule,
     ResizeHandleDirective,
+    WysiwygComponent,
   ],
 })
 export class EditorComponent {
@@ -114,6 +117,7 @@ export class EditorComponent {
   readonly hiddenMeasure = viewChild<ElementRef<HTMLTextAreaElement>>('hiddenMeasure');
   /** monaco.editor.IStandaloneCodeEditor when the plugin/monaco toggle is on. */
   readonly monacoEditor = signal<any>(undefined);
+  readonly wysiwygRef = viewChild<string, ElementRef<HTMLElement>>('wysiwyg', { read: ElementRef });
 
   readonly helpTemplate = viewChild.required<TemplateRef<any>>('help');
   readonly refTemplate = viewChild.required<TemplateRef<any>>('ref');
@@ -172,7 +176,10 @@ export class EditorComponent {
   /** Monaco was shown, so a new textarea should keep the selection instead of autofocusing. */
   readonly editorSwitched = signal(false);
   private selectionEnd = 0;
+  /** The WYSIWYG caret can't be mapped to a markdown offset, so uploads are appended. */
+  private appendUploads = false;
   private blurTimeout = 0;
+  private wysiwygListeners?: AbortController;
 
   private scrollMap = new Map<number, HTMLElement>();
   private sourceMap: number[] = [];
@@ -186,6 +193,9 @@ export class EditorComponent {
     });
     // Locks Monaco while the control is disabled or uploads are in progress
     effect(() => this.monacoEditor()?.updateOptions({ readOnly: !!this.uploads().length || !!this.controlDisabled() }));
+    effect(() => {
+      if (!this.wysiwygEditor()) this.wysiwygListeners?.abort();
+    });
     effect(() => {
       const height = this.store.viewportHeight() - 4;
       if (this.overlayRef) {
@@ -205,6 +215,7 @@ export class EditorComponent {
   private readonly destroyCleanup = inject(DestroyRef).onDestroy(() => {
     this.uploadSubscriptions.forEach(subscription => subscription.unsubscribe());
     this.uploadSubscriptions.clear();
+    this.wysiwygListeners?.abort();
     document.body.style.height = '';
     document.body.classList.remove('fullscreen');
     this.el.nativeElement.style.setProperty('--viewport-height', this.store.viewportHeight() + 'px');
@@ -242,6 +253,7 @@ export class EditorComponent {
       const model = editor.getModel();
       const selection = editor.getSelection();
       if (!model || !selection) return;
+      this.appendUploads = false;
       this.selectionStart = model.getOffsetAt(selection.getStartPosition());
       this.selectionEnd = model.getOffsetAt(selection.getEndPosition());
       if (this.selectionEnd > this.selectionStart) this.onSelectEditor();
@@ -263,7 +275,68 @@ export class EditorComponent {
     if (this.autoFocus() || this.editing() || this.fullscreen()) editor.focus();
   }
 
-  // Syncs the saved selection and focus into the textarea when switching back from monaco
+  readonly wysiwyg = computed(() => !this.monaco() && !!this.admin.getPlugin('plugin/wysiwyg') && hasTag('plugin/wysiwyg', this.allTags()));
+
+  /** Toast UI editor when the plugin/wysiwyg toggle is on. */
+  readonly wysiwygEditor = linkedSignal<boolean, Editor | undefined>({
+    source: this.wysiwyg,
+    computation: () => undefined,
+  });
+
+  readonly wysiwygImage = (url: string) => {
+    if (/^(data|blob):/.test(url)) return url;
+    // Same rule as the viewer: cache: always, external images only when plugin/image proxies them
+    const proxied = url.startsWith('cache:') || /^https?:/.test(url) && !!this.admin.getPlugin('plugin/image')?.config?.proxy;
+    if (proxied) return this.proxy.getFetch(url, this.store.account.origin(), 'file', false, false);
+    if (/^https?:/.test(url)) return url;
+    return '';
+  };
+
+  wysiwygInit(editor: Editor) {
+    this.wysiwygEditor.set(editor);
+    this.wysiwygListeners?.abort();
+    const { signal } = this.wysiwygListeners = new AbortController();
+    // Markdown offsets can't be mapped into the WYSIWYG document, so uploads and the textarea caret go to the end
+    const moveCaretToEnd = () => {
+      this.appendUploads = true;
+      this.selectionStart = this.selectionEnd = editor.getMarkdown().length;
+    };
+    moveCaretToEnd();
+    editor.on('focus', () => {
+      this.setEditing(true);
+      this.focusText();
+    });
+    editor.on('blur', () => this.blurText(editor.getMarkdown()));
+    // Toolbar images go through the upload pipeline instead of being inlined as base64
+    editor.addHook('addImageBlobHook', (blob, callback) => {
+      if (this.admin.getPlugin('plugin/code') || this.admin.getPlugin('plugin/file')) {
+        this.upload([blob as File]);
+      } else {
+        readFileAsDataURL(blob as File).subscribe(url => callback(url, (blob as File).name || ''));
+      }
+    });
+    editor.on('change', () => {
+      moveCaretToEnd();
+      this.setText(editor.getMarkdown());
+    });
+    const dom = this.wysiwygRef()?.nativeElement;
+    if (dom) {
+      // Capture files before the WYSIWYG editor inlines them as base64 images
+      dom.addEventListener('paste', (event: ClipboardEvent) => this.drop(event, event.clipboardData?.items), { capture: true, signal });
+      dom.addEventListener('drop', (event: DragEvent) => this.drop(event, event.dataTransfer?.items), { capture: true, signal });
+      // The contenteditable is not labelable, so external labels focus it and name it
+      const label = document.querySelector<HTMLLabelElement>(`label[for="${CSS.escape(this.id())}"]`);
+      if (label) {
+        const name = label.textContent?.trim().replace(/:$/, '');
+        if (name) dom.querySelectorAll('[contenteditable]').forEach(el => el.setAttribute('aria-label', name));
+        label.addEventListener('click', () => editor.focus(), { signal });
+      }
+    }
+    this.editorSwitched.set(true);
+    if (this.autoFocus() || this.editing() || this.fullscreen()) editor.focus();
+  }
+
+  // Syncs the saved selection and focus into the textarea when switching back from monaco or wysiwyg
   private readonly restoreTextarea = afterRenderEffect(() => {
     const textarea = this.editor()?.nativeElement;
     if (!textarea || !untracked(() => this.editorSwitched())) return;
@@ -273,38 +346,47 @@ export class EditorComponent {
 
   focusEditor() {
     const monaco = this.monacoEditor();
+    const wysiwyg = this.wysiwygEditor();
     if (monaco) {
       monaco.focus();
+    } else if (wysiwyg) {
+      wysiwyg.focus();
     } else {
       this.editor()?.nativeElement.focus();
     }
   }
 
   private editorElement(): HTMLElement | undefined {
-    return this.monacoEditor()?.getDomNode() || this.editor()?.nativeElement;
+    return this.monacoEditor()?.getDomNode() || this.wysiwygRef()?.nativeElement || this.editor()?.nativeElement;
   }
 
   private editorValue(): string {
-    return this.monacoEditor()?.getValue() ?? this.editor()?.nativeElement.value ?? '';
+    return this.monacoEditor()?.getValue() ?? this.wysiwygEditor()?.getMarkdown() ?? this.editor()?.nativeElement.value ?? '';
   }
 
   private getEditorScrollTop(): number {
     const monaco = this.monacoEditor();
     if (monaco) return monaco.getScrollTop();
+    const wysiwyg = this.wysiwygEditor();
+    if (wysiwyg) return wysiwyg.getScrollTop();
     return this.editor()?.nativeElement.scrollTop || 0;
   }
 
   private setEditorScrollTop(top: number) {
     const monaco = this.monacoEditor();
+    const wysiwyg = this.wysiwygEditor();
     const editor = this.editor();
     if (monaco) {
       monaco.setScrollTop(top);
+    } else if (wysiwyg) {
+      wysiwyg.setScrollTop(top);
     } else if (editor) {
       editor.nativeElement.scrollTop = top;
     }
   }
 
   private restoreSelection() {
+    if (this.wysiwygEditor()) return;
     const monaco = this.monacoEditor();
     if (monaco) {
       const model = monaco.getModel();
@@ -331,6 +413,7 @@ export class EditorComponent {
   onSelect(event?: MouseEvent) {
     if (event && !event.button) return;
     defer(() => {
+      this.appendUploads = false;
       this.selectionStart = this.editor()?.nativeElement.selectionStart || 0;
       this.selectionEnd = this.editor()?.nativeElement.selectionEnd || 0;
       if (this.selectionEnd > this.selectionStart) {
@@ -381,6 +464,7 @@ export class EditorComponent {
       if (model) monaco.revealLineInCenter(model.getPositionAt(start).lineNumber);
       return;
     }
+    if (this.wysiwygEditor()) return;
     const editor = this.editor();
     const hiddenMeasure = this.hiddenMeasure();
     if (!hiddenMeasure || !editor) return;
@@ -706,7 +790,7 @@ export class EditorComponent {
     this.upload(files);
   }
 
-  upload(files?: FileList | null) {
+  upload(files?: FileList | File[] | null) {
     if (!files) return;
     this.uploadErrors.set([]);
     const hasActiveUploads = this.uploads().some(upload => !upload.completed && !upload.error);
@@ -816,6 +900,8 @@ export class EditorComponent {
     if (!refs.length) return;
     for (const ref of refs) this.addSource.emit(ref!.url);
     const text = this.currentText();
+    // Toast's normalized markdown may differ in length from the current text
+    if (this.appendUploads) this.selectionStart = this.selectionEnd = text.length;
     const embed = (ref: Ref) => hasTag('plugin/audio', ref) || hasTag('plugin/video', ref) || hasTag('plugin/image', ref) || hasTag('plugin/pdf', ref);
     if (refs.length === 1) {
       if (!refs[0]) return;

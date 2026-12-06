@@ -9452,6 +9452,21 @@ Each response contains the converted Markdown from a specific source format.</so
       <trans-unit id="5369752807766101112" datatype="html">
         <source>🧑‍💻️</source>
       </trans-unit>
+      <trans-unit id="6165852300671056827" datatype="html">
+        <source>🌄️ WYSIWYG Editor</source>
+        <target>🌄️ WYSIWYGエディタ</target>
+      </trans-unit>
+      <trans-unit id="3457304335741411922" datatype="html">
+        <source>WYSIWYG Editor</source>
+        <target>WYSIWYGエディタ</target>
+      </trans-unit>
+      <trans-unit id="5671142664045825633" datatype="html">
+        <source>Adds an editor toggle to edit markdown comments with a WYSIWYG (what you see is what you get) editor.</source>
+        <target>WYSIWYG（見たままの）エディタでマークダウンのコメントを編集するエディタトグルを追加します。</target>
+      </trans-unit>
+      <trans-unit id="12410195158172978" datatype="html">
+        <source>🌄️</source>
+      </trans-unit>
       <trans-unit id="5857801638787120280" datatype="html">
         <source>Choose the editor toggles that are on by default, such as plugin/monaco or plugin/latex. Users can still turn them off while editing.</source>
         <target>plugin/monacoやplugin/latexなど、デフォルトでオンにするエディタトグルを選択します。ユーザーは編集中にオフにできます。</target>

@@ -34,6 +34,7 @@
     "@ngx-formly/core": "11.3.0",
     "@stomp/rx-stomp": "^2.4.0",
     "@stomp/stompjs": "^7.5.0",
+    "@toast-ui/editor": "^3.2.3",
     "abcjs": "^6.7.3",
     "ag-grid-angular": "^36.3.0",
     "ag-grid-community": "^36.1.0",

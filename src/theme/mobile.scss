@@ -365,7 +365,8 @@ $tablet-width: 948px;
   }
 
   ngx-monaco-editor,
-  ngx-monaco-diff-editor {
+  ngx-monaco-diff-editor,
+  app-wysiwyg {
     width: 100vw !important;
     max-height: 50vh;
   }
