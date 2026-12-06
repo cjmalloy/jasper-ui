@@ -675,7 +675,8 @@ export class UserClipboardComponent {
   }
 
   private escapeMarkdownUrl(url: string) {
-    return url.replace(/[()\s]/g, value => encodeURIComponent(value));
+    if (!/[()<>\s]/.test(url)) return url;
+    return '<' + url.replace(/([\\<>])/g, '\\$1') + '>';
   }
 
   private richNodes(item: ClipboardItem) {

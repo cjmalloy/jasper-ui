@@ -59,6 +59,30 @@ test.describe.serial('User Clipboard Plugin', () => {
     await bubble.locator('.clipboard-clear').click();
   });
 
+  test('pastes urls with spaces into markdown with angle brackets', async ({ page }) => {
+    await page.goto('/submit/text?debug=ADMIN', { waitUntil: 'networkidle' });
+    const editor = page.locator('.editor textarea:not(.measurer)');
+
+    await page.locator('body').evaluate(element =>
+      element.dispatchEvent(new DragEvent('dragenter', { bubbles: true, cancelable: true, dataTransfer: new DataTransfer() })));
+    const dropZone = page.locator('.clipboard-drop-zone');
+    await expect(dropZone).toBeVisible();
+    await dropZone.evaluate(element => {
+      const data = new DataTransfer();
+      data.setData('text/uri-list', 'https://example.com/my file (1).pdf');
+      element.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: data }));
+    });
+
+    const bubble = page.locator('.clipboard-bubble', { hasText: 'my file' });
+    await bubble.locator('.clipboard-preview').click();
+    await expect(bubble).toHaveClass(/selected/);
+
+    await editor.click();
+    await expect(editor).toHaveValue('![=](<https://example.com/my file (1).pdf>)');
+    await bubble.locator('.clipboard-preview').click();
+    await bubble.locator('.clipboard-clear').click();
+  });
+
   async function headers(request: APIRequestContext) {
     await request.get(`${api}/plugin/page`);
     const { cookies } = await request.storageState();
