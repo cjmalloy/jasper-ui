@@ -100,9 +100,14 @@ test.describe.serial('Embed iframe origin', () => {
     return JSON.parse((await p.textContent())!);
   }
 
-  async function expectSandbox(page: Page) {
+  async function expectSandbox(page: Page, sameOrigin = true) {
     const sandbox = (await embed(page).getAttribute('sandbox'))!.split(' ');
-    expect(sandbox).toEqual(expect.arrayContaining(['allow-same-origin', 'allow-scripts', 'allow-popups', 'allow-forms']));
+    expect(sandbox).toEqual(expect.arrayContaining(['allow-scripts', 'allow-popups', 'allow-forms']));
+    if (sameOrigin) {
+      expect(sandbox).toContain('allow-same-origin');
+    } else {
+      expect(sandbox).not.toContain('allow-same-origin');
+    }
     expect(sandbox).not.toContain('allow-top-navigation');
     expect(sandbox).not.toContain('allow-top-navigation-by-user-activation');
   }
@@ -257,20 +262,31 @@ test.describe.serial('Embed iframe origin', () => {
     await expect(page.locator('body')).not.toHaveAttribute('data-js-probe');
   });
 
-  test('pages on our own origin are not embedded', async ({ page, request }) => {
+  test('pages on our own origin are framed with an opaque origin', async ({ page, request }) => {
     const url = `${app}/api/v1/proxy/probe.html?url=${encodeURIComponent(await cache(request, 'probe.html', 'text/html', probeHtml('cacheProbe')))}&origin=${encodeURIComponent(localOrigin())}`;
     await createRef(request, url);
-    const loads: string[] = [];
-    page.on('request', r => {
-      if (r.resourceType() === 'document' && r.url().startsWith(`${app}/api/`)) loads.push(r.url());
-    });
     await open(page, url);
-    await expectSandbox(page);
-    await expect(embed(page)).toHaveClass(/ready/);
-    const frame = (await (await embed(page).elementHandle())!.contentFrame())!;
-    expect(frame.url()).toBe('about:blank');
-    expect(loads).toEqual([]);
+    const result = await probe(page.frameLocator('.full-page.ref .embed-expand'));
+    await expectSandbox(page, false);
+    expect(result.protocol).toBe('http:');
+    expect(result.origin).toBe('null');
+    expect(result.localStorage).toBe('blocked');
+    expectIsolated(result);
     await expect(page.locator('body')).not.toHaveAttribute('data-cache-probe');
+  });
+
+  test('cache: Refs are embedded with an opaque origin', async ({ page, request }) => {
+    const url = await cache(request, `embed-${id}.html`, 'text/html', probeHtml('cacheRefProbe'));
+    const res = await request.post(`${api}/tags`, { headers: await headers(request), params: { url, tag: 'plugin/embed', origin: localOrigin() } });
+    expect(res.ok()).toBe(true);
+    await open(page, url);
+    const result = await probe(page.frameLocator('.full-page.ref .embed-expand'));
+    await expectSandbox(page, false);
+    expect(result.protocol).toBe('http:');
+    expect(result.origin).toBe('null');
+    expect(result.localStorage).toBe('blocked');
+    expectIsolated(result);
+    await expect(page.locator('body')).not.toHaveAttribute('data-cache-ref-probe');
   });
 
   test('cached HTML from our own cache gets an opaque origin in a tab', async ({ page, request }) => {

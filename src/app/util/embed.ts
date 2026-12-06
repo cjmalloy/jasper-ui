@@ -51,40 +51,30 @@ export function parseSrc(html: string) {
 }
 
 /**
- * Only allow URLs that cannot run with the app origin in an embed iframe:
- * cross-origin http(s) pages get the origin of their server, and data: URLs get an opaque origin.
- * Relative and same-origin URLs, javascript:, blob: and about: URLs would run with the origin of the app,
- * which the embed iframe sandbox allows (allow-same-origin allow-scripts).
+ * Only allow http(s) pages and data: URLs in an embed iframe.
+ * javascript:, blob: and about: URLs would run with the origin of the app.
  */
 export function iframeUrl(url: string) {
-  url = url?.trim();
-  if (!url) return 'about:blank';
-  if (url.startsWith('//')) url = location.protocol + url;
-  try {
-    const u = new URL(url);
-    if (u.protocol === 'data:') return u.href;
-    if (!['http:', 'https:'].includes(u.protocol)) return 'about:blank';
-    if (u.origin === location.origin || u.origin === new URL(document.baseURI).origin) return 'about:blank';
-    return u.href;
-  } catch (e) {
-    // Invalid or relative URL
-  }
-  return 'about:blank';
-}
-
-/**
- * Allow our own cache URLs, which may be same-origin, for the PDF iframe.
- * The server sandboxes cache responses (opaque origin), so they cannot reach the app.
- */
-export function pdfIframeUrl(url: string) {
   if (!url?.trim()) return 'about:blank';
   try {
-    const u = new URL(url, document.baseURI);
+    const u = new URL(url.trim(), document.baseURI);
     if (['http:', 'https:', 'data:'].includes(u.protocol)) return u.href;
   } catch (e) {
     // Invalid URL
   }
   return 'about:blank';
+}
+
+/**
+ * Check if a URL would load with the origin of the app.
+ */
+export function isAppOrigin(url: string) {
+  try {
+    const origin = new URL(url, document.baseURI).origin;
+    return origin === location.origin || origin === new URL(document.baseURI).origin;
+  } catch (e) {
+    return false;
+  }
 }
 
 /**
@@ -117,9 +107,17 @@ export function listenToIframe(iframe: HTMLIFrameElement, listener: (event: Mess
 /**
  * Navigate an iframe without adding an entry to the browser history.
  * Setting iframe.src on an already loaded iframe pushes to the joint session history.
+ * A sandboxed iframe only keeps allow-same-origin for pages on other origins, so pages
+ * from the app origin (or with opaque set) get an opaque origin and cannot reach the app.
+ * The sandbox is read when the navigation starts, so this applies to the new page.
  */
-export function setIframeSrc(iframe: HTMLIFrameElement, url: string, safeUrl = iframeUrl) {
-  url = safeUrl(url);
+export function setIframeSrc(iframe: HTMLIFrameElement, url: string, opaque = false) {
+  url = iframeUrl(url);
+  if (iframe.hasAttribute('sandbox')) {
+    const sandbox = iframe.getAttribute('sandbox')!.split(/\s+/).filter(t => t && t !== 'allow-same-origin');
+    if (!opaque && !isAppOrigin(url)) sandbox.push('allow-same-origin');
+    iframe.setAttribute('sandbox', sandbox.join(' '));
+  }
   if (url && iframe.isConnected && iframe.contentWindow) {
     try {
       iframe.contentWindow.location.replace(url);

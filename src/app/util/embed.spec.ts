@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dataUrl, embedUrl, iframeUrl, listenToIframe, pdfIframeUrl } from './embed';
+import { dataUrl, embedUrl, iframeUrl, isAppOrigin, listenToIframe, setIframeSrc } from './embed';
 
 describe('embedUrl', () => {
   const embed = 'https://www.youtube-nocookie.com/embed/abc123';
@@ -56,27 +56,68 @@ describe('iframeUrl', () => {
     expect(iframeUrl(' ')).toBe('about:blank');
   });
 
-  it('should block relative and same-origin URLs', () => {
-    expect(iframeUrl('/api/v1/ref')).toBe('about:blank');
-    expect(iframeUrl('index.html')).toBe('about:blank');
-    expect(iframeUrl('?url=x')).toBe('about:blank');
-    expect(iframeUrl(window.location.origin + '/test')).toBe('about:blank');
-    expect(iframeUrl('//' + window.location.host + '/test')).toBe('about:blank');
-  });
-
-  it('should allow protocol relative cross-origin URLs', () => {
+  it('should resolve relative URLs', () => {
+    expect(iframeUrl('/api/v1/ref')).toBe(window.location.origin + '/api/v1/ref');
     expect(iframeUrl('//example.com/embed')).toBe(window.location.protocol + '//example.com/embed');
   });
 });
 
-describe('pdfIframeUrl', () => {
-  it('should allow our own cache URLs', () => {
-    expect(pdfIframeUrl('/api/v1/proxy/file.pdf?url=cache:1')).toBe(window.location.origin + '/api/v1/proxy/file.pdf?url=cache:1');
+describe('isAppOrigin', () => {
+  it('should match relative and same-origin URLs', () => {
+    expect(isAppOrigin('/api/v1/ref')).toBe(true);
+    expect(isAppOrigin('index.html')).toBe(true);
+    expect(isAppOrigin(window.location.origin + '/test')).toBe(true);
+    expect(isAppOrigin('//' + window.location.host + '/test')).toBe(true);
+  });
+
+  it('should not match other origins', () => {
+    expect(isAppOrigin('https://example.com/')).toBe(false);
+    expect(isAppOrigin('data:text/html,hi')).toBe(false);
+    expect(isAppOrigin('about:blank')).toBe(false);
+  });
+});
+
+describe('setIframeSrc', () => {
+  function sandboxed() {
+    const iframe = document.createElement('iframe');
+    iframe.setAttribute('sandbox', 'allow-scripts allow-same-origin');
+    return iframe;
+  }
+
+  it('should give pages on the app origin an opaque origin', () => {
+    for (const url of ['/api/v1/ref', 'index.html', window.location.origin + '/test']) {
+      const iframe = sandboxed();
+      setIframeSrc(iframe, url);
+      expect(iframe.getAttribute('sandbox')!.split(' ').includes('allow-same-origin')).toBe(false);
+      expect(iframe.getAttribute('sandbox')!.split(' ').includes('allow-scripts')).toBe(true);
+    }
+  });
+
+  it('should keep allow-same-origin for other origins', () => {
+    const iframe = sandboxed();
+    setIframeSrc(iframe, '/api/v1/ref');
+    setIframeSrc(iframe, 'https://example.com/');
+    expect(iframe.src).toBe('https://example.com/');
+    expect(iframe.getAttribute('sandbox')!.split(' ').includes('allow-same-origin')).toBe(true);
+  });
+
+  it('should give opaque pages an opaque origin', () => {
+    const iframe = sandboxed();
+    setIframeSrc(iframe, 'https://api.example.com/proxy?url=cache:1', true);
+    expect(iframe.getAttribute('sandbox')!.split(' ').includes('allow-same-origin')).toBe(false);
+  });
+
+  it('should not add a sandbox to unsandboxed iframes', () => {
+    const iframe = document.createElement('iframe');
+    setIframeSrc(iframe, '/api/v1/proxy/file.pdf?url=cache:1');
+    expect(iframe.hasAttribute('sandbox')).toBe(false);
+    expect(iframe.src).toBe(window.location.origin + '/api/v1/proxy/file.pdf?url=cache:1');
   });
 
   it('should block URLs that run with the app origin', () => {
-    expect(pdfIframeUrl('javascript:alert(1)')).toBe('about:blank');
-    expect(pdfIframeUrl('blob:https://example.com/123')).toBe('about:blank');
+    const iframe = document.createElement('iframe');
+    setIframeSrc(iframe, 'javascript:alert(1)');
+    expect(iframe.src).toBe('about:blank');
   });
 });
 

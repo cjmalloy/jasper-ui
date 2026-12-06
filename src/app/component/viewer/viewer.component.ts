@@ -39,7 +39,7 @@ import { EmbedService, followHeight } from '../../service/embed.service';
 import { OembedStore } from '../../store/oembed';
 import { Store } from '../../store/store';
 import { CLIPBOARD_COPY_EVENT, copyImage } from '../../util/clipboard';
-import { embedUrl, pdfIframeUrl, setIframeSrc } from '../../util/embed';
+import { embedUrl, setIframeSrc } from '../../util/embed';
 import { hasComment, templates } from '../../util/format';
 import { getExtension, writeObj } from '../../util/http';
 import { handleMediaKeydown } from '../../util/keyboard';
@@ -407,7 +407,7 @@ export class ViewerComponent {
     iframe.style.height ||= this.embedHeight();
     // Frame our own cache directly so the PDF viewer can stream it with range requests.
     // The server sandboxes cache responses (opaque origin).
-    setIframeSrc(iframe, this.proxy.getFetch(url, this.currentOrigin(), this.getFilename()), pdfIframeUrl);
+    setIframeSrc(iframe, this.proxy.getFetch(url, this.currentOrigin(), this.getFilename()));
   }
 
   setOembed(oembed: Oembed | null) {
@@ -439,7 +439,13 @@ export class ViewerComponent {
       } else {
         i.style.aspectRatio = '';
         i.classList.remove('keep-ratio');
-        setIframeSrc(i, embedUrl(this.embed()?.url || this.ref()?.url));
+        const url = this.embed()?.url || this.ref()?.url || '';
+        if (url.startsWith('cache:')) {
+          // Always give cached pages an opaque origin, wherever the API is served from
+          setIframeSrc(i, this.proxy.getFetch(url, this.currentOrigin(), this.getFilename()), true);
+        } else {
+          setIframeSrc(i, embedUrl(url));
+        }
         if (!i.style.width) i.style.width = this.embedWidth();
         if (!i.style.height) i.style.height = this.embedHeight();
         this.embedReady.set(true);
