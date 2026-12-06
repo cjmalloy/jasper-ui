@@ -11,6 +11,7 @@ import { ConfigService } from '../service/config.service';
 import { EditorService } from '../service/editor.service';
 import { Store } from '../store/store';
 import { getErrorMessage } from './errors';
+import { prefix } from '../util/tag';
 
 @Component({
   selector: 'formly-field-tag-input',
@@ -31,18 +32,19 @@ import { getErrorMessage } from './errors';
       <input #input
              class="grow"
              type="text"
+             [value]="noPrefix"
+             [disabled]="formControl.disabled"
              inputmode="email"
              enterkeyhint="enter"
              autocorrect="off"
              autocapitalize="none"
              [attr.list]="listId"
              [class.hidden-without-removing]="preview()"
-             (input)="search(input.value)"
+             (input)="onInput(input.value)"
              (blur)="blur(input)"
              (focusin)="edit(input)"
              (focus)="edit(input)"
              (focusout)="getPreview(input.value)"
-             [formControl]="formControl"
              [formlyAttributes]="field"
              [class.is-invalid]="showError">
     </div>
@@ -90,6 +92,10 @@ export class FormlyFieldTagInput extends FieldType<FieldTypeConfig> {
     this.formChanges?.unsubscribe();
   });
 
+  get noPrefix() {
+    return this.formControl.value?.substring(this.props.prefix?.length || 0) || '';
+  }
+
   validate(input: HTMLInputElement) {
     if (this.showError) {
       input.setCustomValidity(getErrorMessage(this.field, this.config));
@@ -97,14 +103,22 @@ export class FormlyFieldTagInput extends FieldType<FieldTypeConfig> {
     }
   }
 
+  onInput(value: string) {
+    const full = prefix(this.props.prefix, value);
+    this.formControl.setValue(full);
+    this.search(full);
+  }
+
   blur(input: HTMLInputElement) {
+    const full = prefix(this.props.prefix, input.value);
+    this.formControl.setValue(full);
     this.editing.set(false);
     if (this.showError && !this.showedError) {
       this.showedError = true;
       defer(() => this.validate(input));
     } else {
       this.showedError = false;
-      this.getPreview(input.value);
+      this.getPreview(full);
     }
   }
 
@@ -140,7 +154,7 @@ export class FormlyFieldTagInput extends FieldType<FieldTypeConfig> {
 
   clickPreview(input: HTMLInputElement) {
     if (this.store.hotkey()) {
-      this.configs.tag(input.value);
+      this.configs.tag(prefix(this.props.prefix, input.value));
     } else {
       this.edit(input);
     }

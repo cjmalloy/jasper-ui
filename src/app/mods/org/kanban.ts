@@ -196,6 +196,16 @@ shows up or not depends on the kanban's columns, swim lanes and badges.`,
         addText: $localize`+ Add another column`,
       }
     }, {
+      key: 'sprint',
+      type: 'tag',
+      props: {
+        prefix: 'kanban',
+        label: $localize`Sprint:`
+      },
+      expressions: {
+        'props.prefix': 'model.tag',
+      },
+    }, {
       key: 'showColumnBacklog',
       type: 'boolean',
       props: {
@@ -263,6 +273,7 @@ shows up or not depends on the kanban's columns, swim lanes and badges.`,
   schema: {
     optionalProperties: {
       columns: { elements: { type: 'string' } },
+      sprint: { type: 'string'},
       showColumnBacklog: { type: 'boolean'},
       columnBacklogTitle: { type: 'string'},
       swimLanes: { elements: { type: 'string' } },
