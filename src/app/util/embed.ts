@@ -51,30 +51,19 @@ export function parseSrc(html: string) {
 }
 
 /**
- * Only allow http(s) pages and data: URLs in an embed iframe.
+ * Only allow URLs that cannot run with the app origin in an embed iframe:
+ * http(s) pages get the origin of their server, and data: URLs get an opaque origin.
  * javascript:, blob: and about: URLs would run with the origin of the app.
  */
 export function iframeUrl(url: string) {
   if (!url?.trim()) return 'about:blank';
   try {
-    const u = new URL(url.trim(), document.baseURI);
+    const u = new URL(url, document.baseURI);
     if (['http:', 'https:', 'data:'].includes(u.protocol)) return u.href;
   } catch (e) {
     // Invalid URL
   }
   return 'about:blank';
-}
-
-/**
- * Check if a URL would load with the origin of the app.
- */
-export function isAppOrigin(url: string) {
-  try {
-    const origin = new URL(url, document.baseURI).origin;
-    return origin === location.origin || origin === new URL(document.baseURI).origin;
-  } catch (e) {
-    return false;
-  }
 }
 
 /**
@@ -107,17 +96,9 @@ export function listenToIframe(iframe: HTMLIFrameElement, listener: (event: Mess
 /**
  * Navigate an iframe without adding an entry to the browser history.
  * Setting iframe.src on an already loaded iframe pushes to the joint session history.
- * A sandboxed iframe only keeps allow-same-origin for pages on other origins, so pages
- * from the app origin (or with opaque set) get an opaque origin and cannot reach the app.
- * The sandbox is read when the navigation starts, so this applies to the new page.
  */
-export function setIframeSrc(iframe: HTMLIFrameElement, url: string, opaque = false) {
+export function setIframeSrc(iframe: HTMLIFrameElement, url: string) {
   url = iframeUrl(url);
-  if (iframe.hasAttribute('sandbox')) {
-    const sandbox = iframe.getAttribute('sandbox')!.split(/\s+/).filter(t => t && t !== 'allow-same-origin');
-    if (!opaque && !isAppOrigin(url)) sandbox.push('allow-same-origin');
-    iframe.setAttribute('sandbox', sandbox.join(' '));
-  }
   if (url && iframe.isConnected && iframe.contentWindow) {
     try {
       iframe.contentWindow.location.replace(url);

@@ -441,8 +441,8 @@ export class ViewerComponent {
         i.classList.remove('keep-ratio');
         const url = this.embed()?.url || this.ref()?.url || '';
         if (url.startsWith('cache:')) {
-          // Always give cached pages an opaque origin, wherever the API is served from
-          setIframeSrc(i, this.proxy.getFetch(url, this.currentOrigin(), this.getFilename()), true);
+          // The server sandboxes cache responses (opaque origin)
+          setIframeSrc(i, this.proxy.getFetch(url, this.currentOrigin(), this.getFilename()));
         } else {
           setIframeSrc(i, embedUrl(url));
         }

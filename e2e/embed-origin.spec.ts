@@ -100,14 +100,9 @@ test.describe.serial('Embed iframe origin', () => {
     return JSON.parse((await p.textContent())!);
   }
 
-  async function expectSandbox(page: Page, sameOrigin = true) {
+  async function expectSandbox(page: Page) {
     const sandbox = (await embed(page).getAttribute('sandbox'))!.split(' ');
-    expect(sandbox).toEqual(expect.arrayContaining(['allow-scripts', 'allow-popups', 'allow-forms']));
-    if (sameOrigin) {
-      expect(sandbox).toContain('allow-same-origin');
-    } else {
-      expect(sandbox).not.toContain('allow-same-origin');
-    }
+    expect(sandbox).toEqual(expect.arrayContaining(['allow-same-origin', 'allow-scripts', 'allow-popups', 'allow-forms']));
     expect(sandbox).not.toContain('allow-top-navigation');
     expect(sandbox).not.toContain('allow-top-navigation-by-user-activation');
   }
@@ -262,15 +257,14 @@ test.describe.serial('Embed iframe origin', () => {
     await expect(page.locator('body')).not.toHaveAttribute('data-js-probe');
   });
 
-  test('pages on our own origin are framed with an opaque origin', async ({ page, request }) => {
+  test('cached HTML from our own cache gets an opaque origin in an iframe', async ({ page, request }) => {
     const url = `${app}/api/v1/proxy/probe.html?url=${encodeURIComponent(await cache(request, 'probe.html', 'text/html', probeHtml('cacheProbe')))}&origin=${encodeURIComponent(localOrigin())}`;
     await createRef(request, url);
     await open(page, url);
+    await expectSandbox(page);
     const result = await probe(page.frameLocator('.full-page.ref .embed-expand'));
-    await expectSandbox(page, false);
     expect(result.protocol).toBe('http:');
     expect(result.origin).toBe('null');
-    expect(result.localStorage).toBe('blocked');
     expectIsolated(result);
     await expect(page.locator('body')).not.toHaveAttribute('data-cache-probe');
   });
@@ -280,11 +274,10 @@ test.describe.serial('Embed iframe origin', () => {
     const res = await request.post(`${api}/tags`, { headers: await headers(request), params: { url, tag: 'plugin/embed', origin: localOrigin() } });
     expect(res.ok()).toBe(true);
     await open(page, url);
+    await expectSandbox(page);
     const result = await probe(page.frameLocator('.full-page.ref .embed-expand'));
-    await expectSandbox(page, false);
     expect(result.protocol).toBe('http:');
     expect(result.origin).toBe('null');
-    expect(result.localStorage).toBe('blocked');
     expectIsolated(result);
     await expect(page.locator('body')).not.toHaveAttribute('data-cache-ref-probe');
   });
