@@ -119,4 +119,31 @@ test.describe.serial('WYSIWYG Editor', () => {
     await expect(textarea).toHaveValue(/\]\(cache:/);
     await expect(textarea).not.toHaveValue(/data:image/);
   });
+
+  test('appends uploads after text Toast UI normalizes', async ({ page }) => {
+    await page.goto('/submit/text?debug=ADMIN', { waitUntil: 'networkidle' });
+    const editor = page.locator('.fill-editor .editor');
+    const textarea = editor.locator('.text-wrapper > textarea');
+    // Toast UI normalizes the setext heading to the shorter "# Title"
+    await textarea.fill('Title\n=====\n\nBody text');
+    await editor.locator('.editor-toggle label[title="WYSIWYG Editor"]').click();
+    const wysiwyg = editor.locator('.text-wrapper > app-wysiwyg');
+    await expect(wysiwyg.locator('.toastui-editor-ww-container h1')).toHaveText('Title');
+    await wysiwyg.locator('.toastui-editor-ww-container [contenteditable]').evaluate(el => {
+      const dataTransfer = new DataTransfer();
+      dataTransfer.items.add(new File(['dropped text'], 'dropped.txt', { type: 'text/plain' }));
+      el.dispatchEvent(new DragEvent('drop', { dataTransfer, bubbles: true, cancelable: true }));
+    });
+    await editor.locator('.editor-toggle label[title="WYSIWYG Editor"]').click();
+    await expect(textarea).toHaveValue(/^Title\n=====\n\nBody text!\[=\]\(internal:[^)]+\)\n/);
+  });
+
+  test('proxies external images', async ({ page }) => {
+    await page.goto('/submit/text?debug=ADMIN', { waitUntil: 'networkidle' });
+    const editor = page.locator('.fill-editor .editor');
+    await editor.locator('.text-wrapper > textarea').fill('![external](https://example.com/external.png)');
+    await editor.locator('.editor-toggle label[title="WYSIWYG Editor"]').click();
+    await expect(editor.locator('.text-wrapper > app-wysiwyg .toastui-editor-ww-container img[src]'))
+      .toHaveAttribute('src', /\/api\/v1\/proxy.*url=https%3A%2F%2Fexample\.com%2Fexternal\.png/);
+  });
 });

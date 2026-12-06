@@ -176,6 +176,8 @@ export class EditorComponent {
   /** Monaco was shown, so a new textarea should keep the selection instead of autofocusing. */
   readonly editorSwitched = signal(false);
   private selectionEnd = 0;
+  /** The WYSIWYG caret can't be mapped to a markdown offset, so uploads are appended. */
+  private appendUploads = false;
   private blurTimeout = 0;
   private wysiwygListeners?: AbortController;
 
@@ -251,6 +253,7 @@ export class EditorComponent {
       const model = editor.getModel();
       const selection = editor.getSelection();
       if (!model || !selection) return;
+      this.appendUploads = false;
       this.selectionStart = model.getOffsetAt(selection.getStartPosition());
       this.selectionEnd = model.getOffsetAt(selection.getEndPosition());
       if (this.selectionEnd > this.selectionStart) this.onSelectEditor();
@@ -281,8 +284,11 @@ export class EditorComponent {
   });
 
   readonly wysiwygImage = (url: string) => {
-    if (/^(https?|data|blob):/.test(url)) return url;
-    if (url.startsWith('cache:')) return this.proxy.getFetch(url, this.store.account.origin());
+    if (/^(data|blob):/.test(url)) return url;
+    // Same rule as the viewer: cache: always, external images only when plugin/image proxies them
+    const proxied = url.startsWith('cache:') || /^https?:/.test(url) && !!this.admin.getPlugin('plugin/image')?.config?.proxy;
+    if (proxied) return this.proxy.getFetch(url, this.store.account.origin(), 'file', false, false);
+    if (/^https?:/.test(url)) return url;
     return '';
   };
 
@@ -291,7 +297,10 @@ export class EditorComponent {
     this.wysiwygListeners?.abort();
     const { signal } = this.wysiwygListeners = new AbortController();
     // Markdown offsets can't be mapped into the WYSIWYG document, so uploads and the textarea caret go to the end
-    const moveCaretToEnd = () => this.selectionStart = this.selectionEnd = editor.getMarkdown().length;
+    const moveCaretToEnd = () => {
+      this.appendUploads = true;
+      this.selectionStart = this.selectionEnd = editor.getMarkdown().length;
+    };
     moveCaretToEnd();
     editor.on('focus', () => {
       this.setEditing(true);
@@ -404,6 +413,7 @@ export class EditorComponent {
   onSelect(event?: MouseEvent) {
     if (event && !event.button) return;
     defer(() => {
+      this.appendUploads = false;
       this.selectionStart = this.editor()?.nativeElement.selectionStart || 0;
       this.selectionEnd = this.editor()?.nativeElement.selectionEnd || 0;
       if (this.selectionEnd > this.selectionStart) {
@@ -890,6 +900,8 @@ export class EditorComponent {
     if (!refs.length) return;
     for (const ref of refs) this.addSource.emit(ref!.url);
     const text = this.currentText();
+    // Toast's normalized markdown may differ in length from the current text
+    if (this.appendUploads) this.selectionStart = this.selectionEnd = text.length;
     const embed = (ref: Ref) => hasTag('plugin/audio', ref) || hasTag('plugin/video', ref) || hasTag('plugin/image', ref) || hasTag('plugin/pdf', ref);
     if (refs.length === 1) {
       if (!refs[0]) return;
