@@ -19,6 +19,7 @@ import { LoadingComponent } from '../../component/loading/loading.component';
 import { RefComponent } from '../../component/ref/ref.component';
 import { SidebarComponent } from '../../component/sidebar/sidebar.component';
 import { TabsComponent } from '../../component/tabs/tabs.component';
+import { ViewerComponent } from '../../component/viewer/viewer.component';
 import { HasChanges } from '../../guard/pending-changes.guard';
 import { Ref } from '../../model/ref';
 import { isWiki } from '../../mods/org/wiki';
@@ -27,11 +28,15 @@ import { RefService } from '../../service/api/ref.service';
 import { StompService } from '../../service/api/stomp.service';
 import { TaggingService } from '../../service/api/tagging.service';
 import { ConfigService } from '../../service/config.service';
+import { ModService } from '../../service/mod.service';
 import { QueryStore } from '../../store/query';
 import { Store } from '../../store/store';
 import { ThreadStore } from '../../store/thread';
+import { getTitle } from '../../util/format';
 import { markRead } from '../../util/response';
 import { hasTag, isAuthorTag, localPluginResponses, pluginResponses, privateTag, top } from '../../util/tag';
+import { RefCommentsComponent } from './comments/comments.component';
+import { RefThreadComponent } from './thread/thread.component';
 
 @Component({
   selector: 'app-ref-page',
@@ -45,6 +50,9 @@ import { hasTag, isAuthorTag, localPluginResponses, pluginResponses, privateTag,
     SidebarComponent,
     RouterOutlet,
     LoadingComponent,
+    ViewerComponent,
+    RefCommentsComponent,
+    RefThreadComponent,
   ],
 })
 export class RefPage implements HasChanges {
@@ -54,6 +62,7 @@ export class RefPage implements HasChanges {
   private refs = inject(RefService);
   private ts = inject(TaggingService);
   private router = inject(Router);
+  private mod = inject(ModService);
   private stomp = inject(StompService);
   private query = inject(QueryStore);
   private threadStore = inject(ThreadStore);
@@ -77,6 +86,12 @@ export class RefPage implements HasChanges {
   private destroyRef = inject(DestroyRef);
 
   readonly ref = viewChild<RefComponent>('ref');
+  readonly browseComments = viewChild(RefCommentsComponent);
+  readonly browseThread = viewChild(RefThreadComponent);
+  readonly browseTags = computed(() => {
+    const ref = this.store.view.ref();
+    return uniq([...ref?.tags || [], ...this.admin.getEmbeds(ref)]);
+  });
   private url = '';
   private origin?: string;
   private watchSelf?: Subscription;
@@ -87,13 +102,20 @@ export class RefPage implements HasChanges {
 
   saveChanges() {
     const ref = this.ref();
-    return !ref || ref.saveChanges();
+    const comments = this.browseComments();
+    const thread = this.browseThread();
+    return (!ref || ref.saveChanges())
+      && (!comments || comments.saveChanges())
+      && (!thread || thread.saveChanges());
   }
 
   private readonly initialize = afterNextRender(() => {
     this.url = this.store.view.url();
     this.origin = this.store.view.origin();
     if (this.url) this.reload(this.url, this.origin);
+    effect(() => {
+      if (this.store.view.browser()) this.mod.setTitle(getTitle(this.store.view.ref()));
+    }, { injector: this.injector });
     effect(() => {
       const url = this.store.view.url();
       const origin = this.store.view.origin();
@@ -191,7 +213,7 @@ export class RefPage implements HasChanges {
         : this.refs.get(url, origin)
     ).pipe(
       catchError(err => err.status === 404 ? of(undefined) : throwError(() => err)),
-      map(ref => ref || { url }),
+      map(ref => ref || { url, tags: url?.startsWith('tag:/') ? ['plugin/lens'] : [] }),
       map(ref => this.markRead(ref)),
       tap(ref => this.watch(ref)),
       switchMap(ref => this.loadParent(ref).pipe(map(parent => [ref, parent] as const))),
@@ -299,6 +321,7 @@ export class RefPage implements HasChanges {
   readonly isWiki = computed(() => !this.admin.isWikiExternal() && isWiki(this.store.view.url(), this.admin.getWikiPrefix()));
 
   markRead(ref: Ref) {
+    if (!ref.created) return ref;
     return markRead(this.admin, this.ts, ref);
   }
 }

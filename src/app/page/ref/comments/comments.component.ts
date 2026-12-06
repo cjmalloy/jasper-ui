@@ -59,7 +59,11 @@ export class RefCommentsComponent implements HasChanges {
 
   private readonly initialize = afterNextRender(() => {
     // TODO: set title for bare reposts
-    effect(() => this.mod.setTitle($localize`Comments: ` + getTitle(this.store.view.ref())), { injector: this.injector });
+    effect(() => {
+      // RefPage sets the title in browse mode
+      if (this.store.view.browser()) return;
+      this.mod.setTitle($localize`Comments: ` + getTitle(this.store.view.ref()));
+    }, { injector: this.injector });
     effect(() => {
       const ref = this.store.view.ref();
       if (ref) {
@@ -72,6 +76,7 @@ export class RefCommentsComponent implements HasChanges {
       // The server pushes the updated metadata over websockets
       if (c && this.store.view.ref() && !this.config.websockets) {
         updateMetadata(this.store.view.ref()!, c);
+        this.thread.newComments.set(true);
         this.store.eventBus.refresh(this.store.view.ref()!);
       }
     });
