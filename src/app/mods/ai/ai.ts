@@ -950,6 +950,11 @@ if (config.imageProvider === 'none') {
   if (config.imageTool) config.imageProvider = 'gemini';
 } else if (config.imageProvider || config.imageModel) {
   config.imageProvider ||= config.provider === 'openai' ? 'openai' : 'gemini';
+  // Drop another image provider's default model left over after switching providers
+  const imageModelDefaults = { gemini: 'gemini-nano-banana-2.1', openai: 'gpt-image-1.5' };
+  if (Object.entries(imageModelDefaults).some(([p, m]) => p !== config.imageProvider && m === config.imageModel)) {
+    config.imageModel = '';
+  }
   if (config.provider === 'openai' && config.imageProvider === 'openai' && !config.imageModel && config.imageGeneration) {
     config.imageTool = false;
   } else if (config.provider === 'gemini' && config.imageProvider === 'gemini' && config.imageGeneration) {
@@ -1303,10 +1308,19 @@ const uploadFile = async file => {
   delete cache.metadata;
   return cache;
 };
+const mediaPlugin = type => type.startsWith('audio/') ? 'plugin/audio'
+  : type.startsWith('image/') ? 'plugin/image'
+  : type.startsWith('video/') ? 'plugin/video'
+  : type === 'application/pdf' ? 'plugin/pdf'
+  : 'plugin/file';
 const uploadedFiles = new Map();
 const uploadPart = async (partNumber, file) => {
   if (!uploadedFiles.has(partNumber)) {
-    uploadedFiles.set(partNumber, await uploadFile(file));
+    const cache = await uploadFile(file);
+    const plugin = mediaPlugin(file.type);
+    cache.tags ||= [];
+    if (!hasTag(plugin, cache)) cache.tags.push(plugin);
+    uploadedFiles.set(partNumber, cache);
   }
   return uploadedFiles.get(partNumber);
 };
@@ -1382,11 +1396,7 @@ for (let i = 0; i < bundle.ref.length; i++) {
       }
     }
     newUrl = cache.url;
-    const plugin = file.type.startsWith('audio/') ? 'plugin/audio'
-      : file.type.startsWith('image/') ? 'plugin/image'
-      : file.type.startsWith('video/') ? 'plugin/video'
-      : file.type === 'application/pdf' ? 'plugin/pdf'
-      : 'plugin/file';
+    const plugin = mediaPlugin(file.type);
     if (i === 0 && (hasTag(plugin, completionRef) || completionRef.plugins?.[plugin])) {
       response.plugins[plugin] = {...completionRef.plugins?.[plugin], url: cache.url};
     }

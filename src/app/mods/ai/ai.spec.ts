@@ -1412,7 +1412,7 @@ describe('aiQueryPlugin', () => {
     expect(axios.post).toHaveBeenCalledTimes(1);
     const bundle = JSON.parse(output.mock.calls[0][0]);
     expect(bundle.ref[0].comment).toBe('Here: ![](cache:cat-1)');
-    expect(bundle.ref.some((r: any) => r.url === 'cache:cat-1')).toBe(true);
+    expect(bundle.ref.find((r: any) => r.url === 'cache:cat-1').tags).toContain('plugin/image');
   });
 
   it('answers every Claude tool use when bundle and generate_image are called together', async () => {
@@ -1505,6 +1505,13 @@ describe('aiQueryPlugin', () => {
     expect(create.mock.calls[0][0].tools).toEqual([
       expect.objectContaining({ type: 'function', name: 'generate_image' }),
     ]);
+  });
+
+  it('uses OpenAI built-in image generation when imageProvider is switched to OpenAI with the Gemini default model', async () => {
+    const create = vi.fn().mockResolvedValueOnce(openAiAnswer);
+    await runMedia({ provider: 'openai', model: 'gpt-5.6-sol', ...llmPlugin.defaults, imageProvider: 'openai' }, create);
+
+    expect(create.mock.calls[0][0].tools).toEqual([{ type: 'image_generation' }]);
   });
 
   it('supports cross-provider OpenAI image generation on Chat Completions providers', async () => {
