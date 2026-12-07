@@ -390,7 +390,7 @@ export interface FilterConfig {
   /**
    * Filter based on a spatial plugin column, such as `plugins->plugin/geo/point:geo`.
    * Set bbox or near to the default value.
-   * Needs PostGIS on PostgreSQL.
+   * Approximate and unindexed without PostGIS.
    * If set, no other filter types must be set.
    */
   geo?: `plugins->${string}:geo`;

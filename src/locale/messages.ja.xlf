@@ -9382,17 +9382,17 @@ Each response contains the converted Markdown from a specific source format.</so
         <source>Minimum latitude</source>
         <target>最小緯度</target>
       </trans-unit>
-      <trans-unit id="2798637561539437515" datatype="html">
-        <source>Located inside a bounding box (needs PostGIS)</source>
-        <target>範囲内にある場所（PostGISが必要）</target>
+      <trans-unit id="1426012229296165295" datatype="html">
+        <source>Located inside a bounding box</source>
+        <target>範囲内にある場所</target>
       </trans-unit>
       <trans-unit id="2913328317961741034" datatype="html">
         <source>Use my location</source>
         <target>現在地を使用</target>
       </trans-unit>
-      <trans-unit id="3542332894221028502" datatype="html">
-        <source>Distance from a point (needs PostGIS)</source>
-        <target>地点からの距離（PostGISが必要）</target>
+      <trans-unit id="4810845637869598689" datatype="html">
+        <source>Distance from a point</source>
+        <target>地点からの距離</target>
       </trans-unit>
       <trans-unit id="4782189637901714596" datatype="html">
         <source>🗺️ in area</source>
@@ -9409,9 +9409,9 @@ Each response contains the converted Markdown from a specific source format.</so
       <trans-unit id="6044256456943348938" datatype="html">
         <source>km</source>
       </trans-unit>
-      <trans-unit id="6634361826906795188" datatype="html">
-        <source>Located within a distance of a point (needs PostGIS)</source>
-        <target>地点から一定距離内にある場所（PostGISが必要）</target>
+      <trans-unit id="2566578577482416150" datatype="html">
+        <source>Located within a distance of a point</source>
+        <target>地点から一定距離内にある場所</target>
       </trans-unit>
       <trans-unit id="7022322710285951198" datatype="html">
         <source>Maximum latitude</source>

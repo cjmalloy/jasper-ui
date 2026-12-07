@@ -454,8 +454,9 @@ For example:
 
 Spatial columns (\`:geo\`) read GeoJSON geometries, \`Feature\` and \`FeatureCollection\` objects (such as the
 \`plugin/geo/*\` plugins), or \`{lat, lng}\` / \`{lat, lon}\` / \`{latitude, longitude}\` objects (WGS84, SRID 4326).
-A \`Point\` at \`[0, 0]\` is treated as unset. On PostgreSQL, spatial queries need PostGIS (without it they return
-\`400 Bad Request\`). SQLite uses approximate unindexed functions instead.
+A \`Point\` at \`[0, 0]\` is treated as unset, and invalid shapes such as unclosed rings are repaired. On PostgreSQL,
+PostGIS is enabled automatically when available. Without PostGIS, PostgreSQL uses approximate unindexed PL/pgSQL
+functions, and SQLite uses the same approximation as in-process functions.
 
 Filters and sorts on private plugins or tags (\`_plugin/...\`) need read access, otherwise filters are rejected with
 \`403 Forbidden\` and sorts are ignored.
@@ -475,7 +476,7 @@ A filter and a sort on the same column use the same index. To index them on Post
   (the \`tags->\` prefix is optional).
 - \`hotPlugins\` for plugin data, for example \`{"hotPlugins": ["plugin/test->size:num", "plugin/test->ids:len"]}\`
   (the \`plugins->\` prefix is optional). Add \`:geo\` spatial columns, such as \`"plugin/geo/point:geo"\`, to build
-  GiST indexes for \`bbox\` and \`near\` filters and \`:geo(lon;lat)\` distance sorts (needs PostGIS).
+  GiST indexes for \`bbox\` and \`near\` filters and \`:geo(lon;lat)\` distance sorts (with PostGIS).
 - \`hotResponses\` for counts of responses from the same origin (\`metadata->plugins->{plugin}\`), and
   \`hotRemoteResponses\` for counts of responses from all origins (\`metadata->remotePlugins->{plugin}\`),
   for example \`{"hotRemoteResponses": ["plugin/user/read"]}\`.
