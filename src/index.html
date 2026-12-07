@@ -6,9 +6,32 @@
   <title>JasperUi</title>
   <base href="/">
   <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
+  <!-- The splash screen needs this first -->
+  <link rel="preload" href="assets/jasper-dark.png" as="image" fetchpriority="high">
+  <link rel="preload" href="assets/config.json" as="fetch" crossorigin="anonymous">
+  <!-- Set by docker/40-create-jasper-config.sh -->
+  <meta name="jasper-whoami" content="">
+  <script>
+    (function () {
+      var whoami = document.querySelector('meta[name=jasper-whoami]').content;
+      if (!whoami) return;
+      // Only an anonymous request will match the preload
+      if (/electron/i.test(navigator.userAgent)) return;
+      if (/debug=(?!false(&|$))/i.test(location.search)) return;
+      try {
+        if (localStorage.getItem('selectedUserTag')) return;
+      } catch (e) {
+        return;
+      }
+      var link = document.createElement('link');
+      link.rel = 'preload';
+      link.as = 'fetch';
+      link.crossOrigin = 'anonymous';
+      link.href = whoami;
+      document.head.appendChild(link);
+    })();
+  </script>
   <link rel="icon" type="image/x-icon" href="favicon.ico">
-  <link rel="prefetch" href="assets/jasper-dark.png">
-  <link rel="prefetch" href="assets/jasper-light.png">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
   <meta name="theme-color" media="(prefers-color-scheme: light)" content="#44b" />

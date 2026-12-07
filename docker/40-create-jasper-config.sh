@@ -37,3 +37,11 @@ config="
 echo "$config"
 echo "$config" > /usr/share/nginx/html/assets/config.json
 echo "Wrote to /usr/share/nginx/html/assets/config.json"
+
+# Preload whoami in index.html unless the client will send an Authorization header
+api="${JASPER_API-.}"
+if [ -n "$api" ] && [ -z "$JASPER_TOKEN" ]; then
+  whoami=$(printf '%s' "$api/api/v1/user/whoami" | sed -e 's/&/\&amp;/g' -e 's/"/\&quot;/g' -e 's/[\\|&]/\\&/g')
+  sed -i "s|<meta name=\"jasper-whoami\"[^>]*>|<meta name=\"jasper-whoami\" content=\"$whoami\">|" /usr/share/nginx/html/index.html
+  echo "Preloading $api/api/v1/user/whoami"
+fi
