@@ -185,8 +185,8 @@ export class EmbedService {
    * Load KaTeX on first use. Until it has loaded LaTeX renders as text.
    */
   loadKatex(): Promise<void> {
-    return katexLoaded ??= import('marked-katex-extension').then(m => {
-      marked.use(gatedKatex(m.default));
+    return katexLoaded ??= import('../util/katex').then(m => {
+      marked.use(gatedKatex(m.markedKatex));
     });
   }
 

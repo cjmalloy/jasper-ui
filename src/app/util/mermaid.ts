@@ -7,7 +7,7 @@ let katex: typeof Katex | undefined;
  * Load KaTeX for {@link mermaidMath}.
  */
 export async function loadMermaidMath() {
-  katex ??= (await import('katex')).default;
+  katex ??= (await import('./katex')).katex;
 }
 
 export const pele = {
