@@ -34,8 +34,13 @@
     box-shadow: none !important;
   }
 
-  body, .container {
-      background: none !important;
+  body,
+  .container,
+  .embed::backdrop,
+  figure::backdrop,
+  .editor.fullscreen > .preview,
+  .current-tab {
+    background: none !important;
   }
 
   .tabs,
