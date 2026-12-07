@@ -21,6 +21,7 @@ import { geoFeatures, hasLocation, locationBounds } from '../util/geo';
 import { addGeoLayers } from '../util/geo-style';
 import { GeocoderPosition, isConfigured } from '../util/geocode';
 import { closedRings, LocationList, locationLists, LocationPicker } from './location-picker';
+import maplibreWorker from 'maplibre-gl/dist/maplibre-gl-worker.mjs' with { loader: 'file' };
 
 /**
  * Map picker shared by all location inputs in a plugin form. Every location
@@ -52,7 +53,7 @@ import { closedRings, LocationList, locationLists, LocationPicker } from './loca
   styleUrls: ['./location-map.component.scss'],
   encapsulation: ViewEncapsulation.None,
   imports: [MglComponent, ResizeHandleDirective],
-  providers: [provideMaplibreWorker('assets/maplibre-gl-worker.mjs')],
+  providers: [provideMaplibreWorker(maplibreWorker)],
 })
 export class LocationMapComponent {
   readonly config = inject(ConfigService);

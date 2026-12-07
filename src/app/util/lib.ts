@@ -38,6 +38,7 @@ type Bundled = { version: string, load: () => Promise<any> };
  * Libraries bundled with Jasper. Each loads as a shared lazy chunk.
  */
 export const bundledLibs: Record<string, Bundled> = {
+  'abcjs': { version: '6.7.3', load: () => import('abcjs').then(m => m.default) },
   'd3': { version: '7.9.2', load: () => import('d3') },
   'hls.js': { version: '1.7.4', load: () => import('hls.js').then(m => m.default) },
   'jsqr': { version: '1.4.0', load: () => import('jsqr').then(m => m.default) },
