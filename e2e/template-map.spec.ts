@@ -23,15 +23,6 @@ test.describe.serial('Map Template', () => {
     await mod(page, '#mod-map');
   });
 
-  test('serves the MapLibre worker assets', async ({ request }) => {
-    for (const asset of ['maplibre-gl-worker.mjs', 'maplibre-gl-shared.mjs']) {
-      const response = await request.get(`/assets/${asset}`);
-
-      expect(response.ok()).toBe(true);
-      expect(response.headers()['content-type']).toContain('javascript');
-    }
-  });
-
   test('map tab appears and lens can be selected', async ({ page }) => {
     await page.goto('/?debug=ADMIN', { waitUntil: 'networkidle' });
 
@@ -66,11 +57,18 @@ test.describe.serial('Map Template', () => {
 
     // Navigate to the tag page and click the map tab to switch to the map lens
     await page.goto('/tag/@*?debug=ADMIN', { waitUntil: 'domcontentloaded' });
+    const workerPromise = page.waitForResponse(resp => /\/media\/maplibre-gl-worker-[A-Za-z0-9_-]{8}\.mjs$/.test(resp.url()));
     await page.locator('.tabs a', { hasText: 'map' }).first().click();
     await expect(page).toHaveURL(/view=map/);
 
     // mgl-map should render when refs are present (tile errors are acceptable)
     await expect(page.locator('.maplibregl-map')).toBeVisible({ timeout: 15_000 });
+
+    // The worker is bundled with a content hash, so it can be cached forever
+    const worker = await workerPromise;
+    expect(worker.ok()).toBe(true);
+    expect(worker.headers()['content-type']).toContain('javascript');
+    expect(worker.headers()['cache-control']).toContain('immutable');
   });
 
 });
