@@ -6,8 +6,13 @@
   <title>JasperUi</title>
   <base href="/">
   <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
+  <!-- The splash screen needs this first -->
+  <link rel="preload" href="assets/jasper-dark.png" as="image" fetchpriority="high">
+  <link rel="preload" href="assets/config.json" as="fetch" crossorigin="anonymous">
+  <link rel="preload" href="api/v1/user/whoami" as="fetch" crossorigin="anonymous">
+  <link rel="preload" href="assets/bg-dark.png" as="image">
+  <link rel="preload" href="assets/bg-light.png" as="image">
   <link rel="icon" type="image/x-icon" href="favicon.ico">
-  <link rel="prefetch" href="assets/jasper-dark.png">
   <link rel="prefetch" href="assets/jasper-light.png">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">

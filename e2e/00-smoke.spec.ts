@@ -51,7 +51,7 @@ test.describe.serial('Smoke Tests', () => {
   });
 
   test('loads the ADMIN user', async ({ page }) => {
-    const whoamiPromise = page.waitForResponse(resp => resp.url().includes('/api/v1/user/whoami'));
+    const whoamiPromise = page.waitForResponse(resp => resp.url().includes('/api/v1/user/whoami') && resp.request().resourceType() === 'xhr');
     await page.goto('/?debug=ADMIN');
     const response = await whoamiPromise;
     const body = await response.json();
@@ -67,7 +67,7 @@ test.describe.serial('Smoke Tests', () => {
   });
 
   test('loads the MOD user', async ({ page }) => {
-    const whoamiPromise = page.waitForResponse(resp => resp.url().includes('/api/v1/user/whoami'));
+    const whoamiPromise = page.waitForResponse(resp => resp.url().includes('/api/v1/user/whoami') && resp.request().resourceType() === 'xhr');
     await page.goto('/?debug=MOD');
     const response = await whoamiPromise;
     const body = await response.json();
@@ -83,7 +83,7 @@ test.describe.serial('Smoke Tests', () => {
   });
 
   test('loads the EDITOR user', async ({ page }) => {
-    const whoamiPromise = page.waitForResponse(resp => resp.url().includes('/api/v1/user/whoami'));
+    const whoamiPromise = page.waitForResponse(resp => resp.url().includes('/api/v1/user/whoami') && resp.request().resourceType() === 'xhr');
     await page.goto('/?debug=EDITOR');
     const response = await whoamiPromise;
     const body = await response.json();
@@ -99,7 +99,7 @@ test.describe.serial('Smoke Tests', () => {
   });
 
   test('loads the USER user', async ({ page }) => {
-    const whoamiPromise = page.waitForResponse(resp => resp.url().includes('/api/v1/user/whoami'));
+    const whoamiPromise = page.waitForResponse(resp => resp.url().includes('/api/v1/user/whoami') && resp.request().resourceType() === 'xhr');
     await page.goto('/?debug=USER');
     const response = await whoamiPromise;
     const body = await response.json();
@@ -115,7 +115,7 @@ test.describe.serial('Smoke Tests', () => {
   });
 
   test('loads the VIEWER user', async ({ page }) => {
-    const whoamiPromise = page.waitForResponse(resp => resp.url().includes('/api/v1/user/whoami'));
+    const whoamiPromise = page.waitForResponse(resp => resp.url().includes('/api/v1/user/whoami') && resp.request().resourceType() === 'xhr');
     await page.goto('/?debug=VIEWER');
     const response = await whoamiPromise;
     const body = await response.json();
@@ -131,7 +131,7 @@ test.describe.serial('Smoke Tests', () => {
   });
 
   test('loads the ANON user', async ({ page }) => {
-    const whoamiPromise = page.waitForResponse(resp => resp.url().includes('/api/v1/user/whoami'));
+    const whoamiPromise = page.waitForResponse(resp => resp.url().includes('/api/v1/user/whoami') && resp.request().resourceType() === 'xhr');
     await page.goto('/?debug=ANON');
     const response = await whoamiPromise;
     const body = await response.json();

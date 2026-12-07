@@ -63,7 +63,10 @@
               "node_modules/katex/dist/katex.min.css"
             ],
             "scripts": [],
-            "browser": "src/main.ts"
+            "browser": "src/main.ts",
+            "externalDependencies": [
+              "assets/*"
+            ]
           },
           "configurations": {
             "production": {
