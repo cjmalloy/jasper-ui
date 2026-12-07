@@ -125,7 +125,9 @@ export class EditorComponent {
   /** Plugin form group, previewed by plugin UIs. */
   readonly plugins = input<AbstractControl>();
   readonly createdTagsInput = input<string[]>([], { alias: 'createdTags' });
-  readonly createdTags = linkedSignal(() => this.createdTagsInput());
+  // Parents recompute tags on unrelated updates, which would reset the editor toggles
+  private readonly createdTagsValue = computed(() => this.createdTagsInput(), { equal: isEqual });
+  readonly createdTags = linkedSignal(() => this.createdTagsValue());
   readonly control = input.required<UntypedFormControl>();
   readonly autoFocus = input(false);
   readonly addButton = input(false);
