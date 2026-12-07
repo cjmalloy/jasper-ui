@@ -73,6 +73,36 @@ test.describe.serial('Monaco Editor', () => {
     expect(response.request().postDataJSON().tags).toContain('plugin/monaco');
   });
 
+  test('replies twice with monaco', async ({ page }) => {
+    await page.goto('/submit/text?debug=ADMIN', { waitUntil: 'networkidle' });
+    await page.locator('[name=title]').fill('Monaco Replies');
+    await page.locator('button[type=submit]', { hasText: 'Submit' }).click();
+    const top = page.locator('.full-page.ref');
+    await expect(top.locator('.link a')).toHaveText('Monaco Replies');
+    const url = await top.getAttribute('data-ref-url');
+    await page.goto(`/ref/e/${encodeURIComponent(url!)}/comments?debug=ADMIN`, { waitUntil: 'networkidle' });
+
+    const reply = page.locator('.comment-reply');
+    const monaco = reply.locator('.text-wrapper > .monaco .monaco-editor');
+    await reply.locator('.text-wrapper > textarea').click();
+    await expect(monaco).toBeVisible();
+    for (const text of ['First reply', 'Second reply']) {
+      await monaco.locator('.view-lines').click();
+      await page.keyboard.type(text);
+      await expect(monaco.locator('.view-lines')).toHaveText(text);
+      const published = page.waitForResponse(res =>
+        res.url().includes('/api/v1/ref') && res.request().method() === 'POST');
+      await reply.locator('.comment-reply-submit').click();
+      const response = await published;
+      expect(response.ok()).toBe(true);
+      expect(response.request().postDataJSON().comment).toBe(text);
+      expect(response.request().postDataJSON().tags).toContain('plugin/monaco');
+      await expect(reply.locator('.text-wrapper > textarea')).toHaveCount(0);
+      await expect(monaco).toBeVisible();
+      await expect(monaco.locator('.view-lines')).toHaveText('');
+    }
+  });
+
   test('opens monaco fullscreen', async ({ page }) => {
     await page.goto('/submit/text?debug=ADMIN', { waitUntil: 'networkidle' });
     const editor = page.locator('.fill-editor .editor');
