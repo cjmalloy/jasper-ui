@@ -35,6 +35,13 @@
           }
         }
       }
+      @if (showRegen()) {
+        <app-inline-button class="force-regen"
+                           [action]="store.hotkey() ? regen$ : mark$"
+                           title="Mark for background metadata regeneration, hold hotkey to regenerate now"
+                           i18n-title
+                           i18n>regen</app-inline-button>
+      }
     </div>
   </ng-template>
 } @else if (showDownload()) {
