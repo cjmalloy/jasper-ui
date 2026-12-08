@@ -143,8 +143,9 @@ app-loading.upload-loading  {
   }
 
   .upload-percentage {
-    min-width: 30px;
+    min-width: 5ch;
     text-align: right;
+    font-variant-numeric: tabular-nums;
   }
 
   .upload-complete {
