@@ -38,6 +38,11 @@ body.light-theme {
   figure::backdrop,
   .editor.fullscreen > .preview {
     background-color: var(--bg);
+  }
+
+  ngx-monaco-editor,
+  ngx-monaco-diff-editor {
+    background: var(--vscode-editor-background, #fffffe);
     background-image: url("assets/bg-light.png");
     background-blend-mode: darken;
   }

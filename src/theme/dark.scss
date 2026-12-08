@@ -30,6 +30,11 @@ body.dark-theme {
   @media not print {
     color-scheme: dark;
     color: var(--text);
+
+    ngx-monaco-editor,
+    ngx-monaco-diff-editor {
+      background: var(--vscode-editor-background, #1e1e1e);
+    }
     @supports not (color-scheme: dark) {
       input[type=email], input[type=url], input[type=text], input[type=number], input[type=search], textarea {
         appearance: none;

@@ -366,8 +366,15 @@ $tablet-width: 948px;
 
   ngx-monaco-editor,
   ngx-monaco-diff-editor {
-    width: 100vw !important;
+    width: 100% !important;
+    min-width: 0 !important;
     max-height: 50vh;
+  }
+
+  .monaco-editor {
+    .inputarea, .native-edit-context, .ime-text-area {
+      font-size: 16px !important;
+    }
   }
 
   .resize-handle:before {
