@@ -1,5 +1,5 @@
 /// <reference types="vitest/globals" />
-import { computed, signal } from '@angular/core';
+import { ApplicationRef, computed, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { of, Subject } from 'rxjs';
 import { Page } from '../model/page';
@@ -80,6 +80,21 @@ describe('ThreadStore', () => {
 
     expect(store.pages()).toEqual([secondPage]);
     expect(store.cache().get('https://example.com')).toEqual(secondPage.content);
+  });
+
+  it('stops loading when the thread has no comments', async () => {
+    const store = createStore();
+    const empty = new Subject<Page<Ref>>();
+    refs.page.mockReset().mockReturnValue(empty);
+    watch(store, { top: 'https://example.com' });
+    expect(store.loading()).toBe(true);
+
+    empty.next(Page.of<Ref>([]));
+    empty.complete();
+    await TestBed.inject(ApplicationRef).whenStable();
+
+    expect(store.loading()).toBe(false);
+    expect(store.pages()).toEqual([]);
   });
 
   it('discards a load more response for previous args', () => {
