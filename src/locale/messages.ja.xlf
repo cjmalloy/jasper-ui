@@ -9498,6 +9498,37 @@ Each response contains the converted Markdown from a specific source format.</so
         <source>Configure the classifier and store its decision. Set plugin defaults to classify without per-Ref config.</source>
         <target>分類器を設定し、その判定を保存します。プラグインのデフォルトを設定すると、Refごとの設定なしで分類できます。</target>
       </trans-unit>
+      <trans-unit id="1338853384855062843" datatype="html">
+        <source>♻️</source>
+      </trans-unit>
+      <trans-unit id="3070724799785233004" datatype="html">
+        <source>Waiting to flag metadata for regen</source>
+        <target>メタデータの再生成フラグ待ち</target>
+      </trans-unit>
+      <trans-unit id="3978044420479883595" datatype="html">
+        <source>Are you sure you want to regenerate metadata?</source>
+        <target>メタデータを再生成してもよろしいですか？</target>
+      </trans-unit>
+      <trans-unit id="4108716141475260851" datatype="html">
+        <source>Flag Ref metadata for regeneration. The server removes the tag and the background backfill recomputes the metadata.</source>
+        <target>Refのメタデータに再生成フラグを付けます。サーバーがタグを削除し、バックグラウンドのバックフィルがメタデータを再計算します。</target>
+      </trans-unit>
+      <trans-unit id="7815783568473836976" datatype="html">
+        <source>♻️ Regen</source>
+        <target>♻️ 再生成</target>
+      </trans-unit>
+      <trans-unit id="7954511282241472076" datatype="html">
+        <source>regen</source>
+        <target>再生成</target>
+      </trans-unit>
+      <trans-unit id="8805089704714453228" datatype="html">
+        <source>Flag this Ref metadata for regen</source>
+        <target>このRefのメタデータに再生成フラグを付ける</target>
+      </trans-unit>
+      <trans-unit id="9183601811135561288" datatype="html">
+        <source>Cancel flagging this Ref metadata for regen.</source>
+        <target>このRefのメタデータの再生成フラグをキャンセルします。</target>
+      </trans-unit>
     </body>
   </file>
 </xliff>

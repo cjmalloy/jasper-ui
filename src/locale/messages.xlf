@@ -776,6 +776,10 @@ Please Reload.</source>
           <context context-type="linenumber">114</context>
         </context-group>
         <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mods/system/regen.ts</context>
+          <context context-type="linenumber">16</context>
+        </context-group>
+        <context-group purpose="location">
           <context context-type="sourcefile">src/app/mods/tools/markitdown.ts</context>
           <context context-type="linenumber">37</context>
         </context-group>
@@ -1545,7 +1549,7 @@ Please Reload.</source>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/form/editor/editor.component.ts</context>
-          <context context-type="linenumber">809</context>
+          <context context-type="linenumber">811</context>
         </context-group>
       </trans-unit>
       <trans-unit id="8323509891710996119" datatype="html">
@@ -5078,7 +5082,7 @@ Please Reload.</source>
         <source>Add comment</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/form/editor/editor.component.ts</context>
-          <context context-type="linenumber">133</context>
+          <context context-type="linenumber">135</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/formly/editor.type.ts</context>
@@ -5089,7 +5093,7 @@ Please Reload.</source>
         <source>+ Add comment</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/form/editor/editor.component.ts</context>
-          <context context-type="linenumber">134</context>
+          <context context-type="linenumber">136</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/formly/editor.type.ts</context>
@@ -5100,7 +5104,7 @@ Please Reload.</source>
         <source>Locking is permanent once saved. Are you sure you want to lock?</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/form/editor/editor.component.ts</context>
-          <context context-type="linenumber">472</context>
+          <context context-type="linenumber">474</context>
         </context-group>
       </trans-unit>
       <trans-unit id="7978273686665519179" datatype="html">
@@ -8327,6 +8331,10 @@ Private tags start with an underscore.
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mods/system/pip.ts</context>
           <context context-type="linenumber">13</context>
+        </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mods/system/regen.ts</context>
+          <context context-type="linenumber">12</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mods/system/script.ts</context>
@@ -17647,6 +17655,66 @@ Are you sure you want to purge deleted files from storage?</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mods/system/pip.ts</context>
           <context context-type="linenumber">18</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="7815783568473836976" datatype="html">
+        <source>♻️ Regen</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mods/system/regen.ts</context>
+          <context context-type="linenumber">7</context>
+        </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mods/system/regen.ts</context>
+          <context context-type="linenumber">9</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="4108716141475260851" datatype="html">
+        <source>Flag Ref metadata for regeneration. The server removes the tag and the background backfill recomputes the metadata.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mods/system/regen.ts</context>
+          <context context-type="linenumber">13</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="1338853384855062843" datatype="html">
+        <source>♻️</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mods/system/regen.ts</context>
+          <context context-type="linenumber">14</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="3070724799785233004" datatype="html">
+        <source>Waiting to flag metadata for regen</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mods/system/regen.ts</context>
+          <context context-type="linenumber">14</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="9183601811135561288" datatype="html">
+        <source>Cancel flagging this Ref metadata for regen.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mods/system/regen.ts</context>
+          <context context-type="linenumber">16</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="7954511282241472076" datatype="html">
+        <source>regen</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mods/system/regen.ts</context>
+          <context context-type="linenumber">19</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="8805089704714453228" datatype="html">
+        <source>Flag this Ref metadata for regen</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mods/system/regen.ts</context>
+          <context context-type="linenumber">19</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="3978044420479883595" datatype="html">
+        <source>Are you sure you want to regenerate metadata?</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mods/system/regen.ts</context>
+          <context context-type="linenumber">19</context>
         </context-group>
       </trans-unit>
       <trans-unit id="3067155600868912857" datatype="html">

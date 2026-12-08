@@ -68,6 +68,7 @@ import { gdprMod } from './system/gdpr';
 import { indexHelperMod } from './system/index-helper';
 import { oembedMod } from './system/oembed';
 import { pipMod } from './system/pip';
+import { regenMod } from './system/regen';
 import { scriptMod } from './system/script';
 import { seamlessMod } from './system/seamless';
 import { secretMod } from './system/secret';
@@ -128,6 +129,7 @@ export const mods: Mod[] = [
   oembedMod,
   scrapeMod,
   cacheMod,
+  regenMod,
   systemMod,
   secretMod,
   errorMod,
