@@ -375,3 +375,24 @@ test.describe.serial('Ref Actions', () => {
     });
   });
 });
+
+test('comments page without comments stops loading', async ({ page }) => {
+  await page.goto('/submit/text?debug=ADMIN', { waitUntil: 'networkidle' });
+  await page.locator('[name=title]').fill('No Comments Yet');
+  await page.locator('button[type=submit]', { hasText: 'Submit' }).click();
+  const top = page.locator('.full-page.ref');
+  await expect(top.locator('.link a')).toHaveText('No Comments Yet');
+  const url = await top.getAttribute('data-ref-url');
+
+  const loaded = page.waitForResponse(res => res.url().includes('/api/v1/ref/page') && res.url().includes('responses='));
+  await page.goto(`/ref/e/${encodeURIComponent(url!)}/comments?debug=ADMIN`);
+  await loaded;
+  await expect(page.locator('.comment-reply')).toBeVisible();
+  await expect(page.locator('.loading-dots')).toHaveCount(0);
+
+  await page.locator('.comment-reply textarea').fill('First reply');
+  const published = page.waitForResponse(res => res.url().includes('/api/v1/ref') && res.request().method() === 'POST');
+  await page.locator('.comment-reply-submit').click();
+  await published;
+  await expect(page.locator('.comment', { hasText: 'First reply' })).toBeVisible();
+});
