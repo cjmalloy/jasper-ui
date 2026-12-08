@@ -2203,7 +2203,8 @@ formly-field-radio, formly-field-multicheckbox {
   }
 }
 
-.hotkey .action.force-delete .fake-link {
+.hotkey .action.force-delete .fake-link,
+.hotkey .action.force-regen .fake-link {
   color: var(--active) !important;
 }
 

@@ -9498,6 +9498,14 @@ Each response contains the converted Markdown from a specific source format.</so
         <source>Configure the classifier and store its decision. Set plugin defaults to classify without per-Ref config.</source>
         <target>分類器を設定し、その判定を保存します。プラグインのデフォルトを設定すると、Refごとの設定なしで分類できます。</target>
       </trans-unit>
+      <trans-unit id="383158917202126854" datatype="html">
+        <source>Mark for background metadata regeneration, hold hotkey to regenerate now</source>
+        <target>バックグラウンドでメタデータを再生成するようにマークします。ホットキーを押しながらで今すぐ再生成します</target>
+      </trans-unit>
+      <trans-unit id="7954511282241472076" datatype="html">
+        <source>regen</source>
+        <target>再生成</target>
+      </trans-unit>
     </body>
   </file>
 </xliff>

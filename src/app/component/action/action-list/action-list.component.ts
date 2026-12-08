@@ -12,13 +12,15 @@ import {
   viewChild,
   ViewContainerRef
 } from '@angular/core';
-import { filter, Subscription } from 'rxjs';
+import { filter, Subscription, tap } from 'rxjs';
 import { FakeLinkDirective } from '../../../directive/fake-link.directive';
 import { TitleDirective } from '../../../directive/title.directive';
 import { Ref, writeRef } from '../../../model/ref';
 import { Action } from '../../../model/tag';
 import { ActionService } from '../../../service/action.service';
+import { BackupService } from '../../../service/api/backup.service';
 import { ProxyService } from '../../../service/api/proxy.service';
+import { Store } from '../../../store/store';
 import { downloadRef, downloadUrl } from '../../../util/download';
 import { ConfirmActionComponent } from '../confirm-action/confirm-action.component';
 import { InlineButtonComponent } from '../inline-button/inline-button.component';
@@ -33,6 +35,8 @@ import { InlineButtonComponent } from '../inline-button/inline-button.component'
 export class ActionListComponent {
   private proxy = inject(ProxyService);
   private acts = inject(ActionService);
+  private backups = inject(BackupService);
+  readonly store = inject(Store);
   private overlay = inject(Overlay);
   private viewContainerRef = inject(ViewContainerRef);
 
@@ -61,15 +65,28 @@ export class ActionListComponent {
   }
 
   readonly advanced = computed(() => {
+    if (this.showRegen()) return true;
     const actions = this.groupedAdvancedActions();
     return !!actions && Object.keys(actions).length > 0;
   });
+
+  readonly showRegen = computed(() => this.store.account.mod && !!this.ref().created);
 
   apply$ = (actions: Action[]) => () => {
     this.closeAdvanced();
     const print = (a: Action) => 'event' in a && a.event === 'print';
     if (actions.some(print)) this.print.emit();
     return this.acts.apply$(actions.filter(a => !print(a)), this.ref(), this.repostRef());
+  }
+
+  mark$ = () => {
+    return this.backups.mark(this.ref().origin || '', this.ref().url);
+  }
+
+  regen$ = () => {
+    return this.backups.regen(this.ref().origin || '', this.ref().url).pipe(
+      tap(() => this.store.eventBus.reload(this.ref())),
+    );
   }
 
   download() {
