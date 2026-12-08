@@ -2658,6 +2658,7 @@ footer {
 ngx-monaco-editor,
 ngx-monaco-diff-editor {
   position: relative;
+  box-sizing: border-box;
   border: 1px solid var(--border-accent);
   border-radius: 4px;
   .overflow-guard, .monaco-editor {

@@ -42,6 +42,11 @@ body.light-theme {
     background-blend-mode: darken;
   }
 
+  ngx-monaco-editor,
+  ngx-monaco-diff-editor {
+    background: var(--vscode-editor-background, #fffffe);
+  }
+
   .link-style {
     color: blue;
   }

@@ -145,4 +145,21 @@ test.describe.serial('Monaco Editor', () => {
     });
     await expect(monaco.locator('.view-lines')).toContainText('![=](internal:');
   });
+
+  test('fits within mobile viewport without overflowing right', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 667 });
+    await page.goto('/submit/text?debug=ADMIN', { waitUntil: 'networkidle' });
+    const wrapper = page.locator('.fill-editor .editor .text-wrapper');
+    const monaco = wrapper.locator('> .monaco');
+    await expect(monaco.locator('.monaco-editor')).toBeVisible();
+    const wrapperBox = await wrapper.boundingBox();
+    const monacoBox = await monaco.boundingBox();
+    expect(wrapperBox).not.toBeNull();
+    expect(monacoBox).not.toBeNull();
+    expect(monacoBox!.x + monacoBox!.width).toBeLessThanOrEqual(wrapperBox!.x + wrapperBox!.width + 0.5);
+    expect(monacoBox!.x + monacoBox!.width).toBeLessThanOrEqual(375);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
+    const fontSize = await monaco.locator('[role=textbox]').evaluate(el => parseFloat(getComputedStyle(el).fontSize));
+    expect(fontSize).toBeGreaterThanOrEqual(16);
+  });
 });
