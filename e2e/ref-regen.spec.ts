@@ -51,4 +51,24 @@ test.describe.serial('Ref Regen', () => {
     expect(res.status()).toBe(204);
     expect(new URL(res.url()).searchParams.get('url')).toBe(url);
   });
+
+  test('holding the hotkey regens the ref now', async ({ page }) => {
+    await page.goto(`/tag/${tag}?debug=MOD`, { waitUntil: 'networkidle' });
+    const ref = page.locator('.ref-list-item.ref', { hasText: 'Regen Test' });
+    await ref.locator('.actions .show-more').click();
+    const link = page.locator('.advanced-actions .force-regen .fake-link', { hasText: /^regen$/ });
+    await link.hover();
+    const color = await link.evaluate(el => getComputedStyle(el).color);
+    await page.keyboard.down('Control');
+    await expect(page.locator('body')).toHaveClass(/\bhotkey\b/);
+    await expect(link).not.toHaveCSS('color', color);
+    const regen = page.waitForResponse(resp => (
+      resp.url().includes('/api/v1/backup/regen') && resp.request().method() === 'POST'
+    ));
+    await link.click();
+    const res = await regen;
+    await page.keyboard.up('Control');
+    expect(res.status()).toBe(204);
+    expect(new URL(res.url()).searchParams.get('url')).toBe(url);
+  });
 });
