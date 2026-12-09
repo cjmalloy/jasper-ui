@@ -183,14 +183,15 @@ export class ChatEntryComponent {
     return this.store.eventBus.runAndReload$(this.ts.create(tag, this.ref().url, this.ref().origin!), this.ref());
   }
 
+  readonly isAuthor = computed(() => this.authors().includes(this.store.account.tag()));
+  readonly isRecipient = computed(() => hasTag(this.store.account.mailbox(), this.ref()));
+
   readonly actions = computed(() => {
     const ref = this.ref();
     const repostRef = this.repostRef();
-    const tags = ref.tags;
-    const scheme = getScheme(ref.url);
     return sortOrder(uniqueConfigs([
-      ...this.admin.getActions(tags, scheme),
-      ...repostRef ? this.admin.getActions(repostRef.tags, getScheme(repostRef.url)) : [],
+      ...this.admin.getActions(ref.tags, ref.plugins),
+      ...repostRef ? this.admin.getActions(repostRef.tags, repostRef.plugins) : [],
     ]))
       .filter(a => !('tag' in a) || this.auth.canAddTag(a.tag))
       .filter(a => this.showAction(a));
@@ -218,7 +219,7 @@ export class ChatEntryComponent {
   }
 
   visible(v: Visibility) {
-    return visible(this.ref(), v, this.writeAccess(), this.taggingAccess());
+    return visible(this.ref(), v, this.isAuthor(), this.isRecipient());
   }
 
   showAction(a: Action) {

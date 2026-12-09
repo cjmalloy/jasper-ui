@@ -275,10 +275,18 @@ export async function deleteRef(page: Page, url: string, base = '') {
   const isRepl = !!base && replHosts.includes(new URL(base).host);
   const api = isRepl ? (process.env.REPL_API || 'http://localhost:8083') : (process.env.MAIN_API || 'http://localhost:8081');
   const origin = isRepl ? replOrigin() : localOrigin();
-  await page.request.delete(`${api}/api/v1/ref`, {
+  await page.request.get(`${api}/api/v1/plugin/page`, { headers: { 'Local-Origin': origin } });
+  const { cookies } = await page.request.storageState();
+  const xsrf = cookies.find(c => c.name === 'XSRF-TOKEN')?.value || '';
+  const res = await page.request.delete(`${api}/api/v1/ref`, {
     params: { url, origin },
-    headers: { ...adminHeaders, 'Local-Origin': origin },
+    headers: {
+      Authorization: 'Bearer ' + adminHeaders.jwt,
+      'X-XSRF-TOKEN': xsrf,
+      'Local-Origin': origin,
+    },
   });
+  expect(res.ok() || res.status() === 404, await res.text()).toBe(true);
 }
 
 /**

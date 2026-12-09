@@ -231,8 +231,13 @@ export class BulkComponent {
     return this.batch$<Ref>(ref => this.ts.create(tag, ref.url, ref.origin!));
   }
 
-  doAction$ = (as: Action[]) => () => {
-    return this.batch$<Ref>(ref => this.acts.apply$(as.filter(a => this.showAction(ref, a)), ref));
+  doAction$ = (label: string) => () => {
+    const hotkey = this.store.hotkey();
+    const group = this.groupedActions()[label] || [];
+    return this.batch$<Ref>(ref => {
+      const resolved = resolveActions({ [label]: group.filter(a => this.showAction(ref, a)) }, hotkey);
+      return resolved.length ? this.acts.apply$(resolved[0].actions, ref) : of(null);
+    });
   }
 
   showAction(ref: Ref, a: Action) {

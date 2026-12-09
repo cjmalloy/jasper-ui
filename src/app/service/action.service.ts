@@ -220,7 +220,12 @@ export class ActionService {
     return req$.pipe(
       tap((cursor: string) => {
         if (isComment) {
-          this.store.eventBus.reload(notice());
+          if (cursor) {
+            this.store.eventBus.reload(notice());
+          } else {
+            this.store.eventBus.refresh(notice());
+            this.store.eventBus.fire('deleted', ref);
+          }
         } else {
           this.store.eventBus.fire('deleted', ref);
           if (this.store.account.mod && cursor) {
@@ -237,10 +242,9 @@ export class ActionService {
     return this.refs.delete(ref.url, ref.origin).pipe(
       tap(() => {
         if (isComment) {
-          this.store.eventBus.reload(notice());
-        } else {
-          this.store.eventBus.fire('deleted', ref);
+          this.store.eventBus.refresh(notice());
         }
+        this.store.eventBus.fire('deleted', ref);
       }),
     );
   }

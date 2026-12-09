@@ -148,20 +148,22 @@ describe('ActionService', () => {
     expect(fire).toHaveBeenCalledWith('deleted', ref);
   });
 
-  it('should reload a comment delete notice on force-delete', async () => {
+  it('should refresh a comment delete notice and fire deleted on force-delete', async () => {
     const ref = { url: 'comment:1', origin: '', sources: ['https://example.com'], tags: ['plugin/comment'] };
     const del = vi.spyOn((service as any).refs, 'delete').mockReturnValue(of(null));
     const store = TestBed.inject(Store);
-    const reload = vi.spyOn(store.eventBus, 'reload');
+    const refresh = vi.spyOn(store.eventBus, 'refresh');
+    const fire = vi.spyOn(store.eventBus, 'fire');
 
     await firstValueFrom(service.apply$([{ event: 'force-delete' }], ref));
 
     expect(del).toHaveBeenCalledWith(ref.url, '');
-    expect(reload).toHaveBeenCalledWith(expect.objectContaining({
+    expect(refresh).toHaveBeenCalledWith(expect.objectContaining({
       url: ref.url,
       sources: ['https://example.com'],
       tags: ['plugin/comment', 'plugin/delete', 'internal'],
     }));
+    expect(fire).toHaveBeenCalledWith('deleted', ref);
   });
 
   it('should copy a remote ref to the local origin and preserve protected/private plugin tags', async () => {

@@ -103,7 +103,9 @@ export class CommentComponent implements HasChanges {
   newComments$ = new Subject<Ref | undefined>();
   readonly icons = computed(() => uniqueConfigs(sortOrder(this.admin.getIcons(this.ref().tags, this.ref().plugins, getScheme(this.ref().url)))));
   readonly actions = computed(() => uniqueConfigs(sortOrder(this.admin.getActions(this.ref().tags, this.ref().plugins))));
+  readonly advancedActions = computed(() => uniqueConfigs(sortOrder(this.admin.getAdvancedActions(this.ref().tags, this.ref().plugins))));
   readonly groupedActions = computed(() => groupBy(this.actions().filter(a => this.showAction(a)), a => (a as any)[this.label(a)]));
+  readonly groupedAdvancedActions = computed(() => groupBy(this.advancedActions().filter(a => this.showAction(a)), a => (a as any)[this.label(a)]));
   readonly collapsed = linkedSignal(() => !this.store.local.isRefToggled('comment:' + this.ref().url, true));
   readonly replying = linkedSignal({ source: this.refInput, computation: () => false });
   readonly editing = linkedSignal({ source: this.ref, computation: () => false });
@@ -317,7 +319,7 @@ export class CommentComponent implements HasChanges {
   showAction(a: Action) {
     if (!this.visible(a)) return false;
     if ('event' in a) {
-      if (a.event === 'download:media' || a.event === 'copy') return false;
+      if (a.event === 'download' || a.event === 'download:media' || a.event === 'copy') return false;
       if (a.event === 'delete' && !this.store.account.mod && !this.taggingAccess()) return false;
       if (a.event === 'force-delete' && !this.deleteAccess()) return false;
     }

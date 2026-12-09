@@ -41,11 +41,11 @@
         @if (a.actions[0].confirm; as message) {
           <app-confirm-action [class.hotkey-action]="a.hotkey"
                               [message]="message"
-                              [action]="doAction$(a.actions)"
+                              [action]="doAction$(a.label)"
                               [appTitle]="a.actions">{{ a.label }}</app-confirm-action>
         } @else {
           <app-inline-button [class.hotkey-action]="a.hotkey"
-                             [action]="doAction$(a.actions)"
+                             [action]="doAction$(a.label)"
                              [appTitle]="a.actions">{{ a.label }}</app-inline-button>
         }
       }
