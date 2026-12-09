@@ -90,7 +90,10 @@ export class ActionService {
       }
       if ('event' in a) {
         if (a.event === 'download') {
-          downloadRef(writeRef(ref));
+          tasks.push(defer(() => {
+            downloadRef(writeRef(ref));
+            return of(null);
+          }));
         } else if (a.event === 'copy') {
           tasks.push(this.copy$(ref));
         } else if (a.event === 'delete') {
