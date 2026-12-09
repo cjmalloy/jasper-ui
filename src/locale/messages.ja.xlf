@@ -2180,6 +2180,10 @@ Private tags start with an underscore.
         <source>Kimi</source>
         <target>Kimi</target>
       </trans-unit>
+      <trans-unit id="6672822895010164771" datatype="html">
+        <source>GLM</source>
+        <target>GLM</target>
+      </trans-unit>
       <trans-unit id="347407180135731058" datatype="html">
         <source>Audio</source>
         <target>音声</target>
