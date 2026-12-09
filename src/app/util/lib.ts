@@ -1,4 +1,13 @@
 import * as luxon from 'luxon';
+import { version as abcjsVersion } from '../../../node_modules/abcjs/package.json';
+import { version as d3Version } from '../../../node_modules/d3/package.json';
+import { version as hlsVersion } from '../../../node_modules/hls.js/package.json';
+import { version as jsqrVersion } from '../../../node_modules/jsqr/package.json';
+import { version as jszipVersion } from '../../../node_modules/jszip/package.json';
+import { version as katexVersion } from '../../../node_modules/katex/package.json';
+import { version as luxonVersion } from '../../../node_modules/luxon/package.json';
+import { version as prismjsVersion } from '../../../node_modules/prismjs/package.json';
+import { version as xlsxVersion } from '../../../node_modules/xlsx/package.json';
 import { loadPrism } from './markdown';
 
 /**
@@ -38,15 +47,15 @@ type Bundled = { version: string, load: () => Promise<any> };
  * Libraries bundled with Jasper. Each loads as a shared lazy chunk.
  */
 export const bundledLibs: Record<string, Bundled> = {
-  'abcjs': { version: '6.7.3', load: () => import('abcjs').then(m => m.default) },
-  'd3': { version: '7.9.2', load: () => import('d3') },
-  'hls.js': { version: '1.7.4', load: () => import('hls.js').then(m => m.default) },
-  'jsqr': { version: '1.4.0', load: () => import('jsqr').then(m => m.default) },
-  'jszip': { version: '3.10.2', load: () => import('jszip').then(m => m.default) },
-  'katex': { version: '0.19.1', load: () => import('./katex').then(m => m.katex) },
-  'luxon': { version: '3.7.2', load: () => Promise.resolve(luxon) },
-  'prismjs': { version: '1.30.0', load: loadPrism },
-  'xlsx': { version: '0.20.3', load: () => import('xlsx') },
+  'abcjs': { version: abcjsVersion, load: () => import('abcjs').then(m => m.default) },
+  'd3': { version: d3Version, load: () => import('d3') },
+  'hls.js': { version: hlsVersion, load: () => import('hls.js').then(m => m.default) },
+  'jsqr': { version: jsqrVersion, load: () => import('jsqr').then(m => m.default) },
+  'jszip': { version: jszipVersion, load: () => import('jszip').then(m => m.default) },
+  'katex': { version: katexVersion, load: () => import('./katex').then(m => m.katex) },
+  'luxon': { version: luxonVersion, load: () => Promise.resolve(luxon) },
+  'prismjs': { version: prismjsVersion, load: loadPrism },
+  'xlsx': { version: xlsxVersion, load: () => import('xlsx') },
 };
 
 const loaded = new Map<string, any>();
