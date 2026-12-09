@@ -4,12 +4,13 @@ import { DateTime } from 'luxon';
 import { catchError, concat, defer, last, merge, Observable, of, Subscription, switchMap, throwError } from 'rxjs';
 import { tap } from 'rxjs/operators';
 import { PluginApi } from '../model/plugin';
-import { Ref } from '../model/ref';
+import { Ref, writeRef } from '../model/ref';
 import { Action, DownloadAction, downloadModel, EmitAction, emitModels } from '../model/tag';
 import { Store } from '../store/store';
 import { merge3 } from '../util/diff';
 import { downloadRef, downloadTag, file, saveAs } from '../util/download';
 import { hasTag } from '../util/tag';
+import { BackupService } from './api/backup.service';
 import { ExtService } from './api/ext.service';
 import { RefService } from './api/ref.service';
 import { StompService } from './api/stomp.service';
@@ -22,6 +23,7 @@ export class ActionService {
   private refs = inject(RefService);
   private exts = inject(ExtService);
   private tags = inject(TaggingService);
+  private backups = inject(BackupService);
   private store = inject(Store);
   private stomp = inject(StompService);
 
@@ -69,6 +71,7 @@ export class ActionService {
   apply$(actions: Action | Action[], ref: Ref, repost?: Ref) {
     if (!isArray(actions)) actions = [actions];
     const updates: Observable<any>[] = [];
+    const noReload: Observable<any>[] = [];
     for (const a of actions) {
       if ('tag' in a) {
         updates.push(this.tag$(a.tag, ref));
@@ -77,7 +80,15 @@ export class ActionService {
         updates.push(this.respond$(a.response, a.clear || [], ref));
       }
       if ('event' in a) {
-        updates.push(this.event$(a.event, ref, repost));
+        if (a.event === 'download') {
+          downloadRef(writeRef(ref));
+        } else if (a.event === 'mark') {
+          noReload.push(this.backups.mark(ref.origin || '', ref.url));
+        } else if (a.event === 'regen') {
+          updates.push(this.backups.regen(ref.origin || '', ref.url));
+        } else {
+          updates.push(this.event$(a.event, ref, repost));
+        }
       }
       if ('emit' in a) {
         updates.push(this.emit$(a, ref));
@@ -86,8 +97,15 @@ export class ActionService {
         updates.push(this.download$(a, ref));
       }
     }
-    if (!updates.length) return of(null);
-    return this.store.eventBus.runAndReload$(concat(...updates).pipe(last()), ref);
+    const tasks: Observable<any>[] = [];
+    if (noReload.length) {
+      tasks.push(this.store.eventBus.catchError$(concat(...noReload).pipe(last()), ref));
+    }
+    if (updates.length) {
+      tasks.push(this.store.eventBus.runAndReload$(concat(...updates).pipe(last()), ref));
+    }
+    if (!tasks.length) return of(null);
+    return concat(...tasks).pipe(last());
   }
 
   event(event: string, ref?: Ref, repost?: Ref) {

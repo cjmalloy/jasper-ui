@@ -1,4 +1,3 @@
-import { KeyValuePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { afterNextRender, Component, computed, ElementRef, inject, input, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
@@ -12,7 +11,7 @@ import { patchPlugins } from '../../form/plugins/plugins.component';
 import { Ext } from '../../model/ext';
 import { Plugin } from '../../model/plugin';
 import { Ref } from '../../model/ref';
-import { Action, active, sortOrder, uniqueConfigs, visible } from '../../model/tag';
+import { Action, active, resolveActions, sortOrder, uniqueConfigs, visible } from '../../model/tag';
 import { Template } from '../../model/template';
 import { User } from '../../model/user';
 import { deleteNotice, isDeletorTag, tagDeleteNotice } from '../../mods/delete';
@@ -50,7 +49,7 @@ import { InlineTagComponent } from '../action/inline-tag/inline-tag.component';
   templateUrl: './bulk.component.html',
   styleUrls: ['./bulk.component.scss'],
   host: { 'class': 'bulk actions' },
-  imports: [FakeLinkDirective, RouterLink, InlineTagComponent, ConfirmActionComponent, InlinePluginComponent, TitleDirective, InlineButtonComponent, KeyValuePipe]
+  imports: [FakeLinkDirective, RouterLink, InlineTagComponent, ConfirmActionComponent, InlinePluginComponent, TitleDirective, InlineButtonComponent]
 })
 export class BulkComponent {
   admin = inject(AdminService);
@@ -94,12 +93,14 @@ export class BulkComponent {
   readonly actions = computed(() => {
     const content = this.queryStore().page()?.content ?? [];
     const commonTags = intersection(...content.map(ref => 'tags' in ref ? ref.tags || [] : []));
+    const singleRefEvents = ['print', 'download', 'download:media'];
     return uniqueConfigs([
       ...sortOrder(this.admin.getActions(commonTags).filter(a => !('tag' in a) || this.auth.canAddTag(a.tag))),
       ...sortOrder(this.admin.getAdvancedActions(commonTags)),
-    ]);
+    ]).filter(a => !('event' in a && singleRefEvents.includes(a.event)));
   });
   readonly groupedActions = computed(() => groupBy(this.actions(), a => this.label(a)));
+  readonly visibleActions = computed(() => resolveActions(this.groupedActions(), this.store.hotkey()));
   readonly batchRunning = signal(false);
   readonly batchProgress = signal(0);
   readonly batchTotal = signal(0);

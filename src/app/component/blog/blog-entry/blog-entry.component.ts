@@ -353,6 +353,7 @@ export class BlogEntryComponent implements HasChanges {
 
   showAction(a: Action) {
     if (!this.visible(a)) return false;
+    if ('event' in a && a.event === 'download:media') return false;
     if ('scheme' in a) {
       if (a.scheme !== getScheme(this.repostRef()?.url || this.ref().url)) return false;
     }

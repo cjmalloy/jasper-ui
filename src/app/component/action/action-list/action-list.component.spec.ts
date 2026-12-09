@@ -9,6 +9,7 @@ import { ActionListComponent } from './action-list.component';
 describe('ActionListComponent', () => {
   let component: ActionListComponent;
   let fixture: ComponentFixture<ActionListComponent>;
+  let store: Store;
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
@@ -19,6 +20,8 @@ describe('ActionListComponent', () => {
         provideRouter([]),
       ],
     }).compileComponents();
+    store = TestBed.inject(Store);
+    store.hotkey.set(false);
     fixture = TestBed.createComponent(ActionListComponent);
     component = fixture.componentInstance;
     fixture.componentRef.setInput('ref', { url: 'test:1' });
@@ -40,37 +43,75 @@ describe('ActionListComponent', () => {
     expect(actions.length).toBe(3);
   });
 
-  describe('regen', () => {
-    let store: Store;
+  it('hides hotkey-only actions until the hotkey is pressed', () => {
+    fixture.componentRef.setInput('groupedActions', {
+      Normal: [{ event: 'normal' }],
+      Secret: [{ event: 'secret', hotkey: true }],
+    });
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelectorAll('.list-action').length).toBe(1);
+
+    store.hotkey.set(true);
+    fixture.detectChanges();
+    const actions = fixture.nativeElement.querySelectorAll('.list-action');
+    expect(actions.length).toBe(2);
+    expect(actions[1].classList.contains('hotkey-action')).toBe(true);
+  });
+
+  it('hides the overflow trigger when all advanced actions require the hotkey', () => {
+    fixture.componentRef.setInput('groupedAdvancedActions', {
+      Secret: [{ event: 'secret', hotkey: true }],
+    });
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.show-more')).toBeNull();
+
+    store.hotkey.set(true);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.show-more')).not.toBeNull();
+  });
+
+  describe('merged hotkey/non-hotkey pair (regen)', () => {
     let http: HttpTestingController;
 
     beforeEach(() => {
-      store = TestBed.inject(Store);
       http = TestBed.inject(HttpTestingController);
-      store.account.mod = true;
       fixture.componentRef.setInput('ref', { url: 'test:1', origin: '@a', created: {} });
+      fixture.componentRef.setInput('groupedAdvancedActions', {
+        regen: [
+          { event: 'mark', label: 'regen', title: 'Mark for background metadata regeneration', role: 'ROLE_MOD', global: true },
+          { event: 'regen', label: 'regen', title: 'Regenerate metadata now', role: 'ROLE_MOD', hotkey: true, global: true },
+        ],
+      });
       fixture.detectChanges();
     });
 
-    it('is hidden from non mods', () => {
-      store.account.mod = false;
-      fixture.componentRef.setInput('ref', { url: 'test:1', origin: '@a', created: {} });
-      fixture.detectChanges();
-      expect(component.showRegen()).toBe(false);
-    });
+    it('merges the pair into one action group and marks for regen by default', () => {
+      const visible = component.visibleAdvancedActions();
+      expect(visible.length).toBe(1);
+      expect(visible[0].label).toBe('regen');
+      expect(visible[0].hotkey).toBe(true);
 
-    it('marks for regen', () => {
-      component.mark$().subscribe();
+      const reload = vi.spyOn(store.eventBus, 'reload');
+      component.apply$(visible[0].actions)().subscribe();
       const req = http.expectOne(r => r.url.endsWith('/api/v1/backup/mark'));
       expect(req.request.method).toBe('POST');
       expect(req.request.params.get('url')).toBe('test:1');
       expect(req.request.params.get('origin')).toBe('@a');
       req.flush(null);
+      expect(reload).not.toHaveBeenCalled();
     });
 
-    it('regens immediately', () => {
+    it('switches to immediate regen when the hotkey is pressed', () => {
+      store.hotkey.set(true);
+      fixture.detectChanges();
+
+      const visible = component.visibleAdvancedActions();
+      expect(visible.length).toBe(1);
+      expect(visible[0].label).toBe('regen');
+      expect(visible[0].hotkey).toBe(true);
+
       const reload = vi.spyOn(store.eventBus, 'reload');
-      component.regen$().subscribe();
+      component.apply$(visible[0].actions)().subscribe();
       const req = http.expectOne(r => r.url.endsWith('/api/v1/backup/regen'));
       expect(req.request.params.get('url')).toBe('test:1');
       expect(req.request.params.get('origin')).toBe('@a');

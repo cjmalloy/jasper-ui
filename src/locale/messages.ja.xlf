@@ -9498,9 +9498,21 @@ Each response contains the converted Markdown from a specific source format.</so
         <source>Configure the classifier and store its decision. Set plugin defaults to classify without per-Ref config.</source>
         <target>分類器を設定し、その判定を保存します。プラグインのデフォルトを設定すると、Refごとの設定なしで分類できます。</target>
       </trans-unit>
-      <trans-unit id="383158917202126854" datatype="html">
-        <source>Mark for background metadata regeneration, hold hotkey to regenerate now</source>
-        <target>バックグラウンドでメタデータを再生成するようにマークします。ホットキーを押しながらで今すぐ再生成します</target>
+      <trans-unit id="8045155009504272026" datatype="html">
+        <source>Download Ref JSON</source>
+        <target>Ref JSONをダウンロード</target>
+      </trans-unit>
+      <trans-unit id="3549190809113775618" datatype="html">
+        <source>Download attached media</source>
+        <target>添付メディアをダウンロード</target>
+      </trans-unit>
+      <trans-unit id="4251371451619507806" datatype="html">
+        <source>Mark for background metadata regeneration</source>
+        <target>バックグラウンドでメタデータを再生成するようにマーク</target>
+      </trans-unit>
+      <trans-unit id="4243703159427217837" datatype="html">
+        <source>Regenerate metadata now</source>
+        <target>今すぐメタデータを再生成</target>
       </trans-unit>
       <trans-unit id="7954511282241472076" datatype="html">
         <source>regen</source>
