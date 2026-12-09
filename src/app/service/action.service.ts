@@ -102,7 +102,7 @@ export class ActionService {
         } else if (a.event === 'force-delete') {
           tasks.push(this.forceDelete$(ref));
           deleted = true;
-        } else if (a.event === 'mark') {
+        } else if (a.event === 'regen:mark') {
           tasks.push(this.backups.mark(ref.origin || '', ref.url));
         } else if (a.event === 'regen') {
           tasks.push(this.backups.regen(ref.origin || '', ref.url));

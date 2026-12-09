@@ -107,7 +107,7 @@ export interface RootConfig {
       { event: 'print', label: $localize`print`, title: $localize`Print the viewer`, global: true },
       { event: 'download', label: $localize`download`, title: $localize`Download Ref JSON`, global: true },
       { event: 'download:media', label: $localize`media`, title: $localize`Download attached media`, global: true },
-      { event: 'mark', label: $localize`regen`, title: $localize`Mark for background metadata regeneration`, role: 'ROLE_MOD', global: true },
+      { event: 'regen:mark', label: $localize`regen`, title: $localize`Mark for background metadata regeneration`, role: 'ROLE_MOD', global: true },
       { event: 'regen', label: $localize`regen`, title: $localize`Regenerate metadata now`, role: 'ROLE_MOD', hotkey: true, global: true },
     ],
     filters: [

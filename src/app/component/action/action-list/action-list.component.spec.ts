@@ -78,7 +78,7 @@ describe('ActionListComponent', () => {
       fixture.componentRef.setInput('ref', { url: 'test:1', origin: '@a', created: {} });
       fixture.componentRef.setInput('groupedAdvancedActions', {
         regen: [
-          { event: 'mark', label: 'regen', title: 'Mark for background metadata regeneration', role: 'ROLE_MOD', global: true },
+          { event: 'regen:mark', label: 'regen', title: 'Mark for background metadata regeneration', role: 'ROLE_MOD', global: true },
           { event: 'regen', label: 'regen', title: 'Regenerate metadata now', role: 'ROLE_MOD', hotkey: true, global: true },
         ],
       });
