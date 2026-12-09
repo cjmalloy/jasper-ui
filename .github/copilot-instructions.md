@@ -88,6 +88,10 @@ The first `npx playwright test` fails with `Executable doesn't exist at ~/.cache
 npx playwright install --with-deps chromium
 ```
 
+## Testing Scope
+
+**Strongly prefer spot testing.** Run only the specs related to your change: the single unit spec (`--include`) and the one or two E2E spec files that cover the feature. Let the PR's CI run the full unit and E2E suites. Don't run `npm test` without `--include` or the full `npx playwright test` locally unless absolutely necessary, for example to reproduce a CI-only failure that can't be isolated to a few specs.
+
 ## Build & Unit Test
 
 | Task | Command | Verified time |
