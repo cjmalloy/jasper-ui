@@ -528,19 +528,38 @@ const providers = {
   },
   glm: {
     init(config) {
-      config.model ||= 'glm-5.3';
+      config.model ||= 'glm-5.4';
       config.maxTokens ||= 64_000;
       config.thinking = true;
-      config.pdf = false;
       const textOnly = /^glm-5(\\.[0-3])?$/.test(config.model);
-      // Unsupported image input is retried without media
+      // Unsupported media input is retried without media
+      config.pdf = config.vision || !textOnly;
       config.image = config.vision || !textOnly;
+      config.video = config.vision || !textOnly;
       config.audio = false;
-      config.video = false;
       config.search = false;
     },
     loadMessage(source, plugins = {}) {
-      return providers['kimi'].loadMessage(source, plugins);
+      const message = providers['kimi'].loadMessage(source, plugins);
+      if (plugins['plugin/video']) {
+        message.content.push({
+          type: 'video_url',
+          video_url: {
+            url: 'data:' + (plugins['plugin/video'].headers['content-type'] || 'video/mp4') + ';base64,' + Buffer.from(plugins['plugin/video'].data, 'binary').toString('base64'),
+          },
+        });
+      }
+      if (plugins['plugin/pdf']) {
+        const url = source.plugins?.['plugin/pdf']?.url || source.url || '';
+        message.content.push({
+          type: 'file',
+          file: {
+            filename: url.split('/').pop().split(/[?#]/)[0] || 'attachment.pdf',
+            file_data: 'data:' + (plugins['plugin/pdf'].headers['content-type'] || 'application/pdf') + ';base64,' + Buffer.from(plugins['plugin/pdf'].data, 'binary').toString('base64'),
+          },
+        });
+      }
+      return message;
     },
     async generate(messages, config) {
       const OpenAi = require('openai');

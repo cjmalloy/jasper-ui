@@ -681,13 +681,17 @@ describe('aiQueryPlugin', () => {
     }));
   });
 
-  it('generates with GLM 5.3 by default through Z.AI Chat Completions', async () => {
+  it('generates with GLM 5.4 by default through Z.AI Chat Completions with multimodal input', async () => {
     const response = {
       url: 'ai:response',
       title: 'Response',
       comment: '',
       tags: ['+plugin/placeholder'],
-      sources: ['https://example.test/image.png'],
+      sources: [
+        'https://example.test/image.png',
+        'https://example.test/clip.mp4',
+        'https://example.test/report.pdf',
+      ],
       plugins: { 'plugin/llm': { provider: 'glm', json: true } },
     };
     const image = {
@@ -696,13 +700,29 @@ describe('aiQueryPlugin', () => {
       comment: 'Describe this',
       tags: ['public', 'plugin/image'],
     };
+    const video = {
+      url: 'https://example.test/clip.mp4',
+      title: 'Video',
+      comment: 'Watch this',
+      tags: ['public', 'plugin/video'],
+    };
+    const pdf = {
+      url: 'https://example.test/report.pdf',
+      title: 'Report',
+      comment: 'Read this',
+      tags: ['public', 'plugin/pdf'],
+    };
     const axios = {
-      get: vi.fn(async (url: string, options: { params: { query?: string } }) => {
-        if (url.endsWith('/repl/cache')) return { data: 'png', headers: { 'content-type': 'image/png' } };
+      get: vi.fn(async (url: string, options: { params: { query?: string; url?: string } }) => {
+        if (url.endsWith('/repl/cache')) {
+          if (options.params.url?.endsWith('.mp4')) return { data: 'mp4', headers: { 'content-type': 'video/mp4' } };
+          if (options.params.url?.endsWith('.pdf')) return { data: 'pdf', headers: { 'content-type': 'application/pdf' } };
+          return { data: 'png', headers: { 'content-type': 'image/png' } };
+        }
         const query = options.params.query;
         if (query?.startsWith('+plugin/placeholder')) return { data: { content: [response] } };
         if (query?.startsWith('+plugin/secret/')) return { data: { content: [{ comment: 'glm-key' }] } };
-        if (query === '!+system/prompt') return { data: { content: [image] } };
+        if (query === '!+system/prompt') return { data: { content: [image, video, pdf] } };
         return { data: { content: [] } };
       }),
     };
@@ -739,15 +759,30 @@ describe('aiQueryPlugin', () => {
     }));
     expect(clientOptions).toHaveBeenCalledWith({ apiKey: 'glm-key', baseURL: 'https://api.z.ai/api/paas/v4' });
     const request = (create.mock.calls[0] as unknown[])[0] as any;
-    expect(request.model).toBe('glm-5.3');
+    expect(request.model).toBe('glm-5.4');
     expect(request.max_tokens).toBe(64_000);
     expect(request.response_format).toEqual({ type: 'json_object' });
-    expect(request.messages.find((m: any) => m.role === 'user').content).toEqual(expect.any(String));
+    const userMessages = request.messages.filter((m: any) => m.role === 'user');
+    expect(userMessages[0].content).toContainEqual({
+      type: 'image_url',
+      image_url: { url: 'data:image/png;base64,' + Buffer.from('png').toString('base64') },
+    });
+    expect(userMessages[1].content).toContainEqual({
+      type: 'video_url',
+      video_url: { url: 'data:video/mp4;base64,' + Buffer.from('mp4').toString('base64') },
+    });
+    expect(userMessages[2].content).toContainEqual({
+      type: 'file',
+      file: {
+        filename: 'report.pdf',
+        file_data: 'data:application/pdf;base64,' + Buffer.from('pdf').toString('base64'),
+      },
+    });
     const bundle = JSON.parse(output.mock.calls[0][0]);
     expect(bundle.ref[0].comment).toBe('GLM answer');
     expect(bundle.ref[0].plugins['plugin/llm']).toEqual(expect.objectContaining({
       provider: 'glm',
-      model: 'glm-5.3',
+      model: 'glm-5.4',
       thinking: true,
       usage: expect.objectContaining({
         promptTokens: 8,
@@ -756,20 +791,16 @@ describe('aiQueryPlugin', () => {
         cacheReadTokens: 4,
       }),
     }));
-    expect(bundle.ref).toContainEqual(expect.objectContaining({
-      title: 'AI media ingestion',
-      comment: 'glm (glm-5.3) does not support plugin/image input.',
-    }));
   });
 
-  it('sends images to multimodal GLM models', async () => {
+  it('treats text-only GLM 5.3 models as text-only by default', async () => {
     const response = {
       url: 'ai:response',
       title: 'Response',
       comment: '',
       tags: ['+plugin/placeholder'],
       sources: ['https://example.test/image.png'],
-      plugins: { 'plugin/llm': { provider: 'glm', model: 'glm-5.3-flash' } },
+      plugins: { 'plugin/llm': { provider: 'glm', model: 'glm-5.3' } },
     };
     const image = {
       url: 'https://example.test/image.png',
@@ -788,7 +819,7 @@ describe('aiQueryPlugin', () => {
       }),
     };
     const create = vi.fn(async () => ({
-      choices: [{ message: { content: 'Flash answer' } }],
+      choices: [{ message: { content: 'GLM 5.3 answer' } }],
       usage: { prompt_tokens: 10, completion_tokens: 4, total_tokens: 14 },
     }));
     class OpenAi {
@@ -812,11 +843,13 @@ describe('aiQueryPlugin', () => {
     await run(require, { env: { JASPER_API: 'http://jasper.test' } }, { log: output, error: vi.fn() });
 
     const request = (create.mock.calls[0] as unknown[])[0] as any;
-    expect(request.model).toBe('glm-5.3-flash');
-    expect(request.messages.find((m: any) => m.role === 'user').content).toContainEqual({
-      type: 'image_url',
-      image_url: { url: 'data:image/png;base64,' + Buffer.from('png').toString('base64') },
-    });
+    expect(request.model).toBe('glm-5.3');
+    expect(request.messages.find((m: any) => m.role === 'user').content).toEqual(expect.any(String));
+    const bundle = JSON.parse(output.mock.calls[0][0]);
+    expect(bundle.ref).toContainEqual(expect.objectContaining({
+      title: 'AI media ingestion',
+      comment: 'glm (glm-5.3) does not support plugin/image input.',
+    }));
   });
 
   it('supports custom AWS regions, other Bedrock models, and rejects invalid regions', async () => {
