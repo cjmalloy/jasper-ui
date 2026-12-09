@@ -98,6 +98,11 @@ export interface RootConfig {
     icons: [
       { tag: 'plugin/delete', label: $localize`🗑️`, global: true },
     ],
+    actions: [
+      { event: 'copy', label: $localize`copy`, title: $localize`Copy Ref to local origin`, role: 'ROLE_USER', global: true },
+      { event: 'delete', label: $localize`delete`, title: $localize`Delete Ref`, confirm: $localize`are you sure?`, global: true },
+      { event: 'force-delete', label: $localize`delete`, title: $localize`Permanently delete Ref`, confirm: $localize`are you sure?`, hotkey: true, global: true },
+    ],
     advancedActions: [
       { event: 'print', label: $localize`print`, title: $localize`Print the viewer`, global: true },
       { event: 'download', label: $localize`download`, title: $localize`Download Ref JSON`, global: true },

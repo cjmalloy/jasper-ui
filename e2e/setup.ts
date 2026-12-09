@@ -272,15 +272,13 @@ export async function clearAll(page: Page, base = '', origin = '') {
 }
 
 export async function deleteRef(page: Page, url: string, base = '') {
-  await page.goto(base + `/ref/e/${encodeURIComponent(url)}?debug=ADMIN`, { waitUntil: 'networkidle' });
-  const deleteBtn = page.locator('.full-page.ref .actions .fake-link', { hasText: 'delete' });
-  if (!(await deleteBtn.isVisible({ timeout: 10_000 }).catch(() => false))) return;
-  const deletePromise = page.waitForResponse(resp => (
-    resp.url().includes('/api/v1/ref') && resp.request().method() === 'DELETE' && resp.ok()
-  ));
-  await deleteBtn.first().click();
-  await page.locator('.full-page.ref .actions .fake-link', { hasText: 'yes' }).first().click();
-  await deletePromise;
+  const isRepl = !!base && replHosts.includes(new URL(base).host);
+  const api = isRepl ? (process.env.REPL_API || 'http://localhost:8083') : (process.env.MAIN_API || 'http://localhost:8081');
+  const origin = isRepl ? replOrigin() : localOrigin();
+  await page.request.delete(`${api}/api/v1/ref`, {
+    params: { url, origin },
+    headers: { ...adminHeaders, 'Local-Origin': origin },
+  });
 }
 
 /**

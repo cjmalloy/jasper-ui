@@ -3,13 +3,12 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, DestroyRef, forwardRef, inject, input, linkedSignal, } from '@angular/core';
 import { takeUntilDestroyed, toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
-import { uniq } from 'lodash-es';
-import { catchError, map, of, switchMap, throwError } from 'rxjs';
-import { tap } from 'rxjs/operators';
+import { groupBy, uniq } from 'lodash-es';
+import { catchError, of, switchMap, throwError } from 'rxjs';
 import { FakeLinkDirective } from '../../../directive/fake-link.directive';
 import { TitleDirective } from '../../../directive/title.directive';
 import { Ref } from '../../../model/ref';
-import { deleteNotice } from '../../../mods/delete';
+import { Action, active, sortOrder, uniqueConfigs, Visibility, visible } from '../../../model/tag';
 import { mapRemoteOrigin } from '../../../mods/mailbox';
 import { RelativePipe } from '../../../pipe/relative.pipe';
 import { AdminService } from '../../../service/admin.service';
@@ -20,9 +19,9 @@ import { AuthzService } from '../../../service/authz.service';
 import { ConfigService } from '../../../service/config.service';
 import { Store } from '../../../store/store';
 import { authors, clickableLink, formatAuthor, getNiceTitle } from '../../../util/format';
-import { printError } from '../../../util/http';
+import { getScheme, printError } from '../../../util/http';
 import { hasTag, pluginResponses, tagOrigin } from '../../../util/tag';
-import { ConfirmActionComponent } from '../../action/confirm-action/confirm-action.component';
+import { ActionListComponent } from '../../action/action-list/action-list.component';
 import { InlineTagComponent } from '../../action/inline-tag/inline-tag.component';
 import { LoadingComponent } from '../../loading/loading.component';
 import { MdComponent } from '../../md/md.component';
@@ -44,7 +43,7 @@ import { ViewerComponent } from '../../viewer/viewer.component';
     TitleDirective,
     LoadingComponent,
     NavComponent,
-    ConfirmActionComponent,
+    ActionListComponent,
     InlineTagComponent,
   ],
 })
@@ -184,6 +183,64 @@ export class ChatEntryComponent {
     return this.store.eventBus.runAndReload$(this.ts.create(tag, this.ref().url, this.ref().origin!), this.ref());
   }
 
+  readonly actions = computed(() => {
+    const ref = this.ref();
+    const repostRef = this.repostRef();
+    const tags = ref.tags;
+    const scheme = getScheme(ref.url);
+    return sortOrder(uniqueConfigs([
+      ...this.admin.getActions(tags, scheme),
+      ...repostRef ? this.admin.getActions(repostRef.tags, getScheme(repostRef.url)) : [],
+    ]))
+      .filter(a => !('tag' in a) || this.auth.canAddTag(a.tag))
+      .filter(a => this.showAction(a));
+  });
+  readonly groupedActions = computed(() => groupBy(this.actions(), a => this.label(a)));
+
+  constructor() {
+    this.store.eventBus.events.pipe(takeUntilDestroyed()).subscribe(event => {
+      if (event.event === 'refresh') {
+        if (this.ref()?.url && this.store.eventBus.isRef(event, this.ref())) {
+          this.ref.set(event.ref!);
+        }
+      }
+      if (event.event === 'error') {
+        if (this.ref()?.url && this.store.eventBus.isRef(event, this.ref())) {
+          this.serverError.set(event.errors);
+        }
+      }
+      if (event.event === 'deleted') {
+        if (this.ref()?.url && this.store.eventBus.isRef(event, this.ref())) {
+          this.deleted.set(true);
+        }
+      }
+    });
+  }
+
+  visible(v: Visibility) {
+    return visible(this.ref(), v, this.writeAccess(), this.taggingAccess());
+  }
+
+  showAction(a: Action) {
+    if (!this.visible(a)) return false;
+    if ('event' in a) {
+      if (a.event === 'download:media' || a.event === 'copy') return false;
+      if (a.event === 'delete' && !this.store.account.mod && !this.taggingAccess()) return false;
+      if (a.event === 'force-delete' && !this.deleteAccess()) return false;
+    }
+    if ('scheme' in a && a.scheme !== getScheme(this.ref().url)) return false;
+    if ('tag' in a && !this.taggingAccess()) return false;
+    if ('tag' in a && a.tag === 'locked' && !this.writeAccess()) return false;
+    return !!this.label(a);
+  }
+
+  label(a: Action) {
+    if ('tag' in a || 'response' in a) {
+      return active(this.ref(), a) ? a.labelOn : a.labelOff;
+    }
+    return a.label;
+  }
+
   approve() {
     this.refs.patch(this.ref().url, this.ref().origin!, this.ref().modifiedString!, [{
       op: 'add',
@@ -200,31 +257,6 @@ export class ChatEntryComponent {
       this.serverError.set([]);
       this.ref.set(ref);
     });
-  }
-
-  forceDelete$ = () => {
-    this.serverError.set([]);
-    return this.refs.delete(this.ref().url, this.ref().origin).pipe(
-      tap(() => this.deleted.set(true)),
-      catchError((err: HttpErrorResponse) => {
-        this.serverError.set(printError(err));
-        return throwError(() => err);
-      }),
-    );
-  }
-
-  delete$ = () => {
-    this.serverError.set([]);
-    return (this.admin.getPlugin('plugin/delete')
-        ? this.refs.update(deleteNotice(this.ref()))
-        : this.refs.delete(this.ref().url, this.ref().origin).pipe(map(() => ''))
-    ).pipe(
-      tap(() => this.deleted.set(true)),
-      catchError((err: HttpErrorResponse) => {
-        this.serverError.set(printError(err));
-        return throwError(() => err);
-      }),
-    );
   }
 
 }

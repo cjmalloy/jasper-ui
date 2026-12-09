@@ -32,7 +32,6 @@ import {
   Visibility,
   visible
 } from '../../model/tag';
-import { deleteNotice } from '../../mods/delete';
 import { getMailbox, mailboxes, mapRemoteOrigin } from '../../mods/mailbox';
 import { score } from '../../mods/vote';
 import { RelativePipe } from '../../pipe/relative.pipe';
@@ -49,7 +48,6 @@ import { authors, formatAuthor, interestingTags } from '../../util/format';
 import { getScheme } from '../../util/http';
 import { addPluginResponse, hasTag, hasUserUrlResponse, pluginResponses, removeTag, tagOrigin } from '../../util/tag';
 import { ActionListComponent } from '../action/action-list/action-list.component';
-import { ConfirmActionComponent } from '../action/confirm-action/confirm-action.component';
 import { InlineTagComponent } from '../action/inline-tag/inline-tag.component';
 import { ViewerComponent } from '../viewer/viewer.component';
 import { CommentEditComponent } from './comment-edit/comment-edit.component';
@@ -69,7 +67,6 @@ import { CommentThreadComponent } from './comment-thread/comment-thread.componen
     RouterLink,
     TitleDirective,
     CommentEditComponent,
-    ConfirmActionComponent,
     InlineTagComponent,
     ActionListComponent,
     CommentReplyComponent,
@@ -319,7 +316,11 @@ export class CommentComponent implements HasChanges {
 
   showAction(a: Action) {
     if (!this.visible(a)) return false;
-    if ('event' in a && a.event === 'download:media') return false;
+    if ('event' in a) {
+      if (a.event === 'download:media' || a.event === 'copy') return false;
+      if (a.event === 'delete' && !this.store.account.mod && !this.taggingAccess()) return false;
+      if (a.event === 'force-delete' && !this.deleteAccess()) return false;
+    }
     if ('scheme' in a) {
       if (a.scheme !== getScheme(this.ref().url)) return false;
     }
@@ -373,16 +374,6 @@ export class CommentComponent implements HasChanges {
     const updated = { ...ref, metadata: { ...ref.metadata, userUrls } };
     this.ref.set(updated);
     this.store.eventBus.runAndRefresh(request, updated);
-  }
-
-  forceDelete$ = () => {
-    const deleted = { ...deleteNotice(this.ref()), sources: this.ref().sources, tags: ['plugin/comment', 'plugin/delete', 'internal'] };
-    return this.store.eventBus.runAndReload$(this.refs.delete(this.ref().url, this.ref().origin), deleted);
-  }
-
-  delete$ = () => {
-    const deleted = { ...deleteNotice(this.ref()), sources: this.ref().sources, tags: ['plugin/comment', 'plugin/delete', 'internal'] };
-    return this.store.eventBus.runAndReload$(this.refs.update(deleted), deleted);
   }
 
   loadMore() {

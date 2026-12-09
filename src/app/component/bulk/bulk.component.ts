@@ -93,7 +93,7 @@ export class BulkComponent {
   readonly actions = computed(() => {
     const content = this.queryStore().page()?.content ?? [];
     const commonTags = intersection(...content.map(ref => 'tags' in ref ? ref.tags || [] : []));
-    const singleRefEvents = ['print', 'download', 'download:media'];
+    const singleRefEvents = ['print', 'download', 'download:media', 'copy', 'delete', 'force-delete'];
     return uniqueConfigs([
       ...sortOrder(this.admin.getActions(commonTags).filter(a => !('tag' in a) || this.auth.canAddTag(a.tag))),
       ...sortOrder(this.admin.getAdvancedActions(commonTags)),

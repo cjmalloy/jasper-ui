@@ -1,25 +1,31 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
-import { debounce, isArray, without } from 'lodash-es';
+import { debounce, isArray, pick, uniq, without } from 'lodash-es';
 import { DateTime } from 'luxon';
-import { catchError, concat, defer, last, merge, Observable, of, Subscription, switchMap, throwError } from 'rxjs';
+import { catchError, concat, defer, last, map, merge, Observable, of, Subscription, switchMap, throwError } from 'rxjs';
 import { tap } from 'rxjs/operators';
 import { PluginApi } from '../model/plugin';
-import { Ref, writeRef } from '../model/ref';
+import { equalsRef, Ref, writeRef } from '../model/ref';
 import { Action, DownloadAction, downloadModel, EmitAction, emitModels } from '../model/tag';
+import { deleteNotice } from '../mods/delete';
 import { Store } from '../store/store';
 import { merge3 } from '../util/diff';
 import { downloadRef, downloadTag, file, saveAs } from '../util/download';
-import { hasTag } from '../util/tag';
+import { hasPrefix, hasTag, subOrigin } from '../util/tag';
+import { AdminService } from './admin.service';
 import { BackupService } from './api/backup.service';
 import { ExtService } from './api/ext.service';
 import { RefService } from './api/ref.service';
 import { StompService } from './api/stomp.service';
 import { TaggingService } from './api/tagging.service';
+import { AuthzService } from './authz.service';
 
 @Injectable({
   providedIn: 'root'
 })
 export class ActionService {
+  private admin = inject(AdminService);
+  private auth = inject(AuthzService);
   private refs = inject(RefService);
   private exts = inject(ExtService);
   private tags = inject(TaggingService);
@@ -82,6 +88,12 @@ export class ActionService {
       if ('event' in a) {
         if (a.event === 'download') {
           downloadRef(writeRef(ref));
+        } else if (a.event === 'copy') {
+          noReload.push(this.copy$(ref));
+        } else if (a.event === 'delete') {
+          noReload.push(this.delete$(ref));
+        } else if (a.event === 'force-delete') {
+          noReload.push(this.forceDelete$(ref));
         } else if (a.event === 'mark') {
           noReload.push(this.backups.mark(ref.origin || '', ref.url));
         } else if (a.event === 'regen') {
@@ -146,6 +158,91 @@ export class ActionService {
       }
       return of(null);
     });
+  }
+
+  copy$(ref: Ref) {
+    const tags = uniq([
+      ...(this.store.account.localTag() ? [this.store.account.localTag()] : []),
+      ...(ref.tags || [])
+        .filter(t => hasPrefix(t, 'plugin') || !t.startsWith('+') && !t.startsWith('_'))
+        .filter(t => !hasPrefix(t, 'user'))
+        .filter(t => this.auth.canAddTag(t))
+    ]);
+    const copied: Ref = {
+      ...ref,
+      origin: this.store.account.origin(),
+      tags,
+    };
+    copied.plugins = pick(copied.plugins, tags || []);
+    if (hasTag('+plugin/origin', copied)) {
+      const origin = subOrigin(ref.origin, copied.plugins['+plugin/origin']?.local);
+      copied.plugins['+plugin/origin'] = {
+        ...copied.plugins['+plugin/origin'],
+        local: origin,
+        remote: origin,
+        proxy: this.store.origins.lookup().get(ref.origin || ''),
+      };
+    }
+    if (hasTag('+plugin/origin/tunnel', copied)) {
+      copied.plugins['+plugin/origin/tunnel'] = this.store.origins.tunnelLookup().get(ref.origin || '');
+    }
+    return this.refs.create(copied).pipe(
+      catchError((err: HttpErrorResponse) => {
+        if (err.status === 409) {
+          return this.refs.get(ref.url, this.store.account.origin()).pipe(
+            switchMap(existing => {
+              if (equalsRef(existing, copied) || confirm($localize`An old version already exists. Overwrite it?`)) {
+                return this.refs.update({ ...copied, modifiedString: existing.modifiedString });
+              } else {
+                return throwError(() => $localize`Cancelled`);
+              }
+            })
+          );
+        }
+        return throwError(() => err);
+      }),
+      switchMap(() => this.refs.get(ref.url, this.store.account.origin())),
+      tap(localRef => this.store.eventBus.fire('copied', ref, localRef)),
+    );
+  }
+
+  delete$(ref: Ref) {
+    const local = ref.origin === this.store.account.origin();
+    const isComment = hasTag('plugin/comment', ref);
+    const notice = () => isComment
+      ? { ...deleteNotice(ref), sources: ref.sources, tags: ['plugin/comment', 'plugin/delete', 'internal'] }
+      : deleteNotice(ref);
+    const req$ = local && hasTag('locked', ref)
+      ? this.tags.patch(['plugin/delete', 'internal'], ref.url, ref.origin)
+      : local && !hasTag('plugin/delete', ref) && this.admin.getPlugin('plugin/delete')
+        ? this.refs.update(notice())
+        : this.refs.delete(ref.url, ref.origin).pipe(map(() => ''));
+    return req$.pipe(
+      tap((cursor: string) => {
+        if (isComment) {
+          this.store.eventBus.reload(notice());
+        } else {
+          this.store.eventBus.fire('deleted', ref);
+          if (this.store.account.mod && cursor) {
+            this.store.eventBus.reload(ref);
+          }
+        }
+      }),
+    );
+  }
+
+  forceDelete$(ref: Ref) {
+    const isComment = hasTag('plugin/comment', ref);
+    const notice = () => ({ ...deleteNotice(ref), sources: ref.sources, tags: ['plugin/comment', 'plugin/delete', 'internal'] });
+    return this.refs.delete(ref.url, ref.origin).pipe(
+      tap(() => {
+        if (isComment) {
+          this.store.eventBus.reload(notice());
+        } else {
+          this.store.eventBus.fire('deleted', ref);
+        }
+      }),
+    );
   }
 
   comment(comment: string, ref: Ref) {

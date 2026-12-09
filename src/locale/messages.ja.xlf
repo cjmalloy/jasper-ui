@@ -9518,6 +9518,18 @@ Each response contains the converted Markdown from a specific source format.</so
         <source>regen</source>
         <target>再生成</target>
       </trans-unit>
+      <trans-unit id="4360817980820061517" datatype="html">
+        <source>Copy Ref to local origin</source>
+        <target>Refをローカルオリジンにコピー</target>
+      </trans-unit>
+      <trans-unit id="9187970502234917226" datatype="html">
+        <source>Delete Ref</source>
+        <target>Refを削除</target>
+      </trans-unit>
+      <trans-unit id="2252108651270487885" datatype="html">
+        <source>Permanently delete Ref</source>
+        <target>Refを完全に削除</target>
+      </trans-unit>
     </body>
   </file>
 </xliff>

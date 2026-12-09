@@ -37,7 +37,6 @@ import {
   Visibility,
   visible
 } from '../../../model/tag';
-import { deleteNotice } from '../../../mods/delete';
 import { getMailbox, mailboxes, mapRemoteOrigin } from '../../../mods/mailbox';
 import { findArchive } from '../../../mods/tools/archive';
 import { RelativePipe } from '../../../pipe/relative.pipe';
@@ -56,7 +55,6 @@ import { authors, clickableLink, formatAuthor, interestingTags } from '../../../
 import { getScheme, printError } from '../../../util/http';
 import { hasTag, isAuthorTag, pluginResponses, removeTag, tagOrigin } from '../../../util/tag';
 import { ActionListComponent } from '../../action/action-list/action-list.component';
-import { ConfirmActionComponent } from '../../action/confirm-action/confirm-action.component';
 import { InlineTagComponent } from '../../action/inline-tag/inline-tag.component';
 import { CommentReplyComponent } from '../../comment/comment-reply/comment-reply.component';
 import { ThreadSummaryComponent } from '../../comment/thread-summary/thread-summary.component';
@@ -79,7 +77,6 @@ import { ViewerComponent } from '../../viewer/viewer.component';
     NavComponent,
     RouterLink,
     TitleDirective,
-    ConfirmActionComponent,
     InlineTagComponent,
     ActionListComponent,
     ReactiveFormsModule,
@@ -162,6 +159,11 @@ export class BlogEntryComponent implements HasChanges {
       if (event.event === 'error') {
         if (this.ref()?.url && this.store.eventBus.isRef(event, this.ref())) {
           this.serverError.set(event.errors);
+        }
+      }
+      if (event.event === 'deleted') {
+        if (this.ref()?.url && this.store.eventBus.isRef(event, this.ref())) {
+          this.deleted.set(true);
         }
       }
     });
@@ -353,7 +355,11 @@ export class BlogEntryComponent implements HasChanges {
 
   showAction(a: Action) {
     if (!this.visible(a)) return false;
-    if ('event' in a && a.event === 'download:media') return false;
+    if ('event' in a) {
+      if (a.event === 'download:media' || a.event === 'copy') return false;
+      if (a.event === 'delete' && !this.store.account.mod && !this.taggingAccess()) return false;
+      if (a.event === 'force-delete' && !this.deleteAccess()) return false;
+    }
     if ('scheme' in a) {
       if (a.scheme !== getScheme(this.repostRef()?.url || this.ref().url)) return false;
     }
@@ -436,31 +442,6 @@ export class BlogEntryComponent implements HasChanges {
     this.editor.syncEditor(this.fb, this.editForm, this.ref().comment);
     this.editForm.markAsPristine();
     this.formKey.set(this.refKey());
-  }
-
-  forceDelete$ = () => {
-    this.serverError.set([]);
-    return this.refs.delete(this.ref().url, this.ref().origin).pipe(
-      tap(() => this.deleted.set(true)),
-      catchError((err: HttpErrorResponse) => {
-        this.serverError.set(printError(err));
-        return throwError(() => err);
-      }),
-    );
-  }
-
-  delete$ = () => {
-    this.serverError.set([]);
-    return (this.admin.getPlugin('plugin/delete')
-        ? this.refs.update(deleteNotice(this.ref()))
-        : this.refs.delete(this.ref().url, this.ref().origin).pipe(map(() => ''))
-    ).pipe(
-      tap(() => this.deleted.set(true)),
-      catchError((err: HttpErrorResponse) => {
-        this.serverError.set(printError(err));
-        return throwError(() => err);
-      }),
-    );
   }
 
   protected goToComments() {
