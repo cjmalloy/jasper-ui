@@ -3,7 +3,7 @@ import { provideHttpClient, withInterceptorsFromDi, withXhr } from '@angular/com
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { firstValueFrom, of } from 'rxjs';
+import { defer, firstValueFrom, of } from 'rxjs';
 
 import { Store } from '../store/store';
 import { ActionService } from './action.service';
@@ -197,5 +197,25 @@ describe('ActionService', () => {
     }));
     expect(get).toHaveBeenCalledWith(ref.url, '');
     expect(fire).toHaveBeenCalledWith('copied', ref, copied);
+  });
+
+  it('should preserve order in mixed action groups and skip reload after delete', async () => {
+    const ref = { url: 'https://example.com', origin: '', tags: ['public'] };
+    const order: string[] = [];
+    vi.spyOn(service, 'tag$').mockImplementation(() => defer(() => {
+      order.push('tag');
+      return of('2026-01-01T00:00:01Z');
+    }));
+    vi.spyOn((service as any).refs, 'delete').mockImplementation(() => defer(() => {
+      order.push('delete');
+      return of(null);
+    }));
+    const store = TestBed.inject(Store);
+    const reload = vi.spyOn(store.eventBus, 'reload');
+
+    await firstValueFrom(service.apply$([{ tag: 'archived' }, { event: 'force-delete' }], ref));
+
+    expect(order).toEqual(['tag', 'delete']);
+    expect(reload).not.toHaveBeenCalled();
   });
 });

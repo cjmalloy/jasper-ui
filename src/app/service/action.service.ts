@@ -76,48 +76,53 @@ export class ActionService {
 
   apply$(actions: Action | Action[], ref: Ref, repost?: Ref) {
     if (!isArray(actions)) actions = [actions];
-    const updates: Observable<any>[] = [];
-    const noReload: Observable<any>[] = [];
+    const tasks: Observable<any>[] = [];
+    let reload = false;
+    let deleted = false;
     for (const a of actions) {
       if ('tag' in a) {
-        updates.push(this.tag$(a.tag, ref));
+        tasks.push(this.tag$(a.tag, ref));
+        reload = true;
       }
       if ('response' in a) {
-        updates.push(this.respond$(a.response, a.clear || [], ref));
+        tasks.push(this.respond$(a.response, a.clear || [], ref));
+        reload = true;
       }
       if ('event' in a) {
         if (a.event === 'download') {
           downloadRef(writeRef(ref));
         } else if (a.event === 'copy') {
-          noReload.push(this.copy$(ref));
+          tasks.push(this.copy$(ref));
         } else if (a.event === 'delete') {
-          noReload.push(this.delete$(ref));
+          tasks.push(this.delete$(ref));
+          deleted = true;
         } else if (a.event === 'force-delete') {
-          noReload.push(this.forceDelete$(ref));
+          tasks.push(this.forceDelete$(ref));
+          deleted = true;
         } else if (a.event === 'mark') {
-          noReload.push(this.backups.mark(ref.origin || '', ref.url));
+          tasks.push(this.backups.mark(ref.origin || '', ref.url));
         } else if (a.event === 'regen') {
-          updates.push(this.backups.regen(ref.origin || '', ref.url));
+          tasks.push(this.backups.regen(ref.origin || '', ref.url));
+          reload = true;
         } else {
-          updates.push(this.event$(a.event, ref, repost));
+          tasks.push(this.event$(a.event, ref, repost));
+          reload = true;
         }
       }
       if ('emit' in a) {
-        updates.push(this.emit$(a, ref));
+        tasks.push(this.emit$(a, ref));
+        reload = true;
       }
       if ('download' in a) {
-        updates.push(this.download$(a, ref));
+        tasks.push(this.download$(a, ref));
+        reload = true;
       }
     }
-    const tasks: Observable<any>[] = [];
-    if (noReload.length) {
-      tasks.push(this.store.eventBus.catchError$(concat(...noReload).pipe(last()), ref));
-    }
-    if (updates.length) {
-      tasks.push(this.store.eventBus.runAndReload$(concat(...updates).pipe(last()), ref));
-    }
     if (!tasks.length) return of(null);
-    return concat(...tasks).pipe(last());
+    const stream$ = concat(...tasks).pipe(last());
+    return reload && !deleted
+      ? this.store.eventBus.runAndReload$(stream$, ref)
+      : this.store.eventBus.catchError$(stream$, ref);
   }
 
   event(event: string, ref?: Ref, repost?: Ref) {

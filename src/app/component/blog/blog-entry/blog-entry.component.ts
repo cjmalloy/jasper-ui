@@ -358,7 +358,7 @@ export class BlogEntryComponent implements HasChanges {
   showAction(a: Action) {
     if (!this.visible(a)) return false;
     if ('event' in a) {
-      if (a.event === 'download:media' || a.event === 'copy') return false;
+      if (a.event === 'download:media' || a.event === 'copy' || a.event === 'print') return false;
       if (a.event === 'delete' && !this.store.account.mod && !this.taggingAccess()) return false;
       if (a.event === 'force-delete' && !this.deleteAccess()) return false;
     }
