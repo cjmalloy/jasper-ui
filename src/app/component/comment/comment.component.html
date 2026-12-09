@@ -111,7 +111,7 @@
         <app-comment-edit #editComponent [ref]="ref()"
                           [commentEdited$]="commentEdited$" />
       } @else {
-        <app-viewer class="comment-body"
+        <app-viewer #viewer class="comment-body"
                     [expand]="false"
                     [ref]="ref()" />
       }
@@ -152,7 +152,8 @@
         }
         <app-action-list [ref]="ref()"
                          [groupedActions]="groupedActions()"
-                         [groupedAdvancedActions]="groupedAdvancedActions()" />
+                         [groupedAdvancedActions]="groupedAdvancedActions()"
+                         (print)="printViewer()" />
       </div>
     </div>
   }

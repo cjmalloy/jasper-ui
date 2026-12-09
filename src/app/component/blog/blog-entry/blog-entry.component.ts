@@ -1,16 +1,19 @@
 import { FloatingDirective } from '../../../directive/floating.directive';
 import { HttpErrorResponse } from '@angular/common/http';
 import {
+  afterNextRender,
   Component,
   computed,
   DestroyRef,
   effect,
   forwardRef,
   inject,
+  Injector,
   input,
   linkedSignal,
   signal,
   untracked,
+  viewChild,
 } from '@angular/core';
 import { rxResource, takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ReactiveFormsModule, UntypedFormBuilder, UntypedFormGroup } from '@angular/forms';
@@ -53,6 +56,7 @@ import { downloadRef } from '../../../util/download';
 import { controlState, scrollToFirstInvalid } from '../../../util/form';
 import { authors, clickableLink, formatAuthor, interestingTags } from '../../../util/format';
 import { getScheme, printError } from '../../../util/http';
+import { printElement } from '../../../util/print';
 import { hasTag, isAuthorTag, pluginResponses, removeTag, tagOrigin } from '../../../util/tag';
 import { ActionListComponent } from '../../action/action-list/action-list.component';
 import { InlineTagComponent } from '../../action/inline-tag/inline-tag.component';
@@ -95,8 +99,10 @@ export class BlogEntryComponent implements HasChanges {
   private ts = inject(TaggingService);
   private router = inject(Router);
   private fb = inject(UntypedFormBuilder);
-
+  private injector = inject(Injector);
   private destroyRef = inject(DestroyRef);
+
+  readonly viewer = viewChild<ViewerComponent>('viewer');
 
   readonly blog = input<Ext>();
   readonly refInput = input.required<Ref>({ alias: 'ref' });
@@ -358,7 +364,7 @@ export class BlogEntryComponent implements HasChanges {
   showAction(a: Action) {
     if (!this.visible(a)) return false;
     if ('event' in a) {
-      if (a.event === 'download:media' || a.event === 'copy' || a.event === 'print') return false;
+      if (a.event === 'download:media' || a.event === 'copy') return false;
       if (a.event === 'delete' && !this.store.account.mod && !this.taggingAccess()) return false;
       if (a.event === 'force-delete' && !this.deleteAccess()) return false;
     }
@@ -444,6 +450,16 @@ export class BlogEntryComponent implements HasChanges {
     this.editor.syncEditor(this.fb, this.editForm, this.ref().comment);
     this.editForm.markAsPristine();
     this.formKey.set(this.refKey());
+  }
+
+  printViewer() {
+    if (this.editing()) return;
+    this.viewSource.set(false);
+    afterNextRender(() => {
+      const viewer = this.viewer();
+      if (!viewer) return;
+      printElement(viewer.el.nativeElement, this.ref().title || this.url());
+    }, { injector: this.injector });
   }
 
   protected goToComments() {

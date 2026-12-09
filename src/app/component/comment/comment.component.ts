@@ -46,6 +46,7 @@ import { Store } from '../../store/store';
 import { ThreadStore } from '../../store/thread';
 import { authors, formatAuthor, interestingTags } from '../../util/format';
 import { getScheme } from '../../util/http';
+import { printElement } from '../../util/print';
 import { addPluginResponse, hasTag, hasUserUrlResponse, pluginResponses, removeTag, tagOrigin } from '../../util/tag';
 import { ActionListComponent } from '../action/action-list/action-list.component';
 import { InlineTagComponent } from '../action/inline-tag/inline-tag.component';
@@ -89,6 +90,7 @@ export class CommentComponent implements HasChanges {
   readonly replyComponent = viewChild<CommentReplyComponent>('replyComponent');
   readonly editComponent = viewChild<CommentEditComponent>('editComponent');
   readonly threadComponent = viewChild<CommentThreadComponent>('threadComponent');
+  readonly viewer = viewChild<ViewerComponent>('viewer');
 
   readonly refInput = input.required<Ref>({ alias: 'ref' });
   readonly ref = linkedSignal(() => this.refInput());
@@ -319,7 +321,7 @@ export class CommentComponent implements HasChanges {
   showAction(a: Action) {
     if (!this.visible(a)) return false;
     if ('event' in a) {
-      if (a.event === 'download' || a.event === 'download:media' || a.event === 'copy' || a.event === 'print') return false;
+      if (a.event === 'download' || a.event === 'download:media' || a.event === 'copy') return false;
       if (a.event === 'delete' && !this.store.account.mod && !this.taggingAccess()) return false;
       if (a.event === 'force-delete' && !this.deleteAccess()) return false;
     }
@@ -376,6 +378,13 @@ export class CommentComponent implements HasChanges {
     const updated = { ...ref, metadata: { ...ref.metadata, userUrls } };
     this.ref.set(updated);
     this.store.eventBus.runAndRefresh(request, updated);
+  }
+
+  printViewer() {
+    if (this.editing()) return;
+    const viewer = this.viewer();
+    if (!viewer) return;
+    printElement(viewer.el.nativeElement, this.ref().title || this.ref().url);
   }
 
   loadMore() {

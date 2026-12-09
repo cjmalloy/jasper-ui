@@ -92,7 +92,8 @@
           <app-action-list [ref]="ref()"
                            [repostRef]="repostRef()"
                            [groupedActions]="groupedActions()"
-                           [groupedAdvancedActions]="groupedAdvancedActions()" />
+                           [groupedAdvancedActions]="groupedAdvancedActions()"
+                           (print)="printViewer()" />
         </div>
       </div>
     </div>
@@ -130,7 +131,7 @@
     <app-ref-form [group]="editForm" [ref]="ref()" [origin]="ref().origin" />
   </form>
 } @else {
-  <app-viewer class="blog-body" [ref]="ref()" />
+  <app-viewer #viewer class="blog-body" [ref]="ref()" />
   @for (e of serverError(); track e) {
     <div class="error">{{ e }}</div>
   }
