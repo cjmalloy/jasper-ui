@@ -228,7 +228,7 @@ export class ActionService {
           if (cursor) {
             this.store.eventBus.reload(notice());
           } else {
-            this.store.eventBus.refresh(notice());
+            this.store.eventBus.refresh({ ...notice(), metadata: ref.metadata });
             this.store.eventBus.fire('deleted', ref);
           }
         } else {
@@ -243,7 +243,7 @@ export class ActionService {
 
   forceDelete$(ref: Ref) {
     const isComment = hasTag('plugin/comment', ref);
-    const notice = () => ({ ...deleteNotice(ref), sources: ref.sources, tags: ['plugin/comment', 'plugin/delete', 'internal'] });
+    const notice = () => ({ ...deleteNotice(ref), sources: ref.sources, tags: ['plugin/comment', 'plugin/delete', 'internal'], metadata: ref.metadata });
     return this.refs.delete(ref.url, ref.origin).pipe(
       tap(() => {
         if (isComment) {

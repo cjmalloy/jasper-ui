@@ -188,11 +188,7 @@ export class ChatEntryComponent {
 
   readonly actions = computed(() => {
     const ref = this.ref();
-    const repostRef = this.repostRef();
-    return sortOrder(uniqueConfigs([
-      ...this.admin.getActions(ref.tags, ref.plugins),
-      ...repostRef ? this.admin.getActions(repostRef.tags, repostRef.plugins) : [],
-    ]))
+    return sortOrder(uniqueConfigs(this.admin.getActions(ref.tags, ref.plugins)))
       .filter(a => !('tag' in a) || this.auth.canAddTag(a.tag))
       .filter(a => this.showAction(a));
   });
@@ -225,7 +221,7 @@ export class ChatEntryComponent {
   showAction(a: Action) {
     if (!this.visible(a)) return false;
     if ('event' in a) {
-      if (a.event === 'download:media' || a.event === 'copy') return false;
+      if (a.event === 'download:media' || a.event === 'copy' || a.event === 'print') return false;
       if (a.event === 'delete' && !this.store.account.mod && !this.taggingAccess()) return false;
       if (a.event === 'force-delete' && !this.deleteAccess()) return false;
     }
