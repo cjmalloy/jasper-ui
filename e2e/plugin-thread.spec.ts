@@ -13,7 +13,7 @@ test.describe.serial('Thread Plugin', () => {
   });
 
   test('enable mods', async () => {
-    await mod(page, '[id="mod-plugin/thread"]', '[id="mod-plugin/delete"]');
+    await mod(page, '#mod-root', '[id="mod-plugin/thread"]', '[id="mod-plugin/delete"]');
   });
 
   test('keeps the top deleted after deleting a response', async () => {

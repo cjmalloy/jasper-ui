@@ -1,5 +1,5 @@
 import { type APIRequestContext, expect } from '@playwright/test';
-import { adminHeaders, localOrigin, test } from './setup';
+import { adminHeaders, localOrigin, mod, test } from './setup';
 
 test.describe.serial('Ref Regen', () => {
   const tag = 'regentest' + Date.now();
@@ -12,6 +12,10 @@ test.describe.serial('Ref Regen', () => {
     const xsrf = cookies.find(c => c.name === 'XSRF-TOKEN')?.value || '';
     return { Authorization: 'Bearer ' + adminHeaders.jwt, 'X-XSRF-TOKEN': xsrf };
   }
+
+  test('enable mods', async ({ page }) => {
+    await mod(page, '#mod-root');
+  });
 
   test('creates a ref', async ({ request }) => {
     const res = await request.post(`${api}/ref`, {
@@ -33,7 +37,7 @@ test.describe.serial('Ref Regen', () => {
     const more = ref.locator('.actions .show-more');
     if (await more.count()) {
       await more.click();
-      await expect(page.locator('.advanced-actions .force-regen')).toHaveCount(0);
+      await expect(page.locator('.advanced-actions .fake-link', { hasText: /^regen$/ })).toHaveCount(0);
     }
   });
 
@@ -41,7 +45,7 @@ test.describe.serial('Ref Regen', () => {
     await page.goto(`/tag/${tag}?debug=MOD`, { waitUntil: 'networkidle' });
     const ref = page.locator('.ref-list-item.ref', { hasText: 'Regen Test' });
     await ref.locator('.actions .show-more').click();
-    const regen = page.locator('.advanced-actions .force-regen');
+    const regen = page.locator('.advanced-actions .hotkey-action');
     await expect(regen).toBeVisible();
     const mark = page.waitForResponse(resp => (
       resp.url().includes('/api/v1/backup/mark') && resp.request().method() === 'POST'
@@ -56,7 +60,7 @@ test.describe.serial('Ref Regen', () => {
     await page.goto(`/tag/${tag}?debug=MOD`, { waitUntil: 'networkidle' });
     const ref = page.locator('.ref-list-item.ref', { hasText: 'Regen Test' });
     await ref.locator('.actions .show-more').click();
-    const link = page.locator('.advanced-actions .force-regen .fake-link', { hasText: /^regen$/ });
+    const link = page.locator('.advanced-actions .hotkey-action .fake-link', { hasText: /^regen$/ });
     await link.hover();
     const color = await link.evaluate(el => getComputedStyle(el).color);
     await page.keyboard.down('Control');

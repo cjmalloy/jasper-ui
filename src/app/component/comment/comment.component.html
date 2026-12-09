@@ -111,7 +111,7 @@
         <app-comment-edit #editComponent [ref]="ref()"
                           [commentEdited$]="commentEdited$" />
       } @else {
-        <app-viewer class="comment-body"
+        <app-viewer #viewer class="comment-body"
                     [expand]="false"
                     [ref]="ref()" />
       }
@@ -139,11 +139,6 @@
           <a class="fake-link"
              (click)="editing.set(!editing())" i18n>edit</a>
         }
-        @if (store.account.mod || taggingAccess()) {
-          <app-confirm-action
-                              [class.force-delete]="deleteAccess()"
-                              [action]="store.hotkey() ? forceDelete$ : delete$" i18n>delete</app-confirm-action>
-        }
         @if (taggingAccess()) {
           <app-inline-tag
                           [action]="tag$"
@@ -156,8 +151,9 @@
              i18n>invoice</a>
         }
         <app-action-list [ref]="ref()"
-                         [showDownload]="false"
-                         [groupedActions]="groupedActions()" />
+                         [groupedActions]="groupedActions()"
+                         [groupedAdvancedActions]="groupedAdvancedActions()"
+                         (print)="printViewer()" />
       </div>
     </div>
   }

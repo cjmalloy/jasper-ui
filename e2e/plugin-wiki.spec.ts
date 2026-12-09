@@ -43,7 +43,7 @@ test.describe.serial('Wiki Plugin', () => {
   });
 
   test('turn on wiki config', async ({ page }) => {
-    await mod(page, '#mod-wiki');
+    await mod(page, '#mod-root', '#mod-wiki');
   });
 
   test('set external wiki', async ({ page }) => {

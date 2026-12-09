@@ -3,8 +3,9 @@ import { provideHttpClient, withInterceptorsFromDi, withXhr } from '@angular/com
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { firstValueFrom, of } from 'rxjs';
+import { defer, firstValueFrom, of } from 'rxjs';
 
+import { Store } from '../store/store';
 import { ActionService } from './action.service';
 
 describe('ActionService', () => {
@@ -117,5 +118,104 @@ describe('ActionService', () => {
         'plugin/b': 42,
       },
     });
+  });
+
+  it('should hard-delete a ref when plugin/delete is not installed', async () => {
+    const ref = { url: 'https://example.com', origin: '', tags: ['public'] };
+    const del = vi.spyOn((service as any).refs, 'delete').mockReturnValue(of(null));
+    const store = TestBed.inject(Store);
+    const fire = vi.spyOn(store.eventBus, 'fire');
+
+    await firstValueFrom(service.apply$([{ event: 'delete' }], ref));
+
+    expect(del).toHaveBeenCalledWith(ref.url, '');
+    expect(fire).toHaveBeenCalledWith('deleted', ref);
+  });
+
+  it('should soft-delete a ref when plugin/delete is installed', async () => {
+    const ref = { url: 'https://example.com', origin: '', tags: ['public'], modifiedString: '2026-01-01T00:00:00Z' };
+    vi.spyOn((service as any).admin, 'getPlugin').mockReturnValue({ tag: 'plugin/delete' });
+    const update = vi.spyOn((service as any).refs, 'update').mockReturnValue(of('2026-01-01T00:00:01Z'));
+    const store = TestBed.inject(Store);
+    const fire = vi.spyOn(store.eventBus, 'fire');
+
+    await firstValueFrom(service.apply$([{ event: 'delete' }], ref));
+
+    expect(update).toHaveBeenCalledWith(expect.objectContaining({
+      url: ref.url,
+      tags: ['plugin/delete', 'internal', 'public'],
+    }));
+    expect(fire).toHaveBeenCalledWith('deleted', ref);
+  });
+
+  it('should refresh a comment delete notice and fire deleted on force-delete', async () => {
+    const ref = { url: 'comment:1', origin: '', sources: ['https://example.com'], tags: ['plugin/comment'] };
+    const del = vi.spyOn((service as any).refs, 'delete').mockReturnValue(of(null));
+    const store = TestBed.inject(Store);
+    const refresh = vi.spyOn(store.eventBus, 'refresh');
+    const fire = vi.spyOn(store.eventBus, 'fire');
+
+    await firstValueFrom(service.apply$([{ event: 'force-delete' }], ref));
+
+    expect(del).toHaveBeenCalledWith(ref.url, '');
+    expect(refresh).toHaveBeenCalledWith(expect.objectContaining({
+      url: ref.url,
+      sources: ['https://example.com'],
+      tags: ['plugin/comment', 'plugin/delete', 'internal'],
+    }));
+    expect(fire).toHaveBeenCalledWith('deleted', ref);
+  });
+
+  it('should copy a remote ref to the local origin and preserve protected/private plugin tags', async () => {
+    const ref = {
+      url: 'https://example.com',
+      origin: '@remote',
+      title: 'Remote',
+      tags: ['public', '+restricted', '_private', '+plugin/secret', '_plugin/cache'],
+      plugins: {
+        '+plugin/secret': { value: 'secret' },
+        '_plugin/cache': { value: 'cached' },
+      },
+    };
+    const copied = { url: 'https://example.com', origin: '', title: 'Remote', tags: ['public', '+plugin/secret', '_plugin/cache'] };
+    vi.spyOn((service as any).auth, 'canAddTag').mockReturnValue(true);
+    const create = vi.spyOn((service as any).refs, 'create').mockReturnValue(of('2026-01-01T00:00:01Z'));
+    const get = vi.spyOn((service as any).refs, 'get').mockReturnValue(of(copied));
+    const store = TestBed.inject(Store);
+    const fire = vi.spyOn(store.eventBus, 'fire');
+
+    await firstValueFrom(service.apply$([{ event: 'copy' }], ref));
+
+    expect(create).toHaveBeenCalledWith(expect.objectContaining({
+      url: ref.url,
+      origin: '',
+      tags: ['public', '+plugin/secret', '_plugin/cache'],
+      plugins: {
+        '+plugin/secret': { value: 'secret' },
+        '_plugin/cache': { value: 'cached' },
+      },
+    }));
+    expect(get).toHaveBeenCalledWith(ref.url, '');
+    expect(fire).toHaveBeenCalledWith('copied', ref, copied);
+  });
+
+  it('should preserve order in mixed action groups and skip reload after delete', async () => {
+    const ref = { url: 'https://example.com', origin: '', tags: ['public'] };
+    const order: string[] = [];
+    vi.spyOn(service, 'tag$').mockImplementation(() => defer(() => {
+      order.push('tag');
+      return of('2026-01-01T00:00:01Z');
+    }));
+    vi.spyOn((service as any).refs, 'delete').mockImplementation(() => defer(() => {
+      order.push('delete');
+      return of(null);
+    }));
+    const store = TestBed.inject(Store);
+    const reload = vi.spyOn(store.eventBus, 'reload');
+
+    await firstValueFrom(service.apply$([{ tag: 'archived' }, { event: 'force-delete' }], ref));
+
+    expect(order).toEqual(['tag', 'delete']);
+    expect(reload).not.toHaveBeenCalled();
   });
 });

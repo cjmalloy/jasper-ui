@@ -1,7 +1,11 @@
 import { expect } from '@playwright/test';
-import { deleteRef, openSidebar, test } from './setup';
+import { deleteRef, mod, openSidebar, test } from './setup';
 
 test.describe('Backup / Restore', () => {
+
+  test('enables root mod', async ({ page }) => {
+    await mod(page, '#mod-root');
+  });
 
   test('creates a ref', async ({ page }) => {
     // Clean up any existing ref from a previous failed run/retry
