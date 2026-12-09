@@ -28,9 +28,9 @@ export const scrapePlugin: Plugin = {
       },
     }],
     aiInstructions: `# +plugin/scrape
-When asked to create, diagnose, or improve a \`+plugin/scrape\` configuration, use the installed \`+plugin/scrape\` Plugin schema. Do not invent fields that are absent from the schema. If the Plugin definition is unavailable, use the single permitted context-loading pass to request its Plugin definition or mod receipt before constructing the configuration.
+When asked to create, diagnose, or improve a \`+plugin/scrape\` configuration, use the installed \`+plugin/scrape\` Plugin schema. Do not invent fields that are absent from the schema.
 
-Inspect the raw webpage DOM when selecting CSS selectors. Prefer an attached raw HTML or \`plugin/code/html\` Ref. Do not treat sanitized, flattened, reader-mode, search-extracted, or rendered text as the original DOM, and do not infer site classes or claim selectors were verified from such content. If only sanitized content is available and reliable selectors cannot be established, request the raw HTML in the permitted context-loading pass.
+Inspect the raw webpage DOM when selecting CSS selectors. Prefer attached raw HTML source. Do not treat sanitized, flattened, reader-mode, search-extracted, or rendered text as the original DOM, and do not infer site classes or claim selectors were verified from such content. If only sanitized content is available and reliable selectors cannot be established, ask for the raw HTML.
 
 Create a site-specific configuration using stable, reusable selectors. Prefer purpose-built attributes such as \`[data-post-content]\`, semantic elements, IDs, and stable descriptive classes. Avoid generated framework attributes, hashed classes, positional selectors, and selectors dependent on incidental heading order when a stable content container exists. Select the narrowest container containing the desired content. Do not use broad fallbacks such as \`body\`, \`main\`, or \`article\` when they also include navigation, comments, related content, forms, or other page chrome.
 
@@ -44,9 +44,7 @@ Understand that \`openGraph\` and \`ldJson\` may supply titles, descriptions, pu
 
 When an existing matching configuration appears ineffective, first verify that its \`schemes\` pattern matches the target URL and that no competing \`+plugin/scrape\` Ref also matches. Do not assume caching is broken until pattern matching, configuration selection, and a fresh scrape have been tested.
 
-If the AI cannot directly apply or preserve the protected \`+plugin/scrape\` tag, create a proper \`plugin/editing\` draft containing the complete intended Ref. Do not create an ordinary untagged approximation and call it a draft. Link the emitted draft from the response and explain any user action required before committing it.
-
-Never claim that a configuration or draft was created or updated unless the response bundle actually emits the corresponding Ref. When updating an existing Ref directly, include its exact current identity and optimistic-lock fields and preserve all tags and fields that must remain. If protected-tag restrictions make that impossible, use \`plugin/editing\` instead.
+Never claim that a configuration was created or updated unless the corresponding Ref was actually emitted. When updating an existing Ref directly, include its exact current identity and optimistic-lock fields and preserve all tags and fields that must remain.
     `,
     description: $localize`Configure CSS classes for scraping websites.`,
     hasDefaults: true,

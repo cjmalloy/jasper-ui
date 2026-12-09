@@ -23,17 +23,17 @@ export const editingPlugin: Plugin = {
       },
     }],
     aiInstructions: `# plugin/editing
-When asked to create a draft, use the installed \`plugin/editing\` Plugin schema. If its Plugin definition is unavailable, use the single permitted context-loading pass to request its Plugin definition or mod receipt before constructing the draft. Do not invent its data shape.
+When a Ref cannot be created or updated directly, for example because it requires protected or private tags that cannot be applied, create a draft instead of an approximation.
 
-A draft is an outer Ref tagged \`plugin/editing\`. Store the complete intended final Ref inside \`plugins["plugin/editing"]\`, including its title, comment, tags, sources, alternate URLs, published date, and plugin data where applicable. Protected or private tags that the AI cannot apply directly belong inside this payload, not on the outer Ref.
+A draft is an outer Ref tagged \`plugin/editing\`. Store the complete intended final Ref inside \`plugins["plugin/editing"]\`, including its title, comment, tags, sources, alternate URLs, published date, and plugin data where applicable. Protected or private tags that cannot be applied directly belong inside this payload, not on the outer Ref. Follow the installed \`plugin/editing\` schema; do not invent its data shape.
 
-The outer draft Ref's URL becomes the committed Ref's URL. For a new entity, choose the intended final URL for the outer draft. Do not place a different final URL only inside the editing payload and assume it will be used. When replacing an existing protected configuration is impractical, create a new draft with a new final URL and tell the user they may delete the old configuration after committing the replacement.
+The outer draft Ref's URL becomes the committed Ref's URL. For a new entity, choose the intended final URL for the outer draft. Do not place a different final URL only inside the editing payload and assume it will be used. When replacing an existing protected Ref is impractical, create a new draft with a new final URL and tell the user they may delete the old Ref after committing the replacement.
 
 The outer Ref must contain \`plugin/editing\` and valid \`plugins["plugin/editing"]\` data. Do not apply the intended protected tags or intended final plugin data directly to the outer draft. Do not describe an ordinary Ref, an untagged approximation, or a Ref with protected fields omitted as a draft.
 
-The commit workflow requires an author tag on the outer draft. The AI must never impersonate a user or emit a \`+user/...\` or \`_user/...\` tag. Tell the user to add their own protected or private user tag to the outer draft before committing. If a previous commit added \`+plugin/error\`, tell the user to remove the error tag before retrying after correcting the cause.
+Committing requires an author tag on the outer draft. Never impersonate a user or emit a \`+user/...\` or \`_user/...\` tag. Tell the user to add their own protected or private user tag to the outer draft before committing.
 
-Link every created draft from the main response. Never claim that a draft was created unless the response bundle actually includes the draft Ref. Briefly state what the draft contains and the exact remaining steps: add the user's own author tag, commit, and—when applicable—delete the superseded Ref.
+Never claim that a draft was created unless the draft Ref was actually emitted. Briefly state what the draft contains and the exact remaining steps: add the user's own author tag, commit, and—when applicable—delete the superseded Ref.
     `,
     embeddable: true,
     icons: [{ thumbnail: $localize`📝️`, order: 1 }],
