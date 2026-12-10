@@ -946,6 +946,15 @@ export class RefComponent implements HasChanges {
 
   readonly seals = computed(() => seals(this.ref()));
 
+  readonly sealTitle = computed(() => {
+    const s = this.seals();
+    const lines = [];
+    if (s.sealed.length) lines.push($localize`Sealed: ${s.sealed.join(', ')}`);
+    if (s.editors.length) lines.push($localize`Edited by: ${s.editors.map(e => formatAuthor(e.substring('_seal/'.length))).join(', ')}`);
+    if (s.system) lines.push($localize`System edit: ${s.system.toLocal().toLocaleString(DateTime.DATETIME_MED)}`);
+    return lines.join('\n');
+  });
+
   readonly tagExts = toSignal(toObservable(computed(() =>
     [this.tags(), this.ref().origin || ''] as const)).pipe(
     switchMap(([tags, origin]) => this.editor.getTagsPreview(tags, origin)),
@@ -1245,10 +1254,6 @@ export class RefComponent implements HasChanges {
 
   saveRef() {
     this.store.view.preloadRef(this.ref(), this.repostRef());
-  }
-
-  formatSealEditor(seal: string) {
-    return formatAuthor(seal.substring('_seal/'.length));
   }
 
   formatAuthor(user: string) {

@@ -24,8 +24,9 @@ test.describe.serial('Ref seals', () => {
   test('shows the seal and editor instead of raw tags', async ({ page }) => {
     await page.goto(`${refPage}?debug=ADMIN`, { waitUntil: 'networkidle' });
     const info = page.locator('.full-page.ref .info').first();
-    await expect(info.locator('.icon.sealed')).toBeVisible();
-    await expect(info.locator('.seal-editors')).toContainText('edited by debug');
+    const seal = info.locator('.icon.seal.sealed');
+    await expect(seal).toHaveText('🔏️');
+    await expect(seal).toHaveAttribute('title', 'Sealed: +seal\nEdited by: debug');
     await expect(info).toContainText('science');
     await expect(info).not.toContainText('seal');
   });
@@ -41,8 +42,7 @@ test.describe.serial('Ref seals', () => {
   test('shows the user editor', async ({ page }) => {
     await page.goto(`${refPage}?debug=ADMIN`, { waitUntil: 'networkidle' });
     const info = page.locator('.full-page.ref .info').first();
-    await expect(info.locator('.seal-editors')).toContainText('edited by alice');
-    await expect(info.locator('.seal-editors')).not.toContainText('debug');
-    await expect(info.locator('.icon.sealed')).toHaveCount(0);
+    await expect(info.locator('.icon.seal')).toHaveAttribute('title', 'Edited by: alice');
+    await expect(info.locator('.icon.seal.sealed')).toHaveCount(0);
   });
 });

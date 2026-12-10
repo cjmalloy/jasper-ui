@@ -98,18 +98,6 @@
       }
     </span>
   }
-  @if (seals().editors.length) {
-    <span class="seal-editors" i18n> edited by
-      @for (t of seals().editors; track t) {
-        <a class="user tag"
-           [title]="t"
-           [routerLink]="['/tag', t]">{{ formatSealEditor(t) }}</a>
-      }
-    </span>
-  }
-  @if (seals().system; as system) {
-    <span class="seal-system" [title]="system.toISO()" i18n> system edit {{ system | relative }}</span>
-  }
   @if (tags().length) {
     <span i18n> tagged
       @if (tagExts(); as xs) {
@@ -144,8 +132,8 @@
       }
     </span>
   }
-  @if (seals().sealed.length) {
-    <span class="icon sealed" [routerLink]="['/tag', seals().sealed[0]]" i18n-title title="Sealed">🔏️</span>
+  @if (sealTitle()) {
+    <span class="icon seal" [class.sealed]="seals().sealed.length" [title]="sealTitle()">🔏️</span>
   }
   @if (showObsolete() && ref().metadata?.obsolete) {
     <span class="icon" [routerLink]="['/tag', alarm()]" i18n-title title="Obsolete">⏮️</span>
