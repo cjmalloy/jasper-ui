@@ -285,6 +285,10 @@ Please Reload.</source>
         <source>save</source>
         <target>保存</target>
       </trans-unit>
+      <trans-unit id="4401134085258236286" datatype="html">
+        <source>overwrite</source>
+        <target>上書き</target>
+      </trans-unit>
       <trans-unit id="503445309622982213" datatype="html">
         <source>cancel</source>
         <target>キャンセル</target>

@@ -155,6 +155,26 @@ test.describe.serial('Mod Update', () => {
     await expectAborted(page, request, { description: 'Custom description' });
   });
 
+  test('does not merge with a receipt newer than the installed mod', async ({ page, request }) => {
+    await installOld(request, { view: 'OLD' });
+    await setReceipt(request, { version: pristine.config.version });
+    await updateMod(page);
+    await cancelMergeConflict(page);
+    await expectAborted(page, request, { view: 'OLD' });
+  });
+
+  test('overwrites local changes from the merge popup', async ({ page, request }) => {
+    await installOld(request, { description: 'Custom description' });
+    await setReceipt(request);
+    await updateMod(page);
+    const popup = page.locator('.merge-popup');
+    await expect(popup.locator('.merge-warning')).toContainText('Unable to merge automatically');
+    await popup.locator('.merge-buttons .overwrite-merge').click();
+    await waitForSuccess(page);
+    await expect(popup).toHaveCount(0);
+    await expectUpdated(request);
+  });
+
   test('update all merges local changes with the update', async ({ page, request }) => {
     await installOld(request, { view: 'OLD', description: 'Custom description' });
     await setReceipt(request, { view: 'OLD' });

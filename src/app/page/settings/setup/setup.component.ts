@@ -22,7 +22,7 @@ import { PluginService } from '../../../service/api/plugin.service';
 import { TemplateService } from '../../../service/api/template.service';
 import { ModService } from '../../../service/mod.service';
 import { Store } from '../../../store/store';
-import { equalBundle, mergeBundle } from '../../../util/diff';
+import { equalBundle, mergeBundle, receiptMatches } from '../../../util/diff';
 import { controlState, scrollToFirstInvalid } from '../../../util/form';
 import { configGroups, formSafeNames, modId } from '../../../util/format';
 import { printError } from '../../../util/http';
@@ -328,7 +328,8 @@ export class SettingsSetupPage {
     const current = this.admin.getInstalledMod(mod);
     if (!current) throw new Error(`Mod ${mod} not installed`);
     const target = this.admin.getMod(mod)!;
-    const base = this.admin.status().receipts[mod]?.plugins?.['plugin/mod'];
+    const receipt = this.admin.status().receipts[mod]?.plugins?.['plugin/mod'];
+    const base = receipt && receiptMatches(current, receipt) ? receipt : undefined;
     if (!base) {
       if (equalBundle(current, target)) {
         return {
@@ -564,6 +565,11 @@ export class SettingsSetupPage {
         _($localize`Success.`);
       });
     this.mergeSavingSubscription?.add(() => this.mergeSaving.set(false));
+  }
+
+  overwriteMerge() {
+    if (!this.mergeState()) return;
+    this.applyMerge(this.admin.getMod(this.mergeState()!.mod)!);
   }
 
   cancelMerge() {

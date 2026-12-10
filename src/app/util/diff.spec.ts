@@ -2,7 +2,7 @@
 import { DateTime } from 'luxon';
 import { Plugin } from '../model/plugin';
 import { Ref } from '../model/ref';
-import { clearMod, equalBundle, formatBundleDiff, formatDiff, merge3, mergeBundle } from './diff';
+import { clearMod, equalBundle, formatBundleDiff, formatDiff, merge3, mergeBundle, receiptMatches } from './diff';
 
 describe('Diff Utils', () => {
   describe('equalBundle', () => {
@@ -279,6 +279,17 @@ describe('Diff Utils', () => {
     });
   });
 
+  describe('receiptMatches', () => {
+    const mod = (version?: number) => ({ plugin: [{ tag: 'plugin/test', config: { version } }] } as any);
+
+    it('should not match a receipt logged for a different version', () => {
+      expect(receiptMatches(mod(1), mod(1))).toBe(true);
+      expect(receiptMatches(mod(1), mod(2))).toBe(false);
+      expect(receiptMatches(mod(), mod())).toBe(true);
+      expect(receiptMatches(mod(1), {})).toBe(true);
+    });
+  });
+
   describe('mergeBundle', () => {
     const bundle = (script: string, extra: any = {}, subDiff = ['script']) => ({
       plugin: [{ tag: 'plugin/test', config: { mod: 'Test', subDiff, script, ...extra } }],
@@ -427,6 +438,22 @@ describe('Diff Utils', () => {
       expect(conflict).toBeFalsy();
       expect(result!.plugin!.map(p => p.tag)).toEqual(['plugin/new', 'plugin/test']);
       expect(result!.plugin![1].config!.custom).toBe(true);
+    });
+
+    it('should take the version from the update', () => {
+      const base = bundle('a\nb\nc\nd\ne', { version: 1 });
+      const ours = bundle('a\nB\nc\nd\ne', { version: 2 });
+      const theirs = bundle('a\nb\nc\nD\ne', { version: 3 });
+      const { result, conflict } = mergeBundle(ours, base, theirs);
+      expect(conflict).toBeFalsy();
+      expect(result!.plugin![0].config).toMatchObject({ script: 'a\nB\nc\nD\ne', version: 3 });
+    });
+
+    it('should keep the version of local entities', () => {
+      const local = { tag: 'plugin/local', config: { mod: 'Test', version: 4 } };
+      const ours = { plugin: [...bundle('s').plugin, local] } as any;
+      const { result } = mergeBundle(ours, bundle('s'), bundle('s', { version: 2 }));
+      expect(result!.plugin![0].config!.version).toBe(4);
     });
 
     it('should ignore server fields', () => {

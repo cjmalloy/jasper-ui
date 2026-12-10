@@ -17,7 +17,7 @@ import { pdfEmbedUrl } from '../mods/media/pdf';
 import { DEFAULT_WIKI_PREFIX } from '../mods/org/wiki';
 import { progress } from '../store/bus';
 import { Store } from '../store/store';
-import { equalBundle } from '../util/diff';
+import { equalBundle, receiptMatches, stampVersion } from '../util/diff';
 import { modId } from '../util/format';
 import { getExtension, getHost } from '../util/http';
 import { convertFilter, validFilterColumn, validGeoFilter, validSortColumn } from '../util/query';
@@ -406,7 +406,10 @@ export class AdminService {
       this.updateStatus(status => status.receipts[mod] = r);
       const current = this.getInstalledMod(mod);
       if (!current) continue;
-      this.store.view.setModChange(mod, !equalBundle(current, r.plugins?.['plugin/mod']));
+      const receipt = r.plugins?.['plugin/mod'];
+      // A stale receipt is not a merge base, let checkMissingReceipts compare with the bundled mod
+      if (receipt && !receiptMatches(current, receipt)) continue;
+      this.store.view.setModChange(mod, !equalBundle(current, receipt));
     }
   }
 
@@ -1212,8 +1215,8 @@ export class AdminService {
     if (!bundle) return of(null);
     return concat(...[
       of(null).pipe(tap(() => _($localize`Installing ${mod} mod...`))),
-      ...(bundle.plugin || []).map(p => this.updatePlugin$(p, _)),
-      ...(bundle.template || []).map(t => this.updateTemplate$(t, _)),
+      ...(bundle.plugin || []).map(p => this.updatePlugin$(stampVersion(p, receipt.plugin), _)),
+      ...(bundle.template || []).map(t => this.updateTemplate$(stampVersion(t, receipt.template), _)),
     ]).pipe(
       toArray(),
       switchMap(() => {

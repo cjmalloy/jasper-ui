@@ -235,6 +235,21 @@ describe('SettingsSetupPage', () => {
       expectMerged(admin.updateMod$.mock.calls[0][1]);
     });
 
+    it('should not merge with a receipt logged for a newer version than the installed mod', () => {
+      status.receipts['Map'] = { plugins: { 'plugin/mod': target } };
+      component.updateMod(custom);
+      expect(admin.updateMod$).not.toHaveBeenCalled();
+      expect(component.mergeState()?.conflict).toBe(true);
+    });
+
+    it('should overwrite local changes with the update', () => {
+      component.updateMod(custom);
+      component.overwriteMerge();
+      expect(admin.updateMod$).toHaveBeenCalledTimes(1);
+      expect(admin.updateMod$.mock.calls[0][1]).toBe(target);
+      expect(admin.updateMod$.mock.calls[0][2]).toBe(target);
+    });
+
     it('should install the stock mod without config/diff', () => {
       admin.getTemplate = () => undefined;
       component.updateMod(custom);

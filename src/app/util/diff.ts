@@ -58,6 +58,39 @@ export function equalBundle(a?: Mod, b?: Mod) {
   return formatBundleDiff(a, false) === formatBundleDiff(b, false);
 }
 
+/**
+ * A receipt is only a merge base for the installed mod if every installed
+ * Plugin and Template still has the version the receipt logged.
+ * Otherwise the installed mod was not written from the receipt.
+ */
+export function receiptMatches(installed: Mod, receipt: Mod) {
+  for (const type of ['plugin', 'template'] as const) {
+    for (const e of (installed[type] || []) as Config[]) {
+      const r = (receipt[type] as Config[] | undefined)?.find(x => x.tag === e.tag);
+      if (r && r.config?.version !== e.config?.version) return false;
+    }
+  }
+  return true;
+}
+
+/**
+ * Copy the version and build stamp from the matching bundle entity,
+ * so a merged entity is recorded as the bundle version it was merged with.
+ */
+export function stampVersion<T extends Config>(e: T, bundle?: Config[]): T {
+  const b = bundle?.find(x => x.tag === e.tag);
+  if (!b?.config) return e;
+  const config = { ...e.config };
+  for (const k of ['version', 'generated']) {
+    if (b.config[k] === undefined) {
+      delete config[k];
+    } else {
+      config[k] = b.config[k];
+    }
+  }
+  return { ...e, config };
+}
+
 export function clearMod<T extends Mod | undefined>(mod: T, strict = true): T {
   if (!mod) return mod;
   const result = { } as any;
@@ -134,11 +167,13 @@ const CONFLICT = Symbol('conflict');
  * String config fields listed in a Plugin or Template config.subDiff are
  * merged line-by-line, so independent changes to different lines
  * of the same script do not conflict.
+ * The config version is not merged, the result takes it from the update.
  */
 export function mergeBundle(ours: Mod, base: Mod, theirs: Mod): BundleMerge {
-  ours = normalizeBundle(ours);
-  base = normalizeBundle(base);
-  theirs = normalizeBundle(theirs);
+  const stamps = [normalizeBundle(ours), normalizeBundle(theirs)];
+  ours = normalizeBundle(ours, false);
+  base = normalizeBundle(base, false);
+  theirs = normalizeBundle(theirs, false);
   const result: Mod = {};
   for (const type of ['plugin', 'template'] as const) {
     const find = (m: Mod, tag: string) => (m[type] as Config[] | undefined)?.find(e => e.tag === tag);
@@ -153,15 +188,15 @@ export function mergeBundle(ours: Mod, base: Mod, theirs: Mod): BundleMerge {
         .map(p => ['config', ...toPath(p)]);
       const value = mergeValue(o, b, t, subDiff);
       if (value === CONFLICT) return { conflict: true };
-      if (value !== undefined) merged.push(value);
+      if (value !== undefined) merged.push(stamps.reduce((e, s) => stampVersion(e, s[type]), value));
     }
     if (merged.length) result[type] = sortBy(merged, 'tag') as any;
   }
   return { result };
 }
 
-function normalizeBundle(mod: Mod): Mod {
-  return JSON.parse(formatBundleDiff(mod));
+function normalizeBundle(mod: Mod, strict = true): Mod {
+  return JSON.parse(formatBundleDiff(mod, strict));
 }
 
 function mergeValue(o: any, b: any, t: any, lines: string[][], path: string[] = []): any {

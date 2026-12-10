@@ -124,6 +124,7 @@
         <app-loading [inline]="true" />
       }
       <button type="button" [disabled]="mergeSaving()" (click)="applyMerge(mergeDiff.getModifiedContent())" i18n>save</button>
+      <button type="button" class="overwrite-merge" [disabled]="mergeSaving()" (click)="overwriteMerge()" i18n>overwrite</button>
       <button type="button" [disabled]="mergeSaving()" (click)="cancelMerge()" i18n>cancel</button>
     </span>
   </div>

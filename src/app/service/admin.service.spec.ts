@@ -56,6 +56,16 @@ describe('AdminService', () => {
       expect.arrayContaining(['PT0.0000005S', 'PT0.1S', 'PT1S', 'PT10S', 'PT1M', 'PT1H']));
   });
 
+  it('should record merged entities as the version of the update', () => {
+    const plugins = TestBed.inject(PluginService);
+    vi.spyOn(plugins, 'delete').mockReturnValue(of(null as any));
+    const create = vi.spyOn(plugins, 'create').mockReturnValue(of(null as any));
+    const merged = { plugin: [{ tag: 'plugin/test', config: { mod: 'Test', version: 1, generated: 'old', custom: true } }] };
+    const receipt = { plugin: [{ tag: 'plugin/test', config: { mod: 'Test', version: 2, generated: 'new' } }] };
+    service.updateMod$('Test', merged, receipt, () => {}).subscribe();
+    expect(create.mock.calls[0][0].config).toEqual({ mod: 'Test', version: 2, generated: 'new', custom: true });
+  });
+
   it('should not install default mods when installDefaults is disabled', async () => {
     TestBed.inject(ConfigService).installDefaults = false;
     TestBed.inject(Store).account.admin = true;
