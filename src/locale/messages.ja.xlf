@@ -8122,6 +8122,10 @@ Each response contains the converted Markdown from a specific source format.</so
         <source>Editor Seals:</source>
         <target>編集者シール:</target>
       </trans-unit>
+      <trans-unit id="5277888199781716914" datatype="html">
+        <source>Cursor Seals:</source>
+        <target>カーソルシール:</target>
+      </trans-unit>
       <trans-unit id="3159593655793344817" datatype="html">
         <source>Tag Write Access Claim:</source>
         <target>タグ書き込みアクセスクレーム:</target>

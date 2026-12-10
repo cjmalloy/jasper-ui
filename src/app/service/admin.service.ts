@@ -1496,6 +1496,7 @@ const serverConfigAdminForm: FormlyFieldConfig[] = [
   { key: 'fuzzySearch', type: 'boolean', defaultValue: true, props: { label: $localize`Fuzzy Search:` } },
   { key: 'modSeals', type: 'tags', props: { label: $localize`Mod Seals:` } },
   { key: 'editorSeals', type: 'tags', props: { label: $localize`Editor Seals:` } },
+  { key: 'cursorSeals', type: 'tags', props: { label: $localize`Cursor Seals:` } },
   { key: 'webOrigins', type: 'originSelectorList', props: { label: $localize`Web Origins:` } },
   origins('sshOrigins', $localize`SSH Origins:`),
   { key: 'scriptSelectors', type: 'tagOriginSelectors', props: { label: $localize`Script Selectors:` } },

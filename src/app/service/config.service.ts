@@ -42,8 +42,12 @@ export class ConfigService {
   installDefaults = true;
   support = '+support';
   allowedSchemes = ['http:', 'https:', 'ftp:', 'tel:', 'mailto:', 'magnet:'];
-  modSeals = ['seal', '+seal', 'seal', '_moderated'];
+  modSeals = ['_moderated'];
   editorSeals = ['plugin/qc'];
+  /**
+   * Seals removed on every non-admin edit. The server then records the editor as `_seal/user/...`.
+   */
+  cursorSeals = ['seal', '+seal', '_seal'];
 
   maxPlugins = 1000;
   maxTemplates = 1000;
