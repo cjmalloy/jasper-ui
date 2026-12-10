@@ -321,6 +321,13 @@ describe('AdminService', () => {
     expect(service.getTemplateAdminForm('_config/server').map(f => f.key)).toEqual(['a']);
   });
 
+  it('should edit audit, SSH keys and storage routes in the server config fallback form', () => {
+    const form = service.getTemplateAdminForm('_config/server');
+    expect(form.map(f => f.key)).toEqual(expect.arrayContaining(['audit', 'keyType', 'keySize', 'storageRoutes']));
+    const routes = form.find(f => f.key === 'storageRoutes')!;
+    expect((routes.fieldArray as any).fieldGroup.map((f: any) => f.key)).toEqual(['storage', 'bucket', 'namespaces', 'tenants', 'cdnBaseUrl']);
+  });
+
   it('should allow wildcard web origins in the server config fallback form', () => {
     const webOrigins = service.getTemplateAdminForm('_config/server').find(f => f.key === 'webOrigins')!;
     expect(webOrigins.type).toBe('originSelectorList');

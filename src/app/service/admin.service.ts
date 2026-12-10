@@ -1490,6 +1490,12 @@ const securityConfigAdminForm: FormlyFieldConfig[] = [
   { key: 'maxConcurrentScripts', type: 'integer', props: { label: $localize`Max Concurrent Scripts:` } },
 ];
 
+const storageProviders = [
+  { value: 'local', label: $localize`Local` },
+  { value: 'gcs', label: $localize`Google Cloud Storage` },
+  { value: 's3', label: $localize`S3` },
+];
+
 const serverConfigAdminForm: FormlyFieldConfig[] = [
   { key: 'emailHost', type: 'string', props: { label: $localize`Email Host:` } },
   { key: 'maxSources', type: 'integer', props: { label: $localize`Max Sources:` } },
@@ -1497,8 +1503,36 @@ const serverConfigAdminForm: FormlyFieldConfig[] = [
   { key: 'modSeals', type: 'tags', props: { label: $localize`Mod Seals:` } },
   { key: 'editorSeals', type: 'tags', props: { label: $localize`Editor Seals:` } },
   { key: 'cursorSeals', type: 'tags', props: { label: $localize`Cursor Seals:` } },
+  {
+    key: 'audit',
+    type: 'boolean',
+    props: {
+      label: $localize`Audit:`,
+      hint: $localize`Record the editor of each Ref as an audit seal.`,
+    },
+  },
   { key: 'webOrigins', type: 'originSelectorList', props: { label: $localize`Web Origins:` } },
   origins('sshOrigins', $localize`SSH Origins:`),
+  {
+    key: 'keyType',
+    type: 'select',
+    props: {
+      label: $localize`SSH Key Type:`,
+      options: [
+        { value: 'rsa', label: $localize`RSA` },
+        { value: 'ecdsa', label: $localize`ECDSA` },
+        { value: 'ed25519', label: $localize`Ed25519` },
+      ],
+    },
+  },
+  {
+    key: 'keySize',
+    type: 'integer',
+    props: {
+      label: $localize`SSH Key Size:`,
+      hint: $localize`Bits for generated ECDSA (256, 384 or 521, default 256) and RSA (default 4096) keys.`,
+    },
+  },
   { key: 'scriptSelectors', type: 'tagOriginSelectors', props: { label: $localize`Script Selectors:` } },
   strings('scriptWhitelist', $localize`Script Whitelist:`, $localize`+ Add another script hash`),
   strings('hostWhitelist', $localize`Host Whitelist:`, $localize`+ Add another host`),
@@ -1524,14 +1558,34 @@ const serverConfigAdminForm: FormlyFieldConfig[] = [
     type: 'select',
     props: {
       label: $localize`Storage:`,
-      options: [
-        { value: 'local', label: $localize`Local` },
-        { value: 'gcs', label: $localize`Google Cloud Storage` },
-        { value: 's3', label: $localize`S3` },
-      ],
+      options: storageProviders,
     },
   },
   { key: 'storageBucket', type: 'string', props: { label: $localize`Storage Bucket:` } },
+  {
+    key: 'storageRoutes',
+    type: 'list',
+    props: {
+      label: $localize`Storage Routes:`,
+      addText: $localize`+ Add another storage route`,
+    },
+    fieldArray: {
+      fieldGroup: [
+        {
+          key: 'storage',
+          type: 'select',
+          props: {
+            label: $localize`Storage:`,
+            options: [{ value: '', label: $localize`Default` }, ...storageProviders],
+          },
+        },
+        { key: 'bucket', type: 'string', props: { label: $localize`Bucket:` } },
+        strings('namespaces', $localize`Namespaces:`, $localize`+ Add another namespace`),
+        strings('tenants', $localize`Tenants:`, $localize`+ Add another tenant`),
+        { key: 'cdnBaseUrl', type: 'url', props: { label: $localize`CDN Base URL:` } },
+      ],
+    },
+  },
 ];
 
 /**

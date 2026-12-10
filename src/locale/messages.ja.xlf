@@ -9550,6 +9550,67 @@ Each response contains the converted Markdown from a specific source format.</so
         <source>Permanently delete Ref</source>
         <target>Refを完全に削除</target>
       </trans-unit>
+      <trans-unit id="4426870090598907332" datatype="html">
+        <source>Audit:</source>
+        <target>監査:</target>
+      </trans-unit>
+      <trans-unit id="2801118178325489740" datatype="html">
+        <source>Record the editor of each Ref as an audit seal.</source>
+        <target>各Refの編集者を監査シールとして記録します。</target>
+      </trans-unit>
+      <trans-unit id="6367658416273816189" datatype="html">
+        <source>SSH Key Type:</source>
+        <target>SSHキーの種類:</target>
+      </trans-unit>
+      <trans-unit id="3339940110355780046" datatype="html">
+        <source>RSA</source>
+      </trans-unit>
+      <trans-unit id="978117206527184333" datatype="html">
+        <source>ECDSA</source>
+      </trans-unit>
+      <trans-unit id="1546447255470558108" datatype="html">
+        <source>Ed25519</source>
+      </trans-unit>
+      <trans-unit id="6333483738950632562" datatype="html">
+        <source>SSH Key Size:</source>
+        <target>SSHキーのサイズ:</target>
+      </trans-unit>
+      <trans-unit id="2817159984948307254" datatype="html">
+        <source>Bits for generated ECDSA (256, 384 or 521, default 256) and RSA (default 4096) keys.</source>
+        <target>生成されるECDSAキー（256、384、521、デフォルト256）とRSAキー（デフォルト4096）のビット数。</target>
+      </trans-unit>
+      <trans-unit id="94466480905729358" datatype="html">
+        <source>Storage Routes:</source>
+        <target>ストレージルート:</target>
+      </trans-unit>
+      <trans-unit id="6681061570841150186" datatype="html">
+        <source>+ Add another storage route</source>
+        <target>+ ストレージルートを追加</target>
+      </trans-unit>
+      <trans-unit id="6581330743958360821" datatype="html">
+        <source>Bucket:</source>
+        <target>バケット:</target>
+      </trans-unit>
+      <trans-unit id="7369274151368818810" datatype="html">
+        <source>Namespaces:</source>
+        <target>名前空間:</target>
+      </trans-unit>
+      <trans-unit id="7959195450294808105" datatype="html">
+        <source>+ Add another namespace</source>
+        <target>+ 名前空間を追加</target>
+      </trans-unit>
+      <trans-unit id="1731935276031784671" datatype="html">
+        <source>Tenants:</source>
+        <target>テナント:</target>
+      </trans-unit>
+      <trans-unit id="7025855418641664365" datatype="html">
+        <source>+ Add another tenant</source>
+        <target>+ テナントを追加</target>
+      </trans-unit>
+      <trans-unit id="2186218242394555430" datatype="html">
+        <source>CDN Base URL:</source>
+        <target>CDNベースURL:</target>
+      </trans-unit>
     </body>
   </file>
 </xliff>
