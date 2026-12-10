@@ -8122,6 +8122,22 @@ Each response contains the converted Markdown from a specific source format.</so
         <source>Editor Seals:</source>
         <target>編集者シール:</target>
       </trans-unit>
+      <trans-unit id="5277888199781716914" datatype="html">
+        <source>Cursor Seals:</source>
+        <target>カーソルシール:</target>
+      </trans-unit>
+      <trans-unit id="2860658329459423052" datatype="html">
+        <source>Sealed: <x id="PH" equiv-text="s.sealed.join(&apos;, &apos;)"/></source>
+        <target>封印: <x id="PH" equiv-text="s.sealed.join(&apos;, &apos;)"/></target>
+      </trans-unit>
+      <trans-unit id="3490051002512323786" datatype="html">
+        <source>Edited by: <x id="PH" equiv-text="s.editors.map(e =&gt; formatAuthor(e.substring(&apos;_seal/&apos;.length))).join(&apos;, &apos;)"/></source>
+        <target>編集者: <x id="PH" equiv-text="s.editors.map(e =&gt; formatAuthor(e.substring(&apos;_seal/&apos;.length))).join(&apos;, &apos;)"/></target>
+      </trans-unit>
+      <trans-unit id="3489467074340776245" datatype="html">
+        <source>System edit: <x id="PH" equiv-text="s.system.toLocal().toLocaleString(DateTime.DATETIME_MED)"/></source>
+        <target>システム編集: <x id="PH" equiv-text="s.system.toLocal().toLocaleString(DateTime.DATETIME_MED)"/></target>
+      </trans-unit>
       <trans-unit id="3159593655793344817" datatype="html">
         <source>Tag Write Access Claim:</source>
         <target>タグ書き込みアクセスクレーム:</target>

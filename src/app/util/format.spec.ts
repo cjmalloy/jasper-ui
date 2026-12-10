@@ -10,6 +10,7 @@ import {
   getTitle,
   hasComment,
   interestingTag,
+  seals,
   interestingTags,
   isTextPost,
   ORIGIN_NOT_BLANK_REGEX,
@@ -201,6 +202,12 @@ describe('Format Utils', () => {
       expect(interestingTag('plugin/test')).toBe(false);
     });
 
+    it('should return false for seals', () => {
+      expect(interestingTag('seal')).toBe(false);
+      expect(interestingTag('_seal/user/bob')).toBe(false);
+      expect(interestingTag('_seal/system/20261202t121800z')).toBe(false);
+    });
+
     it('should return false for user tags', () => {
       expect(interestingTag('user/name')).toBe(false);
       expect(interestingTag('+user')).toBe(false);
@@ -227,6 +234,19 @@ describe('Format Utils', () => {
     it('should return empty for all uninteresting tags', () => {
       const tags = ['public', 'locked', 'internal'];
       expect(interestingTags(tags)).toEqual([]);
+    });
+  });
+
+  describe('seals', () => {
+    it('should parse audit seals', () => {
+      const result = seals({ url: 'comment:1', tags: ['science', '+seal', '_seal/user/bob', '_seal/user/alice', '_seal/system/20261202t121800z', '_seal/delta'] });
+      expect(result.sealed).toEqual(['+seal']);
+      expect(result.editors).toEqual(['_seal/user/bob', '_seal/user/alice']);
+      expect(result.system?.toISO()).toBe('2026-12-02T12:18:00.000Z');
+    });
+
+    it('should ignore invalid system seals', () => {
+      expect(seals({ url: 'comment:1', tags: ['_seal/system/bad'] }).system).toBeUndefined();
     });
   });
 

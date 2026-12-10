@@ -132,6 +132,9 @@
       }
     </span>
   }
+  @if (sealTitle()) {
+    <span class="icon seal" [class.sealed]="seals().sealed.length" [title]="sealTitle()">🔏️</span>
+  }
   @if (showObsolete() && ref().metadata?.obsolete) {
     <span class="icon" [routerLink]="['/tag', alarm()]" i18n-title title="Obsolete">⏮️</span>
   }

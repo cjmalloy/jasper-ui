@@ -8,12 +8,18 @@ const debugSecret = Buffer.from(
   'base64',
 );
 const encodeJwt = (value: string | Buffer) => Buffer.from(value).toString('base64url');
-const jwtBody = [
-  encodeJwt(JSON.stringify({ alg: 'HS256', typ: 'JWT' })),
-  encodeJwt(JSON.stringify({ verified_email: true, sub: 'debug', auth: 'ROLE_ADMIN' })),
-].join('.');
+/**
+ * Debug JWT signed with the shared dev secret, accepted only by the dev/E2E servers.
+ */
+export function debugJwt(sub = 'debug', auth = 'ROLE_ADMIN') {
+  const jwtBody = [
+    encodeJwt(JSON.stringify({ alg: 'HS256', typ: 'JWT' })),
+    encodeJwt(JSON.stringify({ verified_email: true, sub, auth })),
+  ].join('.');
+  return `${jwtBody}.${createHmac('sha256', debugSecret).update(jwtBody).digest('base64url')}`;
+}
 export const adminHeaders = {
-  jwt: `${jwtBody}.${createHmac('sha256', debugSecret).update(jwtBody).digest('base64url')}`,
+  jwt: debugJwt(),
 };
 
 /**
