@@ -1495,7 +1495,24 @@ const securityConfigAdminForm: FormlyFieldConfig[] = [
       hint: $localize`Maximum concurrent HTTP requests per origin. Requests over the limit get 429. 0 is unlimited.`,
     },
   },
-  { key: 'maxConcurrentScripts', type: 'integer', props: { label: $localize`Max Concurrent Scripts:` } },
+  {
+    key: 'maxConcurrentScripts',
+    type: 'integer',
+    props: {
+      label: $localize`Max Concurrent Scripts (per origin):`,
+      hint: $localize`Maximum concurrent script executions per origin.`,
+    },
+  },
+  {
+    key: 'scriptLimits',
+    type: 'tagOriginSelectorMap',
+    props: {
+      label: $localize`Script Limits:`,
+      addText: $localize`+ Add another script limit`,
+      valuePlaceholder: $localize`Max`,
+      hint: $localize`Max concurrent scripts by origin or tag and origin. If more than one matches, the smallest limit is used.`,
+    },
+  },
 ];
 
 const storageProviders = [

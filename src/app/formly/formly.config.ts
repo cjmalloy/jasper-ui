@@ -40,6 +40,7 @@ import { matchesInputTag, parseInputTag } from '../util/input-tag';
 import { FormlyFieldStencil } from './stencil.type';
 import { FormlyFieldTagInput } from './tag.type';
 import { FormlyFieldTextArea } from './textarea.type';
+import { FormlyFieldMap } from './map.type';
 import { FormlyFieldUserMap } from './user-map.type';
 
 export class IdPrefixExtension implements FormlyExtension {
@@ -559,6 +560,29 @@ tags start with an underscore.
             type: 'user',
             wrappers: [],
           }],
+        },
+      },
+    }, {
+      name: 'map',
+      component: FormlyFieldMap,
+      wrappers: ['form-field'],
+      defaultOptions: {
+        props: {
+          addText: $localize`+ Add another entry`,
+        },
+      },
+    }, {
+      name: 'tagOriginSelectorMap',
+      extends: 'map',
+      defaultOptions: {
+        props: {
+          keyPlaceholder: $localize`Tag or origin selector`,
+        },
+        validators: {
+          selectors: {
+            expression: (c: AbstractControl) => Object.keys(c.value || {}).every(k => TAG_ORIGIN_SELECTOR_REGEX.test(k)),
+            message: $localize`Keys must be tags or origins, such as "@origin", "+plugin/delta@origin" or "_plugin/delta".`,
+          },
         },
       },
     }, {

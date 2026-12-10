@@ -73,6 +73,7 @@ function valueSchema(config: FormlyConfig, field: FormlyFieldConfig): Schema {
     return { elements: fieldSchema(config, merged.fieldArray as FormlyFieldConfig) };
   }
   if (!merged.type && merged.fieldGroup) return groupSchema(config, merged.fieldGroup);
+  if (chain.includes('map')) return { values: { type: 'int32' } };
   if (chain.includes('integer')) return { type: 'int32' };
   if (chain.includes('number') || chain.includes('range')) return { type: 'float64' };
   if (chain.includes('checkbox')) return { type: 'boolean' };

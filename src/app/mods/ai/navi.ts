@@ -220,7 +220,7 @@ export const naviPlugin: Plugin = {
   name: $localize`👻️ Navi`,
   config: {
     mod: $localize`👻️ Navi Chat`,
-    version: 3,
+    version: 4,
     type: 'tool',
     default: false,
     genId: true,
@@ -1065,6 +1065,7 @@ values if it does not exist. Security settings are inherited from parent origins
 | \`defaultTagWriteAccess\`  | Default tag write access tags for all users.                                                     | \`null\`                                    |
 | \`maxRequests\`            | Maximum HTTP requests per origin every \`maxRequestsPeriod\` for this origin.                    | \`50\`                                      |
 | \`maxRequestsPeriod\`      | Refresh period for the per origin \`maxRequests\` rate limit (ISO-8601 duration).               | \`"PT0.0000005S"\` (500 nanoseconds)        |
+| \`maxConcurrentRequests\`  | Maximum concurrent HTTP requests per origin. Requests over the limit get 429. \`0\` is unlimited. | \`0\`                                       |
 | \`maxConcurrentScripts\`   | Maximum concurrent script executions per origin.                                                 | \`5\`                                       |
 | \`scriptLimits\`           | Per-origin script execution limits. Map of selector patterns to max concurrent value.            | \`{}\` (empty)                              |
 

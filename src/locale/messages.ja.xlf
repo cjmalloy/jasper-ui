@@ -9619,6 +9619,42 @@ Each response contains the converted Markdown from a specific source format.</so
         <source>Maximum concurrent HTTP requests per origin. Requests over the limit get 429. 0 is unlimited.</source>
         <target>オリジンごとの最大同時HTTPリクエスト数。制限を超えたリクエストには429が返されます。0は無制限です。</target>
       </trans-unit>
+      <trans-unit id="2062012676682981542" datatype="html">
+        <source>Max concurrent scripts by origin or tag and origin. If more than one matches, the smallest limit is used.</source>
+        <target>オリジン、またはタグとオリジンごとの最大同時スクリプト数。複数一致する場合は最小の制限が使用されます。</target>
+      </trans-unit>
+      <trans-unit id="2795740088383526742" datatype="html">
+        <source>+ Add another script limit</source>
+        <target>+ スクリプト制限を追加</target>
+      </trans-unit>
+      <trans-unit id="3667949571823271511" datatype="html">
+        <source>Max</source>
+        <target>最大</target>
+      </trans-unit>
+      <trans-unit id="4356959274646577683" datatype="html">
+        <source>Tag or origin selector</source>
+        <target>タグまたはオリジンセレクター</target>
+      </trans-unit>
+      <trans-unit id="5071366019630671490" datatype="html">
+        <source>Script Limits:</source>
+        <target>スクリプト制限：</target>
+      </trans-unit>
+      <trans-unit id="811108913368078769" datatype="html">
+        <source>+ Add another entry</source>
+        <target>+ エントリを追加</target>
+      </trans-unit>
+      <trans-unit id="8914913989785001727" datatype="html">
+        <source>Maximum concurrent script executions per origin.</source>
+        <target>オリジンごとの最大同時スクリプト実行数。</target>
+      </trans-unit>
+      <trans-unit id="896231759581765397" datatype="html">
+        <source>Max Concurrent Scripts (per origin):</source>
+        <target>最大同時スクリプト数（オリジンごと）：</target>
+      </trans-unit>
+      <trans-unit id="9053075634100885223" datatype="html">
+        <source>Keys must be tags or origins, such as &quot;@origin&quot;, &quot;+plugin/delta@origin&quot; or &quot;_plugin/delta&quot;.</source>
+        <target>キーはタグまたはオリジンである必要があります（例: &quot;@origin&quot;、&quot;+plugin/delta@origin&quot;、&quot;_plugin/delta&quot;）。</target>
+      </trans-unit>
     </body>
   </file>
 </xliff>
