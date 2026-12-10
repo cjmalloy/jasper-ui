@@ -10,15 +10,55 @@ export function intervalValidator(): ValidatorFn {
     return interval.isValid && interval.valueOf() ? null : { interval: { value: control.value } };
   };
 }
-export function scrollToFirstInvalid() {
-  const control = document.querySelector('form .ng-invalid');
+const INVALID_INPUTS = [
+  'input.ng-invalid',
+  'textarea.ng-invalid',
+  'select.ng-invalid',
+  'input.is-invalid',
+  'textarea.is-invalid',
+  'select.is-invalid',
+  '.ng-invalid input:invalid:not(.ng-valid)',
+  '.ng-invalid textarea:invalid:not(.ng-valid)',
+  '.ng-invalid select:invalid:not(.ng-valid)',
+];
+
+export function clearCustomValidityOnEdit(input: HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement) {
+  const clear = () => {
+    input.setCustomValidity('');
+    input.removeEventListener('input', clear);
+    input.removeEventListener('change', clear);
+  };
+  input.addEventListener('input', clear);
+  input.addEventListener('change', clear);
+}
+
+export function scrollToFirstInvalid(root: ParentNode = document) {
+  const prefix = root instanceof HTMLFormElement ? '' : 'form ';
+  const control = root.querySelector<HTMLElement>(INVALID_INPUTS.map(s => prefix + s).join(', '))
+    || root.querySelector<HTMLElement>(prefix + '.ng-invalid');
   if (!control) return;
 
-  window.scroll({
-    top: control.getBoundingClientRect().top + window.scrollY,
-    left: 0,
-    behavior: 'smooth'
-  });
+  for (let parent = control.parentElement; parent; parent = parent.parentElement) {
+    if (parent instanceof HTMLDetailsElement && !parent.open) {
+      parent.open = true;
+    }
+  }
+
+  if (control instanceof HTMLInputElement || control instanceof HTMLTextAreaElement || control instanceof HTMLSelectElement) {
+    control.focus({ preventScroll: true });
+    control.scrollIntoView?.({ block: 'center' });
+    const event = new CustomEvent('jasper-report-validity', { bubbles: true, cancelable: true });
+    control.dispatchEvent(event);
+    if (!event.defaultPrevented) {
+      if (control.validity.valid) {
+        control.setCustomValidity($localize`Invalid value.`);
+        clearCustomValidityOnEdit(control);
+      }
+      control.reportValidity();
+    }
+  } else {
+    control.scrollIntoView?.({ block: 'center', behavior: 'smooth' });
+  }
 }
 
 /**

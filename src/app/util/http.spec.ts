@@ -1,7 +1,26 @@
 import { banlistConfig } from '../mods/system/banlist';
-import { encodeBookmarkParams, fixUrl, getTitleFromFilename, parseBookmarkParams, stripParams } from './http';
+import { encodeBookmarkParams, fixUrl, getTitleFromFilename, parseBookmarkParams, resolveUrl, stripParams } from './http';
 
 describe('HTTP Utils', () => {
+  describe('resolveUrl', () => {
+    it('resolves relative and protocol-relative URLs against a base', () => {
+      expect(resolveUrl('/@channelName', 'https://www.youtube.com/')).toBe('https://www.youtube.com/@channelName');
+      expect(resolveUrl('/@channelName', 'https://www.youtube.com/playlist?list=PL123')).toBe('https://www.youtube.com/@channelName');
+      expect(resolveUrl('//cdn.example.com/thumb.jpg', 'https://www.youtube.com/')).toBe('https://cdn.example.com/thumb.jpg');
+    });
+
+    it('keeps absolute URLs and custom schemes unchanged', () => {
+      expect(resolveUrl('https://www.youtube.com/@channelName', 'https://www.youtube.com/')).toBe('https://www.youtube.com/@channelName');
+      expect(resolveUrl('https://example.com', 'https://other.example/')).toBe('https://example.com');
+      expect(resolveUrl('cache:abc123', 'https://www.youtube.com/')).toBe('cache:abc123');
+    });
+
+    it('returns the original string when base is missing or invalid', () => {
+      expect(resolveUrl('/@channelName')).toBe('/@channelName');
+      expect(resolveUrl('/@channelName', 'not-a-url')).toBe('/@channelName');
+    });
+  });
+
   describe('fixUrl', () => {
     it('should strip youtube tracking params', () => {
       expect(fixUrl('https://www.youtube.com/watch?v=abc&pp=xyz', banlistConfig)).toBe('https://www.youtube.com/watch?v=abc');

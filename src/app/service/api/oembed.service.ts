@@ -3,7 +3,7 @@ import { inject, Injectable } from '@angular/core';
 import { catchError, map, Observable } from 'rxjs';
 import { Oembed } from '../../model/oembed';
 import { Store } from '../../store/store';
-import { params } from '../../util/http';
+import { getUrl, params, resolveUrl } from '../../util/http';
 import { ConfigService } from '../config.service';
 import { LoginService } from '../login.service';
 
@@ -40,7 +40,15 @@ export class OEmbedService {
         maxheight,
       }),
     }).pipe(
-      map(t => t as Oembed),
+      map(t => {
+        const oembed = t as Oembed;
+        if (!oembed) return oembed;
+        const base = (oembed.provider_url && getUrl(oembed.provider_url) ? oembed.provider_url : undefined) || url;
+        if (oembed.author_url) oembed.author_url = resolveUrl(oembed.author_url, base);
+        if (oembed.thumbnail_url) oembed.thumbnail_url = resolveUrl(oembed.thumbnail_url, base);
+        if (oembed.url) oembed.url = resolveUrl(oembed.url, base);
+        return oembed;
+      }),
       catchError(err => this.login.handleHttpError(err)),
     );
   }
