@@ -2,7 +2,7 @@ import { inject, Injectable } from '@angular/core';
 import { Ref } from '../model/ref';
 import { Role } from '../model/user';
 import { Store } from '../store/store';
-import { capturesAny, expandedTagsInclude, hasTag, isOwner, isOwnerTag, localTag, privateTag, publicTag, qualifyTags } from '../util/tag';
+import { capturesAny, hasTag, isOwner, isOwnerTag, localTag, privateTag, publicTag, qualifyTags } from '../util/tag';
 import { ConfigService } from './config.service';
 
 @Injectable({
@@ -54,13 +54,12 @@ export class AuthzService {
   canAddTag(tag?: string): boolean {
     if (!tag) return false;
     tag = localTag(tag);
-    if (!this.store.account.admin && sealed(tag, this.config.cursorSeals)) return false;
-    if (!this.store.account.mod && sealed(tag, this.config.modSeals)) return false;
-    if (!this.store.account.editor && sealed(tag, this.config.editorSeals)) return false;
     if (publicTag(tag)) return true;
     if (!this.store.account.signedIn()) return false;
     if (this.store.account.mod) return true;
     if (this.store.account.localTag() === tag) return true;
+    if (hasTag(tag, this.config.modSeals)) return false;
+    if (!this.store.account.editor && hasTag(tag, this.config.editorSeals)) return false;
     const access = this.store.account.access();
     if (!access) return false;
     if (capturesAny(access.tagReadAccess, [tag])) return true;
@@ -106,11 +105,4 @@ export class AuthzService {
       case 'ROLE_BANNED': return this.store.account.banned;
     }
   }
-}
-
-/**
- * The server strips seals and their child tags, e.g. `_seal/user/bob` is a `_seal`.
- */
-function sealed(tag: string, seals: string[]) {
-  return seals.some(s => expandedTagsInclude(tag, s));
 }

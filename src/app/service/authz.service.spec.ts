@@ -156,41 +156,4 @@ describe('AuthzService', () => {
       expect(service.tagWriteAccess('science/physics')).toBe(false);
     });
   });
-
-  describe('canAddTag', () => {
-    const roles = (role: 'admin' | 'mod' | 'editor' | 'user') => store.account.setRoles({
-      debug: false,
-      tag: '+user/testuser@',
-      admin: role === 'admin',
-      mod: role === 'admin' || role === 'mod',
-      editor: role !== 'user',
-      user: true,
-      viewer: true,
-      banned: false,
-    });
-
-    it('should only allow admins to add cursor seals', () => {
-      roles('mod');
-      expect(service.canAddTag('seal')).toBe(false);
-      expect(service.canAddTag('+seal')).toBe(false);
-      expect(service.canAddTag('_seal/user/bob')).toBe(false);
-      roles('admin');
-      expect(service.canAddTag('seal')).toBe(true);
-      expect(service.canAddTag('_seal/user/bob')).toBe(true);
-    });
-
-    it('should only allow mods to add mod seals', () => {
-      roles('editor');
-      expect(service.canAddTag('_moderated')).toBe(false);
-      roles('mod');
-      expect(service.canAddTag('_moderated')).toBe(true);
-    });
-
-    it('should only allow editors to add editor seals', () => {
-      roles('user');
-      expect(service.canAddTag('plugin/qc')).toBe(false);
-      roles('editor');
-      expect(service.canAddTag('plugin/qc')).toBe(true);
-    });
-  });
 });

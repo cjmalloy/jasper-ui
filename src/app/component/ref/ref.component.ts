@@ -61,6 +61,7 @@ import {
   getTitle,
   hasComment,
   interestingTags,
+  seals,
   templates,
   urlSummary
 } from '../../util/format';
@@ -943,6 +944,8 @@ export class RefComponent implements HasChanges {
     return interestingTags(this.ref().tags);
   });
 
+  readonly seals = computed(() => seals(this.ref()));
+
   readonly tagExts = toSignal(toObservable(computed(() =>
     [this.tags(), this.ref().origin || ''] as const)).pipe(
     switchMap(([tags, origin]) => this.editor.getTagsPreview(tags, origin)),
@@ -1242,6 +1245,10 @@ export class RefComponent implements HasChanges {
 
   saveRef() {
     this.store.view.preloadRef(this.ref(), this.repostRef());
+  }
+
+  formatSealEditor(seal: string) {
+    return formatAuthor(seal.substring('_seal/'.length));
   }
 
   formatAuthor(user: string) {

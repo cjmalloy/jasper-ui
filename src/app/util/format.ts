@@ -1,5 +1,5 @@
 import { filter, sortBy, uniq } from 'lodash-es';
-import { Duration, DurationObjectUnits } from 'luxon';
+import { DateTime, Duration, DurationObjectUnits } from 'luxon';
 import { Ref } from '../model/ref';
 import { Config, ModType } from '../model/tag';
 import { reverseOrigin } from '../mods/mailbox';
@@ -94,11 +94,45 @@ export function interestingTag(tag: string) {
   if (tag === 'locked') return false;
   if (tag === 'internal') return false;
   if (tag === '_moderated') return false;
+  if (hasPrefix(tag, 'seal')) return false;
   if (hasPrefix(tag, 'plugin')) return false;
   if (hasPrefix(tag, 'user')) return false;
   if (tag === '+user') return false;
   if (tag === '_user') return false;
   return true;
+}
+
+export interface Seals {
+  /**
+   * Cursor seals (\`seal\`, \`+seal\` or \`_seal\`) still on the Ref.
+   */
+  sealed: string[];
+  /**
+   * Users that have edited the Ref since an admin last sealed it, from \`_seal/user/...\`.
+   */
+  editors: string[];
+  /**
+   * Last system edit (such as replication), from \`_seal/system/<timestamp>\`.
+   */
+  system?: DateTime;
+}
+
+/**
+ * Parse the audit seals the server adds on every edit.
+ */
+export function seals(ref: Ref): Seals {
+  const result: Seals = { sealed: [], editors: [] };
+  for (const t of ref.tags || []) {
+    if (t === 'seal' || t === '+seal' || t === '_seal') {
+      result.sealed.push(t);
+    } else if (t.startsWith('_seal/user/')) {
+      result.editors.push(t);
+    } else if (t.startsWith('_seal/system/')) {
+      const ts = DateTime.fromFormat(t.substring('_seal/system/'.length).toUpperCase(), "yyyyMMdd'T'HHmmss'Z'", { zone: 'utc' });
+      if (ts.isValid && (!result.system || ts > result.system)) result.system = ts;
+    }
+  }
+  return result;
 }
 
 export function formatAuthor(tag: string) {

@@ -8126,6 +8126,22 @@ Each response contains the converted Markdown from a specific source format.</so
         <source>Cursor Seals:</source>
         <target>カーソルシール:</target>
       </trans-unit>
+      <trans-unit id="70590198049711145" datatype="html">
+        <source> edited by <x id="START_BLOCK_FOR" equiv-text="@for (t of seals().editors; track t) {"/><x id="START_LINK" ctype="x-a" equiv-text="&lt;a class=&quot;user tag&quot;
+           [title]=&quot;t&quot;
+           [routerLink]=&quot;[&apos;/tag&apos;, t]&quot;&gt;"/><x id="INTERPOLATION" equiv-text="{{ formatSealEditor(t) }}"/><x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/><x id="CLOSE_BLOCK_FOR" equiv-text="}"/></source>
+        <target><x id="START_BLOCK_FOR" equiv-text="@for (t of seals().editors; track t) {"/><x id="START_LINK" ctype="x-a" equiv-text="&lt;a class=&quot;user tag&quot;
+           [title]=&quot;t&quot;
+           [routerLink]=&quot;[&apos;/tag&apos;, t]&quot;&gt;"/><x id="INTERPOLATION" equiv-text="{{ formatSealEditor(t) }}"/><x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/><x id="CLOSE_BLOCK_FOR" equiv-text="}"/>が編集</target>
+      </trans-unit>
+      <trans-unit id="3139359560676195805" datatype="html">
+        <source> system edit <x id="INTERPOLATION" equiv-text="{{ system | relative }}"/></source>
+        <target> システム編集 <x id="INTERPOLATION" equiv-text="{{ system | relative }}"/></target>
+      </trans-unit>
+      <trans-unit id="5796346241025245595" datatype="html">
+        <source>Sealed</source>
+        <target>封印済み</target>
+      </trans-unit>
       <trans-unit id="3159593655793344817" datatype="html">
         <source>Tag Write Access Claim:</source>
         <target>タグ書き込みアクセスクレーム:</target>
