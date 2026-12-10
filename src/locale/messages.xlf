@@ -21489,8 +21489,8 @@ Each response contains the converted Markdown from a specific source format.</so
           <context context-type="linenumber">1532</context>
         </context-group>
       </trans-unit>
-      <trans-unit id="2817159984948307254" datatype="html">
-        <source>Bits for generated ECDSA (256, 384 or 521, default 256) and RSA (default 4096) keys.</source>
+      <trans-unit id="2632076198901929298" datatype="html">
+        <source>Bits for generated ECDSA (256, 384 or 521, default 521) and RSA (default 4096) keys.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/service/admin.service.ts</context>
           <context context-type="linenumber">1533</context>

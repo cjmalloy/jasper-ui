@@ -1530,7 +1530,7 @@ const serverConfigAdminForm: FormlyFieldConfig[] = [
     type: 'integer',
     props: {
       label: $localize`SSH Key Size:`,
-      hint: $localize`Bits for generated ECDSA (256, 384 or 521, default 256) and RSA (default 4096) keys.`,
+      hint: $localize`Bits for generated ECDSA (256, 384 or 521, default 521) and RSA (default 4096) keys.`,
     },
   },
   { key: 'scriptSelectors', type: 'tagOriginSelectors', props: { label: $localize`Script Selectors:` } },

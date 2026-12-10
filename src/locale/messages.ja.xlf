@@ -9575,9 +9575,9 @@ Each response contains the converted Markdown from a specific source format.</so
         <source>SSH Key Size:</source>
         <target>SSHキーのサイズ:</target>
       </trans-unit>
-      <trans-unit id="2817159984948307254" datatype="html">
-        <source>Bits for generated ECDSA (256, 384 or 521, default 256) and RSA (default 4096) keys.</source>
-        <target>生成されるECDSAキー（256、384、521、デフォルト256）とRSAキー（デフォルト4096）のビット数。</target>
+      <trans-unit id="2632076198901929298" datatype="html">
+        <source>Bits for generated ECDSA (256, 384 or 521, default 521) and RSA (default 4096) keys.</source>
+        <target>生成されるECDSAキー（256、384、521、デフォルト521）とRSAキー（デフォルト4096）のビット数。</target>
       </trans-unit>
       <trans-unit id="94466480905729358" datatype="html">
         <source>Storage Routes:</source>
