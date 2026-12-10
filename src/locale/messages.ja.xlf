@@ -9611,6 +9611,14 @@ Each response contains the converted Markdown from a specific source format.</so
         <source>CDN Base URL:</source>
         <target>CDNベースURL:</target>
       </trans-unit>
+      <trans-unit id="5219817522974750101" datatype="html">
+        <source>Max Concurrent Requests (per origin):</source>
+        <target>最大同時リクエスト数 (オリジンごと):</target>
+      </trans-unit>
+      <trans-unit id="2467859581860907459" datatype="html">
+        <source>Maximum concurrent HTTP requests per origin. Requests over the limit get 429. 0 is unlimited.</source>
+        <target>オリジンごとの最大同時HTTPリクエスト数。制限を超えたリクエストには429が返されます。0は無制限です。</target>
+      </trans-unit>
     </body>
   </file>
 </xliff>

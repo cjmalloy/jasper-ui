@@ -1487,6 +1487,14 @@ const securityConfigAdminForm: FormlyFieldConfig[] = [
     },
   },
   rateLimitPeriod($localize`Refresh period for the per origin Max Requests limit. The default (500 ns) is effectively unlimited.`),
+  {
+    key: 'maxConcurrentRequests',
+    type: 'integer',
+    props: {
+      label: $localize`Max Concurrent Requests (per origin):`,
+      hint: $localize`Maximum concurrent HTTP requests per origin. Requests over the limit get 429. 0 is unlimited.`,
+    },
+  },
   { key: 'maxConcurrentScripts', type: 'integer', props: { label: $localize`Max Concurrent Scripts:` } },
 ];
 
