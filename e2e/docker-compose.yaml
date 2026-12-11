@@ -83,6 +83,8 @@ services:
       JASPER_CACHE_API: http://web
       # Each spec file runs in its own sub origin (Local-Origin header), see e2e/setup.ts
       JASPER_OVERRIDE_SERVER_WEB_ORIGINS: '@,@*'
+      # Record editors as _seal/user/... audit seals (ref-seal.spec.ts)
+      JASPER_OVERRIDE_SERVER_AUDIT: 'true'
       # Cron, user run and pull watchers only start for origins listed explicitly (fixedOriginSpecs in e2e/setup.ts),
       # first attempt and retry
       JASPER_OVERRIDE_SERVER_SCRIPT_SELECTORS: '@,@*,@pluginoriginaliasesr0,@pluginoriginaliasesr1,@pluginoriginpullr0,@pluginoriginpullr1,@pluginoriginpushr0,@pluginoriginpushr1,@pluginoutboxr0,@pluginoutboxr1'
@@ -132,6 +134,7 @@ services:
       JASPER_DEFAULT_ROLE: ROLE_ADMIN # TODO: create remote user instead
       # Each spec file runs in its own sub origin (Local-Origin header), see e2e/setup.ts
       JASPER_OVERRIDE_SERVER_WEB_ORIGINS: '@repl,@repl.*'
+      JASPER_OVERRIDE_SERVER_AUDIT: 'true'
       JASPER_OVERRIDE_SERVER_SSH_ORIGINS: '@repl'
       JASPER_OVERRIDE_SERVER_SCRIPT_SELECTORS: '@repl,@repl.*,@repl.pluginoriginaliasesr0,@repl.pluginoriginaliasesr1,@repl.pluginoutboxr0,@repl.pluginoutboxr1'
       JASPER_OVERRIDE_SECURITY_MODE: 'jwt'

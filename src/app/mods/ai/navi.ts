@@ -1007,7 +1007,8 @@ different nodes to run different workloads.
 | \`fuzzySearch\`              | Fuzzy and substring matching in Ref search.                                                     | \`true\`                                     |
 | \`modSeals\`                 | List of tags that act as mod seals (protected tags that only mods can add/remove).              | \`["_moderated"]\`                           |
 | \`editorSeals\`              | List of tags that act as editor seals.                                                          | \`["plugin/qc"]\`                            |
-| \`cursorSeals\`              | Seals removed on every non-admin edit, then the editor is recorded as \`_seal/user/...\`. System edits (e.g. replication) keep it and add \`_seal/system/<timestamp>\`. | \`["seal", "+seal", "_seal"]\`               |
+| \`cursorSeals\`              | Seals removed on every non-admin edit. System edits (e.g. replication) keep them.               | \`["seal", "+seal", "_seal"]\`               |
+| \`audit\`                    | Record the editor as \`_seal/user/...\`, or \`_seal/system/<timestamp>\` for system edits.          | \`false\`                                    |
 | \`webOrigins\`               | Whitelist of origins allowed web access. Supports wildcards.                                    | \`[""]\` (root origin only)                  |
 | \`maxReplEntityBatch\`       | Maximum batch size for the replicate controller.                                                | \`500\`                                      |
 | \`sshOrigins\`               | Whitelist of origins allowed to open SSH tunnels.                                               | \`[""]\` (root origin only)                  |
