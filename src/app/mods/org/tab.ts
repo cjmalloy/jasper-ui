@@ -296,12 +296,15 @@ Separate systems with a blank line.`,
            * A notation line in a stack directly above a staff.
            */
           function isStacked(lines, i) {
-            for (let j = i; j < i + 4 && j < lines.length; j++) {
-              const type = classify(lines[j]);
-              if (type === 'string') return j > i;
-              if (type !== 'text' || !isNotation(lines[j])) return false;
+            // Up to four rows above a staff, where the two nearest may be chords, like renderParagraph
+            let j = i;
+            while (j < lines.length && j - i < 4 && classify(lines[j]) !== 'string') j++;
+            if (j === i || classify(lines[j]) !== 'string') return false;
+            for (let k = i; k < j; k++) {
+              const type = classify(lines[k]);
+              if (type === 'chord' ? j - k > 2 : type !== 'text' || !isNotation(lines[k])) return false;
             }
-            return false;
+            return true;
           }
 
           function isAnnotation(line) {
