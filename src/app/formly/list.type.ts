@@ -1,7 +1,7 @@
 import { CdkDrag, CdkDragDrop, CdkDragHandle, CdkDropList } from '@angular/cdk/drag-drop';
 import { CdkScrollable } from '@angular/cdk/scrolling';
 import { afterNextRender, Component, DestroyRef, inject, signal, viewChild } from '@angular/core';
-import { FormlyField } from '@ngx-formly/core';
+import { FormlyConfig, FormlyField } from '@ngx-formly/core';
 import { cloneDeep, defer, isEqual } from 'lodash-es';
 import { Subscription } from 'rxjs';
 import { Store } from '../store/store';
@@ -98,6 +98,7 @@ function leafType(type?: string) {
 })
 export class ListTypeComponent extends JasperFieldArrayType {
   private store = inject(Store);
+  private formlyConfig = inject(FormlyConfig);
 
   readonly formLists = formLists;
   private readonly dropList = viewChild.required(CdkDropList<ListTypeComponent>);
@@ -206,14 +207,25 @@ export class ListTypeComponent extends JasperFieldArrayType {
    */
   get kind(): string | undefined {
     if (this.groupArray) return undefined;
-    if (this.type !== 'list') return this.type;
     const types = [];
-    for (let f: any = this.field.fieldArray; f; f = f.fieldArray) {
+    for (let f: any = this.field.fieldArray; f; f = this.listItem(f)) {
       if (f.fieldGroup) return undefined;
-      types.push(leafType(f.type));
-      if (f.type !== 'list') break;
+      types.push(this.listItem(f) ? 'list' : leafType(f.type));
     }
     return types.join('/');
+  }
+
+  /**
+   * Item field of a nested list, including lists with a type extending
+   * list (urls, tags, ...) that set the item field in their defaults.
+   */
+  private listItem(field: any): any {
+    let item = field.fieldArray;
+    for (let t: any = this.formlyConfig.getType(field.type); t; t = t.extends ? this.formlyConfig.getType(t.extends) : null) {
+      item ??= t.defaultOptions?.fieldArray;
+      if (t.name === 'list') return item;
+    }
+    return undefined;
   }
 
   /**

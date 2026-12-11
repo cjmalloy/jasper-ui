@@ -139,6 +139,6 @@ test.describe.serial('Ref form drop between forms', () => {
 
     await expect(toSources.locator('.list-drag input:not(.preview)')).toHaveValue(source);
     await expect(fromSources.locator('.list-drag')).toHaveCount(0);
-    await expect(page.locator('app-ref-form.show-drops')).toHaveCount(0);
+    await expect(page.locator('.nested-form.show-drops')).toHaveCount(0);
   });
 });

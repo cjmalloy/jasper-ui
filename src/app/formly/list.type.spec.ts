@@ -1,7 +1,7 @@
 /// <reference types="vitest/globals" />
 import { TestBed } from '@angular/core/testing';
 import { FormArray, FormControl } from '@angular/forms';
-import { FieldArrayType } from '@ngx-formly/core';
+import { FieldArrayType, FormlyConfig } from '@ngx-formly/core';
 import { vi } from 'vitest';
 import { Store } from '../store/store';
 import { ListTypeComponent } from './list.type';
@@ -49,6 +49,16 @@ describe('ListTypeComponent', () => {
   });
 
   describe('dragging between lists', () => {
+    beforeEach(() => {
+      TestBed.inject(FormlyConfig).addConfig({
+        types: [
+          { name: 'list', component: ListTypeComponent },
+          { name: 'urls', extends: 'list', defaultOptions: { fieldArray: { type: 'url' } } },
+          { name: 'refs', extends: 'list', defaultOptions: { fieldArray: { type: 'ref' } } },
+        ],
+      });
+    });
+
     function list(fieldArray: any) {
       const { component } = createComponent();
       component.field.fieldArray = fieldArray;
@@ -67,6 +77,13 @@ describe('ListTypeComponent', () => {
     it('normalizes nested list kinds', () => {
       expect(canEnter(list({ type: 'list', fieldArray: { type: 'url' } }), list({ type: 'list', fieldArray: { type: 'ref' } }))).toBe(true);
       expect(canEnter(list({ type: 'list', fieldArray: { type: 'tag' } }), list({ type: 'list', fieldArray: { type: 'qtag' } }))).toBe(true);
+    });
+
+    it('resolves nested list types from their defaults', () => {
+      const urls = list({ type: 'list', fieldArray: { type: 'url' } });
+      expect(canEnter(list({ type: 'urls' }), urls)).toBe(true);
+      expect(canEnter(list({ type: 'refs' }), urls)).toBe(true);
+      expect(canEnter(list({ type: 'urls' }), list({ type: 'list', fieldArray: { type: 'location' } }))).toBe(false);
     });
 
     it('accepts tags and refs, which are converted on drop', () => {
