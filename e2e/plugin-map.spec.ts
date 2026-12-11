@@ -696,7 +696,7 @@ test.describe.serial('Map Plugin', () => {
       await page.locator('.sidebar .submit-button', { hasText: 'Submit' }).first().click();
       await expect(page).toHaveURL(/\/submit\?/);
       expect(new globalThis.URL(page.url()).searchParams.get('location')).toBe(center);
-      expect(new globalThis.URL(page.url()).searchParams.get('map')).toMatch(new RegExp('^' + center.replace(/\./g, '\\.') + ','));
+      expect(new globalThis.URL(page.url()).searchParams.get('map')).toMatch(new RegExp('^' + center.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ','));
     });
   }
 
