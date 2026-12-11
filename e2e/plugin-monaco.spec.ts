@@ -12,28 +12,33 @@ test.describe.serial('Monaco Editor', () => {
   }
 
   test('enable mods', async ({ page }) => {
-    await mod(page, '#mod-root', '#mod-plugin\\/monaco', '#mod-config\\/editor', '#mod-plugin\\/code');
+    await mod(page, '#mod-plugin\\/monaco', '#mod-config\\/editor', '#mod-plugin\\/code');
   });
 
-  test('toggles monaco in a form editor', async ({ page }) => {
-    await page.goto('/ext/monacoform?debug=ADMIN', { waitUntil: 'networkidle' });
-    const extend = page.getByRole('button', { name: 'Extend', exact: true });
-    const sidebar = page.locator('.sidebar-editor .editor-field');
-    await expect(extend.or(sidebar)).toBeVisible();
-    if (await extend.isVisible()) await extend.click();
+  test('forces a monaco language in a form editor', async ({ page, request, origin }) => {
+    const tag = 'monacoform' + Date.now().toString(36);
+    const res = await request.post(`${api}/template`, {
+      headers: await headers(request),
+      data: {
+        tag,
+        origin,
+        config: {
+          script: 'const x = 1;',
+          adminForm: [{ key: 'script', type: 'editor', props: { label: 'Script:', editor: 'plugin/monaco/js' } }],
+        },
+      },
+    });
+    expect(res.ok(), await res.text()).toBeTruthy();
+    await page.goto(`/settings/template?debug=ADMIN&search=${tag}`, { waitUntil: 'networkidle' });
+    const item = page.locator('.template.list-item');
+    await item.locator('.actions .fake-link', { hasText: 'edit' }).click();
 
-    const textarea = sidebar.locator('.text-wrapper > textarea');
-    const monaco = sidebar.locator('.text-wrapper > .monaco .monaco-editor');
-    const ribbon = sidebar.locator('.editor-toggle label[title="Monaco Editor"]');
-    await sidebar.getByRole('button', { name: '+ Add sidebar' }).click();
-    await textarea.fill('Form editor');
-    await ribbon.click();
-    await expect(ribbon).toHaveClass(/on/);
-    await expect(textarea).toHaveCount(0);
-    await expect(monaco.locator('.view-lines')).toContainText('Form editor');
-    await ribbon.click();
-    await expect(monaco).toHaveCount(0);
-    await expect(textarea).toHaveValue('Form editor');
+    const field = item.locator('.admin-form .editor-field');
+    await expect(field.locator('.text-wrapper > textarea')).toHaveCount(0);
+    await expect(field.locator('.editor-toggle')).toHaveCount(0);
+    const monaco = field.locator('.text-wrapper > .monaco .monaco-editor');
+    await expect(monaco.locator('.view-lines')).toContainText('const x = 1;');
+    await expect(field.locator('[data-mode-id]').first()).toHaveAttribute('data-mode-id', 'javascript');
   });
 
   test('toggles monaco from the editor ribbon', async ({ page }) => {

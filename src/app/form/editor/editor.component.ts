@@ -35,7 +35,7 @@ import { AutofocusDirective } from '../../directive/autofocus.directive';
 import { ResizeHandleDirective } from '../../directive/resize-handle.directive';
 import { Ref } from '../../model/ref';
 import { EditorButton, sortOrder } from '../../model/tag';
-import { mimeToCode } from '../../mods/media/code';
+import { mimeToCode, monacoLanguage } from '../../mods/media/code';
 import { AccountService } from '../../service/account.service';
 import { AdminService } from '../../service/admin.service';
 import { ProxyService } from '../../service/api/proxy.service';
@@ -120,8 +120,8 @@ export class EditorComponent {
   readonly fileUpload = viewChild.required<ElementRef<HTMLInputElement>>('fileUpload');
 
   readonly hasTags = input(true);
-  /** Editor toggles to show when there are no tags, such as plugin/monaco. */
-  readonly toggles = input<string[]>([]);
+  /** Editor tag to always use, such as plugin/monaco or plugin/monaco/javascript. */
+  readonly forceEditor = input('');
   readonly selectResponseType = input(false);
   readonly tags = input<UntypedFormArray>();
   /** Plugin form group, previewed by plugin UIs. */
@@ -218,8 +218,14 @@ export class EditorComponent {
 
   readonly monaco = computed(() => !!this.admin.getPlugin('plugin/monaco') && hasTag('plugin/monaco', this.allTags()));
 
+  /** Monaco language from a sub-tag such as plugin/monaco/javascript, defaulting to markdown. */
+  readonly monacoLanguage = computed(() => {
+    const tag = this.allTags().find(t => t.startsWith('plugin/monaco/'));
+    return tag ? monacoLanguage(tag.substring('plugin/monaco/'.length)) : 'markdown';
+  });
+
   readonly monacoOptions = computed(() => ({
-    language: 'markdown',
+    language: this.monacoLanguage(),
     theme: this.store.darkTheme() ? 'vs-dark' : 'vs',
     automaticLayout: true,
     wordWrap: 'on',
@@ -409,20 +415,18 @@ export class EditorComponent {
     return uniq([
       ...without(tags, ...this.allResponseTags()),
       ...this.responseTags(),
+      ...this.forceEditor() ? [this.forceEditor()] : [],
     ]);
   });
 
   readonly initTags = computed(() => [
-    ...without(this.admin.defaultEditors(this.editorButtons().filter(b => b.toggle && this.visible(b)).map(b => b.toggle!)), ...this.allTags()),
+    ...without(this.admin.defaultEditors(this.editorButtons().filter(b => this.visible(b)).map(b => b.toggle!)), ...this.allTags()),
     ...this.allTags(),
   ]);
 
   readonly editors = computed(() => this.editorButtons().map(p => p?.toggle as string).filter(p => !!p));
 
-  readonly editorButtons = computed((): EditorButton[] => sortOrder(this.admin.getEditorButtons(this.allTags(), this.scheme()))
-    // Without a tags form only the allowed editors can toggle, as they only change the editor locally
-    .filter(b => b.event || this.hasTags() || this.toggles().includes(b.toggle!))
-    .reverse());
+  readonly editorButtons = computed((): EditorButton[] => sortOrder(this.admin.getEditorButtons(this.allTags(), this.scheme())).reverse());
 
   readonly responseButtons = computed(() => this.admin.responseButton());
 

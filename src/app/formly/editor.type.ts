@@ -9,10 +9,10 @@ interface EditorProps extends FormlyFieldProps {
   addCommentLabel?: string;
   bubble?: boolean;
   /**
-   * Editor toggles to show, such as plugin/html or plugin/latex.
-   * Defaults to plugin/monaco.
+   * Editor to always use if the mod is installed, such as plugin/monaco,
+   * or plugin/monaco/javascript for a Monaco language.
    */
-  editors?: string[];
+  editor?: string;
 }
 
 @Component({
@@ -23,7 +23,7 @@ interface EditorProps extends FormlyFieldProps {
       <app-editor [id]="id"
                   [control]="editorControl"
                   [hasTags]="false"
-                  [toggles]="props.editors ?? defaultEditors"
+                  [forceEditor]="props.editor ?? ''"
                   [addButton]="!!props.addButton"
                   [addCommentTitle]="addCommentTitle"
                   [addCommentLabel]="addCommentLabel"
@@ -33,8 +33,6 @@ interface EditorProps extends FormlyFieldProps {
   imports: [EditorComponent],
 })
 export class FormlyFieldEditor extends FieldType<FieldTypeConfig<EditorProps>> {
-  readonly defaultEditors = ['plugin/monaco'];
-
   get editorControl() {
     return this.formControl as UntypedFormControl;
   }

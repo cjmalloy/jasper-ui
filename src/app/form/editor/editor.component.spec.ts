@@ -9,7 +9,6 @@ import { firstValueFrom, Observable, of, Subject } from 'rxjs';
 import { AdminService } from '../../service/admin.service';
 import { ProxyService } from '../../service/api/proxy.service';
 import { RefService } from '../../service/api/ref.service';
-import { AuthzService } from '../../service/authz.service';
 
 import { EditorComponent } from './editor.component';
 
@@ -337,26 +336,19 @@ describe('EditorComponent', () => {
     expect(component.toggleIndex()).toBe(1);
   });
 
-  it('shows only the allowed editor toggles when there is no tags form', () => {
-    vi.spyOn(TestBed.inject(AuthzService), 'canAddTag').mockReturnValue(true);
-    vi.spyOn(component.admin, 'getEditorButtons').mockImplementation(() => [
-      { label: 'Monaco', ribbon: true, global: true, toggle: 'plugin/monaco', _parent: { tag: 'plugin/monaco', config: { type: 'editor' } } },
-      { label: 'LaTeX', ribbon: true, global: true, toggle: 'plugin/latex', _parent: { tag: 'plugin/latex', config: { type: 'editor' } } },
-      { label: 'Feature', global: true, toggle: 'plugin/feature', _parent: { tag: 'plugin/feature', config: { type: 'feature' } } },
-      { label: 'Convert', global: true, event: 'convert', _parent: { tag: 'plugin/convert', config: { type: 'tool' } } },
-    ] as any);
-    fixture.componentRef.setInput('hasTags', false);
-    fixture.componentRef.setInput('toggles', ['plugin/monaco']);
-    fixture.componentRef.setInput('url', 'comment:1');
-    fixture.detectChanges();
+  it('forces the editor and its monaco language', () => {
+    plugins('plugin/monaco');
+    const forced = TestBed.createComponent(EditorComponent);
+    forced.componentRef.setInput('control', new UntypedFormControl());
+    forced.componentRef.setInput('hasTags', false);
+    expect(forced.componentInstance.monaco()).toBe(false);
 
-    expect(component.editorRibbons().map(b => b.label)).toEqual(['Monaco']);
-    expect(component.editorPushButtons().map(b => b.label)).toEqual(['Convert']);
-    fixture.nativeElement.querySelector('.editor-toggle input').click();
-    expect(component.allTags()).toContain('plugin/monaco');
+    forced.componentRef.setInput('forceEditor', 'plugin/monaco/js');
+    expect(forced.componentInstance.monaco()).toBe(true);
+    expect(forced.componentInstance.monacoLanguage()).toBe('javascript');
 
-    fixture.componentRef.setInput('hasTags', true);
-    expect(component.editorRibbons().map(b => b.label)).toEqual(['Monaco', 'LaTeX']);
+    forced.componentRef.setInput('forceEditor', 'plugin/monaco');
+    expect(forced.componentInstance.monacoLanguage()).toBe('markdown');
   });
 
   it('preserves independent loading events when scraping changes', () => {

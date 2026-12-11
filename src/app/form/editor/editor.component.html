@@ -39,34 +39,36 @@
                     (click)="fireEvent(button)"
                     [title]="button.title || ''" i18n>{{ button.label }}</button>
           }
-        } @else {
+        } @else if (hasTags()) {
           <button type="button"
                   (click)="toggleTag(button)"
                   [title]="button.title || ''" i18n>{{(button._on ? button.labelOn : button.labelOff) || button.label }}</button>
         }
       }
-      @for (button of editorRibbons(); track button; let i = $index) {
-        <div class="editor-toggle">
-          <input type="checkbox"
-                 [style.display]="'none'"
-                 [id]="'ribbon-' + id() + i"
-                 [checked]="button._on"
-                 (click)="toggleTag(button)">
-          <label [for]="'ribbon-' + id() + i"
-                 [class.on]="button._on"
-                 [title]="button.title || ''">{{ (button._on ? button.labelOn : button.labelOff) || button.label }}</label>
-        </div>
-      }
-      @if (hasTags() && selectResponseType() && responseButtons().length > 1) {
-        <div class="toolbar-toggle toolbar-toggle-{{toggleIndex()}}">
-          @for (plugin of responseButtons(); track plugin.tag; let i=$index) {
-            <button type="button"
-                    class="response-button"
-                    (click)="setResponse(plugin.tag)"
-                    [class.selected]="toggleIndex() === i"
-                    [title]="plugin.name || ''" i18n>{{ plugin.config?.responseButton }}</button>
-          }
-        </div>
+      @if (hasTags()) {
+        @for (button of editorRibbons(); track button; let i = $index) {
+          <div class="editor-toggle">
+            <input type="checkbox"
+                   [style.display]="'none'"
+                   [id]="'ribbon-' + id() + i"
+                   [checked]="button._on"
+                   (click)="toggleTag(button)">
+            <label [for]="'ribbon-' + id() + i"
+                   [class.on]="button._on"
+                   [title]="button.title || ''">{{ (button._on ? button.labelOn : button.labelOff) || button.label }}</label>
+          </div>
+        }
+        @if (selectResponseType() && responseButtons().length > 1) {
+          <div class="toolbar-toggle toolbar-toggle-{{toggleIndex()}}">
+            @for (plugin of responseButtons(); track plugin.tag; let i=$index) {
+              <button type="button"
+                      class="response-button"
+                      (click)="setResponse(plugin.tag)"
+                      [class.selected]="toggleIndex() === i"
+                      [title]="plugin.name || ''" i18n>{{ plugin.config?.responseButton }}</button>
+            }
+          </div>
+        }
       }
     </div>
     @if (uploads().length) {
