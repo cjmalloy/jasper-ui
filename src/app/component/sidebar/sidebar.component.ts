@@ -415,10 +415,14 @@ export class SidebarComponent {
     computation: (src, prev) => src.saving && prev ? prev.value : src.value,
   });
 
+  readonly bookmarkParams = computed(() => encodeBookmarkParams(this.store.view.route.url() || this.router.url));
+
   readonly bookmark = computed(() => {
-    const qs = encodeBookmarkParams(this.router.url);
+    const qs = this.bookmarkParams();
     return qs ? `${this.tag()}?${qs}` : this.tag()!;
   });
+
+  readonly allTag = computed(() => this.tag() === '*' || this.tag() === '@*');
 
   readonly inBookmarks = linkedSignal<{ saving: boolean, value: boolean }, boolean>({
     source: () => ({ saving: this.savingBookmark(), value: this.store.account.bookmarks().includes(this.bookmark()) }),
