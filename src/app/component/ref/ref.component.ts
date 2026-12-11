@@ -951,7 +951,8 @@ export class RefComponent implements HasChanges {
     const lines = [];
     if (s.sealed.length) lines.push($localize`Sealed: ${s.sealed.join(', ')}`);
     if (s.editors.length) lines.push($localize`Edited by: ${s.editors.map(e => formatAuthor(e.substring('_seal/'.length))).join(', ')}`);
-    if (s.system) lines.push($localize`System edit: ${s.system.toLocal().toLocaleString(DateTime.DATETIME_MED)}`);
+    if (s.system && s.worker) lines.push($localize`System edit by ${s.worker}:worker:: ${s.system.toLocal().toLocaleString(DateTime.DATETIME_MED)}:time:`);
+    else if (s.system) lines.push($localize`System edit: ${s.system.toLocal().toLocaleString(DateTime.DATETIME_MED)}`);
     return lines.join('\n');
   });
 

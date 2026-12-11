@@ -8138,6 +8138,10 @@ Each response contains the converted Markdown from a specific source format.</so
         <source>System edit: <x id="PH" equiv-text="s.system.toLocal().toLocaleString(DateTime.DATETIME_MED)"/></source>
         <target>システム編集: <x id="PH" equiv-text="s.system.toLocal().toLocaleString(DateTime.DATETIME_MED)"/></target>
       </trans-unit>
+      <trans-unit id="1356087807955026424" datatype="html">
+        <source>System edit by <x id="worker" equiv-text="s.worker"/>: <x id="time" equiv-text="s.system.toLocal().toLocaleString(DateTime.DATETIME_MED)"/></source>
+        <target>システム編集 (<x id="worker" equiv-text="s.worker"/>): <x id="time" equiv-text="s.system.toLocal().toLocaleString(DateTime.DATETIME_MED)"/></target>
+      </trans-unit>
       <trans-unit id="3159593655793344817" datatype="html">
         <source>Tag Write Access Claim:</source>
         <target>タグ書き込みアクセスクレーム:</target>
