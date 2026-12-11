@@ -11,7 +11,7 @@ export function getAddTags(tag: string | undefined, plugin: Plugin | undefined, 
   if (plugin) {
     return uniq([
       ...rootConfig?.addTags || plugin.config?.reply || ['public'],
-      ...plugin.config?.submit ? [plugin.tag] : [],
+      ...plugin.config?.submit || plugin.config?.submitText ? [plugin.tag] : [],
       ...plugin.config?.internal ? ['internal'] : []]);
   }
   return uniq([...rootConfig?.addTags || ['public'], ...topAnds(tag).map(localTag)]);
