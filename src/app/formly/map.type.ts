@@ -23,7 +23,8 @@ export function mapRows(value: Record<string, number> | null | undefined): MapRo
  * If a key is repeated the last row wins.
  */
 export function rowsMap(rows: MapRow[]): Record<string, number> {
-  const result: Record<string, number> = {};
+  // Null prototype so keys such as __proto__ are kept as entries
+  const result: Record<string, number> = Object.create(null);
   for (const row of rows) {
     if (row.value === null || isNaN(row.value)) continue;
     result[row.key] = row.value;
@@ -39,7 +40,7 @@ export function rowsMap(rows: MapRow[]): Record<string, number> {
   host: { 'class': 'field map-field' },
   template: `
     <div class="form-group map">
-      <button type="button" class="map-add" (click)="add()">{{ props.addText }}</button>
+      <button type="button" class="map-add" [disabled]="formControl.disabled" (click)="add()">{{ props.addText }}</button>
       @for (row of rows(); track $index; let i = $index) {
         <div class="map-row">
           <input class="map-key grow"
@@ -50,9 +51,10 @@ export function rowsMap(rows: MapRow[]): Record<string, number> {
                  aria-label="Key"
                  i18n-aria-label
                  [value]="row.key"
+                 [disabled]="formControl.disabled"
                  [placeholder]="props.keyPlaceholder || ''"
                  (input)="setKey(i, $any($event.target).value)"
-                 (blur)="validate($any($event.target))">
+                 (blur)="validate(i, 'key', $any($event.target))">
           <input class="map-value"
                  type="number"
                  step="1"
@@ -60,15 +62,17 @@ export function rowsMap(rows: MapRow[]): Record<string, number> {
                  aria-label="Value"
                  i18n-aria-label
                  [value]="row.value ?? ''"
+                 [disabled]="formControl.disabled"
                  [placeholder]="props.valuePlaceholder || ''"
                  (input)="setValue(i, $any($event.target).value)"
-                 (blur)="validate($any($event.target))">
+                 (blur)="validate(i, 'value', $any($event.target))">
           <button type="button"
                   class="map-remove"
                   title="Remove entry"
                   i18n-title
                   aria-label="Remove entry"
                   i18n-aria-label
+                  [disabled]="formControl.disabled"
                   (click)="remove(i)"
                   i18n>&ndash;</button>
         </div>
@@ -109,29 +113,63 @@ export class FormlyFieldMap extends FieldType<FieldTypeConfig<MapProps>> {
     },
   });
 
+  private reported?: string;
+
   add() {
+    if (this.formControl.disabled) return;
     this.rows.update(rows => [...rows, { key: '', value: null }]);
   }
 
   remove(index: number) {
+    if (this.formControl.disabled) return;
     this.rows.update(rows => rows.filter((_, i) => i !== index));
     this.write();
   }
 
   setKey(index: number, key: string) {
+    if (this.formControl.disabled) return;
     this.rows.update(rows => rows.map((r, i) => i === index ? { ...r, key: key.trim() } : r));
     this.write();
   }
 
   setValue(index: number, value: string) {
+    if (this.formControl.disabled) return;
     const parsed = value.trim() === '' ? null : Number(value);
     this.rows.update(rows => rows.map((r, i) => i === index ? { ...r, value: parsed } : r));
     this.write();
   }
 
-  validate(input: HTMLInputElement) {
-    input.setCustomValidity(this.formControl.invalid ? getErrorMessage(this.field, this.config) : '');
+  /**
+   * Report an invalid input once, so leaving it again moves on.
+   * Keys show map errors, values only show their own integer error.
+   */
+  validate(index: number, kind: 'key' | 'value', input: HTMLInputElement) {
+    const message = this.invalidMessage(index, kind);
+    input.setCustomValidity(message);
+    const id = kind + index;
+    if (!message || this.reported === id) {
+      this.reported = undefined;
+      return;
+    }
+    this.reported = id;
     input.reportValidity();
+  }
+
+  private invalidMessage(index: number, kind: 'key' | 'value') {
+    const errors = Object.keys(this.formControl.errors || {});
+    if (kind === 'value') {
+      const value = this.rows()[index]?.value;
+      if (value === null || value === undefined || Number.isInteger(value) || !errors.includes('integers')) return '';
+      return this.errorMessage('integers');
+    }
+    const error = errors.find(e => e !== 'integers');
+    return error ? this.errorMessage(error) : '';
+  }
+
+  private errorMessage(error: string): string {
+    const message = this.field.validators?.[error]?.message ?? this.config.getValidatorMessage(error);
+    if (typeof message === 'function') return message(this.formControl.errors![error], this.field) as string;
+    return message || getErrorMessage(this.field, this.config);
   }
 
   private write() {

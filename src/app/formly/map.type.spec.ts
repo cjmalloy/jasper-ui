@@ -88,4 +88,43 @@ describe('map type', () => {
     expect(inputs.map(i => i.getAttribute('aria-label'))).toEqual(['Key', 'Value', 'Key', 'Value']);
     expect(new Set(inputs.map(i => i.id)).size).toBe(4);
   });
+
+  it('keeps __proto__ keys', () => {
+    expect(JSON.stringify(rowsMap([{ key: '__proto__', value: 7 }]))).toBe('{"__proto__":7}');
+  });
+
+  it('reports key errors on the key and integer errors on the value, once', async () => {
+    TestBed.configureTestingModule({ providers: [provideJasperFormly()] });
+    const fixture = TestBed.createComponent(FormlyHost);
+    fixture.componentInstance.model = { limits: { 'bad key': 1.5 } };
+    await fixture.whenStable();
+    const el = fixture.nativeElement as HTMLElement;
+    const value = el.querySelector<HTMLInputElement>('.map-value')!;
+    const key = el.querySelector<HTMLInputElement>('.map-key')!;
+    const report = vi.spyOn(HTMLInputElement.prototype, 'reportValidity');
+    key.dispatchEvent(new Event('blur'));
+    expect(key.validationMessage).toContain('Keys must be tags or origins');
+    value.dispatchEvent(new Event('blur'));
+    expect(value.validationMessage).toBe('Values must be whole numbers.');
+    expect(report).toHaveBeenCalledTimes(2);
+    value.dispatchEvent(new Event('blur'));
+    expect(report).toHaveBeenCalledTimes(2);
+    value.value = '2';
+    value.dispatchEvent(new Event('input'));
+    value.dispatchEvent(new Event('blur'));
+    expect(value.validationMessage).toBe('');
+    report.mockRestore();
+  });
+
+  it('disables editing', async () => {
+    TestBed.configureTestingModule({ providers: [provideJasperFormly()] });
+    const fixture = TestBed.createComponent(FormlyHost);
+    fixture.componentInstance.fields = [{ key: 'limits', type: 'tagOriginSelectorMap', props: { disabled: true } }];
+    fixture.componentInstance.model = { limits: { '@a': 1 } };
+    await fixture.whenStable();
+    const el = fixture.nativeElement as HTMLElement;
+    const controls = [...el.querySelectorAll<HTMLInputElement | HTMLButtonElement>('.map input, .map button')];
+    expect(controls.length).toBe(4);
+    expect(controls.every(c => c.disabled)).toBe(true);
+  });
 });
