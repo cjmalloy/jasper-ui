@@ -112,9 +112,13 @@ export interface Seals {
    */
   editors: string[];
   /**
-   * Last system edit (such as replication), from \`_seal/system/<timestamp>\`.
+   * Last system edit (such as replication), from \`_seal/system/[<worker>/]<timestamp>\`.
    */
   system?: DateTime;
+  /**
+   * Worker that made the last system edit, if the server has a worker ID.
+   */
+  worker?: string;
 }
 
 /**
@@ -128,8 +132,13 @@ export function seals(ref: Ref): Seals {
     } else if (t.startsWith('_seal/user/')) {
       result.editors.push(t);
     } else if (t.startsWith('_seal/system/')) {
-      const ts = DateTime.fromFormat(t.substring('_seal/system/'.length).toUpperCase(), "yyyyMMdd'T'HHmmss'Z'", { zone: 'utc' });
-      if (ts.isValid && (!result.system || ts > result.system)) result.system = ts;
+      const path = t.substring('_seal/system/'.length);
+      const i = path.lastIndexOf('/');
+      const ts = DateTime.fromFormat(path.substring(i + 1).toUpperCase(), "yyyyMMdd'T'HHmmss'Z'", { zone: 'utc' });
+      if (ts.isValid && (!result.system || ts > result.system)) {
+        result.system = ts;
+        result.worker = i > 0 ? path.substring(0, i) : undefined;
+      }
     }
   }
   return result;

@@ -245,7 +245,14 @@ describe('Format Utils', () => {
       expect(result.system?.toISO()).toBe('2026-12-02T12:18:00.000Z');
     });
 
+    it('should parse worker system seals', () => {
+      const result = seals({ url: 'comment:1', tags: ['_seal/system/20261202t121800z', '_seal/system/jasper.worker.1/20261203t080000z'] });
+      expect(result.system?.toISO()).toBe('2026-12-03T08:00:00.000Z');
+      expect(result.worker).toBe('jasper.worker.1');
+    });
+
     it('should ignore invalid system seals', () => {
+      expect(seals({ url: 'comment:1', tags: ['_seal/system/worker/bad'] }).system).toBeUndefined();
       expect(seals({ url: 'comment:1', tags: ['_seal/system/bad'] }).system).toBeUndefined();
     });
   });
