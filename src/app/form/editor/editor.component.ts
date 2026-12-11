@@ -120,6 +120,8 @@ export class EditorComponent {
   readonly fileUpload = viewChild.required<ElementRef<HTMLInputElement>>('fileUpload');
 
   readonly hasTags = input(true);
+  /** Editor toggles to show when there are no tags, such as plugin/monaco. */
+  readonly toggles = input<string[]>([]);
   readonly selectResponseType = input(false);
   readonly tags = input<UntypedFormArray>();
   /** Plugin form group, previewed by plugin UIs. */
@@ -411,13 +413,16 @@ export class EditorComponent {
   });
 
   readonly initTags = computed(() => [
-    ...without(this.admin.defaultEditors(this.editorButtons().filter(b => this.visible(b)).map(b => b.toggle!)), ...this.allTags()),
+    ...without(this.admin.defaultEditors(this.editorButtons().filter(b => b.toggle && this.visible(b)).map(b => b.toggle!)), ...this.allTags()),
     ...this.allTags(),
   ]);
 
   readonly editors = computed(() => this.editorButtons().map(p => p?.toggle as string).filter(p => !!p));
 
-  readonly editorButtons = computed((): EditorButton[] => sortOrder(this.admin.getEditorButtons(this.allTags(), this.scheme())).reverse());
+  readonly editorButtons = computed((): EditorButton[] => sortOrder(this.admin.getEditorButtons(this.allTags(), this.scheme()))
+    // Without a tags form only the allowed editors can toggle, as they only change the editor locally
+    .filter(b => b.event || this.hasTags() || this.toggles().includes(b.toggle!))
+    .reverse());
 
   readonly responseButtons = computed(() => this.admin.responseButton());
 

@@ -65,8 +65,24 @@ describe('GenComponent', () => {
     const editor = editorElement.componentInstance as EditorComponent;
     expect(editor.control()).toBe(component.group()?.get('comment'));
     expect(editor.hasTags()).toBe(false);
+    expect(editor.toggles()).toEqual(['plugin/monaco']);
     expect(editor.addCommentTitle()).toBe('Add comment');
     expect(editor.addCommentLabel()).toBe('+ Add comment');
+  });
+
+  it('passes the allowed editor toggles to the editor', () => {
+    fixture.componentRef.setInput('plugin', {
+      tag: 'plugin/test',
+      config: {
+        form: [{ key: 'comment', type: 'editor', props: { editors: ['plugin/html'] } }],
+      },
+    });
+    fixture.detectChanges();
+
+    const editor = fixture.debugElement.query(
+      debugElement => debugElement.componentInstance instanceof EditorComponent,
+    ).componentInstance as EditorComponent;
+    expect(editor.toggles()).toEqual(['plugin/html']);
   });
 
   it('keeps Formly schemas stable when controls emit new values', () => {

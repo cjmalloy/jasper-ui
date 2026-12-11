@@ -9,6 +9,7 @@ import { firstValueFrom, Observable, of, Subject } from 'rxjs';
 import { AdminService } from '../../service/admin.service';
 import { ProxyService } from '../../service/api/proxy.service';
 import { RefService } from '../../service/api/ref.service';
+import { AuthzService } from '../../service/authz.service';
 
 import { EditorComponent } from './editor.component';
 
@@ -334,6 +335,28 @@ describe('EditorComponent', () => {
     expect(component.toggleIndex()).toBe(0);
     tags.setValue(['response/two']);
     expect(component.toggleIndex()).toBe(1);
+  });
+
+  it('shows only the allowed editor toggles when there is no tags form', () => {
+    vi.spyOn(TestBed.inject(AuthzService), 'canAddTag').mockReturnValue(true);
+    vi.spyOn(component.admin, 'getEditorButtons').mockImplementation(() => [
+      { label: 'Monaco', ribbon: true, global: true, toggle: 'plugin/monaco', _parent: { tag: 'plugin/monaco', config: { type: 'editor' } } },
+      { label: 'LaTeX', ribbon: true, global: true, toggle: 'plugin/latex', _parent: { tag: 'plugin/latex', config: { type: 'editor' } } },
+      { label: 'Feature', global: true, toggle: 'plugin/feature', _parent: { tag: 'plugin/feature', config: { type: 'feature' } } },
+      { label: 'Convert', global: true, event: 'convert', _parent: { tag: 'plugin/convert', config: { type: 'tool' } } },
+    ] as any);
+    fixture.componentRef.setInput('hasTags', false);
+    fixture.componentRef.setInput('toggles', ['plugin/monaco']);
+    fixture.componentRef.setInput('url', 'comment:1');
+    fixture.detectChanges();
+
+    expect(component.editorRibbons().map(b => b.label)).toEqual(['Monaco']);
+    expect(component.editorPushButtons().map(b => b.label)).toEqual(['Convert']);
+    fixture.nativeElement.querySelector('.editor-toggle input').click();
+    expect(component.allTags()).toContain('plugin/monaco');
+
+    fixture.componentRef.setInput('hasTags', true);
+    expect(component.editorRibbons().map(b => b.label)).toEqual(['Monaco', 'LaTeX']);
   });
 
   it('preserves independent loading events when scraping changes', () => {
