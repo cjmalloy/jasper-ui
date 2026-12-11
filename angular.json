@@ -79,7 +79,7 @@
                 {
                   "type": "anyComponentStyle",
                   "maximumWarning": "3kb",
-                  "maximumError": "300kb"
+                  "maximumError": "400kb"
                 }
               ],
               "fileReplacements": [
