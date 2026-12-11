@@ -40,7 +40,7 @@ import { QueryStore } from '../../store/query';
 import { Store } from '../../store/store';
 import { TemplateStore } from '../../store/template';
 import { getAddTags } from '../../util/add-tags';
-import { parseMapView } from '../../util/geo';
+import { formatMapView } from '../../util/geo';
 import { encodeBookmarkParams, printError } from '../../util/http';
 import { getModels, getZipOrTextFile } from '../../util/zip';
 import { parseInputTag } from '../../util/input-tag';
@@ -150,9 +150,9 @@ export class SidebarComponent {
           return { tag: p.tag, label, link: '/submit/text', params: this.textParams(p, addTags, genUrl, p.config?.inputTags || [], []) };
         }
         if (p.config?.submit && p.config?.genId) {
-          return { tag: p.tag, label, link: '/submit/web', params: { tag: addTags, url: genUrl, location: this.location() } };
+          return { tag: p.tag, label, link: '/submit/web', params: { tag: addTags, url: genUrl, location: this.location(), map: this.mapView() } };
         }
-        return { tag: p.tag, label, link: '/submit', params: { tag: addTags, location: this.location() } };
+        return { tag: p.tag, label, link: '/submit', params: { tag: addTags, location: this.location(), map: this.mapView() } };
       });
   });
 
@@ -169,11 +169,12 @@ export class SidebarComponent {
   readonly hierarchicalTags = computed(() => uniq((this.rootConfig()?.hierarchicalTags || []).filter(t => t)));
 
   private textParams(plugin: Plugin | undefined, addTags: string[], genUrl: string, inputTags = this.inputTags(plugin), hierarchicalTags = this.hierarchicalTags()) {
-    if (!inputTags.length && !hierarchicalTags.length) return { tag: addTags, location: this.location() };
+    if (!inputTags.length && !hierarchicalTags.length) return { tag: addTags, location: this.location(), map: this.mapView() };
     const prefixes = [...inputTags, ...hierarchicalTags].flatMap(t => parseInputTag(t)[0].options || []);
     return {
       tag: addTags.filter(t => !prefixes.includes(t)),
       location: this.location(),
+      map: this.mapView(),
       inputTag: inputTags.length ? inputTags : undefined,
       hierarchicalTag: hierarchicalTags.length ? hierarchicalTags : undefined,
       url: plugin?.config?.genId ? genUrl : undefined,
@@ -268,8 +269,13 @@ export class SidebarComponent {
 
   readonly location = computed(() => {
     if (!this.addTags().includes('plugin/geo/point')) return undefined;
-    return parseMapView(this.store.view.liveMapView() || this.store.view.mapView())?.center.join(',');
+    return this.store.view.currentMapView()?.center.join(',');
   });
+
+  /**
+   * Map view forwarded to the submit page, so geo features added there start at it.
+   */
+  readonly mapView = computed(() => formatMapView(this.store.view.currentMapView()) || undefined);
 
   readonly root = computed(() => {
     return !!this.admin.getTemplate('');

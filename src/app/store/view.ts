@@ -8,6 +8,7 @@ import { Template } from '../model/template';
 import { User } from '../model/user';
 import { RootConfig } from '../mods/root';
 import { getPageTitle } from '../util/format';
+import { parseMapView } from '../util/geo';
 import { fixSorts, UrlFilter } from '../util/query';
 import { hasPrefix, hasTag, isQuery, localTag, queryPrefix, top, topAnds } from '../util/tag';
 import { AccountStore } from './account';
@@ -556,6 +557,11 @@ export class ViewStore {
   readonly mapView = computed((): string => {
     return this.route.routeSnapshot()?.queryParams['map'];
   });
+
+  /**
+   * The map being viewed, or the map view forwarded in the URL, such as to a submit page.
+   */
+  readonly currentMapView = computed(() => parseMapView(this.liveMapView() || this.mapView()), { equal: isEqual });
 
   readonly noView = computed(() => {
     return !this.view();

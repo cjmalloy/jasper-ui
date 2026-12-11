@@ -1,6 +1,7 @@
 import { afterNextRender, Component, computed, DestroyRef, inject } from '@angular/core';
 import { ReactiveFormsModule } from '@angular/forms';
 import { FieldType, FieldTypeConfig, FormlyAttributes, FormlyConfig } from '@ngx-formly/core';
+import { Store } from '../store/store';
 import { controlValue } from '../util/form';
 import { parseLocation } from '../util/geo';
 import { getErrorMessage } from './errors';
@@ -114,7 +115,7 @@ import { LocationPicker, locationPicker } from './location-picker';
 })
 export class FormlyFieldLocation extends FieldType<FieldTypeConfig> {
   private config = inject(FormlyConfig);
-
+  private store = inject(Store);
 
   private showedError = false;
   private readonly coords = controlValue<number[]>(() => this.formControl);
@@ -191,7 +192,8 @@ export class FormlyFieldLocation extends FieldType<FieldTypeConfig> {
 
   toggleMap() {
     this.picker.toggle(this.formControl);
-    if (this.showMap && !this.hasLocation) this.detectLocation(true);
+    // The map opens at the map being viewed, otherwise at the current location
+    if (this.showMap && !this.hasLocation && !this.store.view.currentMapView()) this.detectLocation(true);
   }
 
   validate(input: HTMLInputElement) {
