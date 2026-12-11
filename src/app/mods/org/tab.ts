@@ -289,7 +289,19 @@ Separate systems with a blank line.`,
            * Text with no words, like a rhythm (H  E  a  +E), vibrato (~~~~) or tuplet (|--3--|) line.
            */
           function isNotation(line) {
-            return !!line && !!line.trim() && !/\\b[A-Za-z]{2,}\\b/.test(line);
+            return !!line && !!line.trim() && !/(?<![\\p{L}\\p{N}_])\\p{L}{2,}(?![\\p{L}\\p{N}_])/u.test(line);
+          }
+
+          /**
+           * A notation line in a stack directly above a staff.
+           */
+          function isStacked(lines, i) {
+            for (let j = i; j < i + 4 && j < lines.length; j++) {
+              const type = classify(lines[j]);
+              if (type === 'string') return j > i;
+              if (type !== 'text' || !isNotation(lines[j])) return false;
+            }
+            return false;
           }
 
           function isAnnotation(line) {
@@ -383,7 +395,7 @@ Separate systems with a blank line.`,
                 }
               } else if (type === 'text' || type === 'legend' || type === 'header' && classify(lines[i - 1]) === 'chord' && isLyric(line)) {
                 // Notation lines stacked above a staff are aligned columns, not wrapped text
-                while (line.length >= WRAP && classify(lines[i + 1]) === 'text' && !isNotation(line) && !isNotation(lines[i + 1]) && (line.endsWith(' ') || lines[i + 1].startsWith(' '))) line += lines[++i];
+                while (line.length >= WRAP && classify(lines[i + 1]) === 'text' && !isStacked(lines, i) && !isStacked(lines, i + 1) && (line.endsWith(' ') || lines[i + 1].startsWith(' '))) line += lines[++i];
               }
               result.push(line);
             }
@@ -508,29 +520,39 @@ Separate systems with a blank line.`,
           }
 
           /**
+           * Is the token around column i a word that must not be split?
+           * In notation, only tokens with letters (P.M., +E) are words, while
+           * symbol runs like vibrato (~~~~) span bar lines and split like the strings.
+           */
+          function isWord(text, i, notation) {
+            if (!notation) return true;
+            const to = text.indexOf(' ', i);
+            return /\\p{L}/u.test(text.substring(text.lastIndexOf(' ', i) + 1, to < 0 ? text.length : to));
+          }
+
+          /**
            * Slice columns [start, end) from an annotation line.
            * Words belong to the column where they start, so they are never split
            * across bars, and may overflow past the end of the bar instead.
            */
-          function sliceAnnotation(text, start, end) {
+          function sliceAnnotation(text, start, end, notation = false) {
             let wordStart = 0;
+            let word = true;
             let result = '';
             for (let i = 0; i < text.length; i++) {
               if (text[i] === ' ') wordStart = i + 1;
+              else if (i === wordStart) word = isWord(text, i, notation);
               if (i < start) continue;
-              if (i >= end && (text[i] === ' ' || wordStart < start || wordStart >= end)) break;
-              result += text[i] !== ' ' && wordStart < start ? ' ' : text[i];
+              if (i >= end && (text[i] === ' ' || !word || wordStart < start || wordStart >= end)) break;
+              result += text[i] !== ' ' && word && wordStart < start ? ' ' : text[i];
             }
             return result.replace(/ +$/, '');
           }
 
-          function slice(line, start, end, prefix = 0) {
-            if (line.type === 'string') return line.text.substring(start, end);
-            if (start < prefix || line.type !== 'text' || !isNotation(line.text)) return sliceAnnotation(line.text, start, end);
-            // Notation like vibrato can span a bar line, so it is split there like the strings,
-            // except for a word that starts in the labels, like P.M.
-            const labels = sliceAnnotation(line.text, 0, prefix).length;
-            return (' '.repeat(labels) + line.text.substring(labels)).substring(start, end).trimEnd();
+          function slice(line, start, end) {
+            return line.type === 'string'
+              ? line.text.substring(start, end)
+              : sliceAnnotation(line.text, start, end, line.type === 'text' && isNotation(line.text));
           }
 
           /**
@@ -541,10 +563,11 @@ Separate systems with a blank line.`,
             // Cut nearest the middle so the pieces are balanced
             const middle = (start + end) / 2;
             let best = -1;
+            const notation = lines.map(l => l.type === 'text' && isNotation(l.text));
             for (let c = start + MIN_PIECE; c <= end - MIN_PIECE; c++) {
-              if (!lines.every(l => l.type === 'string'
+              if (!lines.every((l, i) => l.type === 'string'
                 ? l.text[c] === '-'
-                : !(l.text[c - 1] && l.text[c - 1] !== ' ' && l.text[c] && l.text[c] !== ' '))) continue;
+                : !(l.text[c - 1] && l.text[c - 1] !== ' ' && l.text[c] && l.text[c] !== ' ' && isWord(l.text, c, notation[i])))) continue;
               if (best < 0 || Math.abs(c - middle) < Math.abs(best - middle)) best = c;
             }
             if (best < 0) return [end];
@@ -586,7 +609,7 @@ Separate systems with a blank line.`,
             }
             let html = '<div class="tab-system" style="padding-left: ' + prefix + 'ch">';
             if (prefix) {
-              const first = lines.map(l => renderLine(l.type, slice(l, 0, prefix, prefix))).join('');
+              const first = lines.map(l => renderLine(l.type, slice(l, 0, prefix))).join('');
               const repeat = lines.map(l => renderLine(l.type, l.type === 'string' ? l.text.substring(0, prefix) : '')).join('');
               html += '<div class="tab-labels" style="width: ' + prefix + 'ch">';
               html += '<div class="tab-stack">' + first + '</div>';
@@ -597,7 +620,7 @@ Separate systems with a blank line.`,
             start = prefix;
             for (const end of pieces) {
               html += '<div class="tab-bar" style="width: ' + (end - start) + 'ch">';
-              html += lines.map(l => renderLine(l.type, slice(l, start, end, prefix))).join('');
+              html += lines.map(l => renderLine(l.type, slice(l, start, end))).join('');
               html += '</div>';
               start = end;
             }
