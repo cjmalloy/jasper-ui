@@ -69,11 +69,11 @@ describe('GenComponent', () => {
     expect(editor.addCommentLabel()).toBe('+ Add comment');
   });
 
-  it('passes the forced editor to the editor', () => {
+  it('passes the forced editors to the editor', () => {
     fixture.componentRef.setInput('plugin', {
       tag: 'plugin/test',
       config: {
-        form: [{ key: 'comment', type: 'editor', props: { editor: 'plugin/monaco/js' } }],
+        form: [{ key: 'comment', type: 'editor', props: { editors: ['plugin/latex', 'plugin/monaco/js'] } }],
       },
     });
     fixture.detectChanges();
@@ -81,7 +81,7 @@ describe('GenComponent', () => {
     const editor = fixture.debugElement.query(
       debugElement => debugElement.componentInstance instanceof EditorComponent,
     ).componentInstance as EditorComponent;
-    expect(editor.forceEditor()).toBe('plugin/monaco/js');
+    expect(editor.forceEditors()).toEqual(['plugin/latex', 'plugin/monaco/js']);
   });
 
   it('keeps Formly schemas stable when controls emit new values', () => {

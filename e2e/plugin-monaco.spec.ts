@@ -24,7 +24,7 @@ test.describe.serial('Monaco Editor', () => {
         origin,
         config: {
           script: 'const x = 1;',
-          adminForm: [{ key: 'script', type: 'editor', props: { label: 'Script:', editor: 'plugin/monaco/js' } }],
+          adminForm: [{ key: 'script', type: 'editor', props: { label: 'Script:', editors: ['plugin/monaco/js'] } }],
         },
       },
     });

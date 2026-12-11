@@ -120,8 +120,8 @@ export class EditorComponent {
   readonly fileUpload = viewChild.required<ElementRef<HTMLInputElement>>('fileUpload');
 
   readonly hasTags = input(true);
-  /** Editor tag to always use, such as plugin/monaco or plugin/monaco/javascript. */
-  readonly forceEditor = input('');
+  /** Editor tags to always use, such as plugin/latex or plugin/monaco/javascript. */
+  readonly forceEditors = input<string[]>([]);
   readonly selectResponseType = input(false);
   readonly tags = input<UntypedFormArray>();
   /** Plugin form group, previewed by plugin UIs. */
@@ -415,7 +415,7 @@ export class EditorComponent {
     return uniq([
       ...without(tags, ...this.allResponseTags()),
       ...this.responseTags(),
-      ...this.forceEditor() ? [this.forceEditor()] : [],
+      ...this.forceEditors(),
     ]);
   });
 
@@ -467,7 +467,8 @@ export class EditorComponent {
 
   updateTags(tags: string[]) {
     if (!this.tags()) {
-      this.createdTags.set(tags);
+      // Forced editors come from the input, so they are not stored and can change or be removed
+      this.createdTags.set(without(tags, ...this.forceEditors()));
       }
     this.syncTags.emit(tags);
   }

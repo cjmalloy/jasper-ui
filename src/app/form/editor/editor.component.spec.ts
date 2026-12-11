@@ -336,19 +336,25 @@ describe('EditorComponent', () => {
     expect(component.toggleIndex()).toBe(1);
   });
 
-  it('forces the editor and its monaco language', () => {
-    plugins('plugin/monaco');
+  it('forces editors and the monaco language', async () => {
+    plugins('plugin/latex');
     const forced = TestBed.createComponent(EditorComponent);
+    const editor = forced.componentInstance;
     forced.componentRef.setInput('control', new UntypedFormControl());
     forced.componentRef.setInput('hasTags', false);
-    expect(forced.componentInstance.monaco()).toBe(false);
+    forced.componentRef.setInput('forceEditors', ['plugin/latex', 'plugin/monaco/js']);
+    forced.detectChanges();
+    await forced.whenStable();
+    expect(editor.allTags()).toEqual(expect.arrayContaining(['plugin/latex', 'plugin/monaco/js']));
+    expect(editor.monacoLanguage()).toBe('javascript');
+    expect(forced.nativeElement.querySelector('.editor-toggle')).toBeNull();
 
-    forced.componentRef.setInput('forceEditor', 'plugin/monaco/js');
-    expect(forced.componentInstance.monaco()).toBe(true);
-    expect(forced.componentInstance.monacoLanguage()).toBe('javascript');
+    forced.componentRef.setInput('forceEditors', ['plugin/monaco']);
+    expect(editor.allTags()).toEqual(['plugin/monaco']);
+    expect(editor.monacoLanguage()).toBe('markdown');
 
-    forced.componentRef.setInput('forceEditor', 'plugin/monaco');
-    expect(forced.componentInstance.monacoLanguage()).toBe('markdown');
+    forced.componentRef.setInput('forceEditors', []);
+    expect(editor.allTags()).toEqual([]);
   });
 
   it('preserves independent loading events when scraping changes', () => {
