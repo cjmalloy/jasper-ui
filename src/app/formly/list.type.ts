@@ -17,6 +17,33 @@ import { closedRings, locationLists, locationPicker } from './location-picker';
  */
 const formLists: CdkDropList<ListTypeComponent>[] = [];
 
+/**
+ * Normalize field types that hold the same kind of value.
+ */
+function leafType(type?: string) {
+  switch(type) {
+    case 'url':
+    case 'ref':
+    case 'pdf':
+    case 'qr':
+    case 'audio':
+    case 'video':
+    case 'image':
+      return 'ref';
+    case 'tag':
+    case 'qtag':
+    case 'user':
+    case 'quser':
+    case 'query':
+    case 'selector':
+    case 'plugin':
+    case 'template':
+    case 'bookmark':
+      return 'tag';
+  }
+  return type;
+}
+
 @Component({
   selector: 'formly-list-section',
   host: {
@@ -170,28 +197,7 @@ export class ListTypeComponent extends JasperFieldArrayType {
 
   get type() {
     // @ts-ignore
-    switch(this.field.fieldArray?.type) {
-      case 'url':
-      case 'ref':
-      case 'pdf':
-      case 'qr':
-      case 'audio':
-      case 'video':
-      case 'image':
-        return 'ref';
-      case 'tag':
-      case 'qtag':
-      case 'user':
-      case 'quser':
-      case 'query':
-      case 'selector':
-      case 'plugin':
-      case 'template':
-      case 'bookmark':
-        return 'tag';
-    }
-    // @ts-ignore
-    return this.field.fieldArray?.type;
+    return leafType(this.field.fieldArray?.type);
   }
 
   /**
@@ -204,7 +210,7 @@ export class ListTypeComponent extends JasperFieldArrayType {
     const types = [];
     for (let f: any = this.field.fieldArray; f; f = f.fieldArray) {
       if (f.fieldGroup) return undefined;
-      types.push(f.type);
+      types.push(leafType(f.type));
       if (f.type !== 'list') break;
     }
     return types.join('/');

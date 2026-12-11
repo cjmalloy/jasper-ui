@@ -64,6 +64,11 @@ describe('ListTypeComponent', () => {
       expect(canEnter(list({ type: 'list', fieldArray: { type: 'location' } }), list({ type: 'list', fieldArray: { type: 'location' } }))).toBe(true);
     });
 
+    it('normalizes nested list kinds', () => {
+      expect(canEnter(list({ type: 'list', fieldArray: { type: 'url' } }), list({ type: 'list', fieldArray: { type: 'ref' } }))).toBe(true);
+      expect(canEnter(list({ type: 'list', fieldArray: { type: 'tag' } }), list({ type: 'list', fieldArray: { type: 'qtag' } }))).toBe(true);
+    });
+
     it('accepts tags and refs, which are converted on drop', () => {
       expect(canEnter(list({ type: 'tag' }), list({ type: 'url' }))).toBe(true);
       expect(canEnter(list({ type: 'url' }), list({ type: 'tag' }))).toBe(true);

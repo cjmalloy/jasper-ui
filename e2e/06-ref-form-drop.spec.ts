@@ -1,5 +1,5 @@
-import { expect, type Locator, type Page } from '@playwright/test';
-import { test } from './setup';
+import { type APIRequestContext, expect, type Locator, type Page } from '@playwright/test';
+import { adminHeaders, localOrigin, test } from './setup';
 
 const WEB_SUBMIT_URL = '/submit/web?url=https://www.jasper.example/ref-form-drop&tag=public&debug=ADMIN';
 
@@ -75,5 +75,70 @@ test.describe.serial('Form list drop', () => {
 
     await expect(write.locator('.list-drag input:not(.preview)')).toHaveValue('science');
     await expect(read.locator('.list-drag')).toHaveCount(before - 1);
+  });
+});
+
+test.describe.serial('Ref form drop between forms', () => {
+  const tag = 'refformdrop' + Date.now();
+  const api = (process.env.MAIN_API || 'http://localhost:8081') + '/api/v1';
+  const source = 'https://www.jasper.example/ref-form-drop-source';
+  // Fit both forms without scrolling while dragging
+  test.use({ viewport: { width: 1280, height: 1400 } });
+
+  async function headers(request: APIRequestContext) {
+    await request.get(`${api}/plugin/page`);
+    const { cookies } = await request.storageState();
+    return {
+      Authorization: 'Bearer ' + adminHeaders.jwt,
+      'X-XSRF-TOKEN': cookies.find(c => c.name === 'XSRF-TOKEN')?.value || '',
+    };
+  }
+
+  test('create refs', async ({ request }) => {
+    for (const [title, sources] of [['From', [source]], ['To', []]] as const) {
+      const res = await request.post(`${api}/ref`, {
+        headers: await headers(request),
+        data: {
+          url: `comment:${tag}/${title}`,
+          title,
+          tags: ['public', tag],
+          sources,
+          origin: localOrigin(),
+        },
+      });
+      expect(res.ok(), await res.text()).toBeTruthy();
+    }
+  });
+
+  test('drops a source onto empty sources in another form', async ({ page }) => {
+    await page.goto(`/tag/${tag}?debug=ADMIN&sort=title`, { waitUntil: 'networkidle' });
+    const item = (title: string) => page.locator('.ref-list-item').filter({ has: page.getByRole('link', { name: title, exact: true }) });
+    const fromRef = item('From');
+    const toRef = item('To');
+    await fromRef.getByText('edit', { exact: true }).click();
+    await toRef.getByText('edit', { exact: true }).click();
+    const fromSources = fromRef.locator('[id$="-sources"] .form-group');
+    const toSources = toRef.locator('[id$="-sources"] .form-group');
+    await expect(fromSources.locator('.list-drag input:not(.preview)')).toHaveValue(source);
+    await expect(toSources).toBeHidden();
+
+    const handle = fromSources.locator('.list-drag label').first();
+    const from = (await handle.boundingBox())!;
+    await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+    await page.mouse.down();
+    // Move past the CDK drag threshold to start dragging
+    await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2 + 10, { steps: 5 });
+    await expect(toSources).toBeVisible();
+    const to = (await toSources.boundingBox())!;
+    // Go around the other lists so their placeholders don't move the target
+    const side = to.x + to.width + 40;
+    await page.mouse.move(side, from.y + from.height / 2, { steps: 5 });
+    await page.mouse.move(side, to.y + to.height / 2, { steps: 10 });
+    await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 10 });
+    await page.mouse.up();
+
+    await expect(toSources.locator('.list-drag input:not(.preview)')).toHaveValue(source);
+    await expect(fromSources.locator('.list-drag')).toHaveCount(0);
+    await expect(page.locator('app-ref-form.show-drops')).toHaveCount(0);
   });
 });
