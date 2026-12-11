@@ -48,6 +48,39 @@ describe('ListTypeComponent', () => {
     addSpy.mockRestore();
   });
 
+  describe('dragging between lists', () => {
+    function list(fieldArray: any) {
+      const { component } = createComponent();
+      component.field.fieldArray = fieldArray;
+      return component;
+    }
+
+    function canEnter(from: ListTypeComponent, to: ListTypeComponent) {
+      return to.canEnter({ dropContainer: { data: from } } as any, { data: to } as any);
+    }
+
+    it('accepts lists of the same kind', () => {
+      expect(canEnter(list({ type: 'tag' }), list({ type: 'qtag' }))).toBe(true);
+      expect(canEnter(list({ type: 'list', fieldArray: { type: 'location' } }), list({ type: 'list', fieldArray: { type: 'location' } }))).toBe(true);
+    });
+
+    it('accepts tags and refs, which are converted on drop', () => {
+      expect(canEnter(list({ type: 'tag' }), list({ type: 'url' }))).toBe(true);
+      expect(canEnter(list({ type: 'url' }), list({ type: 'tag' }))).toBe(true);
+    });
+
+    it('rejects lists of a different kind', () => {
+      expect(canEnter(list({ type: 'tag' }), list({ type: 'location' }))).toBe(false);
+      expect(canEnter(list({ type: 'list', fieldArray: { type: 'tag' } }), list({ type: 'list', fieldArray: { type: 'location' } }))).toBe(false);
+    });
+
+    it('only sorts lists of objects', () => {
+      const group = list({ fieldGroup: [{ key: 'a' }] });
+      expect(canEnter(group, group)).toBe(true);
+      expect(canEnter(group, list({ fieldGroup: [{ key: 'a' }] }))).toBe(false);
+    });
+  });
+
   it('removes blank inputs on blur', () => {
     const { component } = createComponent();
     const removeSpy = vi.spyOn(component, 'remove').mockImplementation(() => undefined);

@@ -1,6 +1,6 @@
 import { CdkDrag, CdkDragDrop, CdkDragHandle, CdkDropList } from '@angular/cdk/drag-drop';
 import { CdkScrollable } from '@angular/cdk/scrolling';
-import { Component, inject, signal } from '@angular/core';
+import { afterNextRender, Component, DestroyRef, inject, signal, viewChild } from '@angular/core';
 import { FormlyField } from '@ngx-formly/core';
 import { cloneDeep, defer, isEqual } from 'lodash-es';
 import { Subscription } from 'rxjs';
@@ -10,6 +10,12 @@ import { hasLocation } from '../util/geo';
 import { getPath } from '../util/http';
 import { JasperFieldArrayType } from './field-array.type';
 import { closedRings, locationLists, locationPicker } from './location-picker';
+
+/**
+ * Every rendered list, so items can be dragged between lists in
+ * different forms. CDK reads connected lists when a drag starts.
+ */
+const formLists: CdkDropList<ListTypeComponent>[] = [];
 
 @Component({
   selector: 'formly-list-section',
@@ -24,6 +30,8 @@ import { closedRings, locationLists, locationPicker } from './location-picker';
          cdkDropList
          cdkScrollable
          [cdkDropListData]="this"
+         [cdkDropListConnectedTo]="formLists"
+         [cdkDropListEnterPredicate]="canEnter"
          (cdkDropListDropped)="drop($any($event))"
          [class.dropping]="dropping()"
          (drop)="dnd($event)"
@@ -64,10 +72,22 @@ import { closedRings, locationLists, locationPicker } from './location-picker';
 export class ListTypeComponent extends JasperFieldArrayType {
   private store = inject(Store);
 
+  readonly formLists = formLists;
+  private readonly dropList = viewChild.required(CdkDropList<ListTypeComponent>);
 
   readonly dropping = signal(false);
   private ringWatch?: Subscription;
   private closing?: any;
+
+  constructor() {
+    super();
+    let registered: CdkDropList<ListTypeComponent> | undefined;
+    afterNextRender(() => formLists.push(registered = this.dropList()));
+    inject(DestroyRef).onDestroy(() => {
+      const index = registered ? formLists.indexOf(registered) : -1;
+      if (index >= 0) formLists.splice(index, 1);
+    });
+  }
 
   get title() {
     return this.props.title || '';
@@ -173,6 +193,38 @@ export class ListTypeComponent extends JasperFieldArrayType {
     // @ts-ignore
     return this.field.fieldArray?.type;
   }
+
+  /**
+   * Item type used to check if items can be dragged between lists.
+   * Lists of objects can only be sorted, not dragged to another list.
+   */
+  get kind(): string | undefined {
+    if (this.groupArray) return undefined;
+    if (this.type !== 'list') return this.type;
+    const types = [];
+    for (let f: any = this.field.fieldArray; f; f = f.fieldArray) {
+      if (f.fieldGroup) return undefined;
+      types.push(f.type);
+      if (f.type !== 'list') break;
+    }
+    return types.join('/');
+  }
+
+  /**
+   * Accept items from lists of the same kind. Tags and Refs are
+   * converted when dropped.
+   */
+  canEnter = (drag: CdkDrag, drop: CdkDropList<ListTypeComponent>) => {
+    const from = drag.dropContainer?.data;
+    const to = drop.data;
+    if (!from || !to) return false;
+    if (from === to) return true;
+    const a = from.kind;
+    const b = to.kind;
+    if (!a || !b) return false;
+    if (a === b) return true;
+    return (a === 'ref' || a === 'tag') && (b === 'ref' || b === 'tag');
+  };
 
   override add(index?: number, initialModel?: any, options?: { markAsDirty: boolean }) {
     // @ts-ignore
