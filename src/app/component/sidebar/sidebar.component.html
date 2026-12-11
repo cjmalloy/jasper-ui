@@ -85,7 +85,7 @@
       </div>
       } @else if (plugin()?.config?.submit && plugin()?.config?.genId) {
         <div class="submit-button" routerLink="/submit/web" tabindex="0"
-             [queryParams]="{ tag: addTags(), url: genUrl, location: location() }">
+             [queryParams]="{ tag: addTags(), url: genUrl, location: location(), map: mapView() }">
           <span i18n-title title="Submit" i18n>📝️</span> <label i18n>Submit
           &nbsp;
           &nbsp;
@@ -93,7 +93,7 @@
         </div>
       } @else {
         <div class="submit-button" routerLink="/submit" tabindex="0"
-             [queryParams]="{ tag: addTags(), location: location() }">
+             [queryParams]="{ tag: addTags(), location: location(), map: mapView() }">
           <span i18n-title title="Submit" i18n>📝️</span> <label i18n>Submit
           &nbsp;
           &nbsp;
