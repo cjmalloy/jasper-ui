@@ -151,4 +151,23 @@ describe('SubmitWebPage', () => {
     input.dispatchEvent(new Event('input'));
     expect(input.validity.customError).toBe(false);
   });
+
+  it('keeps a more specific validation message already set on the input', async () => {
+    TestBed.inject(AdminService)['pluginToStatus']([thumbnailPlugin]);
+    await new Promise(resolve => setTimeout(resolve, 10));
+    component.url = 'https://example.com';
+    component.addPlugin('plugin/thumbnail', { url: '/@channelName' });
+    fixture.detectChanges();
+    await fixture.whenStable();
+    await new Promise(resolve => setTimeout(resolve, 10));
+    fixture.detectChanges();
+
+    const input = fixture.nativeElement.querySelector('details.plugin_thumbnail input.ng-invalid') as HTMLInputElement;
+    input.scrollIntoView = vi.fn();
+    input.setCustomValidity('Specific message.');
+
+    component.submit();
+
+    expect(input.validationMessage).toBe('Specific message.');
+  });
 });

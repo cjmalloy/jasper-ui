@@ -1,5 +1,5 @@
 /// <reference types="vitest/globals" />
-import { scrollToFirstInvalid } from './form';
+import { CHECK_VALIDITY, CheckValidity, scrollToFirstInvalid } from './form';
 
 describe('scrollToFirstInvalid', () => {
   let container: HTMLDivElement;
@@ -45,23 +45,46 @@ describe('scrollToFirstInvalid', () => {
     expect(reportValidity).toHaveBeenCalled();
   });
 
-  it('sets a fallback custom validity message when HTML5 validity is valid and clears it on input', () => {
+  it('skips disabled inputs', () => {
     container.innerHTML = `
       <form class="ng-invalid">
-        <input id="target" type="text" class="ng-invalid" value="bad">
+        <input id="disabled" type="radio" class="ng-invalid" disabled>
+        <input id="enabled" type="radio" class="ng-invalid">
       </form>
     `;
-    const input = container.querySelector<HTMLInputElement>('#target')!;
-    input.scrollIntoView = vi.fn();
-    const reportValidity = vi.spyOn(input, 'reportValidity');
+    const disabled = container.querySelector<HTMLInputElement>('#disabled')!;
+    const enabled = container.querySelector<HTMLInputElement>('#enabled')!;
+    disabled.scrollIntoView = vi.fn();
+    enabled.scrollIntoView = vi.fn();
+    const disabledReport = vi.spyOn(disabled, 'reportValidity');
+    const enabledReport = vi.spyOn(enabled, 'reportValidity');
 
     scrollToFirstInvalid(container);
 
-    expect(input.validationMessage).not.toBe('');
-    expect(reportValidity).toHaveBeenCalled();
+    expect(disabledReport).not.toHaveBeenCalled();
+    expect(enabledReport).toHaveBeenCalled();
+  });
 
-    input.dispatchEvent(new Event('input'));
-    expect(input.validationMessage).toBe('');
+  it('skips inputs whose field reports valid', () => {
+    container.innerHTML = `
+      <form class="ng-invalid">
+        <div id="valid-field"><input id="stale" type="number" class="ng-invalid"></div>
+        <input id="actual-invalid" type="text" class="ng-invalid" value="bad">
+      </form>
+    `;
+    const stale = container.querySelector<HTMLInputElement>('#stale')!;
+    const actualInvalid = container.querySelector<HTMLInputElement>('#actual-invalid')!;
+    stale.setCustomValidity('stale');
+    container.querySelector('#valid-field')!.addEventListener(CHECK_VALIDITY, e => (e as CheckValidity).detail.valid = true);
+    stale.scrollIntoView = vi.fn();
+    actualInvalid.scrollIntoView = vi.fn();
+    const staleReport = vi.spyOn(stale, 'reportValidity');
+    const invalidReport = vi.spyOn(actualInvalid, 'reportValidity');
+
+    scrollToFirstInvalid(container);
+
+    expect(staleReport).not.toHaveBeenCalled();
+    expect(invalidReport).toHaveBeenCalled();
   });
 
   it('skips valid inputs that are HTML5 :invalid (such as @origin in type=email)', () => {

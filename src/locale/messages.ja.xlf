@@ -9550,10 +9550,6 @@ Each response contains the converted Markdown from a specific source format.</so
         <source>Permanently delete Ref</source>
         <target>Refを完全に削除</target>
       </trans-unit>
-      <trans-unit id="791330019174254259" datatype="html">
-        <source>Invalid value.</source>
-        <target>無効な値です。</target>
-      </trans-unit>
       <trans-unit id="4426870090598907332" datatype="html">
         <source>Audit:</source>
         <target>監査:</target>

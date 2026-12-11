@@ -1,7 +1,7 @@
 import { CdkDragHandle } from '@angular/cdk/drag-drop';
 import { Component, inject } from '@angular/core';
 import { FieldWrapper, FormlyConfig, FormlyFieldConfig } from '@ngx-formly/core';
-import { clearCustomValidityOnEdit } from '../util/form';
+import { CheckValidity, clearCustomValidityOnEdit, isFormInput } from '../util/form';
 import { getErrorMessage } from './errors';
 
 @Component({
@@ -20,7 +20,7 @@ import { getErrorMessage } from './errors';
   `,
   host: {
     '[title]': 'title',
-    '(jasper-report-validity)': 'reportValidity($event)',
+    '(jasper-check-validity)': 'checkValidity($event)',
   },
   imports: [CdkDragHandle],
 })
@@ -31,18 +31,20 @@ export class FormlyWrapperFormField extends FieldWrapper<FormlyFieldConfig> {
     return this.props.title || '';
   }
 
-  reportValidity(event: Event) {
+  checkValidity(event: Event) {
+    if (!(event instanceof CustomEvent)) return;
+    event.stopPropagation();
     const input = event.target;
-    if (!(input instanceof HTMLInputElement || input instanceof HTMLTextAreaElement || input instanceof HTMLSelectElement)) return;
-    const message = getErrorMessage(this.field, this.config);
-    if (message) {
-      input.setCustomValidity(message);
-      clearCustomValidityOnEdit(input);
-    } else if (input.validity.valid) {
-      input.setCustomValidity($localize`Invalid value.`);
-      clearCustomValidityOnEdit(input);
+    if (!isFormInput(input)) return;
+    if (this.formControl?.valid) {
+      (event as CheckValidity).detail.valid = true;
+      return;
     }
-    input.reportValidity();
-    event.preventDefault();
+    // Keep a more specific message already set by the field type
+    if (input.validity.customError) return;
+    const message = getErrorMessage(this.field, this.config);
+    if (!message) return;
+    input.setCustomValidity(message);
+    clearCustomValidityOnEdit(input);
   }
 }

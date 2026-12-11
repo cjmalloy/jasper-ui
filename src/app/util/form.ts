@@ -20,9 +20,22 @@ const INVALID_INPUTS = [
   '.ng-invalid input:invalid:not(.ng-valid)',
   '.ng-invalid textarea:invalid:not(.ng-valid)',
   '.ng-invalid select:invalid:not(.ng-valid)',
-];
+].map(s => s + ':not(:disabled)');
 
-export function clearCustomValidityOnEdit(input: HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement) {
+export type FormInput = HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement;
+
+/**
+ * Dispatched on an invalid input before reporting it. Formly wrappers set the
+ * field error message, or mark the input valid when its field is valid.
+ */
+export const CHECK_VALIDITY = 'jasper-check-validity';
+export type CheckValidity = CustomEvent<{ valid: boolean }>;
+
+export function isFormInput(el: unknown): el is FormInput {
+  return el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement || el instanceof HTMLSelectElement;
+}
+
+export function clearCustomValidityOnEdit(input: FormInput) {
   const clear = () => {
     input.setCustomValidity('');
     input.removeEventListener('input', clear);
@@ -34,7 +47,13 @@ export function clearCustomValidityOnEdit(input: HTMLInputElement | HTMLTextArea
 
 export function scrollToFirstInvalid(root: ParentNode = document) {
   const prefix = root instanceof HTMLFormElement ? '' : 'form ';
-  const control = root.querySelector<HTMLElement>(INVALID_INPUTS.map(s => prefix + s).join(', '))
+  const control = [...root.querySelectorAll<HTMLElement>(INVALID_INPUTS.map(s => prefix + s).join(', '))]
+      .find(el => {
+        if (!isFormInput(el)) return true;
+        const event: CheckValidity = new CustomEvent(CHECK_VALIDITY, { bubbles: true, detail: { valid: false } });
+        el.dispatchEvent(event);
+        return !event.detail.valid;
+      })
     || root.querySelector<HTMLElement>(prefix + '.ng-invalid');
   if (!control) return;
 
@@ -44,18 +63,10 @@ export function scrollToFirstInvalid(root: ParentNode = document) {
     }
   }
 
-  if (control instanceof HTMLInputElement || control instanceof HTMLTextAreaElement || control instanceof HTMLSelectElement) {
+  if (isFormInput(control)) {
     control.focus({ preventScroll: true });
     control.scrollIntoView?.({ block: 'center' });
-    const event = new CustomEvent('jasper-report-validity', { bubbles: true, cancelable: true });
-    control.dispatchEvent(event);
-    if (!event.defaultPrevented) {
-      if (control.validity.valid) {
-        control.setCustomValidity($localize`Invalid value.`);
-        clearCustomValidityOnEdit(control);
-      }
-      control.reportValidity();
-    }
+    control.reportValidity();
   } else {
     control.scrollIntoView?.({ block: 'center', behavior: 'smooth' });
   }
