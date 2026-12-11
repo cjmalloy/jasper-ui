@@ -249,7 +249,7 @@ test.describe.serial('Bookmark Formly Type', () => {
     const label = popup.locator('.filter-range-label');
     await expect(label).toHaveText('5 min');
     await popup.locator('.filter-range').press('ArrowRight');
-    await expect(popup.locator('.controls select')).not.toHaveValue('tags->plugin/duration:dur/before/pt5m');
+    await expect(popup.locator('.controls select')).toHaveValue(/^tags->plugin\/duration:dur\/before\/(?!pt5m$)./);
     const text = await label.textContent();
     const value = (await popup.locator('.controls select').inputValue()).replace('tags->plugin/duration:dur/before/', '');
     expect(value).not.toBe('pt5m');
