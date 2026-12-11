@@ -46,6 +46,9 @@ export function rowsMap(rows: MapRow[]): Record<string, number> {
                  type="text"
                  autocorrect="off"
                  autocapitalize="none"
+                 [id]="i ? field.id + '-key-' + i : field.id"
+                 aria-label="Key"
+                 i18n-aria-label
                  [value]="row.key"
                  [placeholder]="props.keyPlaceholder || ''"
                  (input)="setKey(i, $any($event.target).value)"
@@ -53,10 +56,21 @@ export function rowsMap(rows: MapRow[]): Record<string, number> {
           <input class="map-value"
                  type="number"
                  step="1"
+                 [id]="field.id + '-value-' + i"
+                 aria-label="Value"
+                 i18n-aria-label
                  [value]="row.value ?? ''"
                  [placeholder]="props.valuePlaceholder || ''"
-                 (input)="setValue(i, $any($event.target).value)">
-          <button type="button" class="map-remove" (click)="remove(i)" i18n>&ndash;</button>
+                 (input)="setValue(i, $any($event.target).value)"
+                 (blur)="validate($any($event.target))">
+          <button type="button"
+                  class="map-remove"
+                  title="Remove entry"
+                  i18n-title
+                  aria-label="Remove entry"
+                  i18n-aria-label
+                  (click)="remove(i)"
+                  i18n>&ndash;</button>
         </div>
       }
     </div>
@@ -110,7 +124,7 @@ export class FormlyFieldMap extends FieldType<FieldTypeConfig<MapProps>> {
   }
 
   setValue(index: number, value: string) {
-    const parsed = value === '' ? null : parseInt(value, 10);
+    const parsed = value.trim() === '' ? null : Number(value);
     this.rows.update(rows => rows.map((r, i) => i === index ? { ...r, value: parsed } : r));
     this.write();
   }

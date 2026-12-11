@@ -9655,6 +9655,26 @@ Each response contains the converted Markdown from a specific source format.</so
         <source>Keys must be tags or origins, such as &quot;@origin&quot;, &quot;+plugin/delta@origin&quot; or &quot;_plugin/delta&quot;.</source>
         <target>キーはタグまたはオリジンである必要があります（例: &quot;@origin&quot;、&quot;+plugin/delta@origin&quot;、&quot;_plugin/delta&quot;）。</target>
       </trans-unit>
+      <trans-unit id="1648003387748435213" datatype="html">
+        <source>Integer Map</source>
+        <target>整数マップ</target>
+      </trans-unit>
+      <trans-unit id="2176659033176029418" datatype="html">
+        <source>Key</source>
+        <target>キー</target>
+      </trans-unit>
+      <trans-unit id="2823331923390244969" datatype="html">
+        <source>Values must be whole numbers.</source>
+        <target>値は整数である必要があります。</target>
+      </trans-unit>
+      <trans-unit id="5244794875902446332" datatype="html">
+        <source>Tag or Origin Selector Map</source>
+        <target>タグまたはオリジンセレクターマップ</target>
+      </trans-unit>
+      <trans-unit id="5270389272644107396" datatype="html">
+        <source>Remove entry</source>
+        <target>エントリを削除</target>
+      </trans-unit>
     </body>
   </file>
 </xliff>

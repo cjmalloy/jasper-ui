@@ -58,4 +58,34 @@ describe('map type', () => {
     expect(fixture.componentInstance.form.value).toEqual({ limits: { '+plugin/delta@a': 5 } });
     expect(el.querySelectorAll('.map-row').length).toBe(1);
   });
+
+  it('parses exponents and rejects fractions', async () => {
+    TestBed.configureTestingModule({ providers: [provideJasperFormly()] });
+    const fixture = TestBed.createComponent(FormlyHost);
+    fixture.componentInstance.model = { limits: { '@a': 1 } };
+    await fixture.whenStable();
+    const el = fixture.nativeElement as HTMLElement;
+    const value = el.querySelector<HTMLInputElement>('.map-value')!;
+    value.value = '1e2';
+    value.dispatchEvent(new Event('input'));
+    await fixture.whenStable();
+    expect(fixture.componentInstance.form.value).toEqual({ limits: { '@a': 100 } });
+    expect(fixture.componentInstance.form.valid).toBe(true);
+    value.value = '1.5';
+    value.dispatchEvent(new Event('input'));
+    await fixture.whenStable();
+    expect(fixture.componentInstance.form.value).toEqual({ limits: { '@a': 1.5 } });
+    expect(fixture.componentInstance.form.valid).toBe(false);
+  });
+
+  it('labels each input', async () => {
+    TestBed.configureTestingModule({ providers: [provideJasperFormly()] });
+    const fixture = TestBed.createComponent(FormlyHost);
+    fixture.componentInstance.model = { limits: { '@a': 1, '@b': 2 } };
+    await fixture.whenStable();
+    const el = fixture.nativeElement as HTMLElement;
+    const inputs = [...el.querySelectorAll<HTMLInputElement>('.map-row input')];
+    expect(inputs.map(i => i.getAttribute('aria-label'))).toEqual(['Key', 'Value', 'Key', 'Value']);
+    expect(new Set(inputs.map(i => i.id)).size).toBe(4);
+  });
 });

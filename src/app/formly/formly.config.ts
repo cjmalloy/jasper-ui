@@ -570,6 +570,12 @@ tags start with an underscore.
         props: {
           addText: $localize`+ Add another entry`,
         },
+        validators: {
+          integers: {
+            expression: (c: AbstractControl) => Object.values(c.value || {}).every(v => Number.isInteger(v)),
+            message: $localize`Values must be whole numbers.`,
+          },
+        },
       },
     }, {
       name: 'tagOriginSelectorMap',
