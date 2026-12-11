@@ -315,4 +315,17 @@ test.describe.serial('Bookmark Formly Type', () => {
     expect(value).toContain('filter=obsolete');
     expect(value).not.toContain('%3D');
   });
+
+  test('sidebar bookmarks the all page only with a filter', async ({ page }) => {
+    await page.goto('/tag/@*?debug=USER', { waitUntil: 'networkidle' });
+    await openSidebar(page);
+    await expect(page.locator('.tag-header')).toHaveCount(1);
+    await expect(page.locator('.tag-header button.bookmark')).toHaveCount(0);
+
+    await page.goto('/tag/@*?debug=USER&filter=query/science', { waitUntil: 'networkidle' });
+    await openSidebar(page);
+    await expect(page.locator('.tag-header button.bookmark')).toHaveText('+ bookmark');
+    await expect(page.locator('.tag-header button.subscribe')).toHaveCount(0);
+    await expect(page.locator('.tag-header button.alarm')).toHaveCount(0);
+  });
 });

@@ -696,8 +696,32 @@ test.describe.serial('Map Plugin', () => {
       await page.locator('.sidebar .submit-button', { hasText: 'Submit' }).first().click();
       await expect(page).toHaveURL(/\/submit\?/);
       expect(new globalThis.URL(page.url()).searchParams.get('location')).toBe(center);
+      expect(new globalThis.URL(page.url()).searchParams.get('map')).toMatch(new RegExp('^' + center.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ','));
     });
   }
+
+  test('location map picker for a new geo feature starts at the map view', async ({ page }) => {
+    await page.addInitScript(() => {
+      navigator.geolocation.getCurrentPosition = () => (window as any).askedLocation = true;
+    });
+    await page.goto('/submit/web?debug=ADMIN&url=' + encodeURIComponent(URL)
+      + '&tag=plugin/geo/linestring&map=-70.5,40.25,9', { waitUntil: 'networkidle' });
+    const list = page.locator('.plugin-content formly-list-section').first();
+    await list.locator('button', { hasText: '+ Add Point' }).click();
+    const points = list.locator('.location-field');
+    await points.nth(0).locator('.location-map-toggle').click();
+    const canvas = page.locator('.location-map .maplibregl-canvas');
+    await expect(canvas).toBeVisible({ timeout: 15_000 });
+    await page.waitForTimeout(1000);
+    const box = (await canvas.boundingBox())!;
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2, { button: 'right' });
+    await expect(points).toHaveCount(2);
+    const lng = Number(await points.nth(1).locator('input[type=number]').nth(0).inputValue());
+    const lat = Number(await points.nth(1).locator('input[type=number]').nth(1).inputValue());
+    expect(lng).toBeCloseTo(-70.5, 0);
+    expect(lat).toBeCloseTo(40.25, 0);
+    expect(await page.evaluate(() => (window as any).askedLocation)).toBeUndefined();
+  });
 
   test('map pans while text on the page is selected', async ({ page }) => {
     await page.goto('/tag/public:plugin/geo/point?debug=ADMIN&view=map&map=-63.5,44.6,9', { waitUntil: 'networkidle' });
