@@ -1,7 +1,7 @@
 /// <reference types="vitest/globals" />
 import { TestBed } from '@angular/core/testing';
 import { FormArray, FormControl } from '@angular/forms';
-import { FieldArrayType } from '@ngx-formly/core';
+import { FieldArrayType, FormlyConfig } from '@ngx-formly/core';
 import { vi } from 'vitest';
 import { Store } from '../store/store';
 import { ListTypeComponent } from './list.type';
@@ -46,6 +46,67 @@ describe('ListTypeComponent', () => {
     expect(patchValue).not.toHaveBeenCalled();
 
     addSpy.mockRestore();
+  });
+
+  describe('dragging between lists', () => {
+    beforeEach(() => {
+      TestBed.inject(FormlyConfig).addConfig({
+        types: [
+          { name: 'list', component: ListTypeComponent },
+          { name: 'urls', extends: 'list', defaultOptions: { fieldArray: { type: 'url' } } },
+          { name: 'refs', extends: 'list', defaultOptions: { fieldArray: { type: 'ref' } } },
+        ],
+      });
+    });
+
+    function list(fieldArray: any) {
+      const { component } = createComponent();
+      component.field.fieldArray = fieldArray;
+      return component;
+    }
+
+    function canEnter(from: ListTypeComponent, to: ListTypeComponent) {
+      return to.canEnter({ dropContainer: { data: from } } as any, { data: to } as any);
+    }
+
+    it('accepts lists of the same kind', () => {
+      expect(canEnter(list({ type: 'tag' }), list({ type: 'qtag' }))).toBe(true);
+      expect(canEnter(list({ type: 'list', fieldArray: { type: 'location' } }), list({ type: 'list', fieldArray: { type: 'location' } }))).toBe(true);
+    });
+
+    it('normalizes nested list kinds', () => {
+      expect(canEnter(list({ type: 'list', fieldArray: { type: 'url' } }), list({ type: 'list', fieldArray: { type: 'ref' } }))).toBe(true);
+      expect(canEnter(list({ type: 'list', fieldArray: { type: 'tag' } }), list({ type: 'list', fieldArray: { type: 'qtag' } }))).toBe(true);
+    });
+
+    it('resolves nested list types from their defaults', () => {
+      const urls = list({ type: 'list', fieldArray: { type: 'url' } });
+      expect(canEnter(list({ type: 'urls' }), urls)).toBe(true);
+      expect(canEnter(list({ type: 'refs' }), urls)).toBe(true);
+      expect(canEnter(list({ type: 'urls' }), list({ type: 'list', fieldArray: { type: 'location' } }))).toBe(false);
+    });
+
+    it('merges partial item overrides with inherited item defaults', () => {
+      const pinned = list({ type: 'refs', fieldArray: { props: { label: 'Pinned' } } });
+      expect(canEnter(pinned, list({ type: 'list', fieldArray: { type: 'url' } }))).toBe(true);
+      expect(canEnter(pinned, list({ type: 'list', fieldArray: { type: 'tag', props: { label: 'Tags' } } }))).toBe(false);
+    });
+
+    it('accepts tags and refs, which are converted on drop', () => {
+      expect(canEnter(list({ type: 'tag' }), list({ type: 'url' }))).toBe(true);
+      expect(canEnter(list({ type: 'url' }), list({ type: 'tag' }))).toBe(true);
+    });
+
+    it('rejects lists of a different kind', () => {
+      expect(canEnter(list({ type: 'tag' }), list({ type: 'location' }))).toBe(false);
+      expect(canEnter(list({ type: 'list', fieldArray: { type: 'tag' } }), list({ type: 'list', fieldArray: { type: 'location' } }))).toBe(false);
+    });
+
+    it('only sorts lists of objects', () => {
+      const group = list({ fieldGroup: [{ key: 'a' }] });
+      expect(canEnter(group, group)).toBe(true);
+      expect(canEnter(group, list({ fieldGroup: [{ key: 'a' }] }))).toBe(false);
+    });
   });
 
   it('removes blank inputs on blur', () => {

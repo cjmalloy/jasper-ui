@@ -56,8 +56,8 @@ import { fillTags, TagsFormComponent } from '../tags/tags.component';
     '[class.show-drops]': 'dropping()',
     '(dragenter)': 'onDragEnter()',
     '(window:dragend)': 'onDragEnd()',
-    '(jasper-drag-end)': 'onDragEnd()',
-    '(jasper-drag-start)': 'onCdkDragStart()',
+    '(document:jasper-drag-end)': 'onDragEnd()',
+    '(document:jasper-drag-start)': 'onCdkDragStart()',
   },
   imports: [
     forwardRef(() => EditorComponent),
