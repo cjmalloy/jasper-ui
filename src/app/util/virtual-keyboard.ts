@@ -13,6 +13,32 @@ export function opensKeyboard(el: EventTarget | null): boolean {
 }
 
 /**
+ * iOS only opens the on-screen keyboard when a text field is focused during a tap.
+ * A field rendered after the tap is focused too late, so focus a hidden stand-in
+ * now (at the tapped element to avoid scrolling) and let focus move to the real
+ * field once it renders. The stand-in is removed when it loses focus or times out.
+ */
+export function holdKeyboard(anchor?: EventTarget | null, timeout = 1000) {
+  if (opensKeyboard(document.activeElement)) return;
+  const rect = anchor instanceof Element ? anchor.getBoundingClientRect() : undefined;
+  const proxy = document.createElement('input');
+  proxy.type = 'text';
+  proxy.tabIndex = -1;
+  proxy.setAttribute('aria-hidden', 'true');
+  proxy.style.cssText = 'position:fixed;width:1px;height:1px;padding:0;border:0;opacity:0;font-size:16px;pointer-events:none;'
+    + `top:${rect?.top || 0}px;left:${rect?.left || 0}px`;
+  const done = () => {
+    clearTimeout(timer);
+    proxy.removeEventListener('blur', done);
+    proxy.remove();
+  };
+  const timer = setTimeout(done, timeout);
+  proxy.addEventListener('blur', done);
+  document.body.append(proxy);
+  proxy.focus({ preventScroll: true });
+}
+
+/**
  * Toggles `keyboard-open` on the body while the Android on-screen keyboard is open.
  * There is no reliable keyboard API, so this requires a focused text field and a
  * viewport that shrank (`interactive-widget=resizes-content`) compared to the

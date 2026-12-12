@@ -8,6 +8,7 @@ import { Store } from '../store/store';
 import { clipboardPasteValues } from '../util/clipboard';
 import { hasLocation } from '../util/geo';
 import { getPath } from '../util/http';
+import { holdKeyboard } from '../util/virtual-keyboard';
 import { JasperFieldArrayType } from './field-array.type';
 import { mergedField, typeChain } from './formly-schema';
 import { closedRings, locationLists, locationPicker } from './location-picker';
@@ -66,7 +67,7 @@ function leafType(type?: string) {
          (dragenter)="dropping.set(true)"
          (dragleave)="dragLeave(fg, $any($event.target))">
       @if (props.showAdd !== false) {
-        <button type="button" (click)="add()">{{ props.addText }}</button>
+        <button type="button" (click)="addClick($event)">{{ props.addText }}</button>
       }
       @for (field of field.fieldGroup; track field.id; let i = $index) {
         @if (i < size) {
@@ -235,6 +236,11 @@ export class ListTypeComponent extends JasperFieldArrayType {
     if (a === b) return true;
     return (a === 'ref' || a === 'tag') && (b === 'ref' || b === 'tag');
   };
+
+  addClick(event: MouseEvent) {
+    if (!this.groupArray && !this.depth) holdKeyboard(event.currentTarget);
+    this.add();
+  }
 
   override add(index?: number, initialModel?: any, options?: { markAsDirty: boolean }) {
     // @ts-ignore
