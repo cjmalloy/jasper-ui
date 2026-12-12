@@ -8,6 +8,7 @@ import * as Handlebars from 'handlebars/dist/cjs/handlebars';
 
 import { AdminService } from '../../service/admin.service';
 import { ConfigService } from '../../service/config.service';
+import { WakeLockService } from '../../service/wake-lock.service';
 import { Store } from '../../store/store';
 import { createEmbed, EMBED_NESTING } from '../../util/embed';
 import { EmbedPlaceholderComponent } from '../embed-placeholder/embed-placeholder.component';
@@ -223,5 +224,21 @@ describe('ViewerComponent', () => {
     expect(component.uiMarkdowns().map(ui => ui.tag)).toEqual(['plugin/test']);
     component.uiMarkdowns();
     expect(hydrated).toHaveBeenCalledOnce();
+  });
+
+  it('keeps the screen on while a wake lock plugin UI is shown', () => {
+    const release = vi.fn();
+    const acquire = vi.spyOn(TestBed.inject(WakeLockService), 'acquire').mockReturnValue(release);
+    const admin = TestBed.inject(AdminService);
+    const plugin = { tag: 'plugin/test', config: { ui: '', wakeLock: true } };
+    vi.spyOn(admin, 'getPluginUi').mockImplementation(tags => tags?.includes('plugin/test') ? [plugin] : []);
+    vi.spyOn(admin, 'getPlugin').mockReturnValue(plugin);
+    fixture.componentRef.setInput('ref', { url: 'https://example.com', tags: ['plugin/test'] });
+    TestBed.tick();
+    expect(acquire).toHaveBeenCalledOnce();
+    expect(release).not.toHaveBeenCalled();
+    fixture.componentRef.setInput('ref', { url: 'https://example.com', tags: [] });
+    TestBed.tick();
+    expect(release).toHaveBeenCalledOnce();
   });
 });
