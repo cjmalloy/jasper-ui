@@ -35,7 +35,7 @@ import { AutofocusDirective } from '../../directive/autofocus.directive';
 import { ResizeHandleDirective } from '../../directive/resize-handle.directive';
 import { Ref } from '../../model/ref';
 import { EditorButton, sortOrder } from '../../model/tag';
-import { mimeToCode } from '../../mods/media/code';
+import { mimeToCode, monacoLanguage } from '../../mods/media/code';
 import { AccountService } from '../../service/account.service';
 import { AdminService } from '../../service/admin.service';
 import { ProxyService } from '../../service/api/proxy.service';
@@ -120,6 +120,8 @@ export class EditorComponent {
   readonly fileUpload = viewChild.required<ElementRef<HTMLInputElement>>('fileUpload');
 
   readonly hasTags = input(true);
+  /** Editor tags to always use, such as plugin/latex or plugin/monaco/javascript. */
+  readonly forceEditors = input<string[]>([]);
   readonly selectResponseType = input(false);
   readonly tags = input<UntypedFormArray>();
   /** Plugin form group, previewed by plugin UIs. */
@@ -216,8 +218,14 @@ export class EditorComponent {
 
   readonly monaco = computed(() => !!this.admin.getPlugin('plugin/monaco') && hasTag('plugin/monaco', this.allTags()));
 
+  /** Monaco language from a sub-tag such as plugin/monaco/javascript, defaulting to markdown. */
+  readonly monacoLanguage = computed(() => {
+    const tag = this.allTags().find(t => t.startsWith('plugin/monaco/'));
+    return tag ? monacoLanguage(tag.substring('plugin/monaco/'.length)) : 'markdown';
+  });
+
   readonly monacoOptions = computed(() => ({
-    language: 'markdown',
+    language: this.monacoLanguage(),
     theme: this.store.darkTheme() ? 'vs-dark' : 'vs',
     automaticLayout: true,
     wordWrap: 'on',
@@ -407,6 +415,7 @@ export class EditorComponent {
     return uniq([
       ...without(tags, ...this.allResponseTags()),
       ...this.responseTags(),
+      ...this.forceEditors(),
     ]);
   });
 
@@ -458,7 +467,8 @@ export class EditorComponent {
 
   updateTags(tags: string[]) {
     if (!this.tags()) {
-      this.createdTags.set(tags);
+      // Forced editors come from the input, so they are not stored and can change or be removed
+      this.createdTags.set(without(tags, ...this.forceEditors()));
       }
     this.syncTags.emit(tags);
   }

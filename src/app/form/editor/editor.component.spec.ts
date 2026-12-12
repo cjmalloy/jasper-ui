@@ -336,6 +336,27 @@ describe('EditorComponent', () => {
     expect(component.toggleIndex()).toBe(1);
   });
 
+  it('forces editors and the monaco language', async () => {
+    plugins('plugin/latex');
+    const forced = TestBed.createComponent(EditorComponent);
+    const editor = forced.componentInstance;
+    forced.componentRef.setInput('control', new UntypedFormControl());
+    forced.componentRef.setInput('hasTags', false);
+    forced.componentRef.setInput('forceEditors', ['plugin/latex', 'plugin/monaco/js']);
+    forced.detectChanges();
+    await forced.whenStable();
+    expect(editor.allTags()).toEqual(expect.arrayContaining(['plugin/latex', 'plugin/monaco/js']));
+    expect(editor.monacoLanguage()).toBe('javascript');
+    expect(forced.nativeElement.querySelector('.editor-toggle')).toBeNull();
+
+    forced.componentRef.setInput('forceEditors', ['plugin/monaco']);
+    expect(editor.allTags()).toEqual(['plugin/monaco']);
+    expect(editor.monacoLanguage()).toBe('markdown');
+
+    forced.componentRef.setInput('forceEditors', []);
+    expect(editor.allTags()).toEqual([]);
+  });
+
   it('preserves independent loading events when scraping changes', () => {
     component.loadingEvents.update(events => ({ ...events, independent: true }));
     fixture.componentRef.setInput('scraping', true);
