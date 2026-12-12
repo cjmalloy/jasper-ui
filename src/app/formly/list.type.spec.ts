@@ -55,6 +55,7 @@ describe('ListTypeComponent', () => {
           { name: 'list', component: ListTypeComponent },
           { name: 'input', component: ListTypeComponent },
           { name: 'select', component: ListTypeComponent },
+          { name: 'duration', component: ListTypeComponent },
           { name: 'tag', component: ListTypeComponent, defaultOptions: { props: { type: 'email' } } },
           { name: 'qtag', extends: 'tag' },
           { name: 'url', extends: 'input', defaultOptions: { props: { type: 'url' } } },
@@ -78,6 +79,7 @@ describe('ListTypeComponent', () => {
 
     it('does not hold for non-text items', () => {
       expect(textItems({ type: 'enum', props: { options: [] } })).toBe(false);
+      expect(textItems({ type: 'duration' })).toBe(false);
       expect(textItems({ type: 'date' })).toBe(false);
       expect(textItems({ type: 'url', props: { type: 'color' } })).toBe(false);
       expect(textItems({ type: 'tags' })).toBe(false);

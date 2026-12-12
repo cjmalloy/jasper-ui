@@ -22,7 +22,7 @@ const formLists: CdkDropList<ListTypeComponent>[] = [];
 /**
  * Field types rendering a single text field that opens the on-screen keyboard.
  */
-const TEXT_TYPES = ['input', 'textarea', 'tag', 'query', 'bookmark', 'duration'];
+const TEXT_TYPES = ['input', 'textarea', 'tag', 'query', 'bookmark'];
 const TEXT_INPUTS = ['text', 'email', 'url', 'tel', 'search', 'number', 'password'];
 
 /**
