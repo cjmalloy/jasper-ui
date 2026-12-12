@@ -289,7 +289,7 @@ Separate systems with a blank line.`,
            * Text with no words, like a rhythm (H  E  a  +E), vibrato (~~~~) or tuplet (|--3--|) line.
            */
           function isNotation(line) {
-            return !!line && !!line.trim() && !/(?<![\\p{L}\\p{N}_])\\p{L}{2,}(?![\\p{L}\\p{N}_])/u.test(line);
+            return !!line && !!line.trim() && !/(?<![\\p{L}\\p{M}\\p{N}_])\\p{L}\\p{M}*(?:\\p{L}\\p{M}*)+(?![\\p{L}\\p{M}\\p{N}_])/u.test(line);
           }
 
           /**
