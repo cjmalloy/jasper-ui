@@ -44,6 +44,11 @@ export interface Plugin extends Config {
      */
     submitText?: boolean,
     /**
+     * Keep the screen on while the plugin UI is shown in a viewer,
+     * such as sheet music being read while playing.
+     */
+    wakeLock?: boolean,
+    /**
      * Submit with the text page, showing inputs for these tag templates,
      * such as `+plugin/secret/<Name>`. See the inputTag query param.
      */

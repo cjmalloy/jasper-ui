@@ -36,6 +36,7 @@ import { AuthzService } from '../../service/authz.service';
 import { ConfigService } from '../../service/config.service';
 import { EditorService } from '../../service/editor.service';
 import { EmbedService, followHeight } from '../../service/embed.service';
+import { WakeLockService } from '../../service/wake-lock.service';
 import { OembedStore } from '../../store/oembed';
 import { Store } from '../../store/store';
 import { CLIPBOARD_COPY_EVENT, copyImage } from '../../util/clipboard';
@@ -99,6 +100,7 @@ export class ViewerComponent {
   private refs = inject(RefService);
   readonly store = inject(Store);
   private auth = inject(AuthzService);
+  private wakeLocks = inject(WakeLockService);
   el = inject(ElementRef);
 
   css = 'embed print-images';
@@ -173,6 +175,9 @@ export class ViewerComponent {
   readonly chess = computed(() => !!this.admin.getPlugin('plugin/chess') && hasTag('plugin/chess', this.currentTags()));
   readonly chessWhite = computed(() => this.preview() || !!this.ref()?.tags?.includes(this.store.account.localTag()));
   readonly uis = computed(() => this.admin.getPluginUi(this.currentTags()));
+  private readonly wakeLock = computed(() => this.uis().some(ui => this.admin.getPlugin(ui.tag)?.config?.wakeLock));
+  /** Collapsed embeds are detached without being destroyed, so only hold the wake lock while on screen. */
+  private readonly onScreen = signal(!('IntersectionObserver' in window));
   readonly embedReady = signal(false);
   readonly map = computed(() => !!this.admin.getPlugin('plugin/geo') && !!this.ref() && hasTag('plugin/geo', this.currentTags()));
   readonly mapPage = computed(() => this.map() ? Page.of([this.ref()!]) : undefined);
@@ -216,6 +221,20 @@ export class ViewerComponent {
         if (this.hasUi() && !newRef) return;
         this.init();
       });
+    });
+    // Syncs an IntersectionObserver tracking whether a plugin UI that needs the wake lock is on screen
+    effect(onCleanup => {
+      if (!this.wakeLock() || !('IntersectionObserver' in window)) return;
+      // A picture-in-picture viewer is in another top-level document this observer cannot see, so it is always on screen
+      const observer = new IntersectionObserver(entries => this.onScreen.set(
+        entries[entries.length - 1].isIntersecting || this.el.nativeElement.ownerDocument !== document));
+      observer.observe(this.el.nativeElement);
+      onCleanup(() => observer.disconnect());
+    });
+    // Syncs the screen wake lock while a plugin UI that needs it is on screen
+    effect(onCleanup => {
+      if (!this.wakeLock() || !this.onScreen()) return;
+      onCleanup(untracked(() => this.wakeLocks.acquire()));
     });
     effect(() => {
       this.config.mobile();
