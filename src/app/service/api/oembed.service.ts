@@ -28,7 +28,7 @@ export class OEmbedService {
   }
 
   private get base() {
-    return this.config.api + '/api/v1/oembed';
+    return this.config.api + '/api/v1/fn/oembed';
   }
 
   get(url: string, theme?: string, maxwidth?: number, maxheight?: number): Observable<Oembed> {

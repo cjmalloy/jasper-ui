@@ -1,7 +1,7 @@
 services:
   web:
     environment:
-      SPRING_PROFILES_ACTIVE: prod,jwt,storage,file-cache,scripts,sqlite
+      SPRING_PROFILES_ACTIVE: prod,jwt,storage,file-cache,scripts,webhook,sqlite
       SPRING_DATASOURCE_URL: jdbc:sqlite:file:jasper-test?mode=memory&cache=shared
       SPRING_DATASOURCE_USERNAME: ''
       SPRING_DATASOURCE_PASSWORD: ''

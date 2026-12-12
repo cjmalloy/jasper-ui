@@ -167,7 +167,7 @@ test.describe.serial('Embed iframe origin', () => {
   test('oEmbed HTML gets an opaque origin, runs scripts and reports its height', async ({ page, request }) => {
     const url = `${other}/post-${id}`;
     await createRef(request, url);
-    await page.route('**/api/v1/oembed?**', route => route.fulfill({
+    await page.route('**/api/v1/fn/oembed?**', route => route.fulfill({
       contentType: 'application/json',
       body: JSON.stringify({
         type: 'rich', version: '1.0', provider_name: 'Example',
@@ -208,7 +208,7 @@ test.describe.serial('Embed iframe origin', () => {
     // widgets.js renders a tall placeholder first, then resizes the post: the 10px margins are cropped
     const tweet = '<div style="display: flex; max-width: 550px; width: 100%; margin: 10px auto"><div class="tweet" style="width: 100%; height: 700px"></div></div>'
       + `<script>setTimeout(() => document.querySelector('.tweet').style.height = '400px', 500)</script>`;
-    await page.route('**/api/v1/oembed?**', route => route.fulfill({
+    await page.route('**/api/v1/fn/oembed?**', route => route.fulfill({
       contentType: 'application/json',
       body: JSON.stringify({
         type: 'rich', version: '1.0', provider_name: 'X', provider_url: 'https://x.com',
@@ -228,7 +228,7 @@ test.describe.serial('Embed iframe origin', () => {
       contentType: 'text/javascript',
       body: probeScript('widgetProbe'),
     }));
-    await page.route('**/api/v1/oembed?**', route => route.fulfill({
+    await page.route('**/api/v1/fn/oembed?**', route => route.fulfill({
       contentType: 'application/json',
       body: JSON.stringify({
         type: 'rich', version: '1.0', provider_name: 'Twitter',
@@ -245,7 +245,7 @@ test.describe.serial('Embed iframe origin', () => {
   test('javascript: URLs are not run in embeds', async ({ page, request }) => {
     const url = `${other}/js-${id}`;
     await createRef(request, url);
-    await page.route('**/api/v1/oembed?**', route => route.fulfill({
+    await page.route('**/api/v1/fn/oembed?**', route => route.fulfill({
       contentType: 'application/json',
       body: JSON.stringify({
         type: 'video', version: '1.0', provider_name: 'Example',

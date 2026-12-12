@@ -82,11 +82,11 @@ describe('RefFormComponent', () => {
     component.scrapeTitle();
 
     // Mock the scrape request to return empty title
-    const req = httpMock.expectOne(request => request.url.includes('/api/v1/scrape/web'));
+    const req = httpMock.expectOne(request => request.url.includes('/api/v1/fn/scrape/web'));
     req.flush({ url: 'https://example.com/my-document.pdf', title: undefined });
 
     // Mock the oembed request (it will fail)
-    const oembedReq = httpMock.expectOne(request => request.url.includes('/api/v1/oembed'));
+    const oembedReq = httpMock.expectOne(request => request.url.includes('/api/v1/fn/oembed'));
     oembedReq.flush(null, { status: 404, statusText: 'Not Found' });
 
     // Give the observable time to complete
@@ -102,11 +102,11 @@ describe('RefFormComponent', () => {
     component.scrapeTitle();
 
     // Mock the scrape request to return a title
-    const req = httpMock.expectOne(request => request.url.includes('/api/v1/scrape/web'));
+    const req = httpMock.expectOne(request => request.url.includes('/api/v1/fn/scrape/web'));
     req.flush({ url: 'https://example.com/my-document.pdf', title: 'Scraped Title' });
 
     // Mock the oembed request (it will fail)
-    const oembedReq = httpMock.expectOne(request => request.url.includes('/api/v1/oembed'));
+    const oembedReq = httpMock.expectOne(request => request.url.includes('/api/v1/fn/oembed'));
     oembedReq.flush(null, { status: 404, statusText: 'Not Found' });
 
     await new Promise(resolve => setTimeout(resolve, 100));
@@ -122,9 +122,9 @@ describe('RefFormComponent', () => {
 
     component.scrapeTitle();
 
-    httpMock.expectOne(request => request.url.includes('/api/v1/scrape/web'))
+    httpMock.expectOne(request => request.url.includes('/api/v1/fn/scrape/web'))
       .flush({ url: 'https://example.com/page', title: 'Scraped Title' });
-    httpMock.expectOne(request => request.url.includes('/api/v1/oembed'))
+    httpMock.expectOne(request => request.url.includes('/api/v1/fn/oembed'))
       .flush(null, { status: 404, statusText: 'Not Found' });
 
     await new Promise(resolve => setTimeout(resolve, 100));
@@ -139,9 +139,9 @@ describe('RefFormComponent', () => {
 
     component.scrapeTitle(true);
 
-    httpMock.expectOne(request => request.url.includes('/api/v1/scrape/web'))
+    httpMock.expectOne(request => request.url.includes('/api/v1/fn/scrape/web'))
       .flush({ url: 'https://example.com/page', title: 'Scraped Title' });
-    httpMock.expectOne(request => request.url.includes('/api/v1/oembed'))
+    httpMock.expectOne(request => request.url.includes('/api/v1/fn/oembed'))
       .flush(null, { status: 404, statusText: 'Not Found' });
 
     await new Promise(resolve => setTimeout(resolve, 100));
@@ -156,9 +156,9 @@ describe('RefFormComponent', () => {
     component.title().setValue('Typed While Pending');
     component.title().markAsDirty();
 
-    httpMock.expectOne(request => request.url.includes('/api/v1/scrape/web'))
+    httpMock.expectOne(request => request.url.includes('/api/v1/fn/scrape/web'))
       .flush({ url: 'https://example.com/page', title: 'Scraped Title' });
-    httpMock.expectOne(request => request.url.includes('/api/v1/oembed'))
+    httpMock.expectOne(request => request.url.includes('/api/v1/fn/oembed'))
       .flush(null, { status: 404, statusText: 'Not Found' });
 
     await new Promise(resolve => setTimeout(resolve, 100));
@@ -174,7 +174,7 @@ describe('RefFormComponent', () => {
 
     component.scrapePlugins(channel);
 
-    const req = httpMock.expectOne(request => request.url.includes('/api/v1/scrape/web'));
+    const req = httpMock.expectOne(request => request.url.includes('/api/v1/fn/scrape/web'));
     expect(req.request.params.get('url')).toBe(channel);
     req.flush({ url: channel, tags: [], plugins: { 'plugin/thumbnail': { url: 'https://yt3.example/thumb.jpg' } } });
 
@@ -189,7 +189,7 @@ describe('RefFormComponent', () => {
 
     component.scrapePlugins(channel, { 'plugin/thumbnail': { radius: 24 } });
 
-    httpMock.expectOne(request => request.url.includes('/api/v1/scrape/web'))
+    httpMock.expectOne(request => request.url.includes('/api/v1/fn/scrape/web'))
       .flush({ url: channel, tags: [], plugins: { 'plugin/thumbnail': { url: 'https://yt3.example/thumb.jpg' } } });
 
     expect(component.ref()?.plugins?.['plugin/thumbnail']).toEqual({ url: 'https://yt3.example/thumb.jpg', radius: 24 });
@@ -203,7 +203,7 @@ describe('RefFormComponent', () => {
       'plugin/script/feed': { defaultThumbnail: scraped['plugin/thumbnail'] },
     }));
 
-    httpMock.expectOne(request => request.url.includes('/api/v1/scrape/web'))
+    httpMock.expectOne(request => request.url.includes('/api/v1/fn/scrape/web'))
       .flush({ url: site, tags: [], plugins: { 'plugin/thumbnail': { url: 'https://blog.example/icon.png' } } });
 
     expect(component.ref()?.plugins?.['plugin/script/feed']).toEqual({

@@ -31,7 +31,7 @@ export class ScrapeService {
   }
 
   private get base() {
-    return this.config.api + '/api/v1/scrape';
+    return this.config.api + '/api/v1/fn/scrape';
   }
 
   webScrape(url: string): Observable<Ref> {

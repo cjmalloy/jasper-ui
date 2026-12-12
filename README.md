@@ -160,7 +160,8 @@ interval you specify.
 on an interval you specify. If the remote is also set up to replicate from this instance, you
 may communicate with remote users. Supports push and pull modes, plus optional SSH tunnels.
 34. **Scrape:** Configure CSS selectors for scraping websites.
-35. **Email:** Render e-mail specific formatting in Refs.
+35. **Email:** Render e-mail specific formatting in Refs. Receive emails with the `_webhook/smtp`
+Template (requires the `webhook` server profile).
 36. **Cache:** Cache remote resources locally. Includes recycle bin support: if you delete a Ref
 its cached file will not be removed from storage right away, and restoring the Ref before the
 cache is cleared also recovers the cached file.
