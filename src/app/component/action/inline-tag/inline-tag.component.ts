@@ -12,6 +12,7 @@ import { EditorService } from '../../../service/editor.service';
 import { Store } from '../../../store/store';
 import { TAGS_REGEX } from '../../../util/format';
 import { hasTag } from '../../../util/tag';
+import { holdKeyboard } from '../../../util/virtual-keyboard';
 import { LoadingComponent } from '../../loading/loading.component';
 
 @Component({
@@ -40,6 +41,11 @@ export class InlineTagComponent {
   id = 'tag-' + uuid();
 
   private searching?: Subscription;
+
+  toggle(event: MouseEvent) {
+    if (!this.editing()) holdKeyboard(event.currentTarget);
+    this.editing.set(!this.editing());
+  }
 
   save(field: HTMLInputElement) {
     if (field.validity.patternMismatch) {

@@ -8,6 +8,7 @@ import { Store } from '../store/store';
 import { clipboardPasteValues } from '../util/clipboard';
 import { hasLocation } from '../util/geo';
 import { getPath } from '../util/http';
+import { holdKeyboard } from '../util/virtual-keyboard';
 import { JasperFieldArrayType } from './field-array.type';
 import { mergedField, typeChain } from './formly-schema';
 import { closedRings, locationLists, locationPicker } from './location-picker';
@@ -17,6 +18,12 @@ import { closedRings, locationLists, locationPicker } from './location-picker';
  * different forms. CDK reads connected lists when a drag starts.
  */
 const formLists: CdkDropList<ListTypeComponent>[] = [];
+
+/**
+ * Field types rendering a single text field that opens the on-screen keyboard.
+ */
+const TEXT_TYPES = ['input', 'textarea', 'tag', 'query', 'bookmark'];
+const TEXT_INPUTS = ['text', 'email', 'url', 'tel', 'search', 'number', 'password'];
 
 /**
  * Normalize field types that hold the same kind of value.
@@ -66,7 +73,7 @@ function leafType(type?: string) {
          (dragenter)="dropping.set(true)"
          (dragleave)="dragLeave(fg, $any($event.target))">
       @if (props.showAdd !== false) {
-        <button type="button" (click)="add()">{{ props.addText }}</button>
+        <button type="button" (click)="addClick($event)">{{ props.addText }}</button>
       }
       @for (field of field.fieldGroup; track field.id; let i = $index) {
         @if (i < size) {
@@ -235,6 +242,23 @@ export class ListTypeComponent extends JasperFieldArrayType {
     if (a === b) return true;
     return (a === 'ref' || a === 'tag') && (b === 'ref' || b === 'tag');
   };
+
+  /**
+   * Whether new items are text fields that open the on-screen keyboard.
+   */
+  get textItems() {
+    const item: any = this.field.fieldArray;
+    if (!item || typeof item === 'function' || this.groupArray) return false;
+    const f = mergedField(this.formlyConfig, item);
+    if (f.fieldGroup) return false;
+    if (!typeChain(this.formlyConfig, f.type as string).some(t => TEXT_TYPES.includes(t))) return false;
+    return TEXT_INPUTS.includes(f.props?.type || 'text');
+  }
+
+  addClick(event: MouseEvent) {
+    if (this.textItems) holdKeyboard(event.currentTarget);
+    this.add();
+  }
 
   override add(index?: number, initialModel?: any, options?: { markAsDirty: boolean }) {
     // @ts-ignore

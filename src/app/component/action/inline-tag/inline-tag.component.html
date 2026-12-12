@@ -1,4 +1,4 @@
-<a class="fake-link" (click)="editing.set(!editing())">
+<a class="fake-link" (click)="toggle($event)">
   <ng-content />
 </a>
 @if (editing()) {

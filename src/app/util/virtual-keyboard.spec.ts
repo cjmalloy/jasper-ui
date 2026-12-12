@@ -1,5 +1,5 @@
 /// <reference types="vitest/globals" />
-import { KEYBOARD_MIN_HEIGHT, opensKeyboard, trackAndroidKeyboard } from './virtual-keyboard';
+import { holdKeyboard, KEYBOARD_MIN_HEIGHT, opensKeyboard, trackAndroidKeyboard } from './virtual-keyboard';
 
 describe('virtual keyboard', () => {
   let height: number;
@@ -94,6 +94,32 @@ describe('virtual keyboard', () => {
     expect(open()).toBe(false);
     resize(150);
     expect(open()).toBe(true);
+  });
+
+  it('should hold the keyboard with a stand-in field until focus moves to the real field', () => {
+    const before = document.body.children.length;
+    holdKeyboard();
+    const proxy = document.activeElement as HTMLInputElement;
+    expect(opensKeyboard(proxy)).toBe(true);
+    expect(proxy).not.toBe(input);
+    input.focus();
+    expect(proxy.isConnected).toBe(false);
+    expect(document.body.children.length).toBe(before);
+  });
+
+  it('should not steal focus from a field that already has the keyboard', () => {
+    input.focus();
+    holdKeyboard();
+    expect(document.activeElement).toBe(input);
+  });
+
+  it('should remove the stand-in field after the timeout', () => {
+    vi.useFakeTimers();
+    holdKeyboard(null, 100);
+    const proxy = document.activeElement as HTMLInputElement;
+    vi.advanceTimersByTime(100);
+    expect(proxy.isConnected).toBe(false);
+    vi.useRealTimers();
   });
 
   it('should do nothing outside Android', () => {
