@@ -10,6 +10,7 @@ import { RefFormComponent } from '../../../form/ref/ref.component';
 import { TagsFormComponent } from '../../../form/tags/tags.component';
 import { provideJasperFormly } from '../../../formly/formly.config';
 import { feedPlugin } from '../../../mods/sync/feed';
+import { thumbnailPlugin } from '../../../mods/thumbnail';
 import { AdminService } from '../../../service/admin.service';
 
 import { SubmitWebPage } from './web.component';
@@ -118,5 +119,55 @@ describe('SubmitWebPage', () => {
     await new Promise(resolve => setTimeout(resolve, 10));
 
     expect(component.writeRef().plugins['plugin/script/feed'].addTags).toEqual(['public', 'news']);
+  });
+
+  it('opens collapsed plugins, scrolls to the invalid field, and shows the Formly validation popup on submit', async () => {
+    TestBed.inject(AdminService)['pluginToStatus']([thumbnailPlugin]);
+    await new Promise(resolve => setTimeout(resolve, 10));
+    component.url = 'https://example.com';
+    component.addPlugin('plugin/thumbnail', { url: '/@channelName' });
+    fixture.detectChanges();
+    await fixture.whenStable();
+    await new Promise(resolve => setTimeout(resolve, 10));
+    fixture.detectChanges();
+
+    const details = fixture.nativeElement.querySelector('details.plugin_thumbnail') as HTMLDetailsElement;
+    expect(details).toBeTruthy();
+    expect(details.open).toBe(false);
+
+    const input = details.querySelector('input.ng-invalid') as HTMLInputElement;
+    expect(input).toBeTruthy();
+    const scrollIntoView = vi.fn();
+    input.scrollIntoView = scrollIntoView;
+    const reportValidity = vi.spyOn(input, 'reportValidity');
+
+    component.submit();
+
+    expect(details.open).toBe(true);
+    expect(scrollIntoView).toHaveBeenCalledWith({ block: 'center' });
+    expect(input.validationMessage).toBe('Must be a valid URI (see RFC 3986).');
+    expect(reportValidity).toHaveBeenCalled();
+
+    input.dispatchEvent(new Event('input'));
+    expect(input.validity.customError).toBe(false);
+  });
+
+  it('keeps a more specific validation message already set on the input', async () => {
+    TestBed.inject(AdminService)['pluginToStatus']([thumbnailPlugin]);
+    await new Promise(resolve => setTimeout(resolve, 10));
+    component.url = 'https://example.com';
+    component.addPlugin('plugin/thumbnail', { url: '/@channelName' });
+    fixture.detectChanges();
+    await fixture.whenStable();
+    await new Promise(resolve => setTimeout(resolve, 10));
+    fixture.detectChanges();
+
+    const input = fixture.nativeElement.querySelector('details.plugin_thumbnail input.ng-invalid') as HTMLInputElement;
+    input.scrollIntoView = vi.fn();
+    input.setCustomValidity('Specific message.');
+
+    component.submit();
+
+    expect(input.validationMessage).toBe('Specific message.');
   });
 });

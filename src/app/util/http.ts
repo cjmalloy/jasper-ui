@@ -266,6 +266,15 @@ export function getUrl(url: string): URL | null {
   return null;
 }
 
+export function resolveUrl(url: string, base?: string): string {
+  if (!url || !base || getUrl(url)) return url;
+  try {
+    return new URL(url, base).href;
+  } catch {
+    return url;
+  }
+}
+
 export function getHost(url: string): string | null {
   const parsed = getUrl(url);
   if (!parsed) return null;
