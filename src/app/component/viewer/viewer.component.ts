@@ -225,7 +225,9 @@ export class ViewerComponent {
     // Syncs an IntersectionObserver tracking whether a plugin UI that needs the wake lock is on screen
     effect(onCleanup => {
       if (!this.wakeLock() || !('IntersectionObserver' in window)) return;
-      const observer = new IntersectionObserver(entries => this.onScreen.set(entries[entries.length - 1].isIntersecting));
+      // A picture-in-picture viewer is in another top-level document this observer cannot see, so it is always on screen
+      const observer = new IntersectionObserver(entries => this.onScreen.set(
+        entries[entries.length - 1].isIntersecting || this.el.nativeElement.ownerDocument !== document));
       observer.observe(this.el.nativeElement);
       onCleanup(() => observer.disconnect());
     });

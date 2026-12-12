@@ -270,4 +270,29 @@ describe('ViewerComponent', () => {
       vi.unstubAllGlobals();
     }
   });
+
+  it('holds the wake lock while the viewer is in a picture-in-picture window', () => {
+    let notify!: (entries: { isIntersecting: boolean }[]) => void;
+    vi.stubGlobal('IntersectionObserver', class {
+      constructor(cb: typeof notify) { notify = cb; }
+      observe = vi.fn();
+      disconnect = vi.fn();
+    });
+    try {
+      const acquire = vi.spyOn(TestBed.inject(WakeLockService), 'acquire').mockReturnValue(vi.fn());
+      const admin = TestBed.inject(AdminService);
+      const plugin = { tag: 'plugin/test', config: { ui: '', wakeLock: true } };
+      vi.spyOn(admin, 'getPluginUi').mockReturnValue([plugin]);
+      vi.spyOn(admin, 'getPlugin').mockReturnValue(plugin);
+      const pip = TestBed.createComponent(ViewerComponent);
+      pip.componentRef.setInput('ref', { url: 'https://example.com', tags: ['plugin/test'] });
+      TestBed.tick();
+      document.implementation.createHTMLDocument().body.append(pip.nativeElement);
+      notify([{ isIntersecting: false }]);
+      TestBed.tick();
+      expect(acquire).toHaveBeenCalledOnce();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
 });
