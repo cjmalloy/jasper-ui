@@ -176,6 +176,8 @@ export class ViewerComponent {
   readonly chessWhite = computed(() => this.preview() || !!this.ref()?.tags?.includes(this.store.account.localTag()));
   readonly uis = computed(() => this.admin.getPluginUi(this.currentTags()));
   private readonly wakeLock = computed(() => this.uis().some(ui => this.admin.getPlugin(ui.tag)?.config?.wakeLock));
+  /** Collapsed embeds are detached without being destroyed, so only hold the wake lock while on screen. */
+  private readonly onScreen = signal(!('IntersectionObserver' in window));
   readonly embedReady = signal(false);
   readonly map = computed(() => !!this.admin.getPlugin('plugin/geo') && !!this.ref() && hasTag('plugin/geo', this.currentTags()));
   readonly mapPage = computed(() => this.map() ? Page.of([this.ref()!]) : undefined);
@@ -220,9 +222,16 @@ export class ViewerComponent {
         this.init();
       });
     });
-    // Syncs the screen wake lock while a plugin UI that needs it is shown
+    // Syncs an IntersectionObserver tracking whether a plugin UI that needs the wake lock is on screen
     effect(onCleanup => {
-      if (!this.wakeLock()) return;
+      if (!this.wakeLock() || !('IntersectionObserver' in window)) return;
+      const observer = new IntersectionObserver(entries => this.onScreen.set(entries[entries.length - 1].isIntersecting));
+      observer.observe(this.el.nativeElement);
+      onCleanup(() => observer.disconnect());
+    });
+    // Syncs the screen wake lock while a plugin UI that needs it is on screen
+    effect(onCleanup => {
+      if (!this.wakeLock() || !this.onScreen()) return;
       onCleanup(untracked(() => this.wakeLocks.acquire()));
     });
     effect(() => {

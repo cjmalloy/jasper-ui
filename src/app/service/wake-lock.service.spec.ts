@@ -45,9 +45,26 @@ describe('WakeLockService', () => {
   it('requests the lock again when the page becomes visible', async () => {
     const service = TestBed.inject(WakeLockService);
     service.acquire();
-    await vi.waitFor(() => expect(sentinels.length).toBe(1));
+    await new Promise(r => setTimeout(r));
     sentinels[0].released = true;
     document.dispatchEvent(new Event('visibilitychange'));
     expect(request).toHaveBeenCalledTimes(2);
+  });
+
+  it('requests the lock again when the page became visible during a rejected request', async () => {
+    request.mockRejectedValueOnce(new DOMException('Hidden', 'NotAllowedError'));
+    const service = TestBed.inject(WakeLockService);
+    service.acquire();
+    document.dispatchEvent(new Event('visibilitychange'));
+    await vi.waitFor(() => expect(sentinels.length).toBe(1));
+    expect(request).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not retry an ordinary denial', async () => {
+    request.mockRejectedValue(new DOMException('Denied', 'NotAllowedError'));
+    const service = TestBed.inject(WakeLockService);
+    service.acquire();
+    await new Promise(r => setTimeout(r));
+    expect(request).toHaveBeenCalledOnce();
   });
 });

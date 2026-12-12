@@ -12,6 +12,7 @@ export class WakeLockService {
   private holders = 0;
   private sentinel?: WakeLockSentinel;
   private pending = false;
+  private retry = false;
 
   private readonly onVisibility = () => this.update();
 
@@ -46,19 +47,27 @@ export class WakeLockService {
       sentinel?.release().catch(() => {});
       return;
     }
-    if (this.pending || this.sentinel && !this.sentinel.released) return;
+    if (this.pending) {
+      // Check again once the pending request settles, as it may be rejected for a hidden page
+      this.retry = true;
+      return;
+    }
+    if (this.sentinel && !this.sentinel.released) return;
     if (document.visibilityState !== 'visible' || !navigator.wakeLock) return;
     this.pending = true;
     navigator.wakeLock.request('screen').then(sentinel => {
-      this.pending = false;
       if (!this.holders) {
         sentinel.release().catch(() => {});
-        return;
+      } else {
+        this.sentinel = sentinel;
       }
-      this.sentinel = sentinel;
     }).catch(() => {
       // Not allowed, such as low battery or a permissions policy
+    }).finally(() => {
       this.pending = false;
+      if (!this.retry) return;
+      this.retry = false;
+      this.update();
     });
   }
 }
