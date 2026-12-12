@@ -9,6 +9,7 @@ import { clipboardPasteValues } from '../util/clipboard';
 import { hasLocation } from '../util/geo';
 import { getPath } from '../util/http';
 import { JasperFieldArrayType } from './field-array.type';
+import { mergedField, typeChain } from './formly-schema';
 import { closedRings, locationLists, locationPicker } from './location-picker';
 
 /**
@@ -208,24 +209,15 @@ export class ListTypeComponent extends JasperFieldArrayType {
   get kind(): string | undefined {
     if (this.groupArray) return undefined;
     const types = [];
-    for (let f: any = this.field.fieldArray; f; f = this.listItem(f)) {
+    for (let f: any = this.field.fieldArray; f; ) {
+      // Deep merge type defaults so partial item overrides keep inherited item types
+      f = mergedField(this.formlyConfig, f);
       if (f.fieldGroup) return undefined;
-      types.push(this.listItem(f) ? 'list' : leafType(f.type));
+      const list = typeChain(this.formlyConfig, f.type).includes('list');
+      types.push(list ? 'list' : leafType(f.type));
+      f = list ? f.fieldArray : undefined;
     }
     return types.join('/');
-  }
-
-  /**
-   * Item field of a nested list, including lists with a type extending
-   * list (urls, tags, ...) that set the item field in their defaults.
-   */
-  private listItem(field: any): any {
-    let item = field.fieldArray;
-    for (let t: any = this.formlyConfig.getType(field.type); t; t = t.extends ? this.formlyConfig.getType(t.extends) : null) {
-      item ??= t.defaultOptions?.fieldArray;
-      if (t.name === 'list') return item;
-    }
-    return undefined;
   }
 
   /**

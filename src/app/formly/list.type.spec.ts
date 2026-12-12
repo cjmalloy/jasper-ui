@@ -86,6 +86,12 @@ describe('ListTypeComponent', () => {
       expect(canEnter(list({ type: 'urls' }), list({ type: 'list', fieldArray: { type: 'location' } }))).toBe(false);
     });
 
+    it('merges partial item overrides with inherited item defaults', () => {
+      const pinned = list({ type: 'refs', fieldArray: { props: { label: 'Pinned' } } });
+      expect(canEnter(pinned, list({ type: 'list', fieldArray: { type: 'url' } }))).toBe(true);
+      expect(canEnter(pinned, list({ type: 'list', fieldArray: { type: 'tag', props: { label: 'Tags' } } }))).toBe(false);
+    });
+
     it('accepts tags and refs, which are converted on drop', () => {
       expect(canEnter(list({ type: 'tag' }), list({ type: 'url' }))).toBe(true);
       expect(canEnter(list({ type: 'url' }), list({ type: 'tag' }))).toBe(true);
