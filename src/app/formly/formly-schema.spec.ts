@@ -169,6 +169,17 @@ describe('formly schema', () => {
     expect(validate(schema, { timeout: 60 })).not.toEqual([]);
   });
 
+  it('is an object of integers for a map, with tag origin selector keys', () => {
+    const schema = formlySchema(config, [{ key: 'scriptLimits', type: 'tagOriginSelectorMap' }]);
+    expect(schema).toEqual({ optionalProperties: { scriptLimits: { values: { type: 'int32' } } } });
+    expect(validate(schema, { scriptLimits: { '@myorg': 20, '+plugin/delta@myorg': 15 } })).toEqual([]);
+    const form = new FormGroup<any>({});
+    builder.build({ form, model: { scriptLimits: { '@myorg': 20 } }, fieldGroup: [{ key: 'scriptLimits', type: 'tagOriginSelectorMap' }] });
+    expect(form.valid).toBe(true);
+    form.get('scriptLimits')!.setValue({ 'Not Valid': 1 });
+    expect(form.valid).toBe(false);
+  });
+
   it('uses the map schemas for geo styles and geometries', () => {
     const schema = formlySchema(config, [
       { key: 'style', type: 'geo-style' },

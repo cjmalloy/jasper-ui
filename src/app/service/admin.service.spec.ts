@@ -325,6 +325,10 @@ describe('AdminService', () => {
     expect(service.getTemplateAdminForm('_config/security').map(f => f.key)).toContain('maxConcurrentRequests');
   });
 
+  it('should edit per origin script limits in the security config fallback form', () => {
+    expect(service.getTemplateAdminForm('_config/security').find(f => f.key === 'scriptLimits')?.type).toBe('tagOriginSelectorMap');
+  });
+
   it('should edit audit, SSH keys and storage routes in the server config fallback form', () => {
     const form = service.getTemplateAdminForm('_config/server');
     expect(form.map(f => f.key)).toEqual(expect.arrayContaining(['audit', 'keyType', 'keySize', 'storageRoutes']));
