@@ -9679,49 +9679,45 @@ Each response contains the converted Markdown from a specific source format.</so
         <source>Remove entry</source>
         <target>エントリを削除</target>
       </trans-unit>
-      <trans-unit id="1157235593236075734" datatype="html">
-        <source>Required unless auth is none. Webhooks without a secret are denied.</source>
-        <target>認証がnoneでない限り必須です。シークレットのないWebhookは拒否されます。</target>
-      </trans-unit>
       <trans-unit id="175461916233373162" datatype="html">
         <source>📧️ SMTP Webhook</source>
         <target>📧️ SMTP Webhook</target>
       </trans-unit>
-      <trans-unit id="2978833902386948925" datatype="html">
-        <source>Bearer</source>
+      <trans-unit id="2848042127236682377" datatype="html">
+        <source>Receive emails posted by an admin (such as jasper-smtp) to /pub/api/v1/webhook/smtp?origin=</source>
+        <target>管理者（jasper-smtpなど）が /pub/api/v1/webhook/smtp?origin= に投稿したEメールを受信します</target>
       </trans-unit>
-      <trans-unit id="3039940756451018621" datatype="html">
-        <source>Token</source>
-        <target>トークン</target>
+      <trans-unit id="8202195606578995745" datatype="html">
+        <source>🗞️ RSS Function</source>
+        <target>🗞️ RSS関数</target>
       </trans-unit>
-      <trans-unit id="3480025013631284348" datatype="html">
-        <source>Authorization or X-Signature</source>
+      <trans-unit id="2530116111592269195" datatype="html">
+        <source>Enable finding feeds of webpages with /api/v1/fn/scrape/rss.</source>
+        <target>/api/v1/fn/scrape/rss でウェブページのフィード検出を有効にします。</target>
       </trans-unit>
-      <trans-unit id="3735624298436562009" datatype="html">
-        <source>HMAC</source>
+      <trans-unit id="2293779059854588528" datatype="html">
+        <source>🪝 Scrape Function</source>
+        <target>🪝 スクレイプ関数</target>
       </trans-unit>
-      <trans-unit id="4714217614810930814" datatype="html">
-        <source>Encoding:</source>
-        <target>エンコーディング:</target>
+      <trans-unit id="6753249218047622485" datatype="html">
+        <source>Enable scraping webpages with /api/v1/fn/scrape/web.</source>
+        <target>/api/v1/fn/scrape/web でウェブページのスクレイピングを有効にします。</target>
       </trans-unit>
-      <trans-unit id="4769484304409254296" datatype="html">
-        <source>Hex</source>
-        <target>16進数</target>
+      <trans-unit id="1680195264362670663" datatype="html">
+        <source>📡️ oEmbed Function</source>
+        <target>📡️ oEmbed関数</target>
       </trans-unit>
-      <trans-unit id="7446818179582534212" datatype="html">
-        <source>Algorithm:</source>
-        <target>アルゴリズム:</target>
+      <trans-unit id="3392512917975993034" datatype="html">
+        <source>Enable fetching oEmbeds with /api/v1/fn/oembed.</source>
+        <target>/api/v1/fn/oembed でoEmbedの取得を有効にします。</target>
       </trans-unit>
-      <trans-unit id="812540213779575971" datatype="html">
-        <source>Receive emails posted to /pub/api/v1/webhook/smtp?origin= (requires the webhook server profile).</source>
-        <target>/pub/api/v1/webhook/smtp?origin= に投稿されたEメールを受信します（webhookサーバープロファイルが必要です）。</target>
+      <trans-unit id="1717444112946910288" datatype="html">
+        <source>📡️ oEmbed Defaults Function</source>
+        <target>📡️ oEmbedデフォルト関数</target>
       </trans-unit>
-      <trans-unit id="8803027944899091249" datatype="html">
-        <source>Auth:</source>
-        <target>認証:</target>
-      </trans-unit>
-      <trans-unit id="9006998869158092634" datatype="html">
-        <source>Base64</source>
+      <trans-unit id="3617426480952512168" datatype="html">
+        <source>Enable restoring the default oEmbed providers with /api/v1/fn/oembed/defaults.</source>
+        <target>/api/v1/fn/oembed/defaults でデフォルトのoEmbedプロバイダーの復元を有効にします。</target>
       </trans-unit>
     </body>
   </file>
