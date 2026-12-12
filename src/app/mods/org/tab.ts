@@ -286,6 +286,28 @@ Separate systems with a blank line.`,
             return type === 'text' || type === 'header' && !SECTION.test(line);
           }
 
+          /**
+           * Text with no words, like a rhythm (H  E  a  +E), vibrato (~~~~) or tuplet (|--3--|) line.
+           */
+          function isNotation(line) {
+            return !!line && !!line.trim() && !/(?<![\\p{L}\\p{M}\\p{N}_])\\p{L}\\p{M}*(?:\\p{L}\\p{M}*)+(?![\\p{L}\\p{M}\\p{N}_])/u.test(line);
+          }
+
+          /**
+           * A notation line in a stack directly above a staff.
+           */
+          function isStacked(lines, i) {
+            // Up to four rows above a staff, where the two nearest may be chords, like renderParagraph
+            let j = i;
+            while (j < lines.length && j - i < 4 && classify(lines[j]) !== 'string') j++;
+            if (j === i || classify(lines[j]) !== 'string') return false;
+            for (let k = i; k < j; k++) {
+              const type = classify(lines[k]);
+              if (type === 'chord' ? j - k > 2 : type !== 'text' || !isNotation(lines[k])) return false;
+            }
+            return true;
+          }
+
           function isAnnotation(line) {
             return line !== undefined && !isLabeled(line) && !isBody(line) && !isTail(line) && !isHeader(line) && !isLegend(line);
           }
@@ -376,7 +398,8 @@ Separate systems with a blank line.`,
                   line += line.endsWith(' ') || next.startsWith(' ') ? next : ' ' + next;
                 }
               } else if (type === 'text' || type === 'legend' || type === 'header' && classify(lines[i - 1]) === 'chord' && isLyric(line)) {
-                while (line.length >= WRAP && classify(lines[i + 1]) === 'text' && (line.endsWith(' ') || lines[i + 1].startsWith(' '))) line += lines[++i];
+                // Notation lines stacked above a staff are aligned columns, not wrapped text
+                while (line.length >= WRAP && classify(lines[i + 1]) === 'text' && !isStacked(lines, i) && !isStacked(lines, i + 1) && (line.endsWith(' ') || lines[i + 1].startsWith(' '))) line += lines[++i];
               }
               result.push(line);
             }
@@ -501,18 +524,31 @@ Separate systems with a blank line.`,
           }
 
           /**
+           * Is the token around column i a word that must not be split?
+           * In notation, only tokens with letters (P.M., +E) are words, while
+           * symbol runs like vibrato (~~~~) span bar lines and split like the strings.
+           */
+          function isWord(text, i, notation) {
+            if (!notation) return true;
+            const to = text.indexOf(' ', i);
+            return /\\p{L}/u.test(text.substring(text.lastIndexOf(' ', i) + 1, to < 0 ? text.length : to));
+          }
+
+          /**
            * Slice columns [start, end) from an annotation line.
            * Words belong to the column where they start, so they are never split
            * across bars, and may overflow past the end of the bar instead.
            */
-          function sliceAnnotation(text, start, end) {
+          function sliceAnnotation(text, start, end, notation = false) {
             let wordStart = 0;
+            let word = true;
             let result = '';
             for (let i = 0; i < text.length; i++) {
               if (text[i] === ' ') wordStart = i + 1;
+              else if (i === wordStart) word = isWord(text, i, notation);
               if (i < start) continue;
-              if (i >= end && (text[i] === ' ' || wordStart < start || wordStart >= end)) break;
-              result += text[i] !== ' ' && wordStart < start ? ' ' : text[i];
+              if (i >= end && (text[i] === ' ' || !word || wordStart < start || wordStart >= end)) break;
+              result += text[i] !== ' ' && word && wordStart < start ? ' ' : text[i];
             }
             return result.replace(/ +$/, '');
           }
@@ -520,7 +556,7 @@ Separate systems with a blank line.`,
           function slice(line, start, end) {
             return line.type === 'string'
               ? line.text.substring(start, end)
-              : sliceAnnotation(line.text, start, end);
+              : sliceAnnotation(line.text, start, end, line.type === 'text' && isNotation(line.text));
           }
 
           /**
@@ -531,10 +567,11 @@ Separate systems with a blank line.`,
             // Cut nearest the middle so the pieces are balanced
             const middle = (start + end) / 2;
             let best = -1;
+            const notation = lines.map(l => l.type === 'text' && isNotation(l.text));
             for (let c = start + MIN_PIECE; c <= end - MIN_PIECE; c++) {
-              if (!lines.every(l => l.type === 'string'
+              if (!lines.every((l, i) => l.type === 'string'
                 ? l.text[c] === '-'
-                : !(l.text[c - 1] && l.text[c - 1] !== ' ' && l.text[c] && l.text[c] !== ' '))) continue;
+                : !(l.text[c - 1] && l.text[c - 1] !== ' ' && l.text[c] && l.text[c] !== ' ' && isWord(l.text, c, notation[i])))) continue;
               if (best < 0 || Math.abs(c - middle) < Math.abs(best - middle)) best = c;
             }
             if (best < 0) return [end];
@@ -616,7 +653,9 @@ Separate systems with a blank line.`,
             for (let s = 0; s < staves.length; s++) {
               const [a, b] = staves[s];
               let top = a;
-              while (top > pos && a - top < 2 && (types[top - 1] === 'chord' || top === a && types[top - 1] === 'text')) top--;
+              while (top > pos && (a - top < 2 && (types[top - 1] === 'chord' || top === a && types[top - 1] === 'text')
+                // Stacked notation, like vibrato and tuplets over a rhythm line
+                || a - top < 4 && types[top - 1] === 'text' && isNotation(text[top - 1]))) top--;
               html += renderLoose(lines.slice(pos, top));
               let limit = lines.length;
               if (s + 1 < staves.length) {
