@@ -9679,6 +9679,46 @@ Each response contains the converted Markdown from a specific source format.</so
         <source>Remove entry</source>
         <target>エントリを削除</target>
       </trans-unit>
+      <trans-unit id="175461916233373162" datatype="html">
+        <source>📧️ SMTP Webhook</source>
+        <target>📧️ SMTP Webhook</target>
+      </trans-unit>
+      <trans-unit id="2848042127236682377" datatype="html">
+        <source>Receive emails posted by an admin (such as jasper-smtp) to /pub/api/v1/webhook/smtp?origin=</source>
+        <target>管理者（jasper-smtpなど）が /pub/api/v1/webhook/smtp?origin= に投稿したEメールを受信します</target>
+      </trans-unit>
+      <trans-unit id="8202195606578995745" datatype="html">
+        <source>🗞️ RSS Function</source>
+        <target>🗞️ RSS関数</target>
+      </trans-unit>
+      <trans-unit id="2530116111592269195" datatype="html">
+        <source>Enable finding feeds of webpages with /api/v1/fn/scrape/rss.</source>
+        <target>/api/v1/fn/scrape/rss でウェブページのフィード検出を有効にします。</target>
+      </trans-unit>
+      <trans-unit id="2293779059854588528" datatype="html">
+        <source>🪝 Scrape Function</source>
+        <target>🪝 スクレイプ関数</target>
+      </trans-unit>
+      <trans-unit id="6753249218047622485" datatype="html">
+        <source>Enable scraping webpages with /api/v1/fn/scrape/web.</source>
+        <target>/api/v1/fn/scrape/web でウェブページのスクレイピングを有効にします。</target>
+      </trans-unit>
+      <trans-unit id="1680195264362670663" datatype="html">
+        <source>📡️ oEmbed Function</source>
+        <target>📡️ oEmbed関数</target>
+      </trans-unit>
+      <trans-unit id="3392512917975993034" datatype="html">
+        <source>Enable fetching oEmbeds with /api/v1/fn/oembed.</source>
+        <target>/api/v1/fn/oembed でoEmbedの取得を有効にします。</target>
+      </trans-unit>
+      <trans-unit id="1717444112946910288" datatype="html">
+        <source>📡️ oEmbed Defaults Function</source>
+        <target>📡️ oEmbedデフォルト関数</target>
+      </trans-unit>
+      <trans-unit id="3617426480952512168" datatype="html">
+        <source>Enable restoring the default oEmbed providers with /api/v1/fn/oembed/defaults.</source>
+        <target>/api/v1/fn/oembed/defaults でデフォルトのoEmbedプロバイダーの復元を有効にします。</target>
+      </trans-unit>
     </body>
   </file>
 </xliff>

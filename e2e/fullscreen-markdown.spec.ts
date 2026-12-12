@@ -129,7 +129,7 @@ test.describe.serial('Fullscreen Markdown', () => {
   async function mockTweet(page: Page, height: number) {
     const tweet = `<div class="tweet" style="position: relative; box-sizing: border-box; max-width: 550px; min-width: 250px; width: 100%; height: ${height}px; border: 1px solid">`
       + '<div class="end" style="position: absolute; right: 0; bottom: 0; width: 20px; height: 20px">.</div></div>';
-    await page.route('**/api/v1/oembed?**', route => route.fulfill({
+    await page.route('**/api/v1/fn/oembed?**', route => route.fulfill({
       contentType: 'application/json',
       body: JSON.stringify({ type: 'rich', version: '1.0', provider_name: 'X', provider_url: 'https://x.com', html: tweet }),
     }));
