@@ -83,7 +83,7 @@
     "@vitest/coverage-v8": "^5.1.2",
     "@vitest/ui": "^5.0.1",
     "angular-eslint": "^22.8.0",
-    "eslint": "^10.16.0",
+    "eslint": "^10.17.0",
     "jsdom": "^31.2.0",
     "patch-package": "^8.0.1",
     "typescript": "~6.0.3",
