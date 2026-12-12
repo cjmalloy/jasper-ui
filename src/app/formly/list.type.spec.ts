@@ -48,6 +48,44 @@ describe('ListTypeComponent', () => {
     addSpy.mockRestore();
   });
 
+  describe('holding the keyboard when adding', () => {
+    beforeEach(() => {
+      TestBed.inject(FormlyConfig).addConfig({
+        types: [
+          { name: 'list', component: ListTypeComponent },
+          { name: 'input', component: ListTypeComponent },
+          { name: 'select', component: ListTypeComponent },
+          { name: 'tag', component: ListTypeComponent, defaultOptions: { props: { type: 'email' } } },
+          { name: 'qtag', extends: 'tag' },
+          { name: 'url', extends: 'input', defaultOptions: { props: { type: 'url' } } },
+          { name: 'date', extends: 'input', defaultOptions: { props: { type: 'date' } } },
+          { name: 'enum', extends: 'select' },
+          { name: 'tags', extends: 'list', defaultOptions: { fieldArray: { type: 'tag' } } },
+        ],
+      });
+    });
+
+    function textItems(fieldArray: any) {
+      const { component } = createComponent();
+      component.field.fieldArray = fieldArray;
+      return component.textItems;
+    }
+
+    it('holds for text items, resolving inherited types', () => {
+      expect(textItems({ type: 'qtag' })).toBe(true);
+      expect(textItems({ type: 'url' })).toBe(true);
+    });
+
+    it('does not hold for non-text items', () => {
+      expect(textItems({ type: 'enum', props: { options: [] } })).toBe(false);
+      expect(textItems({ type: 'date' })).toBe(false);
+      expect(textItems({ type: 'url', props: { type: 'color' } })).toBe(false);
+      expect(textItems({ type: 'tags' })).toBe(false);
+      expect(textItems({ type: 'list', fieldArray: { type: 'tag' } })).toBe(false);
+      expect(textItems({ fieldGroup: [{ key: 'a', type: 'input' }] })).toBe(false);
+    });
+  });
+
   describe('dragging between lists', () => {
     beforeEach(() => {
       TestBed.inject(FormlyConfig).addConfig({

@@ -20,6 +20,12 @@ import { closedRings, locationLists, locationPicker } from './location-picker';
 const formLists: CdkDropList<ListTypeComponent>[] = [];
 
 /**
+ * Field types rendering a single text field that opens the on-screen keyboard.
+ */
+const TEXT_TYPES = ['input', 'textarea', 'tag', 'query', 'bookmark', 'duration'];
+const TEXT_INPUTS = ['text', 'email', 'url', 'tel', 'search', 'number', 'password'];
+
+/**
  * Normalize field types that hold the same kind of value.
  */
 function leafType(type?: string) {
@@ -237,8 +243,20 @@ export class ListTypeComponent extends JasperFieldArrayType {
     return (a === 'ref' || a === 'tag') && (b === 'ref' || b === 'tag');
   };
 
+  /**
+   * Whether new items are text fields that open the on-screen keyboard.
+   */
+  get textItems() {
+    const item: any = this.field.fieldArray;
+    if (!item || typeof item === 'function' || this.groupArray) return false;
+    const f = mergedField(this.formlyConfig, item);
+    if (f.fieldGroup) return false;
+    if (!typeChain(this.formlyConfig, f.type as string).some(t => TEXT_TYPES.includes(t))) return false;
+    return TEXT_INPUTS.includes(f.props?.type || 'text');
+  }
+
   addClick(event: MouseEvent) {
-    if (!this.groupArray && !this.depth) holdKeyboard(event.currentTarget);
+    if (this.textItems) holdKeyboard(event.currentTarget);
     this.add();
   }
 
