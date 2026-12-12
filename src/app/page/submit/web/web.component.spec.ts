@@ -152,6 +152,33 @@ describe('SubmitWebPage', () => {
     expect(input.validity.customError).toBe(false);
   });
 
+  it('re-enables submit for new errors once the previous errors are fixed', async () => {
+    TestBed.inject(AdminService)['pluginToStatus']([thumbnailPlugin]);
+    await new Promise(resolve => setTimeout(resolve, 10));
+    component.url = 'https://example.com';
+    component.addPlugin('plugin/thumbnail', { url: '/@channelName' });
+    fixture.detectChanges();
+    await fixture.whenStable();
+    await new Promise(resolve => setTimeout(resolve, 10));
+    fixture.detectChanges();
+    const button = () => fixture.nativeElement.querySelector('button[type=submit]') as HTMLButtonElement;
+    fixture.nativeElement.querySelector('details.plugin_thumbnail input').scrollIntoView = vi.fn();
+
+    component.submit();
+    fixture.detectChanges();
+    expect(button().disabled).toBe(true);
+
+    const control = component.webForm.get(['plugins', 'plugin/thumbnail', 'url'])!;
+    control.setValue('https://example.com/thumbnail.png');
+    fixture.detectChanges();
+    expect(button().disabled).toBe(false);
+
+    control.setValue('/@channelName');
+    fixture.detectChanges();
+    expect(component.webForm.valid).toBe(false);
+    expect(button().disabled).toBe(false);
+  });
+
   it('keeps a more specific validation message already set on the input', async () => {
     TestBed.inject(AdminService)['pluginToStatus']([thumbnailPlugin]);
     await new Promise(resolve => setTimeout(resolve, 10));

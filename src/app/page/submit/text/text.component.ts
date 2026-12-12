@@ -27,7 +27,7 @@ import { FormlyFieldConfig, FormlyForm } from '@ngx-formly/core';
 import { isEqual, some, uniq, without } from 'lodash-es';
 import { DateTime } from 'luxon';
 import { MonacoEditorModule } from 'ngx-monaco-editor';
-import { catchError, firstValueFrom, forkJoin, interval, map, of, Subscription, switchMap, throwError } from 'rxjs';
+import { catchError, filter, firstValueFrom, forkJoin, interval, map, of, Subscription, switchMap, throwError } from 'rxjs';
 import { tap } from 'rxjs/operators';
 import { v4 as uuid } from 'uuid';
 import { LoadingComponent } from '../../../component/loading/loading.component';
@@ -197,6 +197,11 @@ export class SubmitTextPage implements HasChanges {
 
     mod.setTitle($localize`Submit: Text Post`);
     this.textForm = refForm(fb);
+    // Only disable submit again after the next failed submit
+    this.textForm.statusChanges.pipe(
+      filter(status => status === 'VALID'),
+      takeUntilDestroyed(),
+    ).subscribe(() => this.submitted.set(false));
     this.ensureUrl();
     store.submit.wikiPrefix.set(admin.getWikiPrefix());
     this.initialize();
