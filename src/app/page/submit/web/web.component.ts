@@ -19,6 +19,7 @@ import { DateTime } from 'luxon';
 import {
   catchError,
   EMPTY,
+  filter,
   firstValueFrom,
   forkJoin,
   interval,
@@ -106,6 +107,11 @@ export class SubmitWebPage implements HasChanges {
 
     this.setTitle($localize`Submit: Web Link`);
     this.webForm = refForm(fb);
+    // Only disable submit again after the next failed submit
+    this.webForm.statusChanges.pipe(
+      filter(status => status === 'VALID'),
+      takeUntilDestroyed(),
+    ).subscribe(() => this.submitted.set(false));
     if (this.admin.editing()) {
       interval(5_000).pipe(
         takeUntilDestroyed(),
