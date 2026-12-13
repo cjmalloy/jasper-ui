@@ -1,6 +1,6 @@
 import { CdkDrag, CdkDragDrop, CdkDragHandle, CdkDropList } from '@angular/cdk/drag-drop';
 import { CdkScrollable } from '@angular/cdk/scrolling';
-import { afterNextRender, Component, DestroyRef, inject, signal, viewChild } from '@angular/core';
+import { afterNextRender, ChangeDetectorRef, Component, DestroyRef, inject, signal, viewChild } from '@angular/core';
 import { FormlyConfig, FormlyField } from '@ngx-formly/core';
 import { cloneDeep, defer, isEqual } from 'lodash-es';
 import { Subscription } from 'rxjs';
@@ -66,7 +66,7 @@ function leafType(type?: string) {
          (dragenter)="dropping.set(true)"
          (dragleave)="dragLeave(fg, $any($event.target))">
       @if (props.showAdd !== false) {
-        <button type="button" (click)="add()">{{ props.addText }}</button>
+        <button type="button" (click)="addClick()">{{ props.addText }}</button>
       }
       @for (field of field.fieldGroup; track field.id; let i = $index) {
         @if (i < size) {
@@ -100,6 +100,7 @@ function leafType(type?: string) {
 export class ListTypeComponent extends JasperFieldArrayType {
   private store = inject(Store);
   private formlyConfig = inject(FormlyConfig);
+  private cdr = inject(ChangeDetectorRef);
 
   readonly formLists = formLists;
   private readonly dropList = viewChild.required(CdkDropList<ListTypeComponent>);
@@ -235,6 +236,19 @@ export class ListTypeComponent extends JasperFieldArrayType {
     if (a === b) return true;
     return (a === 'ref' || a === 'tag') && (b === 'ref' || b === 'tag');
   };
+
+  /**
+   * iOS only opens the on-screen keyboard when a field is focused during the tap,
+   * but zoneless change detection renders on a later task, so render the new
+   * item now and focus it instead of waiting for Formly to focus it.
+   */
+  addClick() {
+    const i = this.size;
+    this.add();
+    this.cdr.detectChanges();
+    const added = this.field.fieldGroup?.[i];
+    if (added?.focus && added.id) document.getElementById(added.id)?.focus();
+  }
 
   override add(index?: number, initialModel?: any, options?: { markAsDirty: boolean }) {
     // @ts-ignore
