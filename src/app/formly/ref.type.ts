@@ -116,6 +116,7 @@ export class FormlyFieldRefInput extends FieldType<FieldTypeConfig> {
   });
 
   private readonly destroyCleanup = inject(DestroyRef).onDestroy(() => {
+    this.search.cancel();
     this.searching?.unsubscribe();
     this.formChanges?.unsubscribe();
   });

@@ -852,6 +852,106 @@ describe('aiQueryPlugin', () => {
     }));
   });
 
+  it('generates with SubQ Savant through Chat Completions with image and PDF input', async () => {
+    const response = {
+      url: 'ai:response',
+      title: 'Response',
+      comment: '',
+      tags: ['+plugin/placeholder'],
+      sources: [
+        'https://example.test/image.png',
+        'https://example.test/report.pdf',
+      ],
+      plugins: { 'plugin/llm': { provider: 'subq', json: true } },
+    };
+    const image = {
+      url: 'https://example.test/image.png',
+      title: 'Image',
+      comment: 'Describe this',
+      tags: ['public', 'plugin/image'],
+    };
+    const pdf = {
+      url: 'https://example.test/report.pdf',
+      title: 'Report',
+      comment: 'Read this',
+      tags: ['public', 'plugin/pdf'],
+    };
+    const axios = {
+      get: vi.fn(async (url: string, options: { params: { query?: string; url?: string } }) => {
+        if (url.endsWith('/repl/cache')) {
+          if (options.params.url?.endsWith('.pdf')) return { data: 'pdf', headers: { 'content-type': 'application/pdf' } };
+          return { data: 'png', headers: { 'content-type': 'image/png' } };
+        }
+        const query = options.params.query;
+        if (query?.startsWith('+plugin/placeholder')) return { data: { content: [response] } };
+        if (query?.startsWith('+plugin/secret/')) return { data: { content: [{ comment: 'subq-key' }] } };
+        if (query === '!+system/prompt') return { data: { content: [image, pdf] } };
+        return { data: { content: [] } };
+      }),
+    };
+    const create = vi.fn(async () => ({
+      choices: [{ message: { content: '{"ref":[{"title":"Savant","comment":"Savant answer"}]}' } }],
+      usage: { prompt_tokens: 15, completion_tokens: 6, total_tokens: 21, prompt_tokens_details: { cached_tokens: 5 } },
+    }));
+    const clientOptions = vi.fn();
+    class OpenAi {
+      chat = { completions: { create } };
+      constructor(options: unknown) {
+        clientOptions(options);
+      }
+    }
+    const require = (module: string) => ({
+      'buffer': { Buffer },
+      'uuid': { v4: () => 'test-id' },
+      'axios': axios,
+      'fs': { readFileSync: () => JSON.stringify({ url: 'spec:question', tags: ['plugin/delta/ai'] }) },
+      'openai': OpenAi,
+    })[module];
+    const output = vi.fn();
+    const run = new Function(
+      'require',
+      'process',
+      'console',
+      `return (async () => {${aiQueryPlugin.config?.script}})()`,
+    );
+
+    await run(require, { env: { JASPER_API: 'http://jasper.test' } }, { log: output, error: vi.fn() });
+
+    expect(axios.get).toHaveBeenCalledWith('http://jasper.test/api/v1/ref/page', expect.objectContaining({
+      params: { query: '+plugin/secret/subq@' },
+    }));
+    expect(clientOptions).toHaveBeenCalledWith({ apiKey: 'subq-key', baseURL: 'https://api.subq.ai/v1' });
+    const request = (create.mock.calls[0] as unknown[])[0] as any;
+    expect(request.model).toBe('subq-savant-latest');
+    expect(request.max_tokens).toBe(64_000);
+    expect(request.response_format).toEqual({ type: 'json_object' });
+    const userMessages = request.messages.filter((m: any) => m.role === 'user');
+    expect(userMessages[0].content).toContainEqual({
+      type: 'image_url',
+      image_url: { url: 'data:image/png;base64,' + Buffer.from('png').toString('base64') },
+    });
+    expect(userMessages[1].content).toContainEqual({
+      type: 'file',
+      file: {
+        filename: 'report.pdf',
+        file_data: 'data:application/pdf;base64,' + Buffer.from('pdf').toString('base64'),
+      },
+    });
+    const bundle = JSON.parse(output.mock.calls[0][0]);
+    expect(bundle.ref[0].comment).toBe('Savant answer');
+    expect(bundle.ref[0].plugins['plugin/llm']).toEqual(expect.objectContaining({
+      provider: 'subq',
+      model: 'subq-savant-latest',
+      thinking: true,
+      usage: expect.objectContaining({
+        promptTokens: 10,
+        completionTokens: 6,
+        totalTokens: 21,
+        cacheReadTokens: 5,
+      }),
+    }));
+  });
+
   it('supports custom AWS regions, other Bedrock models, and rejects invalid regions', async () => {
     const runBedrock = async (region?: string, model?: string) => {
       const response = {

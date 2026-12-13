@@ -69,6 +69,24 @@ describe('csrfInterceptor', () => {
     });
   }
 
+  it('keeps retrying while concurrent requests rotate the CSRF token, up to a limit', () => {
+    const detail = `Invalid CSRF Token 'x' was found on the request parameter '_csrf' or header 'X-XSRF-TOKEN'.`;
+    let result: any;
+    http.post('/api/v1/ref', 'data').subscribe(res => result = res);
+    for (let i = 0; i < 3; i++) {
+      httpMock.expectOne('/api/v1/ref').flush({ detail }, { status: 403, statusText: 'Forbidden' });
+    }
+    httpMock.expectOne('/api/v1/ref').flush({ ok: true });
+    expect(result).toEqual({ ok: true });
+
+    let error: any;
+    http.post('/api/v1/ref', 'data').pipe(catchError(err => { error = err; return EMPTY; })).subscribe();
+    for (let i = 0; i < 4; i++) {
+      httpMock.expectOne('/api/v1/ref').flush({ detail }, { status: 403, statusText: 'Forbidden' });
+    }
+    expect(error.status).toBe(403);
+  });
+
   it('retries a network error once even if the cookie did not change', () => {
     const http = TestBed.inject(HttpClient);
     const ctrl = TestBed.inject(HttpTestingController);
