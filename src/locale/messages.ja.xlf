@@ -2184,6 +2184,9 @@ Private tags start with an underscore.
         <source>GLM</source>
         <target>GLM</target>
       </trans-unit>
+      <trans-unit id="6709382933727958253" datatype="html">
+        <source>SubQ Savant</source>
+      </trans-unit>
       <trans-unit id="347407180135731058" datatype="html">
         <source>Audio</source>
         <target>音声</target>
