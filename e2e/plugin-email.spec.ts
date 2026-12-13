@@ -16,9 +16,9 @@ test.describe.serial('Email Plugin', () => {
     });
   }
 
-  test('webhook is not found without the template', async ({ request }) => {
+  test('webhook is denied without the template', async ({ request }) => {
     const res = await email(request, adminHeaders.jwt);
-    expect(res.status()).toBe(404);
+    expect(res.status()).toBe(403);
   });
 
   test('enable mods', async ({ page }) => {

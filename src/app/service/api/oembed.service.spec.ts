@@ -69,13 +69,16 @@ describe('OEmbedService', () => {
     expect(result.url).toBe('https://www.youtube.com/images/pic.jpg');
   });
 
-  it('ignores a missing oEmbed defaults function when installing defaults', async () => {
+  it.each([
+    [403, 'Forbidden'],
+    [404, 'Not Found'],
+  ])('ignores a missing oEmbed defaults function when installing defaults (%i)', async (status, statusText) => {
     const errors: any[] = [];
     config.onUnhandledError = e => errors.push(e);
     try {
       TestBed.inject(Store).eventBus.fire('*:defaults');
       httpMock.expectOne(r => r.url.endsWith('/api/v1/fn/oembed/defaults'))
-        .flush(null, { status: 404, statusText: 'Not Found' });
+        .flush(null, { status, statusText });
       await new Promise(r => setTimeout(r));
       expect(errors).toEqual([]);
     } finally {

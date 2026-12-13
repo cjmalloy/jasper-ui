@@ -23,8 +23,8 @@ export class OEmbedService {
     store.eventBus.events.subscribe(event => {
       if (event.event === '+plugin/oembed:defaults' || event.event === '*:defaults') {
         this.defaults().pipe(
-          // The fn/oembed/defaults Template is optional
-          catchError(err => err.status === 404 ? EMPTY : throwError(() => err)),
+          // The fn/oembed/defaults Template is optional, and without it the server responds 403
+          catchError(err => err.status === 403 || err.status === 404 ? EMPTY : throwError(() => err)),
         ).subscribe();
       }
     });
