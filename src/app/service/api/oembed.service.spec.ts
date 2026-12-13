@@ -3,7 +3,9 @@ import { provideHttpClient, withInterceptorsFromDi, withXhr } from '@angular/com
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
+import { config } from 'rxjs';
 
+import { Store } from '../../store/store';
 import { OEmbedService } from './oembed.service';
 
 describe('OEmbedService', () => {
@@ -65,5 +67,19 @@ describe('OEmbedService', () => {
 
     expect(result.author_url).toBe('https://www.youtube.com/@channelName');
     expect(result.url).toBe('https://www.youtube.com/images/pic.jpg');
+  });
+
+  it('ignores a missing oEmbed defaults function when installing defaults', async () => {
+    const errors: any[] = [];
+    config.onUnhandledError = e => errors.push(e);
+    try {
+      TestBed.inject(Store).eventBus.fire('*:defaults');
+      httpMock.expectOne(r => r.url.endsWith('/api/v1/fn/oembed/defaults'))
+        .flush(null, { status: 404, statusText: 'Not Found' });
+      await new Promise(r => setTimeout(r));
+      expect(errors).toEqual([]);
+    } finally {
+      config.onUnhandledError = null;
+    }
   });
 });

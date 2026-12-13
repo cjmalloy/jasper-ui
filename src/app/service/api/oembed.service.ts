@@ -1,6 +1,6 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
-import { catchError, map, Observable } from 'rxjs';
+import { catchError, EMPTY, map, Observable, throwError } from 'rxjs';
 import { Oembed } from '../../model/oembed';
 import { Store } from '../../store/store';
 import { getUrl, params, resolveUrl } from '../../util/http';
@@ -22,7 +22,10 @@ export class OEmbedService {
 
     store.eventBus.events.subscribe(event => {
       if (event.event === '+plugin/oembed:defaults' || event.event === '*:defaults') {
-        this.defaults().subscribe();
+        this.defaults().pipe(
+          // The fn/oembed/defaults Template is optional
+          catchError(err => err.status === 404 ? EMPTY : throwError(() => err)),
+        ).subscribe();
       }
     });
   }
