@@ -37,7 +37,6 @@ import { ConfigService } from '../../service/config.service';
 import { EditorService } from '../../service/editor.service';
 import { EmbedService, followHeight } from '../../service/embed.service';
 import { WakeLockService } from '../../service/wake-lock.service';
-import { OembedStore } from '../../store/oembed';
 import { Store } from '../../store/store';
 import { CLIPBOARD_COPY_EVENT, copyImage } from '../../util/clipboard';
 import { embedUrl, setIframeSrc } from '../../util/embed';
@@ -57,6 +56,7 @@ import { PlaylistComponent } from '../playlist/playlist.component';
 import { QrComponent } from '../qr/qr.component';
 import { RefComponent } from '../ref/ref.component';
 import { TodoComponent } from '../todo/todo.component';
+import { FnService } from '../../service/api/fn.service';
 
 @Component({
   selector: 'app-viewer',
@@ -93,7 +93,7 @@ export class ViewerComponent {
   config = inject(ConfigService);
   admin = inject(AdminService);
   private proxy = inject(ProxyService);
-  private oembeds = inject(OembedStore);
+  private fn = inject(FnService);
   private actions = inject(ActionService);
   private embeds = inject(EmbedService);
   private editor = inject(EditorService);
@@ -192,7 +192,7 @@ export class ViewerComponent {
   }, { equal: isEqual });
   /** undefined while loading, null if there is no oEmbed. */
   readonly oembed = toSignal(toObservable(this.oembedRequest).pipe(
-    switchMap(request => request ? this.oembeds.get(request.url, request.theme, request.width, request.height).pipe(
+    switchMap(request => request ? this.fn.oembed(request.url, request.theme, request.width, request.height).pipe(
       catchError(() => of(null)),
       startWith(undefined),
     ) : of(undefined)),

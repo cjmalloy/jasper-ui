@@ -22,7 +22,7 @@ import {
 } from '@angular/forms';
 import { isEqual, some } from 'lodash-es';
 import { MonacoEditorModule } from 'ngx-monaco-editor';
-import { catchError, map, Observable, of, switchMap, throwError } from 'rxjs';
+import { catchError, defaultIfEmpty, finalize, map, Observable, of, switchMap } from 'rxjs';
 import { tap } from 'rxjs/operators';
 import { v4 as uuid } from 'uuid';
 import { LoadingComponent } from '../../component/loading/loading.component';
@@ -33,10 +33,9 @@ import { Ref } from '../../model/ref';
 import { CssUrlPipe } from '../../pipe/css-url.pipe';
 import { ThumbnailPipe } from '../../pipe/thumbnail.pipe';
 import { AdminService } from '../../service/admin.service';
-import { ScrapeService } from '../../service/api/scrape.service';
+import { FnService } from '../../service/api/fn.service';
 import { ConfigService } from '../../service/config.service';
 import { EditorService } from '../../service/editor.service';
-import { OembedStore } from '../../store/oembed';
 import { Store } from '../../store/store';
 import { controlState, controlValue } from '../../util/form';
 import { getScheme, getTitleFromFilename } from '../../util/http';
@@ -79,8 +78,7 @@ export class RefFormComponent {
   config = inject(ConfigService);
   admin = inject(AdminService);
   private editor = inject(EditorService);
-  private scrape = inject(ScrapeService);
-  private oembeds = inject(OembedStore);
+  private fn = inject(FnService);
   private store = inject(Store);
   private fb = inject(UntypedFormBuilder);
   private cd = inject(ChangeDetectorRef);
@@ -303,7 +301,7 @@ export class RefFormComponent {
     const scraped = this.scraped();
     if (scraped) return of(scraped);
     url ||= hasTag('plugin/repost', this.tags().value) ? this.sources().value?.[0] : this.url().value;
-    return this.scrape.webScrape(url!).pipe(
+    return this.fn.scrapeWeb(url!).pipe(
       tap(s => {
         this.scraped.set(s);
         const current = this.ref();
@@ -334,7 +332,7 @@ export class RefFormComponent {
     const before = this.title().value;
     (this.web() ? this.webTitle$ : of(undefined)).subscribe(title => {
       this.scrapingTitle.set(false);
-      title ||= getTitleFromFilename(this.url().value) || undefined;
+      if (this.url().value) title ||= getTitleFromFilename(this.url().value) || undefined;
       const edited = force ? this.title().value !== before : this.title().dirty;
       if (title && !edited) this.group().patchValue({ title });
     });
@@ -342,8 +340,10 @@ export class RefFormComponent {
 
   private get webTitle$(): Observable<string | undefined> {
     return this.scrape$.pipe(
+      // Without the fn/scrape/web Template, still try oEmbed for the URL
+      defaultIfEmpty(<Ref> { url: this.url().value }),
       catchError(() => of(<Ref> { url: this.url().value })),
-      switchMap(s => this.oembeds.get(s.url).pipe(
+      switchMap(s => !s.url ? of(s) : this.fn.oembed(s.url).pipe(
         map(oembed => {
           this.oembed.set(oembed!);
           if (oembed) s.title ||= oembed.title || '';
@@ -358,13 +358,9 @@ export class RefFormComponent {
   scrapePublished() {
     this.scrapingPublished.set(true);
     this.scrape$.pipe(
-      catchError(err => {
-        this.scrapingPublished.set(false);
-        // TODO: Write error
-        return throwError(() => err);
-      })
+      // TODO: Write error
+      finalize(() => this.scrapingPublished.set(false)),
     ).subscribe(ref => {
-      this.scrapingPublished.set(false);
       this.published().setValue(ref.published?.toFormat("YYYY-MM-DD'T'TT"));
     });
   }
@@ -375,16 +371,12 @@ export class RefFormComponent {
     } else {
       this.scrapingAll.set(true);
       this.scrape$.pipe(
-        catchError(err => {
-          this.scrapingAll.set(false);
-          return throwError(() => err);
-        })
+        finalize(() => this.scrapingAll.set(false)),
       ).subscribe(s => {
         if (!hasMedia(s) || hasMedia(this.group().value)) {
           this.scrapeComment();
         }
         this.scrapePlugins();
-        this.scrapingAll.set(false);
       });
     }
   }

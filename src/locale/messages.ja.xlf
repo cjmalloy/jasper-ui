@@ -9722,6 +9722,10 @@ Each response contains the converted Markdown from a specific source format.</so
         <source>Enable restoring the default oEmbed providers with /api/v1/fn/oembed/defaults.</source>
         <target>/api/v1/fn/oembed/defaults でデフォルトのoEmbedプロバイダーの復元を有効にします。</target>
       </trans-unit>
+      <trans-unit id="1936763393292493572" datatype="html">
+        <source>Cache:</source>
+        <target>キャッシュ:</target>
+      </trans-unit>
     </body>
   </file>
 </xliff>

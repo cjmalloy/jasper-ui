@@ -41,12 +41,11 @@ import { Ref } from '../../../model/ref';
 import { AdminService } from '../../../service/admin.service';
 import { ExtService } from '../../../service/api/ext.service';
 import { RefService } from '../../../service/api/ref.service';
-import { ScrapeService } from '../../../service/api/scrape.service';
+import { FnService } from '../../../service/api/fn.service';
 import { TaggingService } from '../../../service/api/tagging.service';
 import { BookmarkService } from '../../../service/bookmark.service';
 import { EditorService } from '../../../service/editor.service';
 import { ModService } from '../../../service/mod.service';
-import { OembedStore } from '../../../store/oembed';
 import { Store } from '../../../store/store';
 import { controlState, scrollToFirstInvalid } from '../../../util/form';
 import { interestingTags } from '../../../util/format';
@@ -74,8 +73,7 @@ export class SubmitWebPage implements HasChanges {
   private refs = inject(RefService);
   private exts = inject(ExtService);
   private ts = inject(TaggingService);
-  private oembeds = inject(OembedStore);
-  private scrape = inject(ScrapeService);
+  private fn = inject(FnService);
   bookmarks = inject(BookmarkService);
   private fb = inject(UntypedFormBuilder);
 
@@ -215,7 +213,7 @@ export class SubmitWebPage implements HasChanges {
           } else if (this.feed) {
             if (this.store.submit.tags().includes('public')) this.addFeedTags('public');
             this.addFeedTags(...interestingTags(this.store.submit.tags()));
-            this.scrape.rss(url).pipe(
+            this.fn.scrapeRss(url).pipe(
               switchMap(value => {
                 if (!value) return of(value);
                 return this.refs.page({ url: value, size: 1, query: this.store.account.origin() || '*', obsolete: null }).pipe(
@@ -246,7 +244,7 @@ export class SubmitWebPage implements HasChanges {
               }
             });
           } else {
-            this.oembeds.get(url).subscribe(oembed => {
+            this.fn.oembed(url).subscribe(oembed => {
               if (!this.store.submit.title() && !this.hasDraft) this.refForm.scrapeTitle();
               if (!oembed) return;
               if (oembed?.thumbnail_url) {

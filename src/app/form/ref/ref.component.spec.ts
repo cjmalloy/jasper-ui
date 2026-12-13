@@ -5,6 +5,9 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ReactiveFormsModule, UntypedFormArray, UntypedFormControl, UntypedFormGroup } from '@angular/forms';
 import { provideRouter } from '@angular/router';
 import { provideJasperFormly } from '../../formly/formly.config';
+import { oembedFnTemplate } from '../../mods/system/oembed';
+import { scrapeFnTemplate } from '../../mods/sync/scrape';
+import { AdminService } from '../../service/admin.service';
 import { PluginsFormComponent } from '../plugins/plugins.component';
 
 import { RefFormComponent } from './ref.component';
@@ -32,6 +35,7 @@ describe('RefFormComponent', () => {
     fixture = TestBed.createComponent(RefFormComponent);
     component = fixture.componentInstance;
     httpMock = TestBed.inject(HttpTestingController);
+    TestBed.inject(AdminService)['templateToStatus']([scrapeFnTemplate, oembedFnTemplate]);
     fixture.componentRef.setInput('group', new UntypedFormGroup({
       url: new UntypedFormControl(),
       published: new UntypedFormControl(),
@@ -94,6 +98,18 @@ describe('RefFormComponent', () => {
 
     // Check that title was extracted from filename (with extension and separators preserved)
     expect(component.title().value).toBe('my-document.pdf');
+  });
+
+  it('should extract title from filename without the fn Templates', async () => {
+    TestBed.inject(AdminService)['updateStatus']((s: any) => s.templates = {});
+    component.url().setValue('https://example.com/my-document.pdf');
+
+    component.scrapeTitle();
+
+    httpMock.expectNone(request => request.url.includes('/api/v1/fn/'));
+    await new Promise(resolve => setTimeout(resolve));
+    expect(component.title().value).toBe('my-document.pdf');
+    expect(component.scrapingTitle()).toBe(false);
   });
 
   it('should use scraped title when available', async () => {

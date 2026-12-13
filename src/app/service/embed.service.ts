@@ -8,7 +8,6 @@ import { Oembed } from '../model/oembed';
 import { Page } from '../model/page';
 import { Ref, RefPageArgs, RefSort } from '../model/ref';
 import { wikiUriFormat } from '../mods/org/wiki';
-import { OembedStore } from '../store/oembed';
 import { Store } from '../store/store';
 import { createEmbed, createLens, createLink, createRef, dataUrl, embedUrl, listenToIframe, parseSrc, setIframeSrc } from '../util/embed';
 import { getArray, parseBookmarkParams } from '../util/http';
@@ -42,6 +41,7 @@ import { RefService } from './api/ref.service';
 import { ConfigService } from './config.service';
 import { EditorService } from './editor.service';
 import { VisibilityService } from './visibility.service';
+import { FnService } from './api/fn.service';
 
 /**
  * marked is a global singleton, so KaTeX is gated per parse instead of
@@ -83,7 +83,7 @@ export class EmbedService {
   private editor = inject(EditorService);
   private refs = inject(RefService);
   private exts = inject(ExtService);
-  private oembeds = inject(OembedStore);
+  private fn = inject(FnService);
   private store = inject(Store);
   private vis = inject(VisibilityService);
 
@@ -578,7 +578,7 @@ export class EmbedService {
                 this.insert(t, this.warning(`Ref ${url} not found and could not embed directly.`));
                 t.remove();
               } else {
-                return this.oembeds.get(url, this.store.darkTheme() ? 'dark' : undefined).pipe(
+                return this.fn.oembed(url, this.store.darkTheme() ? 'dark' : undefined).pipe(
                   catchError(() => of(null)),
                   map(oembed => {
                     if (!oembed && !this.admin.getPlugin('plugin/image')) {
