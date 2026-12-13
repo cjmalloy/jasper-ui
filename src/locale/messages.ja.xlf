@@ -9683,9 +9683,9 @@ Each response contains the converted Markdown from a specific source format.</so
         <source>📧️ SMTP Webhook</source>
         <target>📧️ SMTP Webhook</target>
       </trans-unit>
-      <trans-unit id="2848042127236682377" datatype="html">
-        <source>Receive emails posted by an admin (such as jasper-smtp) to /pub/api/v1/webhook/smtp?origin=</source>
-        <target>管理者（jasper-smtpなど）が /pub/api/v1/webhook/smtp?origin= に投稿したEメールを受信します</target>
+      <trans-unit id="8647998502215417089" datatype="html">
+        <source>Receive emails posted by an admin (such as jasper-smtp) to /pub/api/v1/webhook/smtp</source>
+        <target>管理者（jasper-smtpなど）が /pub/api/v1/webhook/smtp に投稿したEメールを受信します</target>
       </trans-unit>
       <trans-unit id="8202195606578995745" datatype="html">
         <source>🗞️ RSS Function</source>

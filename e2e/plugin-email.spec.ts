@@ -5,9 +5,8 @@ test.describe.serial('Email Plugin', () => {
   const api = process.env.MAIN_API || 'http://localhost:8081';
   const subject = 'E2E webhook email ' + Date.now().toString(36);
 
-  function email(request: APIRequestContext, origin: string, jwt: string) {
+  function email(request: APIRequestContext, jwt: string) {
     return request.post(`${api}/pub/api/v1/webhook/smtp`, {
-      params: { origin },
       headers: { Authorization: 'Bearer ' + jwt },
       data: {
         date: '2024-01-02 03:04:05 +0000 UTC',
@@ -17,8 +16,8 @@ test.describe.serial('Email Plugin', () => {
     });
   }
 
-  test('webhook is not found without the template', async ({ request, origin }) => {
-    const res = await email(request, origin, adminHeaders.jwt);
+  test('webhook is not found without the template', async ({ request }) => {
+    const res = await email(request, adminHeaders.jwt);
     expect(res.status()).toBe(404);
   });
 
@@ -26,13 +25,13 @@ test.describe.serial('Email Plugin', () => {
     await mod(page, '#mod-email');
   });
 
-  test('webhook is denied without admin', async ({ request, origin }) => {
-    const res = await email(request, origin, debugJwt('debug', 'ROLE_USER'));
+  test('webhook is denied without admin', async ({ request }) => {
+    const res = await email(request, debugJwt('debug', 'ROLE_USER'));
     expect(res.status()).toBe(403);
   });
 
-  test('webhook ingests email', async ({ page, request, origin }) => {
-    const res = await email(request, origin, adminHeaders.jwt);
+  test('webhook ingests email', async ({ page, request }) => {
+    const res = await email(request, adminHeaders.jwt);
     expect(res.status()).toBe(204);
 
     await page.goto('/tag/plugin/email?debug=ADMIN', { waitUntil: 'networkidle' });
