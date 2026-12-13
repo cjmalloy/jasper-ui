@@ -1,4 +1,4 @@
-import { Component, inject, input, signal } from '@angular/core';
+import { ChangeDetectorRef, Component, ElementRef, inject, input, signal, viewChild } from '@angular/core';
 import { ReactiveFormsModule } from '@angular/forms';
 import { debounce, uniqBy } from 'lodash-es';
 import { catchError, forkJoin, map, Observable, of, Subscription, switchMap } from 'rxjs';
@@ -12,7 +12,6 @@ import { EditorService } from '../../../service/editor.service';
 import { Store } from '../../../store/store';
 import { TAGS_REGEX } from '../../../util/format';
 import { hasTag } from '../../../util/tag';
-import { holdKeyboard } from '../../../util/virtual-keyboard';
 import { LoadingComponent } from '../../loading/loading.component';
 
 @Component({
@@ -27,6 +26,7 @@ export class InlineTagComponent {
   private admin = inject(AdminService);
   private editor = inject(EditorService);
   private exts = inject(ExtService);
+  private cdr = inject(ChangeDetectorRef);
 
   tagsRegex = TAGS_REGEX.source;
 
@@ -42,9 +42,18 @@ export class InlineTagComponent {
 
   private searching?: Subscription;
 
-  toggle(event: MouseEvent) {
-    if (!this.editing()) holdKeyboard(event.currentTarget);
+  private readonly inlineTag = viewChild<ElementRef<HTMLInputElement>>('inlineTag');
+
+  /**
+   * iOS only opens the on-screen keyboard when a field is focused during the tap,
+   * but zoneless change detection renders on a later task, so render the field
+   * now and focus it instead of waiting for the autofocus directive.
+   */
+  toggle() {
     this.editing.set(!this.editing());
+    if (!this.editing()) return;
+    this.cdr.detectChanges();
+    this.inlineTag()?.nativeElement.focus();
   }
 
   save(field: HTMLInputElement) {
