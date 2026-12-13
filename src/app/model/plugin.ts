@@ -120,6 +120,11 @@ export interface Plugin extends Config {
      */
     defaultsConfirm?: string;
     /**
+     * Event to fire instead of `${tag}:defaults`, also fired after installing the default mods.
+     * For example, `post:fn/oembed/defaults` posts to a server function.
+     */
+    defaultsEvent?: string;
+    /**
      * Label for clear cache button. Set this if clear cache method available.
      * Should respond to the event `${tag}:clear-cache`.
      */

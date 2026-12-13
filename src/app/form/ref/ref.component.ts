@@ -22,14 +22,14 @@ import {
 } from '@angular/forms';
 import { isEqual, some } from 'lodash-es';
 import { MonacoEditorModule } from 'ngx-monaco-editor';
-import { catchError, defaultIfEmpty, finalize, map, Observable, of, switchMap } from 'rxjs';
+import { catchError, defaultIfEmpty, EMPTY, finalize, map, Observable, of, switchMap } from 'rxjs';
 import { tap } from 'rxjs/operators';
 import { v4 as uuid } from 'uuid';
 import { LoadingComponent } from '../../component/loading/loading.component';
 import { SelectPluginComponent } from '../../component/select-plugin/select-plugin.component';
 import { ResizeHandleDirective } from '../../directive/resize-handle.directive';
-import { Oembed } from '../../model/oembed';
-import { Ref } from '../../model/ref';
+import { Oembed, resolveOembed } from '../../model/oembed';
+import { mapRef, Ref } from '../../model/ref';
 import { CssUrlPipe } from '../../pipe/css-url.pipe';
 import { ThumbnailPipe } from '../../pipe/thumbnail.pipe';
 import { AdminService } from '../../service/admin.service';
@@ -301,7 +301,12 @@ export class RefFormComponent {
     const scraped = this.scraped();
     if (scraped) return of(scraped);
     url ||= hasTag('plugin/repost', this.tags().value) ? this.sources().value?.[0] : this.url().value;
-    return this.fn.scrapeWeb(url!).pipe(
+    if (!url || !this.admin.getTemplate('fn/scrape/web')) return EMPTY;
+    return this.fn.run<Ref>('fn/scrape/web', { params: { url } }).pipe(
+      map(ref => {
+        if (!ref) throw 'Web scrape failed';
+        return mapRef(ref);
+      }),
       tap(s => {
         this.scraped.set(s);
         const current = this.ref();
@@ -343,7 +348,8 @@ export class RefFormComponent {
       // Without the fn/scrape/web Template, still try oEmbed for the URL
       defaultIfEmpty(<Ref> { url: this.url().value }),
       catchError(() => of(<Ref> { url: this.url().value })),
-      switchMap(s => !s.url ? of(s) : this.fn.oembed(s.url).pipe(
+      switchMap(s => !s.url || !this.admin.getTemplate('fn/oembed') ? of(s) : this.fn.run<Oembed>('fn/oembed', { params: { url: s.url }, cache: true }).pipe(
+        map(o => resolveOembed(o, s.url)),
         map(oembed => {
           this.oembed.set(oembed!);
           if (oembed) s.title ||= oembed.title || '';

@@ -3,13 +3,9 @@ import { provideHttpClient, withInterceptorsFromDi, withXhr } from '@angular/com
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { config, finalize } from 'rxjs';
+import { catchError, config, EMPTY } from 'rxjs';
 
-import { rssFnTemplate } from '../../mods/sync/feed';
-import { scrapeFnTemplate } from '../../mods/sync/scrape';
-import { oembedDefaultsFnTemplate, oembedFnTemplate } from '../../mods/system/oembed';
 import { Store } from '../../store/store';
-import { AdminService } from '../admin.service';
 import { FnService } from './fn.service';
 
 describe('FnService', () => {
@@ -27,128 +23,72 @@ describe('FnService', () => {
 
     service = TestBed.inject(FnService);
     httpMock = TestBed.inject(HttpTestingController);
-    TestBed.inject(AdminService)['templateToStatus']([scrapeFnTemplate, rssFnTemplate, oembedFnTemplate, oembedDefaultsFnTemplate]);
   });
 
   afterEach(() => {
     httpMock.verify();
   });
 
-  it('should be created', () => {
-    expect(service).toBeTruthy();
-  });
-
-  it('calls a server function by its fn/ Template', () => {
-    TestBed.inject(AdminService)['templateToStatus']([{ tag: 'fn/custom', config: {} }, { tag: '_fn/private', config: {} }]);
-    service.post('fn/custom', { a: 1 }).subscribe();
-    httpMock.expectOne(r => r.method === 'POST' && r.url.endsWith('/api/v1/fn/custom')).flush(null);
-    service.get('fn/private').subscribe();
-    service.get('fn/missing').subscribe();
-    httpMock.expectNone(r => r.url.includes('/api/v1/fn/'));
-  });
-
-  it('does not scrape without the fn/scrape/web Template', () => {
-    TestBed.inject(AdminService)['updateStatus']((s: any) => delete s.templates['fn/scrape/web']);
-    const next = vi.fn();
-    const complete = vi.fn();
-    service.scrapeWeb('https://example.com').pipe(finalize(complete)).subscribe(next);
-    httpMock.expectNone(r => r.url.endsWith('/api/v1/fn/scrape/web'));
-    expect(next).not.toHaveBeenCalled();
-    expect(complete).toHaveBeenCalled();
-  });
-
-  it('does not find feeds without the fn/scrape/rss Template', () => {
-    TestBed.inject(AdminService)['updateStatus']((s: any) => delete s.templates['fn/scrape/rss']);
-    let result: string | undefined = 'unset';
-    service.scrapeRss('https://example.com').subscribe(r => result = r);
-    httpMock.expectNone(r => r.url.endsWith('/api/v1/fn/scrape/rss'));
-    expect(result).toBeUndefined();
-  });
-
-  it('scrapes with the fn/scrape/web and fn/scrape/rss Templates', () => {
-    service.scrapeWeb('https://example.com').subscribe();
-    service.scrapeRss('https://example.com').subscribe();
-    httpMock.expectOne(r => r.url.endsWith('/api/v1/fn/scrape/web')).flush({ url: 'https://example.com' });
-    httpMock.expectOne(r => r.url.endsWith('/api/v1/fn/scrape/rss')).flush('https://example.com/rss');
-  });
-
-  it('does not install oEmbed defaults without the fn/oembed/defaults Template', () => {
-    TestBed.inject(AdminService)['updateStatus']((s: any) => delete s.templates['fn/oembed/defaults']);
-    TestBed.inject(Store).eventBus.fire('*:defaults');
-    httpMock.expectNone(r => r.url.endsWith('/api/v1/fn/oembed/defaults'));
-  });
-
-  it('fetches oEmbeds again unless the fn/oembed Template sets cache', () => {
-    const url = 'https://www.youtube.com/watch?v=abc';
-    service.oembed(url).subscribe();
-    httpMock.expectOne(r => r.url.endsWith('/api/v1/fn/oembed')).flush({ type: 'video' });
-    service.oembed(url).subscribe();
-    httpMock.expectOne(r => r.url.endsWith('/api/v1/fn/oembed')).flush({ type: 'video' });
-  });
-
-  it('caches oEmbeds when the fn/oembed Template sets cache', () => {
-    TestBed.inject(AdminService)['templateToStatus']([{ ...oembedFnTemplate, config: { ...oembedFnTemplate.config, cache: true } }]);
-    const url = 'https://www.youtube.com/watch?v=abc';
+  it('calls the server function for the fn/ Template', () => {
     let result: any;
-    service.oembed(url).subscribe();
-    httpMock.expectOne(r => r.url.endsWith('/api/v1/fn/oembed')).flush({ type: 'video', title: 'Cached' });
-    service.oembed(url).subscribe(o => result = o);
+    service.run('fn/scrape/web', { params: { url: 'https://example.com' } }).subscribe(r => result = r);
+    const req = httpMock.expectOne(r => r.url.endsWith('/api/v1/fn/scrape/web'));
+    expect(req.request.method).toBe('GET');
+    expect(req.request.params.get('url')).toBe('https://example.com');
+    req.flush({ url: 'https://example.com' });
+    expect(result).toEqual({ url: 'https://example.com' });
+  });
+
+  it('reads text responses', () => {
+    let result: any;
+    service.run('fn/scrape/rss', { text: true }).subscribe(r => result = r);
+    const req = httpMock.expectOne(r => r.url.endsWith('/api/v1/fn/scrape/rss'));
+    expect(req.request.responseType).toBe('text');
+    req.flush('https://example.com/rss');
+    expect(result).toBe('https://example.com/rss');
+  });
+
+  it('calls again unless cache is set', () => {
+    service.run('fn/oembed', { params: { url: 'a' } }).subscribe();
+    httpMock.expectOne(r => r.url.endsWith('/api/v1/fn/oembed')).flush({});
+    service.run('fn/oembed', { params: { url: 'a' } }).subscribe();
+    httpMock.expectOne(r => r.url.endsWith('/api/v1/fn/oembed')).flush({});
+  });
+
+  it('shares cached calls with the same arguments', () => {
+    let result: any;
+    service.run('fn/oembed', { params: { url: 'a' }, cache: true }).subscribe();
+    service.run('fn/oembed', { params: { url: 'a' }, cache: true }).subscribe(r => result = r);
+    httpMock.expectOne(r => r.url.endsWith('/api/v1/fn/oembed')).flush({ title: 'Cached' });
+    service.run('fn/oembed', { params: { url: 'a' }, cache: true }).subscribe();
     httpMock.expectNone(r => r.url.endsWith('/api/v1/fn/oembed'));
-    expect(result.title).toBe('Cached');
+    expect(result).toEqual({ title: 'Cached' });
+    service.run('fn/oembed', { params: { url: 'b' }, cache: true }).subscribe();
+    httpMock.expectOne(r => r.url.endsWith('/api/v1/fn/oembed')).flush({});
   });
 
-  it('does not request oEmbed without the fn/oembed Template', () => {
-    TestBed.inject(AdminService)['updateStatus']((s: any) => delete s.templates['fn/oembed']);
-    let result: any = 'unset';
-    service.oembed('https://www.youtube.com/watch?v=abc').subscribe(res => result = res);
-    httpMock.expectNone(r => r.url.endsWith('/api/v1/fn/oembed'));
-    expect(result).toBeNull();
+  it('does not cache failed calls', () => {
+    service.run('fn/oembed', { cache: true }).pipe(catchError(() => EMPTY)).subscribe();
+    httpMock.expectOne(r => r.url.endsWith('/api/v1/fn/oembed')).flush(null, { status: 500, statusText: 'Error' });
+    service.run('fn/oembed', { cache: true }).subscribe();
+    httpMock.expectOne(r => r.url.endsWith('/api/v1/fn/oembed')).flush({});
   });
 
-  it('resolves relative author_url against provider_url for YouTube playlists', () => {
-    let result: any;
-    service.oembed('https://www.youtube.com/playlist?list=PL123').subscribe(res => result = res);
-
-    const req = httpMock.expectOne(r => r.url.endsWith('/api/v1/fn/oembed'));
-    req.flush({
-      version: '1.0',
-      type: 'video',
-      title: 'My Playlist',
-      author_name: 'Channel Name',
-      author_url: '/@channelName',
-      provider_name: 'YouTube',
-      provider_url: 'https://www.youtube.com/',
-      thumbnail_url: '/vi/abc/hqdefault.jpg',
-    });
-
-    expect(result.author_url).toBe('https://www.youtube.com/@channelName');
-    expect(result.thumbnail_url).toBe('https://www.youtube.com/vi/abc/hqdefault.jpg');
-  });
-
-  it('falls back to the requested url when provider_url is missing', () => {
-    let result: any;
-    service.oembed('https://www.youtube.com/playlist?list=PL123').subscribe(res => result = res);
-
-    const req = httpMock.expectOne(r => r.url.endsWith('/api/v1/fn/oembed'));
-    req.flush({
-      version: '1.0',
-      type: 'photo',
-      url: '/images/pic.jpg',
-      author_url: '/@channelName',
-    });
-
-    expect(result.author_url).toBe('https://www.youtube.com/@channelName');
-    expect(result.url).toBe('https://www.youtube.com/images/pic.jpg');
+  it('posts to the server function on post:fn/ events', () => {
+    TestBed.inject(Store).eventBus.fire('post:fn/oembed/defaults');
+    const req = httpMock.expectOne(r => r.url.endsWith('/api/v1/fn/oembed/defaults'));
+    expect(req.request.method).toBe('POST');
+    req.flush(null);
   });
 
   it.each([
     [403, 'Forbidden'],
     [404, 'Not Found'],
-  ])('ignores a missing oEmbed defaults function when installing defaults (%i)', async (status, statusText) => {
+  ])('ignores a missing Template on post:fn/ events (%i)', async (status, statusText) => {
     const errors: any[] = [];
     config.onUnhandledError = e => errors.push(e);
     try {
-      TestBed.inject(Store).eventBus.fire('*:defaults');
+      TestBed.inject(Store).eventBus.fire('post:fn/oembed/defaults');
       httpMock.expectOne(r => r.url.endsWith('/api/v1/fn/oembed/defaults'))
         .flush(null, { status, statusText });
       await new Promise(r => setTimeout(r));

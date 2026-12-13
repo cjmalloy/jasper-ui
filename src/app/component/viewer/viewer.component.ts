@@ -17,11 +17,11 @@ import {
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { FormControl } from '@angular/forms';
 import { isEqual, pickBy, some, uniq, without } from 'lodash-es';
-import { BehaviorSubject, catchError, firstValueFrom, of, startWith, Subject, switchMap } from 'rxjs';
+import { BehaviorSubject, catchError, firstValueFrom, map, of, startWith, Subject, switchMap } from 'rxjs';
 import { ImageDirective } from '../../directive/image.directive';
 import { ResizeHandleDirective } from '../../directive/resize-handle.directive';
 import { ResizeDirective } from '../../directive/resize.directive';
-import { Oembed } from '../../model/oembed';
+import { Oembed, resolveOembed } from '../../model/oembed';
 import { Page } from '../../model/page';
 import { getPluginScope, PluginApi } from '../../model/plugin';
 import { mapRef, Ref, RefUpdates } from '../../model/ref';
@@ -192,10 +192,11 @@ export class ViewerComponent {
   }, { equal: isEqual });
   /** undefined while loading, null if there is no oEmbed. */
   readonly oembed = toSignal(toObservable(this.oembedRequest).pipe(
-    switchMap(request => request ? this.fn.oembed(request.url, request.theme, request.width, request.height).pipe(
+    switchMap(request => request && this.admin.getTemplate('fn/oembed') ? this.fn.run<Oembed>('fn/oembed', { params: { url: request.url, theme: request.theme, maxwidth: request.width, maxheight: request.height }, cache: true }).pipe(
+      map(o => resolveOembed(o, request.url)),
       catchError(() => of(null)),
       startWith(undefined),
-    ) : of(undefined)),
+    ) : of(request ? null : undefined)),
   ), { initialValue: undefined as Oembed | null | undefined });
   private prevRef?: Ref;
   private prevTags?: string[];

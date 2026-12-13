@@ -18,9 +18,10 @@ describe('ThumbnailPipe', () => {
     admin = {
       getPlugin: vi.fn(),
       getEmbeds: vi.fn().mockReturnValue([]),
+      getTemplate: vi.fn().mockReturnValue({ tag: 'fn/oembed' }),
     };
     fn = {
-      oembed: vi.fn().mockReturnValue(of(undefined)),
+      run: vi.fn().mockReturnValue(of(undefined)),
     };
     proxy = {
       getFetch: vi.fn((url: string) => `proxy:${url}`),
@@ -47,7 +48,7 @@ describe('ThumbnailPipe', () => {
     };
 
     await expect(firstValueFrom(pipe.transform([ref], true))).resolves.toBe('');
-    expect(fn.oembed).not.toHaveBeenCalled();
+    expect(fn.run).not.toHaveBeenCalled();
     expect(proxy.getFetch).not.toHaveBeenCalled();
   });
 

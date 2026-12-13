@@ -4,7 +4,7 @@ import { marked, MarkedExtension, Renderer, Token, TokenizerAndRendererExtension
 import type markedKatex from 'marked-katex-extension';
 import { catchError, EMPTY, forkJoin, map, Observable, of, retry, Subscription, switchMap } from 'rxjs';
 import { Ext } from '../model/ext';
-import { Oembed } from '../model/oembed';
+import { Oembed, resolveOembed } from '../model/oembed';
 import { Page } from '../model/page';
 import { Ref, RefPageArgs, RefSort } from '../model/ref';
 import { wikiUriFormat } from '../mods/org/wiki';
@@ -578,7 +578,10 @@ export class EmbedService {
                 this.insert(t, this.warning(`Ref ${url} not found and could not embed directly.`));
                 t.remove();
               } else {
-                return this.fn.oembed(url, this.store.darkTheme() ? 'dark' : undefined).pipe(
+                const theme = this.store.darkTheme() ? 'dark' : undefined;
+                return (!this.admin.getTemplate('fn/oembed') ? of<Oembed | null>(null) : this.fn.run<Oembed>('fn/oembed', { params: { url, theme }, cache: true }).pipe(
+                  map(o => resolveOembed(o, url)),
+                )).pipe(
                   catchError(() => of(null)),
                   map(oembed => {
                     if (!oembed && !this.admin.getPlugin('plugin/image')) {

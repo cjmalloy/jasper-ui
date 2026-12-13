@@ -31,6 +31,7 @@ import { LoadingComponent } from '../../loading/loading.component';
 import { KanbanCardComponent } from '../kanban-card/kanban-card.component';
 import type { KanbanDrag } from '../kanban.component';
 import { FnService } from '../../../service/api/fn.service';
+import { Oembed, resolveOembed } from '../../../model/oembed';
 
 interface PendingUpload {
   id: string;
@@ -268,7 +269,10 @@ export class KanbanColumnComponent implements HasChanges {
       title: text,
       tags: [...tagsWithAuthor],
     };
-    this.fn.oembed(ref.url).pipe(
+    (!this.admin.getTemplate('fn/oembed') ? of<Oembed | null>(null) : this.fn.run<Oembed>('fn/oembed', { params: { url: ref.url }, cache: true }).pipe(
+      map(o => resolveOembed(o, ref.url)),
+      catchError(() => of(null)),
+    )).pipe(
       tap(oembed => {
         ref.tags ||= [];
         if (oembed) {

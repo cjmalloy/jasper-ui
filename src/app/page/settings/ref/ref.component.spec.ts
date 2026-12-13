@@ -77,4 +77,28 @@ describe('SettingsRefPage', () => {
       expect(component.plugin()!.tag).toBe('+plugin/secret');
     });
   }
+
+  it('fires the defaults event of each plugin', () => {
+    component.store.view.settingsTabs.set([
+      { tag: '+plugin/oembed', origin: '', config: { settings: 'oembed', hasDefaults: true, defaultsEvent: 'post:fn/oembed/defaults' } },
+      { tag: '+plugin/scrape', origin: '', config: { settings: 'oembed', hasDefaults: true } },
+    ] as any);
+    component.store.view.route.routeSnapshot.set({
+      queryParams: {},
+      firstChild: {
+        routeConfig: { path: 'settings' },
+        params: {},
+        url: [{ path: 'settings' }],
+        firstChild: {
+          routeConfig: { path: 'ref/:tag' },
+          params: { tag: '+plugin/oembed' },
+        },
+      },
+    } as any);
+    const fire = vi.spyOn(component.store.eventBus, 'fire');
+
+    component.loadDefaults();
+
+    expect(fire.mock.calls.map(c => c[0])).toEqual(['post:fn/oembed/defaults', '+plugin/scrape:defaults']);
+  });
 });

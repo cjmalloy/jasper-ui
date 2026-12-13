@@ -71,7 +71,7 @@ export class SettingsRefPage implements HasChanges {
   loadDefaults() {
     for (const p of this.plugins().filter(p => p.config?.hasDefaults)) {
       if (!p.config?.defaultsConfirm || confirm(p.config.defaultsConfirm)) {
-        this.store.eventBus.fire(p.tag + ':defaults');
+        this.store.eventBus.fire(p.config?.defaultsEvent || p.tag + ':defaults');
       }
     }
   }

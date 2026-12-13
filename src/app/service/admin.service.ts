@@ -296,7 +296,12 @@ export class AdminService {
     return concat(...installs).pipe(
       toArray(),
       switchMap(() => this.init$),
-      tap(() => this.store.eventBus.fire('*:defaults')),
+      tap(() => {
+        this.store.eventBus.fire('*:defaults');
+        for (const p of Object.values(this.status().plugins)) {
+          if (p?.config?.defaultsEvent) this.store.eventBus.fire(p.config.defaultsEvent);
+        }
+      }),
       switchMap(() => this.logDefaultReceipts$()),
     );
   }

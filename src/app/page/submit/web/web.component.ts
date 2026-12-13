@@ -51,6 +51,7 @@ import { controlState, scrollToFirstInvalid } from '../../../util/form';
 import { interestingTags } from '../../../util/format';
 import { printError } from '../../../util/http';
 import { getVisibilityTags } from '../../../util/tag';
+import { Oembed, resolveOembed } from '../../../model/oembed';
 
 @Component({
   selector: 'app-submit-web-page',
@@ -213,7 +214,9 @@ export class SubmitWebPage implements HasChanges {
           } else if (this.feed) {
             if (this.store.submit.tags().includes('public')) this.addFeedTags('public');
             this.addFeedTags(...interestingTags(this.store.submit.tags()));
-            this.fn.scrapeRss(url).pipe(
+            (!this.admin.getTemplate('fn/scrape/rss') ? of<string | undefined>(undefined) : this.fn.run<string>('fn/scrape/rss', { params: { url }, text: true }).pipe(
+              catchError(() => of(undefined)),
+            )).pipe(
               switchMap(value => {
                 if (!value) return of(value);
                 return this.refs.page({ url: value, size: 1, query: this.store.account.origin() || '*', obsolete: null }).pipe(
@@ -244,7 +247,10 @@ export class SubmitWebPage implements HasChanges {
               }
             });
           } else {
-            this.fn.oembed(url).subscribe(oembed => {
+            (!this.admin.getTemplate('fn/oembed') ? of<Oembed | null>(null) : this.fn.run<Oembed>('fn/oembed', { params: { url }, cache: true }).pipe(
+              map(o => resolveOembed(o, url)),
+              catchError(() => of(null)),
+            )).subscribe(oembed => {
               if (!this.store.submit.title() && !this.hasDraft) this.refForm.scrapeTitle();
               if (!oembed) return;
               if (oembed?.thumbnail_url) {
