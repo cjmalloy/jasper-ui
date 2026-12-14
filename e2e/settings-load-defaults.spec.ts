@@ -23,7 +23,7 @@ test.describe.serial('Settings Load Defaults', () => {
     const response = page.waitForResponse(res => res.url().includes('/api/v1/fn/summary/defaults'));
     await page.locator('.mod-row', { has: page.locator('#mod-summarize') }).locator('.mod-defaults-link').click();
     expect((await response).ok()).toBe(true);
-    await page.goto('/tag/+system/prompt?debug=ADMIN', { waitUntil: 'networkidle' });
+    await page.goto('/tag/+system/prompt?filter=query/internal&debug=ADMIN', { waitUntil: 'networkidle' });
     await expect(page.locator('.ref-list .ref .link a', { hasText: 'Summarize Prompt' })).toBeVisible();
   });
 });
