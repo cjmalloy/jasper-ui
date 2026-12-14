@@ -334,7 +334,8 @@ export class RefFormComponent {
     const before = this.title().value;
     (this.web() ? this.webTitle$ : of(undefined)).subscribe(title => {
       this.scrapingTitle.set(false);
-      title ||= getTitleFromFilename(this.url().value) || undefined;
+      const url = this.url()?.value;
+      title ||= (url && getTitleFromFilename(url)) || undefined;
       const edited = force ? this.title().value !== before : this.title().dirty;
       if (title && !edited) this.group().patchValue({ title });
     });

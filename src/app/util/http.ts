@@ -311,8 +311,8 @@ export function getExtension(url: string): string | null {
   return parsed.pathname.substring(parsed.pathname.lastIndexOf('.')).toLowerCase();
 }
 
-export function getTitleFromFilename(url: string): string | null {
-  if (!url.includes('/')) return null;
+export function getTitleFromFilename(url?: string | null): string | null {
+  if (!url?.includes('/')) return null;
   const path = getPath(url);
   if (!path) return null;
   const segments = path.split('/').filter(s => !!s);
