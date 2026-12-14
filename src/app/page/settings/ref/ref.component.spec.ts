@@ -4,7 +4,7 @@ import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { forwardRef } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { firstValueFrom, of } from 'rxjs';
+import { of } from 'rxjs';
 import { catchAll } from '../../../mods/sync/scrape';
 import { AdminService } from '../../../service/admin.service';
 
@@ -81,12 +81,11 @@ describe('SettingsRefPage', () => {
     });
   }
 
-  it('fires the defaults event and loads the default Refs of each plugin', async () => {
+  it('fires the defaults event and loads the default Refs of each plugin', () => {
     const admin = TestBed.inject(AdminService);
-    await firstValueFrom(admin.loadBundled$());
     component.store.view.settingsTabs.set([
       { tag: '+plugin/oembed', origin: '', config: { settings: 'defaults', defaultsEvent: 'post:fn/oembed/defaults' } },
-      { tag: '+plugin/scrape', origin: '', config: { settings: 'defaults', defaultsConfirm: 'Sure?' } },
+      { tag: '+plugin/scrape', origin: '', config: { settings: 'defaults', defaultsConfirm: 'Sure?', defaultRefs: [catchAll] } },
     ] as any);
     component.store.view.route.routeSnapshot.set({
       queryParams: {},

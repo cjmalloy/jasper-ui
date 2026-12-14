@@ -27,6 +27,13 @@ describe('ActionService', () => {
     expect(service).toBeTruthy();
   });
 
+  it('should call server functions from the plugin API', async () => {
+    const run = vi.spyOn((service as any).fns, 'run').mockReturnValue(of('ok'));
+
+    expect(await firstValueFrom(service.wrap().fn('fn/scrape/web', { params: { url: 'https://example.com' } }))).toBe('ok');
+    expect(run).toHaveBeenCalledWith('fn/scrape/web', { params: { url: 'https://example.com' } });
+  });
+
   it('should store a single plugin value', async () => {
     const ref = {
       url: 'https://example.com',

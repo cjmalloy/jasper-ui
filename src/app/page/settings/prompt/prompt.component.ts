@@ -1,10 +1,7 @@
 import { Component, computed, inject, viewChild } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
 import { uniqBy, without } from 'lodash-es';
-import { catchError, of } from 'rxjs';
 import { RefListComponent } from '../../../component/ref/ref-list/ref-list.component';
 import { HasChanges } from '../../../guard/pending-changes.guard';
-import { Mod } from '../../../model/tag';
 import { AdminService } from '../../../service/admin.service';
 import { AuthzService } from '../../../service/authz.service';
 import { ModService } from '../../../service/mod.service';
@@ -27,14 +24,15 @@ export class SettingsPromptPage implements HasChanges {
   store = inject(Store);
   query = inject(QueryStore);
 
-  private readonly bundled = toSignal(this.admin.loadBundled$().pipe(catchError(() => of([] as Mod[]))), { initialValue: [] as Mod[] });
   /**
-   * System prompts bundled with the installed mods.
+   * System prompts from the default Refs of installed plugins and templates.
    */
-  readonly defaults = computed(() => uniqBy(this.bundled()
-    .filter(m => m.plugin?.some(p => this.admin.getPlugin(p.tag)) || m.template?.some(t => this.admin.getTemplate(t.tag)))
-    .flatMap(m => m.defaultRefs || [])
-    .filter(ref => hasTag(PROMPT_TAG, ref)), 'url'));
+  readonly defaults = computed(() => {
+    const status = this.admin.status();
+    return uniqBy([...Object.values(status.plugins), ...Object.values(status.templates)]
+      .flatMap(c => c?.config?.defaultRefs || [])
+      .filter(ref => hasTag(PROMPT_TAG, ref)), 'url');
+  });
   readonly writeAccess = computed(() => this.auth.canAddTag(PROMPT_TAG));
 
   readonly list = viewChild<RefListComponent>('list');

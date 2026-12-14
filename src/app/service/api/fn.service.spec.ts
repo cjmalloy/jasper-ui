@@ -3,7 +3,7 @@ import { provideHttpClient, withInterceptorsFromDi, withXhr } from '@angular/com
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { catchError, config, EMPTY } from 'rxjs';
+import { config } from 'rxjs';
 
 import { Store } from '../../store/store';
 import { FnService } from './fn.service';
@@ -46,32 +46,6 @@ describe('FnService', () => {
     expect(req.request.responseType).toBe('text');
     req.flush('https://example.com/rss');
     expect(result).toBe('https://example.com/rss');
-  });
-
-  it('calls again unless cache is set', () => {
-    service.run('fn/oembed', { params: { url: 'a' } }).subscribe();
-    httpMock.expectOne(r => r.url.endsWith('/api/v1/fn/oembed')).flush({});
-    service.run('fn/oembed', { params: { url: 'a' } }).subscribe();
-    httpMock.expectOne(r => r.url.endsWith('/api/v1/fn/oembed')).flush({});
-  });
-
-  it('shares cached calls with the same arguments', () => {
-    let result: any;
-    service.run('fn/oembed', { params: { url: 'a' }, cache: true }).subscribe();
-    service.run('fn/oembed', { params: { url: 'a' }, cache: true }).subscribe(r => result = r);
-    httpMock.expectOne(r => r.url.endsWith('/api/v1/fn/oembed')).flush({ title: 'Cached' });
-    service.run('fn/oembed', { params: { url: 'a' }, cache: true }).subscribe();
-    httpMock.expectNone(r => r.url.endsWith('/api/v1/fn/oembed'));
-    expect(result).toEqual({ title: 'Cached' });
-    service.run('fn/oembed', { params: { url: 'b' }, cache: true }).subscribe();
-    httpMock.expectOne(r => r.url.endsWith('/api/v1/fn/oembed')).flush({});
-  });
-
-  it('does not cache failed calls', () => {
-    service.run('fn/oembed', { cache: true }).pipe(catchError(() => EMPTY)).subscribe();
-    httpMock.expectOne(r => r.url.endsWith('/api/v1/fn/oembed')).flush(null, { status: 500, statusText: 'Error' });
-    service.run('fn/oembed', { cache: true }).subscribe();
-    httpMock.expectOne(r => r.url.endsWith('/api/v1/fn/oembed')).flush({});
   });
 
   it('posts to the server function on post:fn/ events', () => {

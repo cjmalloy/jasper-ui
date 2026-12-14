@@ -24,7 +24,6 @@ import {
   forkJoin,
   interval,
   map,
-  Observable,
   of,
   Subscription,
   switchMap,
@@ -42,18 +41,17 @@ import { Ref } from '../../../model/ref';
 import { AdminService } from '../../../service/admin.service';
 import { ExtService } from '../../../service/api/ext.service';
 import { RefService } from '../../../service/api/ref.service';
-import { OEmbedService } from '../../../service/api/oembed.service';
 import { ScrapeService } from '../../../service/api/scrape.service';
 import { TaggingService } from '../../../service/api/tagging.service';
 import { BookmarkService } from '../../../service/bookmark.service';
 import { EditorService } from '../../../service/editor.service';
 import { ModService } from '../../../service/mod.service';
+import { OembedStore } from '../../../store/oembed';
 import { Store } from '../../../store/store';
 import { controlState, scrollToFirstInvalid } from '../../../util/form';
 import { interestingTags } from '../../../util/format';
 import { printError } from '../../../util/http';
 import { getVisibilityTags } from '../../../util/tag';
-import { Oembed } from '../../../model/oembed';
 
 @Component({
   selector: 'app-submit-web-page',
@@ -76,7 +74,7 @@ export class SubmitWebPage implements HasChanges {
   private refs = inject(RefService);
   private exts = inject(ExtService);
   private ts = inject(TaggingService);
-  private oembeds = inject(OEmbedService);
+  private oembeds = inject(OembedStore);
   private scrape = inject(ScrapeService);
   bookmarks = inject(BookmarkService);
   private fb = inject(UntypedFormBuilder);
@@ -217,9 +215,7 @@ export class SubmitWebPage implements HasChanges {
           } else if (this.feed) {
             if (this.store.submit.tags().includes('public')) this.addFeedTags('public');
             this.addFeedTags(...interestingTags(this.store.submit.tags()));
-            const rss$: Observable<string | undefined> = this.admin.getTemplate('fn/scrape/rss') ? this.scrape.rss(url) : of(undefined);
-            rss$.pipe(
-              catchError(() => of(undefined)),
+            this.scrape.rss(url).pipe(
               switchMap(value => {
                 if (!value) return of(value);
                 return this.refs.page({ url: value, size: 1, query: this.store.account.origin() || '*', obsolete: null }).pipe(
@@ -250,10 +246,7 @@ export class SubmitWebPage implements HasChanges {
               }
             });
           } else {
-            const oembed$: Observable<Oembed | null> = this.admin.getTemplate('fn/oembed') ? this.oembeds.get(url) : of(null);
-            oembed$.pipe(
-              catchError(() => of(null)),
-            ).subscribe(oembed => {
+            this.oembeds.get(url).subscribe(oembed => {
               if (!this.store.submit.title() && !this.hasDraft) this.refForm.scrapeTitle();
               if (!oembed) return;
               if (oembed?.thumbnail_url) {

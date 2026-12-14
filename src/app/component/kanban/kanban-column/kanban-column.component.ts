@@ -21,6 +21,7 @@ import { ProxyService } from '../../../service/api/proxy.service';
 import { RefService } from '../../../service/api/ref.service';
 import { TaggingService } from '../../../service/api/tagging.service';
 import { ConfigService } from '../../../service/config.service';
+import { OembedStore } from '../../../store/oembed';
 import { Store } from '../../../store/store';
 import { readFileAsDataURL, readFileAsString } from '../../../util/async';
 import { URI_REGEX } from '../../../util/format';
@@ -30,8 +31,6 @@ import { hasTag } from '../../../util/tag';
 import { LoadingComponent } from '../../loading/loading.component';
 import { KanbanCardComponent } from '../kanban-card/kanban-card.component';
 import type { KanbanDrag } from '../kanban.component';
-import { OEmbedService } from '../../../service/api/oembed.service';
-import { Oembed } from '../../../model/oembed';
 
 interface PendingUpload {
   id: string;
@@ -67,7 +66,7 @@ export class KanbanColumnComponent implements HasChanges {
   private accounts = inject(AccountService);
   private admin = inject(AdminService);
   private store = inject(Store);
-  private oembeds = inject(OEmbedService);
+  private oembeds = inject(OembedStore);
   private refs = inject(RefService);
   private tags = inject(TaggingService);
   private proxy = inject(ProxyService);
@@ -269,9 +268,7 @@ export class KanbanColumnComponent implements HasChanges {
       title: text,
       tags: [...tagsWithAuthor],
     };
-    const oembed$: Observable<Oembed | null> = this.admin.getTemplate('fn/oembed') ? this.oembeds.get(ref.url) : of(null);
-    oembed$.pipe(
-      catchError(() => of(null)),
+    this.oembeds.get(ref.url).pipe(
       tap(oembed => {
         ref.tags ||= [];
         if (oembed) {

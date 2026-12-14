@@ -106,14 +106,6 @@ describe('AdminService', () => {
     expect(calls).toEqual(['delete config:a@home', 'create config:a@home', 'delete config:b@home', 'create config:b@home']);
   });
 
-  it('should not log default Refs in mod receipts', () => {
-    const refs = TestBed.inject(RefService);
-    vi.spyOn(refs, 'delete').mockReturnValue(of(undefined));
-    const create = vi.spyOn(refs, 'create').mockReturnValue(of(''));
-    service.logModReceipt$('scrape', { plugin: [scrapePlugin], defaultRefs: [{ url: 'config:a' }] }, () => {}).subscribe();
-    expect(create.mock.calls[0][0].plugins!['plugin/mod']).toEqual({ plugin: [scrapePlugin] });
-  });
-
   it('should only report no mods when nothing but _config templates are installed', () => {
     expect(service.noMods()).toBe(true);
     (service as any).updateStatus((status: any) => status.templates['_config/server'] = { tag: '_config/server' });

@@ -3,8 +3,8 @@ import { provideHttpClient, withInterceptorsFromDi, withXhr } from '@angular/com
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { firstValueFrom, of } from 'rxjs';
-import { naviMod, naviPlugin } from '../../../mods/ai/navi';
+import { of } from 'rxjs';
+import { naviQueryPlugin } from '../../../mods/ai/navi';
 import { AdminService } from '../../../service/admin.service';
 
 import { SettingsPromptPage } from './prompt.component';
@@ -25,7 +25,6 @@ describe('SettingsPromptPage', () => {
     }).compileComponents();
 
     admin = TestBed.inject(AdminService);
-    await firstValueFrom(admin.loadBundled$());
     fixture = TestBed.createComponent(SettingsPromptPage);
     component = fixture.componentInstance;
   });
@@ -49,13 +48,13 @@ describe('SettingsPromptPage', () => {
     expect(component.defaults()).toEqual([]);
   });
 
-  it('loads the system prompts bundled with installed mods', () => {
-    admin['pluginToStatus']([naviPlugin]);
+  it('loads the system prompts of installed plugins', () => {
+    admin['pluginToStatus']([naviQueryPlugin]);
     vi.spyOn(window, 'confirm').mockReturnValue(true);
     const load = vi.spyOn(admin, 'loadDefaultRefs$').mockReturnValue(of([]));
 
     component.loadDefaults();
 
-    expect(load).toHaveBeenCalledWith(naviMod.defaultRefs);
+    expect(load).toHaveBeenCalledWith(naviQueryPlugin.config!.defaultRefs);
   });
 });

@@ -2,15 +2,15 @@
 import { TestBed } from '@angular/core/testing';
 import { firstValueFrom, of } from 'rxjs';
 import { AdminService } from '../service/admin.service';
-import { OEmbedService } from '../service/api/oembed.service';
 import { ProxyService } from '../service/api/proxy.service';
+import { OembedStore } from '../store/oembed';
 import { ThumbnailPipe } from './thumbnail.pipe';
 
 describe('ThumbnailPipe', () => {
   const externalUrl = 'https://example.com/thumbnail.png';
   const inlineSvg = 'data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22/%3E';
   let admin: any;
-  let oembeds: any;
+  let store: any;
   let proxy: any;
   let pipe: ThumbnailPipe;
 
@@ -18,9 +18,8 @@ describe('ThumbnailPipe', () => {
     admin = {
       getPlugin: vi.fn(),
       getEmbeds: vi.fn().mockReturnValue([]),
-      getTemplate: vi.fn().mockReturnValue({ tag: 'fn/oembed' }),
     };
-    oembeds = {
+    store = {
       get: vi.fn().mockReturnValue(of(undefined)),
     };
     proxy = {
@@ -29,7 +28,7 @@ describe('ThumbnailPipe', () => {
     TestBed.configureTestingModule({
       providers: [
         { provide: AdminService, useValue: admin },
-        { provide: OEmbedService, useValue: oembeds },
+        { provide: OembedStore, useValue: store },
         { provide: ProxyService, useValue: proxy },
       ],
     });
@@ -48,7 +47,7 @@ describe('ThumbnailPipe', () => {
     };
 
     await expect(firstValueFrom(pipe.transform([ref], true))).resolves.toBe('');
-    expect(oembeds.get).not.toHaveBeenCalled();
+    expect(store.get).not.toHaveBeenCalled();
     expect(proxy.getFetch).not.toHaveBeenCalled();
   });
 

@@ -1,6 +1,6 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
-import { catchError, EMPTY, Observable, shareReplay, throwError } from 'rxjs';
+import { catchError, EMPTY, Observable, throwError } from 'rxjs';
 import { Store } from '../../store/store';
 import { params } from '../../util/http';
 import { ConfigService } from '../config.service';
@@ -12,8 +12,6 @@ export interface FnOptions {
   body?: any;
   /** Response is plain text instead of JSON. */
   text?: boolean;
-  /** Keep the response for identical calls. */
-  cache?: boolean;
 }
 
 /**
@@ -29,8 +27,6 @@ export class FnService {
   private login = inject(LoginService);
   private store = inject(Store);
 
-  private cache = new Map<string, Observable<any>>();
-
   constructor() {
     this.store.eventBus.events.subscribe(event => {
       if (!event.event.startsWith('post:fn/')) return;
@@ -42,23 +38,12 @@ export class FnService {
   }
 
   run<T = any>(template: string, options: FnOptions = {}): Observable<T> {
-    const url = this.config.api + '/api/v1/fn/' + template.replace(/^fn\//, '');
-    const key = options.cache ? JSON.stringify([url, options]) : '';
-    if (key && this.cache.has(key)) return this.cache.get(key)!;
-    let request = this.http.request(options.method || 'GET', url, {
+    return this.http.request(options.method || 'GET', this.config.api + '/api/v1/fn/' + template.replace(/^fn\//, ''), {
       params: params(options.params),
       body: options.body,
       responseType: options.text ? 'text' : 'json',
     }).pipe(
-      catchError(err => {
-        if (key) this.cache.delete(key);
-        return this.login.handleHttpError(err);
-      }),
+      catchError(err => this.login.handleHttpError(err)),
     ) as Observable<T>;
-    if (key) {
-      request = request.pipe(shareReplay(1));
-      this.cache.set(key, request);
-    }
-    return request;
   }
 }

@@ -15,6 +15,7 @@ import { hasPrefix, hasTag, subOrigin } from '../util/tag';
 import { AdminService } from './admin.service';
 import { BackupService } from './api/backup.service';
 import { ExtService } from './api/ext.service';
+import { FnService } from './api/fn.service';
 import { RefService } from './api/ref.service';
 import { StompService } from './api/stomp.service';
 import { TaggingService } from './api/tagging.service';
@@ -30,6 +31,7 @@ export class ActionService {
   private exts = inject(ExtService);
   private tags = inject(TaggingService);
   private backups = inject(BackupService);
+  private fns = inject(FnService);
   private store = inject(Store);
   private stomp = inject(StompService);
 
@@ -55,6 +57,7 @@ export class ActionService {
       download: (a: DownloadAction) => {
         this.download(a, ref);
       },
+      fn: (template, options) => this.fns.run(template, options),
       tag: (tag: string) => {
         if (!ref) throw 'Error: No ref to tag';
         this.tag(tag, ref);

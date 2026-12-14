@@ -1230,13 +1230,12 @@ export class AdminService {
   }
 
   logModReceipt$(mod: string, bundle: Mod, _: progress) {
-    const { defaultRefs, ...installed } = bundle;
     const ref = {
       url: `mod-receipt:${mod}`,
       origin: this.store.account.origin(),
       title: mod,
       tags: ['internal', 'plugin/mod/receipt'],
-      plugins: { 'plugin/mod': installed },
+      plugins: { 'plugin/mod': bundle },
     };
     return of(null).pipe(
       tap(() => _('\u00A0'.repeat(4) + $localize`Logging ${mod || ref.url} receipt...`)),

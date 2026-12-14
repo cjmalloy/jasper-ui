@@ -1,10 +1,10 @@
 import { inject, Pipe, PipeTransform } from '@angular/core';
-import { catchError, map, Observable, of } from 'rxjs';
+import { map, Observable, of } from 'rxjs';
 import { Ref } from '../model/ref';
 import { AdminService } from '../service/admin.service';
 import { ProxyService } from '../service/api/proxy.service';
+import { OembedStore } from '../store/oembed';
 import { hasTag } from '../util/tag';
-import { OEmbedService } from '../service/api/oembed.service';
 
 type ThumbnailRef = Pick<Ref, 'url' | 'origin' | 'plugins' | 'tags'>;
 
@@ -14,7 +14,7 @@ type ThumbnailRef = Pick<Ref, 'url' | 'origin' | 'plugins' | 'tags'>;
 })
 export class ThumbnailPipe implements PipeTransform {
   private admin = inject(AdminService);
-  private oembeds = inject(OEmbedService);
+  private store = inject(OembedStore);
   private proxy = inject(ProxyService);
 
 
@@ -31,10 +31,7 @@ export class ThumbnailPipe implements PipeTransform {
         if (refUrl(ref, plugin)) return of(this.fetchUrl(refUrl(ref, plugin), ref.origin, plugin, prefetch));
       }
       if (hasTag('plugin/embed', ref)) {
-        if (!this.admin.getTemplate('fn/oembed')) return of('');
-        const url = ref.plugins?.['plugin/embed']?.url || ref.url;
-        return this.oembeds.get(url).pipe(
-          catchError(() => of(null)),
+        return this.store.get(ref.plugins?.['plugin/embed']?.url || ref.url).pipe(
           map(oembed => {
             if (oembed?.thumbnail_url) {
               return this.fetchUrl(oembed.thumbnail_url, ref.origin, 'plugin/thumbnail', prefetch);

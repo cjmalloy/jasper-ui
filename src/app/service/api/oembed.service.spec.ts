@@ -3,6 +3,8 @@ import { provideHttpClient, withInterceptorsFromDi, withXhr } from '@angular/com
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
+import { oembedFnTemplate } from '../../mods/system/oembed';
+import { AdminService } from '../admin.service';
 
 import { OEmbedService } from './oembed.service';
 
@@ -21,6 +23,7 @@ describe('OEmbedService', () => {
 
     service = TestBed.inject(OEmbedService);
     httpMock = TestBed.inject(HttpTestingController);
+    TestBed.inject(AdminService)['templateToStatus']([oembedFnTemplate]);
   });
 
   afterEach(() => {
@@ -29,6 +32,14 @@ describe('OEmbedService', () => {
 
   it('should be created', () => {
     expect(service).toBeTruthy();
+  });
+
+  it('does not call fn/oembed without the Template', () => {
+    TestBed.inject(AdminService)['updateStatus']((s: any) => s.templates = {});
+    let result: any;
+    service.get('https://example.com').subscribe(res => result = res);
+    httpMock.expectNone(r => r.url.includes('/api/v1/fn/'));
+    expect(result).toBeNull();
   });
 
   it('resolves relative author_url against provider_url for YouTube playlists', () => {

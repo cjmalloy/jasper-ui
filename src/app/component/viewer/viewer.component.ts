@@ -17,7 +17,7 @@ import {
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { FormControl } from '@angular/forms';
 import { isEqual, pickBy, some, uniq, without } from 'lodash-es';
-import { BehaviorSubject, catchError, firstValueFrom, map, of, startWith, Subject, switchMap } from 'rxjs';
+import { BehaviorSubject, catchError, EMPTY, firstValueFrom, of, startWith, Subject, switchMap } from 'rxjs';
 import { ImageDirective } from '../../directive/image.directive';
 import { ResizeHandleDirective } from '../../directive/resize-handle.directive';
 import { ResizeDirective } from '../../directive/resize.directive';
@@ -37,6 +37,7 @@ import { ConfigService } from '../../service/config.service';
 import { EditorService } from '../../service/editor.service';
 import { EmbedService, followHeight } from '../../service/embed.service';
 import { WakeLockService } from '../../service/wake-lock.service';
+import { OembedStore } from '../../store/oembed';
 import { Store } from '../../store/store';
 import { CLIPBOARD_COPY_EVENT, copyImage } from '../../util/clipboard';
 import { embedUrl, setIframeSrc } from '../../util/embed';
@@ -56,7 +57,6 @@ import { PlaylistComponent } from '../playlist/playlist.component';
 import { QrComponent } from '../qr/qr.component';
 import { RefComponent } from '../ref/ref.component';
 import { TodoComponent } from '../todo/todo.component';
-import { OEmbedService } from '../../service/api/oembed.service';
 
 @Component({
   selector: 'app-viewer',
@@ -93,7 +93,7 @@ export class ViewerComponent {
   config = inject(ConfigService);
   admin = inject(AdminService);
   private proxy = inject(ProxyService);
-  private oembeds = inject(OEmbedService);
+  private oembeds = inject(OembedStore);
   private actions = inject(ActionService);
   private embeds = inject(EmbedService);
   private editor = inject(EditorService);
@@ -192,10 +192,10 @@ export class ViewerComponent {
   }, { equal: isEqual });
   /** undefined while loading, null if there is no oEmbed. */
   readonly oembed = toSignal(toObservable(this.oembedRequest).pipe(
-    switchMap(request => request && this.admin.getTemplate('fn/oembed') ? this.oembeds.get(request.url, request.theme, request.width, request.height).pipe(
+    switchMap(request => request ? this.oembeds.get(request.url, request.theme, request.width, request.height).pipe(
       catchError(() => of(null)),
       startWith(undefined),
-    ) : of(request ? null : undefined)),
+    ) : of(undefined)),
   ), { initialValue: undefined as Oembed | null | undefined });
   private prevRef?: Ref;
   private prevTags?: string[];
@@ -705,6 +705,7 @@ export class ViewerComponent {
       event: () => {},
       emit: () => {},
       download: (a: DownloadAction) => this.actions.download(a, this.refOrDefault()),
+      fn: (template, options) => options?.method === 'POST' ? EMPTY : this.actions.wrap().fn(template, options),
       tag: (tag: string) => {
         const tags = this.tags() || [];
         setTags(hasTag(tag, tags) ? tags.filter(t => !expandedTagsInclude(t, tag)) : [...tags, tag]);
@@ -769,6 +770,7 @@ export class ViewerComponent {
       download: (a: DownloadAction) => {
         actions.download(a);
       },
+      fn: actions.fn,
       tag: (tag: string) => {
         if (this.ref()?.modified) actions.tag(tag);
       },

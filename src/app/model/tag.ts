@@ -34,10 +34,6 @@ export interface Tag extends Cursor {
 export interface Mod {
   plugin?: Plugin[];
   template?: Template[];
-  /**
-   * Refs loaded on demand from a settings page, never installed with the mod.
-   */
-  defaultRefs?: Ref[];
 }
 
 export function bundleSize(mod: Mod) {
@@ -94,6 +90,19 @@ export interface Config extends Tag {
      * Description of what this is used for.
      */
     description?: string,
+    /**
+     * Require user to confirm loading defaults with this message.
+     */
+    defaultsConfirm?: string;
+    /**
+     * Event fired by the load defaults button.
+     * For example, `post:fn/oembed/defaults` posts to a server function.
+     */
+    defaultsEvent?: string;
+    /**
+     * Refs overwritten in the local origin by the load defaults button.
+     */
+    defaultRefs?: Ref[];
     /**
      * Snippet added to the AI system prompt.
      */
