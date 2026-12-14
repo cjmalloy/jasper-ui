@@ -705,7 +705,7 @@ export class ViewerComponent {
       event: () => {},
       emit: () => {},
       download: (a: DownloadAction) => this.actions.download(a, this.refOrDefault()),
-      fn: (template, options) => options?.method === 'POST' ? EMPTY : this.actions.wrap().fn(template, options),
+      fn: (template, options) => (options?.method || 'GET') === 'GET' ? this.actions.wrap().fn(template, options) : EMPTY,
       tag: (tag: string) => {
         const tags = this.tags() || [];
         setTags(hasTag(tag, tags) ? tags.filter(t => !expandedTagsInclude(t, tag)) : [...tags, tag]);
