@@ -4,8 +4,8 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { defaultIfEmpty } from 'rxjs';
-import { scrapeFnTemplate } from '../../mods/sync/scrape';
-import { AdminService } from '../admin.service';
+import { scrapeFnTemplate } from '../mods/sync/scrape';
+import { AdminService } from './admin.service';
 
 import { ScrapeService } from './scrape.service';
 

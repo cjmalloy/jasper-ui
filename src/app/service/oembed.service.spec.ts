@@ -3,8 +3,8 @@ import { provideHttpClient, withInterceptorsFromDi, withXhr } from '@angular/com
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { oembedFnTemplate } from '../../mods/system/oembed';
-import { AdminService } from '../admin.service';
+import { oembedFnTemplate } from '../mods/system/oembed';
+import { AdminService } from './admin.service';
 
 import { OEmbedService } from './oembed.service';
 

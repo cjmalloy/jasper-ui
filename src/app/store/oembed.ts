@@ -1,7 +1,7 @@
 import { inject, Injectable } from '@angular/core';
 import { catchError, Observable, of, ReplaySubject, shareReplay, throwError } from 'rxjs';
 import { Oembed } from '../model/oembed';
-import { OEmbedService } from '../service/api/oembed.service';
+import { OEmbedService } from '../service/oembed.service';
 
 @Injectable({
   providedIn: 'root'

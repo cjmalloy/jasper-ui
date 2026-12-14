@@ -1,9 +1,9 @@
 import { inject, Injectable } from '@angular/core';
 import { map, Observable, of } from 'rxjs';
-import { Oembed } from '../../model/oembed';
-import { getUrl, resolveUrl } from '../../util/http';
-import { AdminService } from '../admin.service';
-import { FnService } from './fn.service';
+import { Oembed } from '../model/oembed';
+import { getUrl, resolveUrl } from '../util/http';
+import { AdminService } from './admin.service';
+import { FnService } from './api/fn.service';
 
 @Injectable({
   providedIn: 'root'

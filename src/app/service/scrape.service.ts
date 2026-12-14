@@ -1,8 +1,8 @@
 import { inject, Injectable } from '@angular/core';
 import { EMPTY, map, Observable, of } from 'rxjs';
-import { mapRef, Ref } from '../../model/ref';
-import { AdminService } from '../admin.service';
-import { FnService } from './fn.service';
+import { mapRef, Ref } from '../model/ref';
+import { AdminService } from './admin.service';
+import { FnService } from './api/fn.service';
 
 @Injectable({
   providedIn: 'root',

@@ -33,7 +33,7 @@ import { Ref } from '../../model/ref';
 import { CssUrlPipe } from '../../pipe/css-url.pipe';
 import { ThumbnailPipe } from '../../pipe/thumbnail.pipe';
 import { AdminService } from '../../service/admin.service';
-import { ScrapeService } from '../../service/api/scrape.service';
+import { ScrapeService } from '../../service/scrape.service';
 import { ConfigService } from '../../service/config.service';
 import { EditorService } from '../../service/editor.service';
 import { OembedStore } from '../../store/oembed';
