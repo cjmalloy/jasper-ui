@@ -3,6 +3,7 @@ import { Plugin } from '../../model/plugin';
 import { Ref } from '../../model/ref';
 import { Mod } from '../../model/tag';
 import { Template } from '../../model/template';
+import { postOnly } from '../../util/fn';
 
 export const summaryQueryPlugin: Plugin = {
   tag: 'plugin/delta/ai/summary',
@@ -138,7 +139,7 @@ export const summaryDefaultsFnTemplate: Template = {
  This will load in the default system prompts.
  If you have customized a default system prompt your changes will be overwritten.`,
     language: 'javascript',
-    script: `console.log(JSON.stringify(${JSON.stringify({ ref: [summaryPrompt] })}));`,
+    script: postOnly(`console.log(JSON.stringify(${JSON.stringify({ ref: [summaryPrompt] })}));`),
   },
 };
 

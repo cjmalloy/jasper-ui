@@ -2,6 +2,7 @@ import { DateTime } from 'luxon';
 import { Plugin } from '../../model/plugin';
 import { Mod } from '../../model/tag';
 import { Template } from '../../model/template';
+import { postOnly } from '../../util/fn';
 
 export const oEmbedPlugin: Plugin = {
   tag: '+plugin/oembed',
@@ -122,10 +123,20 @@ export const oembedDefaultsFnTemplate: Template = {
       },
     }],
     // language=JavaScript
-    script: `
+    script: postOnly(`
 const res = await fetch('https://oembed.com/providers.json');
 if (!res.ok) throw new Error('Error fetching oEmbed providers: ' + res.status);
 const providers = await res.json();
+// Missing from providers.json
+if (!providers.some(p => p.provider_url === 'https://imgur.com')) providers.push({
+  provider_name: 'Imgur',
+  provider_url: 'https://imgur.com',
+  endpoints: [{
+    schemes: ['https://imgur.com/*'],
+    url: 'https://api.imgur.com/oembed.json',
+    discovery: true,
+  }],
+});
 console.log(JSON.stringify({
   ref: providers.filter(p => p.provider_url).map(p => ({
     url: p.provider_url,
@@ -145,7 +156,7 @@ console.log(JSON.stringify({
     },
   })),
 }));
-    `,
+    `),
   },
 };
 

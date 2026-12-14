@@ -3,6 +3,7 @@ import { Plugin } from '../../model/plugin';
 import { Ref } from '../../model/ref';
 import { Mod } from '../../model/tag';
 import { Template } from '../../model/template';
+import { postOnly } from '../../util/fn';
 
 export const scrapePlugin: Plugin = {
   tag: '+plugin/scrape',
@@ -663,7 +664,7 @@ export const scrapeDefaultsFnTemplate: Template = {
     description: $localize`Enable restoring the default scrape config with /api/v1/fn/scrape/defaults.`,
     auth: ['+plugin/scrape'],
     language: 'javascript',
-    script: `console.log(JSON.stringify(${JSON.stringify({ ref: [catchAll] })}));`,
+    script: postOnly(`console.log(JSON.stringify(${JSON.stringify({ ref: [catchAll] })}));`),
   },
 };
 

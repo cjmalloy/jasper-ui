@@ -2,6 +2,7 @@ import { DateTime } from 'luxon';
 import { Ext } from '../../model/ext';
 import { Mod } from '../../model/tag';
 import { Template } from '../../model/template';
+import { postOnly } from '../../util/fn';
 
 export const notesTemplate: Template = {
   tag: 'notes',
@@ -141,7 +142,7 @@ export const notesDefaultsFnTemplate: Template = {
     auth: ['reminder', 'important'],
     defaultsEvent: 'post:fn/notes/defaults',
     language: 'javascript',
-    script: `console.log(JSON.stringify(${JSON.stringify({ ext: [reminderExt, importantExt] })}));`,
+    script: postOnly(`console.log(JSON.stringify(${JSON.stringify({ ext: [reminderExt, importantExt] })}));`),
   },
 };
 
