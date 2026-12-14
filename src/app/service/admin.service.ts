@@ -1089,15 +1089,6 @@ export class AdminService {
   }
 
   /**
-   * Has a defaults event, and the fn Template it posts to is installed.
-   */
-  canLoadDefaults(config: Config) {
-    const event = config.config?.defaultsEvent;
-    if (!event) return false;
-    return !event.startsWith('post:') || !!this.getTemplate(event.substring('post:'.length));
-  }
-
-  /**
    * Fire the defaults event after the user confirms.
    */
   loadDefaults(config: Config) {

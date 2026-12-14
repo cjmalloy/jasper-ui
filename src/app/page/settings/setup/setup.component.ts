@@ -453,7 +453,7 @@ export class SettingsSetupPage {
     const installed = this.admin.getInstalledMod(modId(config));
     if (!installed) return [];
     return [...installed.plugin || [], ...installed.template || []]
-      .filter(e => e.origin === this.store.account.origin() && this.admin.canLoadDefaults(e));
+      .filter(e => e.origin === this.store.account.origin() && e.config?.defaultsEvent);
   }
 
   loadDefaults(config: Config) {

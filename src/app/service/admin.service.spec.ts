@@ -109,12 +109,8 @@ describe('AdminService', () => {
     }
   });
 
-  it('should only load defaults from installed functions after confirming', () => {
+  it('should only load defaults after confirming', () => {
     const config = { tag: 'plugin/a', config: { defaultsEvent: 'post:fn/a/defaults', defaultsConfirm: 'Sure?' } };
-    expect(service.canLoadDefaults({ tag: 'plugin/b' })).toBe(false);
-    expect(service.canLoadDefaults(config)).toBe(false);
-    vi.spyOn(service, 'getTemplate').mockImplementation(tag => tag === 'fn/a/defaults' ? { tag } as any : undefined);
-    expect(service.canLoadDefaults(config)).toBe(true);
     const fire = vi.spyOn(TestBed.inject(Store).eventBus, 'fire');
     const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
     service.loadDefaults(config);

@@ -4,7 +4,6 @@ import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { forwardRef } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { AdminService } from '../../../service/admin.service';
 
 import { SettingsRefPage } from './ref.component';
 
@@ -94,9 +93,7 @@ describe('SettingsRefPage', () => {
     } as any);
   }
 
-  it('fires the defaults events of installed functions', () => {
-    const admin = TestBed.inject(AdminService);
-    vi.spyOn(admin, 'getTemplate').mockImplementation(tag => tag === 'fn/oembed/defaults' ? { tag } as any : undefined);
+  it('fires the defaults event of each plugin after confirming', () => {
     component.store.view.settingsTabs.set([
       { tag: '+plugin/oembed', origin: '', config: { settings: 'defaults', defaultsEvent: 'post:fn/oembed/defaults' } },
       { tag: '+plugin/scrape', origin: '', config: { settings: 'defaults', defaultsConfirm: 'Sure?', defaultsEvent: 'post:fn/scrape/defaults' } },
@@ -107,8 +104,7 @@ describe('SettingsRefPage', () => {
 
     component.loadDefaults();
 
-    expect(fire.mock.calls.map(c => c[0])).toEqual(['post:fn/oembed/defaults']);
-    expect(confirm).not.toHaveBeenCalled();
-    expect(component.defaults().map(p => p.tag)).toEqual(['+plugin/oembed']);
+    expect(fire.mock.calls.map(c => c[0])).toEqual(['post:fn/oembed/defaults', 'post:fn/scrape/defaults']);
+    expect(confirm).toHaveBeenCalledTimes(1);
   });
 });

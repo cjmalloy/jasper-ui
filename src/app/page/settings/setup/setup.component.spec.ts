@@ -44,7 +44,6 @@ describe('SettingsSetupPage', () => {
                 getTemplate() { },
                 getMod() { },
                 getInstalledMod() { },
-                canLoadDefaults: vi.fn((c: any) => !!c.config?.defaultsEvent),
                 loadDefaults: vi.fn(),
                 updateMod$: vi.fn(() => of(null)),
                 noMods: vi.fn(() => false),
@@ -276,13 +275,9 @@ describe('SettingsSetupPage', () => {
   });
 
   it('should only load defaults from the installed part of a mod', () => {
-    const plugin = { tag: 'plugin/a', origin: '', config: { mod: 'Combo', defaultsEvent: 'post:fn/a/defaults' } };
     const other = { tag: 'plugin/b', origin: '', config: { mod: 'Combo' } };
     admin.getInstalledMod = () => ({ plugin: [other], template: [] });
     expect(component.modDefaults(other)).toEqual([]);
-    admin.getInstalledMod = () => ({ plugin: [plugin], template: [] });
-    admin.canLoadDefaults.mockImplementation((c: any) => !!c.config?.defaultsEvent && !!admin.getTemplate(c.config.defaultsEvent.substring('post:'.length)));
-    expect(component.modDefaults(plugin)).toEqual([]);
   });
 
   describe('configMod', () => {
