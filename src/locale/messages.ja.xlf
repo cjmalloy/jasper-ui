@@ -6110,21 +6110,9 @@ F: フルスクリーン切替
         <source>Are you sure you want to delete this user?</source>
         <target>このユーザーを削除してもよろしいですか？</target>
       </trans-unit>
-      <trans-unit id="756914257828569003" datatype="html">
-        <source>Installing <x id="PH" equiv-text="def.title || def.url"/> ref...</source>
-        <target><x id="PH" equiv-text="def.title || def.url"/> Refをインストール中...</target>
-      </trans-unit>
       <trans-unit id="612983901370848355" datatype="html">
         <source>Logging <x id="PH" equiv-text="mod || ref.url"/> receipt...</source>
         <target><x id="PH" equiv-text="mod || ref.url"/> のインストール記録を保存中...</target>
-      </trans-unit>
-      <trans-unit id="3630868986759354735" datatype="html">
-        <source>Installing <x id="PH" equiv-text="def.name || def.tag"/> ext...</source>
-        <target><x id="PH" equiv-text="def.name || def.tag"/> Extをインストール中...</target>
-      </trans-unit>
-      <trans-unit id="3524609671751595375" datatype="html">
-        <source>Installing <x id="PH" equiv-text="def.name || def.tag"/> user...</source>
-        <target><x id="PH" equiv-text="def.name || def.tag"/> ユーザーをインストール中...</target>
       </trans-unit>
       <trans-unit id="4744345424867452582" datatype="html">
         <source>Installing <x id="PH" equiv-text="def.name || def.tag"/> plugin...</source>
@@ -6381,12 +6369,6 @@ F: フルスクリーン切替
       <trans-unit id="1855323934004027603" datatype="html">
         <source>Browse and install community created mods.</source>
         <target>コミュニティが作成したMODを閲覧してインストールします。</target>
-      </trans-unit>
-      <trans-unit id="644023663634842533" datatype="html">
-        <source>🎗️</source>
-      </trans-unit>
-      <trans-unit id="8712644532406329932" datatype="html">
-        <source>‼️</source>
       </trans-unit>
       <trans-unit id="8343499791089897061" datatype="html">
         <source>📦️ Root Plugin</source>
@@ -7482,10 +7464,6 @@ Each response contains the converted Markdown from a specific source format.</so
         <source>Notification Cursor</source>
         <target>通知カーソル</target>
       </trans-unit>
-      <trans-unit id="1858593291803956631" datatype="html">
-        <source>⚠️ Ext <x id="PH" equiv-text="def.name || def.tag"/> already exists...</source>
-        <target>⚠️ Ext <x id="PH" equiv-text="def.name || def.tag"/> は既に存在します...</target>
-      </trans-unit>
       <trans-unit id="2090507741999597777" datatype="html">
         <source>⚠️ Template <x id="PH" equiv-text="def.name || def.tag"/> already exists...</source>
         <target>⚠️ テンプレート <x id="PH" equiv-text="def.name || def.tag"/> は既に存在します...</target>
@@ -7497,14 +7475,6 @@ Each response contains the converted Markdown from a specific source format.</so
       <trans-unit id="5344791164491756179" datatype="html">
         <source>Playlist</source>
         <target>プレイリスト</target>
-      </trans-unit>
-      <trans-unit id="561504958933416072" datatype="html">
-        <source>⚠️ Ref <x id="PH" equiv-text="def.title || def.url"/> already exists...</source>
-        <target>⚠️ Ref <x id="PH" equiv-text="def.title || def.url"/> は既に存在します...</target>
-      </trans-unit>
-      <trans-unit id="7080347165498627487" datatype="html">
-        <source>⚠️ User <x id="PH" equiv-text="def.name || def.tag"/> already exists...</source>
-        <target>⚠️ ユーザー <x id="PH" equiv-text="def.name || def.tag"/> は既に存在します...</target>
       </trans-unit>
       <trans-unit id="8661911075375968481" datatype="html">
         <source>Pick location on map</source>
@@ -9681,6 +9651,100 @@ Each response contains the converted Markdown from a specific source format.</so
       <trans-unit id="5270389272644107396" datatype="html">
         <source>Remove entry</source>
         <target>エントリを削除</target>
+      </trans-unit>
+      <trans-unit id="175461916233373162" datatype="html">
+        <source>📧️ SMTP Webhook</source>
+        <target>📧️ SMTP Webhook</target>
+      </trans-unit>
+      <trans-unit id="8647998502215417089" datatype="html">
+        <source>Receive emails posted by an admin (such as jasper-smtp) to /pub/api/v1/webhook/smtp</source>
+        <target>管理者（jasper-smtpなど）が /pub/api/v1/webhook/smtp に投稿したEメールを受信します</target>
+      </trans-unit>
+      <trans-unit id="8202195606578995745" datatype="html">
+        <source>🗞️ RSS Function</source>
+        <target>🗞️ RSS関数</target>
+      </trans-unit>
+      <trans-unit id="2530116111592269195" datatype="html">
+        <source>Enable finding feeds of webpages with /api/v1/fn/scrape/rss.</source>
+        <target>/api/v1/fn/scrape/rss でウェブページのフィード検出を有効にします。</target>
+      </trans-unit>
+      <trans-unit id="2293779059854588528" datatype="html">
+        <source>🪝 Scrape Function</source>
+        <target>🪝 スクレイプ関数</target>
+      </trans-unit>
+      <trans-unit id="6753249218047622485" datatype="html">
+        <source>Enable scraping webpages with /api/v1/fn/scrape/web.</source>
+        <target>/api/v1/fn/scrape/web でウェブページのスクレイピングを有効にします。</target>
+      </trans-unit>
+      <trans-unit id="1680195264362670663" datatype="html">
+        <source>📡️ oEmbed Function</source>
+        <target>📡️ oEmbed関数</target>
+      </trans-unit>
+      <trans-unit id="3392512917975993034" datatype="html">
+        <source>Enable fetching oEmbeds with /api/v1/fn/oembed.</source>
+        <target>/api/v1/fn/oembed でoEmbedの取得を有効にします。</target>
+      </trans-unit>
+      <trans-unit id="1717444112946910288" datatype="html">
+        <source>📡️ oEmbed Defaults Function</source>
+        <target>📡️ oEmbedデフォルト関数</target>
+      </trans-unit>
+      <trans-unit id="6532984356092976773" datatype="html">
+        <source>Warning!
+ This will load in the default system prompts.
+ If you have customized a default system prompt your changes will be overwritten.</source>
+        <target>警告！
+ デフォルトのシステムプロンプトを読み込みます。
+ デフォルトのシステムプロンプトをカスタマイズしている場合、変更は上書きされます。</target>
+      </trans-unit>
+      <trans-unit id="2156372022215045773" datatype="html">
+        <source>Enable restoring the default scrape config with /api/v1/fn/scrape/defaults.</source>
+        <target>/api/v1/fn/scrape/defaults でデフォルトのスクレイプ設定を復元できるようにします。</target>
+      </trans-unit>
+      <trans-unit id="2404743886770565066" datatype="html">
+        <source>🪝 Scrape Defaults Function</source>
+        <target>🪝 スクレイプのデフォルト関数</target>
+      </trans-unit>
+      <trans-unit id="2540722134248375863" datatype="html">
+        <source>✍️ Notes Defaults Function</source>
+        <target>✍️ ノートのデフォルト関数</target>
+      </trans-unit>
+      <trans-unit id="272579686488735967" datatype="html">
+        <source>Enable restoring the default summary system prompt with /api/v1/fn/summary/defaults.</source>
+        <target>/api/v1/fn/summary/defaults でデフォルトの要約システムプロンプトを復元できるようにします。</target>
+      </trans-unit>
+      <trans-unit id="3389268505109574989" datatype="html">
+        <source>Enable restoring the default Navi system prompts with /api/v1/fn/navi/defaults.</source>
+        <target>/api/v1/fn/navi/defaults でデフォルトのNaviシステムプロンプトを復元できるようにします。</target>
+      </trans-unit>
+      <trans-unit id="5452402780807487460" datatype="html">
+        <source>🔡️ Translate Defaults Function</source>
+        <target>🔡️ 翻訳のデフォルト関数</target>
+      </trans-unit>
+      <trans-unit id="5784108559315037152" datatype="html">
+        <source>Enable restoring the default oEmbed providers from oembed.com with /api/v1/fn/oembed/defaults.</source>
+        <target>/api/v1/fn/oembed/defaults で oembed.com からデフォルトのoEmbedプロバイダーを復元できるようにします。</target>
+      </trans-unit>
+      <trans-unit id="644023663634842533" datatype="html">
+        <source>🎗️</source>
+      </trans-unit>
+      <trans-unit id="7607030397491840443" datatype="html">
+        <source>👻️ Navi Defaults Function</source>
+        <target>👻️ Naviのデフォルト関数</target>
+      </trans-unit>
+      <trans-unit id="7903302048086384684" datatype="html">
+        <source>✂️ Summarize Defaults Function</source>
+        <target>✂️ 要約のデフォルト関数</target>
+      </trans-unit>
+      <trans-unit id="8712644532406329932" datatype="html">
+        <source>‼️</source>
+      </trans-unit>
+      <trans-unit id="8814624795539711626" datatype="html">
+        <source>Enable restoring the default notes badges with /api/v1/fn/notes/defaults.</source>
+        <target>/api/v1/fn/notes/defaults でデフォルトのノートバッジを復元できるようにします。</target>
+      </trans-unit>
+      <trans-unit id="9096173646134455394" datatype="html">
+        <source>Enable restoring the default translate system prompts with /api/v1/fn/translate/defaults.</source>
+        <target>/api/v1/fn/translate/defaults でデフォルトの翻訳システムプロンプトを復元できるようにします。</target>
       </trans-unit>
     </body>
   </file>

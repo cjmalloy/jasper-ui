@@ -3,6 +3,8 @@ import { provideHttpClient, withInterceptorsFromDi, withXhr } from '@angular/com
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
+import { oembedFnTemplate } from '../mods/system/oembed';
+import { AdminService } from './admin.service';
 
 import { OEmbedService } from './oembed.service';
 
@@ -21,6 +23,7 @@ describe('OEmbedService', () => {
 
     service = TestBed.inject(OEmbedService);
     httpMock = TestBed.inject(HttpTestingController);
+    TestBed.inject(AdminService)['templateToStatus']([oembedFnTemplate]);
   });
 
   afterEach(() => {
@@ -31,11 +34,19 @@ describe('OEmbedService', () => {
     expect(service).toBeTruthy();
   });
 
+  it('does not call fn/oembed without the Template', () => {
+    TestBed.inject(AdminService)['updateStatus']((s: any) => s.templates = {});
+    let result: any;
+    service.get('https://example.com').subscribe(res => result = res);
+    httpMock.expectNone(r => r.url.includes('/api/v1/fn/'));
+    expect(result).toBeNull();
+  });
+
   it('resolves relative author_url against provider_url for YouTube playlists', () => {
     let result: any;
     service.get('https://www.youtube.com/playlist?list=PL123').subscribe(res => result = res);
 
-    const req = httpMock.expectOne(r => r.url.endsWith('/api/v1/oembed'));
+    const req = httpMock.expectOne(r => r.url.endsWith('/api/v1/fn/oembed'));
     req.flush({
       version: '1.0',
       type: 'video',
@@ -55,7 +66,7 @@ describe('OEmbedService', () => {
     let result: any;
     service.get('https://www.youtube.com/playlist?list=PL123').subscribe(res => result = res);
 
-    const req = httpMock.expectOne(r => r.url.endsWith('/api/v1/oembed'));
+    const req = httpMock.expectOne(r => r.url.endsWith('/api/v1/fn/oembed'));
     req.flush({
       version: '1.0',
       type: 'photo',
@@ -66,4 +77,5 @@ describe('OEmbedService', () => {
     expect(result.author_url).toBe('https://www.youtube.com/@channelName');
     expect(result.url).toBe('https://www.youtube.com/images/pic.jpg');
   });
+
 });

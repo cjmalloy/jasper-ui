@@ -17,7 +17,7 @@ import {
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { FormControl } from '@angular/forms';
 import { isEqual, pickBy, some, uniq, without } from 'lodash-es';
-import { BehaviorSubject, catchError, firstValueFrom, of, startWith, Subject, switchMap } from 'rxjs';
+import { BehaviorSubject, catchError, EMPTY, firstValueFrom, of, startWith, Subject, switchMap } from 'rxjs';
 import { ImageDirective } from '../../directive/image.directive';
 import { ResizeHandleDirective } from '../../directive/resize-handle.directive';
 import { ResizeDirective } from '../../directive/resize.directive';
@@ -705,6 +705,7 @@ export class ViewerComponent {
       event: () => {},
       emit: () => {},
       download: (a: DownloadAction) => this.actions.download(a, this.refOrDefault()),
+      fn: (template, options) => (options?.method || 'GET') === 'GET' ? this.actions.wrap().fn(template, options) : EMPTY,
       tag: (tag: string) => {
         const tags = this.tags() || [];
         setTags(hasTag(tag, tags) ? tags.filter(t => !expandedTagsInclude(t, tag)) : [...tags, tag]);
@@ -769,6 +770,7 @@ export class ViewerComponent {
       download: (a: DownloadAction) => {
         actions.download(a);
       },
+      fn: actions.fn,
       tag: (tag: string) => {
         if (this.ref()?.modified) actions.tag(tag);
       },

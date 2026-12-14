@@ -4,14 +4,12 @@ import { Schema, validate } from 'jtd';
 import { identity, intersection, isEqual, reduce, uniq } from 'lodash-es';
 import { catchError, concat, defer, EMPTY, expand, finalize, forkJoin, last, map, Observable, of, retry, share, shareReplay, switchMap, throwError, toArray } from 'rxjs';
 import { tap } from 'rxjs/operators';
-import { v4 as uuid } from 'uuid';
 import { Ext } from '../model/ext';
 import { Page } from '../model/page';
 import { Plugin } from '../model/plugin';
 import { Ref } from '../model/ref';
 import { bundleSize, clear, condition, Config, EditorButton, Mod, TagPageArgs } from '../model/tag';
 import { Template } from '../model/template';
-import { User } from '../model/user';
 import { tagDeleteNotice } from '../mods/delete';
 import { pdfEmbedUrl } from '../mods/media/pdf';
 import { DEFAULT_WIKI_PREFIX } from '../mods/org/wiki';
@@ -22,11 +20,9 @@ import { modId } from '../util/format';
 import { getExtension, getHost } from '../util/http';
 import { convertFilter, validFilterColumn, validGeoFilter, validSortColumn } from '../util/query';
 import { addHierarchicalTags, directChild, hasPrefix, hasTag, localTag, tagIntersection, tagOrigin, test } from '../util/tag';
-import { ExtService } from './api/ext.service';
 import { PluginService } from './api/plugin.service';
 import { RefService } from './api/ref.service';
 import { TemplateService } from './api/template.service';
-import { UserService } from './api/user.service';
 import { AuthzService } from './authz.service';
 import { ConfigService } from './config.service';
 
@@ -71,8 +67,6 @@ export class AdminService {
   private config = inject(ConfigService);
   private auth = inject(AuthzService);
   private refs = inject(RefService);
-  private exts = inject(ExtService);
-  private users = inject(UserService);
   private plugins = inject(PluginService);
   private templates = inject(TemplateService);
   private store = inject(Store);
@@ -296,9 +290,18 @@ export class AdminService {
     return concat(...installs).pipe(
       toArray(),
       switchMap(() => this.init$),
-      tap(() => this.store.eventBus.fire('*:defaults')),
+      tap(() => this.runDefaultsFns()),
       switchMap(() => this.logDefaultReceipts$()),
     );
+  }
+
+  /**
+   * Run the fn/{path}/defaults functions of the default mods. Only on the first run.
+   */
+  private runDefaultsFns() {
+    for (const t of this.defaultTemplates.filter(t => t.tag.startsWith('fn/') && t.tag.endsWith('/defaults'))) {
+      this.store.eventBus.fire('post:' + t.tag);
+    }
   }
 
   private logDefaultReceipts$(): Observable<any> {
@@ -1085,53 +1088,12 @@ export class AdminService {
     return result;
   }
 
-  installRef$(def: Ref, _: progress) {
-    return of(null).pipe(
-      tap(() => _('\u00A0'.repeat(4) + $localize`Installing ${def.title || def.url} ref...`)),
-      switchMap(() => this.refs.create({
-        ...def,
-        origin: this.store.account.origin(),
-        url: def.url || ('comment:' + uuid()),
-      })),
-      catchError(err => {
-        if (err.status === 409) {
-          _('\u00A0'.repeat(4) + $localize`⚠️ Ref ${def.title || def.url} already exists...`);
-          return of(null);
-        }
-        return throwError(() => err);
-      }),
-      tap(() => _('', 1)),
-    );
-  }
-
-  installExt$(def: Ext, _: progress) {
-    return of(null).pipe(
-      tap(() => _('\u00A0'.repeat(4) + $localize`Installing ${def.name || def.tag} ext...`)),
-      switchMap(() => this.exts.create({ ...def, origin: this.store.account.origin() })),
-      catchError(err => {
-        if (err.status === 409) {
-          _('\u00A0'.repeat(4) + $localize`⚠️ Ext ${def.name || def.tag} already exists...`);
-          return of(null);
-        }
-        return throwError(() => err);
-      }),
-      tap(() => _('', 1)),
-    );
-  }
-
-  installUser$(def: User, _: progress) {
-    return of(null).pipe(
-      tap(() => _('\u00A0'.repeat(4) + $localize`Installing ${def.name || def.tag} user...`)),
-      switchMap(() => this.users.create({ ...def, origin: this.store.account.origin() })),
-      catchError(err => {
-        if (err.status === 409) {
-          _('\u00A0'.repeat(4) + $localize`⚠️ User ${def.name || def.tag} already exists...`);
-          return of(null);
-        }
-        return throwError(() => err);
-      }),
-      tap(() => _('', 1)),
-    );
+  /**
+   * Fire the defaults event after the user confirms.
+   */
+  loadDefaults(config: Config) {
+    if (config.config?.defaultsConfirm && !confirm(config.config.defaultsConfirm)) return;
+    this.store.eventBus.fire(config.config!.defaultsEvent!);
   }
 
   installPlugin$(def: Plugin, _: progress) {
@@ -1188,9 +1150,6 @@ export class AdminService {
     if (!bundle) return of(null);
     return concat(...[
       of(null).pipe(tap(() => _($localize`Installing ${mod} mod...`))),
-      ...(bundle.ref || []).map(p => this.installRef$(p, _)),
-      ...(bundle.ext || []).map(p => this.installExt$(p, _)),
-      ...(bundle.user || []).map(p => this.installUser$(p, _)),
       ...(bundle.plugin || []).map(p => this.installPlugin$(p, _)),
       ...(bundle.template || []).map(t => this.installTemplate$(t, _)),
     ]).pipe(

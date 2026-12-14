@@ -175,6 +175,12 @@ describe('HTTP Utils', () => {
   });
 
   describe('getTitleFromFilename', () => {
+    it('should return null for a missing or empty URL', () => {
+      expect(getTitleFromFilename(undefined)).toBeNull();
+      expect(getTitleFromFilename(null)).toBeNull();
+      expect(getTitleFromFilename('')).toBeNull();
+    });
+
     it('should extract filename from URL', () => {
       const title = getTitleFromFilename('https://example.com/document.pdf');
       expect(title).toBe('document.pdf');

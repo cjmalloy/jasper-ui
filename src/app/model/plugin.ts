@@ -3,6 +3,7 @@ import { Schema } from 'jtd';
 import { cloneDeep } from 'lodash-es';
 import { DateTime } from 'luxon';
 import { Observable } from 'rxjs';
+import type { FnOptions } from '../service/api/fn.service';
 import { Ref, RefSort, RefUpdates } from './ref';
 import { Config, DownloadAction, EmitAction } from './tag';
 
@@ -112,14 +113,6 @@ export interface Plugin extends Config {
      */
     published?: string;
     /**
-     * Has built in defaults available. Should respond to the event `${tag}:defaults`.
-     */
-    hasDefaults?: boolean;
-    /**
-     * Require user to confirm resetting defaults with this message.
-     */
-    defaultsConfirm?: string;
-    /**
      * Label for clear cache button. Set this if clear cache method available.
      * Should respond to the event `${tag}:clear-cache`.
      */
@@ -160,6 +153,10 @@ export interface PluginApi {
   event: (event: string) => void;
   emit: (a: EmitAction) => void;
   download: (a: DownloadAction) => void;
+  /**
+   * Call the server function enabled by the fn/{path} Template.
+   */
+  fn: <T = any>(template: string, options?: FnOptions) => Observable<T>;
   patch?: (patch: Partial<Ref>) => void;
   tag: (tag: string) => void;
   respond: (response: string, clear?: string[]) => void;

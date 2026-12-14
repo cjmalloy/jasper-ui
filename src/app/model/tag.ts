@@ -8,11 +8,10 @@ import { dedent, formatDuration, interestingTags } from '../util/format';
 import { LibSpec, libProxy, libsReady } from '../util/lib';
 import { hasAnyResponse, hasQuery, hasResponse, hasTag, hasPrefix, prefix, remotePlugins, subOrigin } from '../util/tag';
 import { filterModels } from '../util/zip';
-import { Ext, extSchema } from './ext';
 import { Plugin, pluginSchema } from './plugin';
-import { Ref, refSchema } from './ref';
+import { Ref } from './ref';
 import { Template, templateSchema } from './template';
-import { Role, User, userSchema } from './user';
+import { Role } from './user';
 
 export interface Cursor {
   origin?: string;
@@ -33,26 +32,17 @@ export interface Tag extends Cursor {
 }
 
 export interface Mod {
-  ref?: Ref[];
-  ext?: Ext[];
-  user?: User[];
   plugin?: Plugin[];
   template?: Template[];
 }
 
 export function bundleSize(mod: Mod) {
-  return (mod.ref?.length || 0) +
-    (mod.ext?.length || 0) +
-    (mod.user?.length || 0) +
-    (mod.plugin?.length || 0) +
+  return (mod.plugin?.length || 0) +
     (mod.template?.length || 0);
 }
 
 export const modSchema: Schema = {
   optionalProperties: {
-    ref: { elements: refSchema },
-    ext: { elements: extSchema },
-    user: { elements: userSchema },
     plugin: { elements: pluginSchema },
     template: { elements: templateSchema },
   }
@@ -100,6 +90,15 @@ export interface Config extends Tag {
      * Description of what this is used for.
      */
     description?: string,
+    /**
+     * Require user to confirm loading defaults with this message.
+     */
+    defaultsConfirm?: string;
+    /**
+     * Event fired by the load defaults button.
+     * For example, `post:fn/oembed/defaults` posts to a server function.
+     */
+    defaultsEvent?: string;
     /**
      * Snippet added to the AI system prompt.
      */
