@@ -12,7 +12,6 @@ import { bundleSize, clear, condition, Config, EditorButton, Mod, TagPageArgs } 
 import { Template } from '../model/template';
 import { tagDeleteNotice } from '../mods/delete';
 import { pdfEmbedUrl } from '../mods/media/pdf';
-import { isDefaultsFn } from '../mods/defaults';
 import { DEFAULT_WIKI_PREFIX } from '../mods/org/wiki';
 import { progress } from '../store/bus';
 import { Store } from '../store/store';
@@ -300,7 +299,7 @@ export class AdminService {
    * Run the fn/{path}/defaults functions of the default mods. Only on the first run.
    */
   private runDefaultsFns() {
-    for (const t of this.defaultTemplates.filter(t => isDefaultsFn(t.tag))) {
+    for (const t of this.defaultTemplates.filter(t => t.tag.startsWith('fn/') && t.tag.endsWith('/defaults'))) {
       this.store.eventBus.fire('post:' + t.tag);
     }
   }
