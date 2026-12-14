@@ -2,7 +2,6 @@ import { DateTime } from 'luxon';
 import { Ext } from '../../model/ext';
 import { Mod } from '../../model/tag';
 import { Template } from '../../model/template';
-import { postOnly } from '../../util/fn';
 
 export const notesTemplate: Template = {
   tag: 'notes',
@@ -142,7 +141,14 @@ export const notesDefaultsFnTemplate: Template = {
     auth: ['reminder', 'important'],
     defaultsEvent: 'post:fn/notes/defaults',
     language: 'javascript',
-    script: postOnly(`console.log(JSON.stringify(${JSON.stringify({ ext: [reminderExt, importantExt] })}));`),
+    // language=JavaScript
+    script: `
+if (JSON.parse(require('fs').readFileSync(0, 'utf-8')).httpMethod !== 'POST') {
+  console.log(JSON.stringify({ response: { statusCode: 405, headers: { Allow: 'POST' }, body: 'Method Not Allowed' } }));
+  return;
+}
+console.log(JSON.stringify(${JSON.stringify({ ext: [reminderExt, importantExt] })}));
+`,
   },
 };
 

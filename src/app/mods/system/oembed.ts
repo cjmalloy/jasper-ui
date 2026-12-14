@@ -2,7 +2,6 @@ import { DateTime } from 'luxon';
 import { Plugin } from '../../model/plugin';
 import { Mod } from '../../model/tag';
 import { Template } from '../../model/template';
-import { postOnly } from '../../util/fn';
 
 export const oEmbedPlugin: Plugin = {
   tag: '+plugin/oembed',
@@ -123,7 +122,11 @@ export const oembedDefaultsFnTemplate: Template = {
       },
     }],
     // language=JavaScript
-    script: postOnly(`
+    script: `
+if (JSON.parse(require('fs').readFileSync(0, 'utf-8')).httpMethod !== 'POST') {
+  console.log(JSON.stringify({ response: { statusCode: 405, headers: { Allow: 'POST' }, body: 'Method Not Allowed' } }));
+  return;
+}
 const res = await fetch('https://oembed.com/providers.json');
 if (!res.ok) throw new Error('Error fetching oEmbed providers: ' + res.status);
 const providers = await res.json();
@@ -156,7 +159,7 @@ console.log(JSON.stringify({
     },
   })),
 }));
-    `),
+    `,
   },
 };
 

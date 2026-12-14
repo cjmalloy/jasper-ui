@@ -3,7 +3,6 @@ import { Plugin } from '../../model/plugin';
 import { Ref } from '../../model/ref';
 import { Mod } from '../../model/tag';
 import { Template } from '../../model/template';
-import { postOnly } from '../../util/fn';
 
 export const translateQueryPlugin: Plugin = {
   tag: 'plugin/delta/ai/translate',
@@ -221,7 +220,14 @@ export const translateDefaultsFnTemplate: Template = {
  This will load in the default system prompts.
  If you have customized a default system prompt your changes will be overwritten.`,
     language: 'javascript',
-    script: postOnly(`console.log(JSON.stringify(${JSON.stringify({ ref: [translatePrompt, translatePromptEn, translatePromptFr, translatePromptJp, translatePromptEs, translatePromptPt, translatePromptDe, translatePromptIt] })}));`),
+    // language=JavaScript
+    script: `
+if (JSON.parse(require('fs').readFileSync(0, 'utf-8')).httpMethod !== 'POST') {
+  console.log(JSON.stringify({ response: { statusCode: 405, headers: { Allow: 'POST' }, body: 'Method Not Allowed' } }));
+  return;
+}
+console.log(JSON.stringify(${JSON.stringify({ ref: [translatePrompt, translatePromptEn, translatePromptFr, translatePromptJp, translatePromptEs, translatePromptPt, translatePromptDe, translatePromptIt] })}));
+`,
   },
 };
 
