@@ -112,6 +112,18 @@ describe('RefFormComponent', () => {
     expect(component.scrapingTitle()).toBe(false);
   });
 
+  it('should not scrape a repost before its source is in the form', async () => {
+    component.url().setValue('https://example.com/feed.xml');
+    component.tags().push(new UntypedFormControl('plugin/repost'));
+
+    component.scrapeTitle();
+
+    httpMock.expectNone(request => request.url.includes('/api/v1/fn/scrape/web'));
+    httpMock.expectOne(request => request.url.includes('/api/v1/fn/oembed')).flush({ title: 'Feed' });
+    await new Promise(resolve => setTimeout(resolve));
+    expect(component.title().value).toBe('Feed');
+  });
+
   it('should use scraped title when available', async () => {
     component.url().setValue('https://example.com/my-document.pdf');
 

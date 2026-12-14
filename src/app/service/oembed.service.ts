@@ -13,7 +13,7 @@ export class OEmbedService {
   private fn = inject(FnService);
 
   get(url: string, theme?: string, maxwidth?: number, maxheight?: number): Observable<Oembed | null> {
-    if (!this.admin.getTemplate('fn/oembed')) return of(null);
+    if (!url || !this.admin.getTemplate('fn/oembed')) return of(null);
     return this.fn.run<Oembed>('fn/oembed', {
       params: {
         url,

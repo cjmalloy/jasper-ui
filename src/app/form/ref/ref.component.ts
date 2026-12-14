@@ -22,7 +22,7 @@ import {
 } from '@angular/forms';
 import { isEqual, some } from 'lodash-es';
 import { MonacoEditorModule } from 'ngx-monaco-editor';
-import { catchError, defaultIfEmpty, finalize, map, Observable, of, switchMap, throwError } from 'rxjs';
+import { catchError, defaultIfEmpty, EMPTY, finalize, map, Observable, of, switchMap, throwError } from 'rxjs';
 import { tap } from 'rxjs/operators';
 import { v4 as uuid } from 'uuid';
 import { LoadingComponent } from '../../component/loading/loading.component';
@@ -303,7 +303,8 @@ export class RefFormComponent {
     const scraped = this.scraped();
     if (scraped) return of(scraped);
     url ||= hasTag('plugin/repost', this.tags().value) ? this.sources().value?.[0] : this.url().value;
-    return this.scrape.webScrape(url!).pipe(
+    if (!url) return EMPTY;
+    return this.scrape.webScrape(url).pipe(
       tap(s => {
         this.scraped.set(s);
         const current = this.ref();
