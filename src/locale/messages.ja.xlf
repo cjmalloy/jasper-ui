@@ -9688,10 +9688,6 @@ Each response contains the converted Markdown from a specific source format.</so
         <source>📡️ oEmbed Defaults Function</source>
         <target>📡️ oEmbedデフォルト関数</target>
       </trans-unit>
-      <trans-unit id="3617426480952512168" datatype="html">
-        <source>Enable restoring the default oEmbed providers with /api/v1/fn/oembed/defaults.</source>
-        <target>/api/v1/fn/oembed/defaults でデフォルトのoEmbedプロバイダーの復元を有効にします。</target>
-      </trans-unit>
       <trans-unit id="3092436548043383531" datatype="html">
         <source>Prompts used by the AI mods.</source>
         <target>AI MODで使用されるプロンプト。</target>
@@ -9699,14 +9695,6 @@ Each response contains the converted Markdown from a specific source format.</so
       <trans-unit id="375447935632316017" datatype="html">
         <source>🤖️ System Prompts</source>
         <target>🤖️ システムプロンプト</target>
-      </trans-unit>
-      <trans-unit id="6740849089414916008" datatype="html">
-        <source>Settings: System Prompts</source>
-        <target>設定: システムプロンプト</target>
-      </trans-unit>
-      <trans-unit id="8197490537322813622" datatype="html">
-        <source>System Prompts</source>
-        <target>システムプロンプト</target>
       </trans-unit>
       <trans-unit id="9010160822463018309" datatype="html">
         <source>prompts</source>
@@ -9719,6 +9707,56 @@ Each response contains the converted Markdown from a specific source format.</so
         <target>警告！
  デフォルトのシステムプロンプトを読み込みます。
  デフォルトのシステムプロンプトをカスタマイズしている場合、変更は上書きされます。</target>
+      </trans-unit>
+      <trans-unit id="2156372022215045773" datatype="html">
+        <source>Enable restoring the default scrape config with /api/v1/fn/scrape/defaults.</source>
+        <target>/api/v1/fn/scrape/defaults でデフォルトのスクレイプ設定を復元できるようにします。</target>
+      </trans-unit>
+      <trans-unit id="2404743886770565066" datatype="html">
+        <source>🪝 Scrape Defaults Function</source>
+        <target>🪝 スクレイプのデフォルト関数</target>
+      </trans-unit>
+      <trans-unit id="2540722134248375863" datatype="html">
+        <source>✍️ Notes Defaults Function</source>
+        <target>✍️ ノートのデフォルト関数</target>
+      </trans-unit>
+      <trans-unit id="272579686488735967" datatype="html">
+        <source>Enable restoring the default summary system prompt with /api/v1/fn/summary/defaults.</source>
+        <target>/api/v1/fn/summary/defaults でデフォルトの要約システムプロンプトを復元できるようにします。</target>
+      </trans-unit>
+      <trans-unit id="3389268505109574989" datatype="html">
+        <source>Enable restoring the default Navi system prompts with /api/v1/fn/navi/defaults.</source>
+        <target>/api/v1/fn/navi/defaults でデフォルトのNaviシステムプロンプトを復元できるようにします。</target>
+      </trans-unit>
+      <trans-unit id="5452402780807487460" datatype="html">
+        <source>🔡️ Translate Defaults Function</source>
+        <target>🔡️ 翻訳のデフォルト関数</target>
+      </trans-unit>
+      <trans-unit id="5784108559315037152" datatype="html">
+        <source>Enable restoring the default oEmbed providers from oembed.com with /api/v1/fn/oembed/defaults.</source>
+        <target>/api/v1/fn/oembed/defaults で oembed.com からデフォルトのoEmbedプロバイダーを復元できるようにします。</target>
+      </trans-unit>
+      <trans-unit id="644023663634842533" datatype="html">
+        <source>🎗️</source>
+      </trans-unit>
+      <trans-unit id="7607030397491840443" datatype="html">
+        <source>👻️ Navi Defaults Function</source>
+        <target>👻️ Naviのデフォルト関数</target>
+      </trans-unit>
+      <trans-unit id="7903302048086384684" datatype="html">
+        <source>✂️ Summarize Defaults Function</source>
+        <target>✂️ 要約のデフォルト関数</target>
+      </trans-unit>
+      <trans-unit id="8712644532406329932" datatype="html">
+        <source>‼️</source>
+      </trans-unit>
+      <trans-unit id="8814624795539711626" datatype="html">
+        <source>Enable restoring the default notes badges with /api/v1/fn/notes/defaults.</source>
+        <target>/api/v1/fn/notes/defaults でデフォルトのノートバッジを復元できるようにします。</target>
+      </trans-unit>
+      <trans-unit id="9096173646134455394" datatype="html">
+        <source>Enable restoring the default translate system prompts with /api/v1/fn/translate/defaults.</source>
+        <target>/api/v1/fn/translate/defaults でデフォルトの翻訳システムプロンプトを復元できるようにします。</target>
       </trans-unit>
     </body>
   </file>

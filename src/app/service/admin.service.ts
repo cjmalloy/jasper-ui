@@ -12,6 +12,7 @@ import { bundleSize, clear, condition, Config, EditorButton, Mod, TagPageArgs } 
 import { Template } from '../model/template';
 import { tagDeleteNotice } from '../mods/delete';
 import { pdfEmbedUrl } from '../mods/media/pdf';
+import { isDefaultsFn } from '../mods/defaults';
 import { DEFAULT_WIKI_PREFIX } from '../mods/org/wiki';
 import { progress } from '../store/bus';
 import { Store } from '../store/store';
@@ -290,8 +291,18 @@ export class AdminService {
     return concat(...installs).pipe(
       toArray(),
       switchMap(() => this.init$),
+      tap(() => this.runDefaultsFns()),
       switchMap(() => this.logDefaultReceipts$()),
     );
+  }
+
+  /**
+   * Run the fn/{path}/defaults functions of the default mods. Only on the first run.
+   */
+  private runDefaultsFns() {
+    for (const t of this.defaultTemplates.filter(t => isDefaultsFn(t.tag))) {
+      this.store.eventBus.fire('post:' + t.tag);
+    }
   }
 
   private logDefaultReceipts$(): Observable<any> {
@@ -601,8 +612,8 @@ export class AdminService {
     return this.pluginConfigProperty('submitDm');
   });
 
-  readonly settings = computed(() => {
-    return this.pluginConfigProperty('settings');
+  readonly settings = computed<Config[]>(() => {
+    return [...this.pluginConfigProperty('settings'), ...this.templateConfigProperty('settings')];
   });
 
   readonly submitSettings = computed(() => {
@@ -933,9 +944,9 @@ export class AdminService {
     }, {});
   }
 
-  getPluginSettings(tags?: string[]) {
+  getPluginSettings(tags?: string[]): Plugin[] {
     const match = ['plugin', ...(tags || [])];
-    return this.settings().filter(p => hasTag(p.tag, match));
+    return this.settings().filter(p => hasTag(p.tag, match)) as Plugin[];
   }
 
   getTemplates(tag = ''): Template[] {
@@ -1076,16 +1087,6 @@ export class AdminService {
     };
     if (!result.plugin.length && !result.template.length) return undefined;
     return result;
-  }
-
-  /**
-   * Overwrite each Ref with its bundled default in the local origin.
-   */
-  loadDefaultRefs$(refs: Ref[]): Observable<any> {
-    const origin = this.store.account.origin();
-    return concat(...refs.map(ref => defer(() => this.refs.delete(ref.url, origin)).pipe(
-      switchMap(() => this.refs.create({ ...ref, origin })),
-    ))).pipe(toArray());
   }
 
   installPlugin$(def: Plugin, _: progress) {

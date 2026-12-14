@@ -19,12 +19,6 @@
        [class.current-tab]="group === store.view.settingsGroup()"
        [title]="group[0].config?.mod || group[0].name || group[0].tag">{{ group[0].config?.settings || group[0].tag }}</a>
   }
-  @if (prompts()) {
-    <a routerLink="./prompt"
-       routerLinkActive="current-tab"
-       i18n-title title="🤖️ System Prompts"
-       i18n>prompts</a>
-  }
   <a routerLink="./user"
      routerLinkActive="current-tab"
      i18n-title title="🧑️ User permissions"

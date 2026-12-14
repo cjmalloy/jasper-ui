@@ -82,7 +82,6 @@ export class SearchComponent {
       case 'settings/plugin': return $localize`plugins`;
       case 'settings/template': return $localize`templates`;
       case 'settings/ref': return this.admin.getPlugin(this.store.view.settingsTag())?.name || this.store.view.settingsTag();
-      case 'settings/prompt': return $localize`prompts`;
     }
     return view || '';
   }

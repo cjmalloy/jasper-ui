@@ -4,8 +4,6 @@ import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { forwardRef } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { of } from 'rxjs';
-import { catchAll } from '../../../mods/sync/scrape';
 import { AdminService } from '../../../service/admin.service';
 
 import { SettingsRefPage } from './ref.component';
@@ -81,12 +79,7 @@ describe('SettingsRefPage', () => {
     });
   }
 
-  it('fires the defaults event and loads the default Refs of each plugin', () => {
-    const admin = TestBed.inject(AdminService);
-    component.store.view.settingsTabs.set([
-      { tag: '+plugin/oembed', origin: '', config: { settings: 'defaults', defaultsEvent: 'post:fn/oembed/defaults' } },
-      { tag: '+plugin/scrape', origin: '', config: { settings: 'defaults', defaultsConfirm: 'Sure?', defaultRefs: [catchAll] } },
-    ] as any);
+  function route(tag: string) {
     component.store.view.route.routeSnapshot.set({
       queryParams: {},
       firstChild: {
@@ -95,17 +88,37 @@ describe('SettingsRefPage', () => {
         url: [{ path: 'settings' }],
         firstChild: {
           routeConfig: { path: 'ref/:tag' },
-          params: { tag: '+plugin/oembed' },
+          params: { tag },
         },
       },
     } as any);
+  }
+
+  it('fires the defaults events of installed functions', () => {
+    const admin = TestBed.inject(AdminService);
+    vi.spyOn(admin, 'getTemplate').mockImplementation(tag => tag === 'fn/oembed/defaults' ? { tag } as any : undefined);
+    component.store.view.settingsTabs.set([
+      { tag: '+plugin/oembed', origin: '', config: { settings: 'defaults', defaultsEvent: 'post:fn/oembed/defaults' } },
+      { tag: '+plugin/scrape', origin: '', config: { settings: 'defaults', defaultsConfirm: 'Sure?', defaultsEvent: 'post:fn/scrape/defaults' } },
+    ] as any);
+    route('+plugin/oembed');
     const fire = vi.spyOn(component.store.eventBus, 'fire');
-    vi.spyOn(window, 'confirm').mockReturnValue(true);
-    const load = vi.spyOn(admin, 'loadDefaultRefs$').mockReturnValue(of([]));
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
 
     component.loadDefaults();
 
     expect(fire.mock.calls.map(c => c[0])).toEqual(['post:fn/oembed/defaults']);
-    expect(load).toHaveBeenCalledWith([catchAll]);
+    expect(confirm).not.toHaveBeenCalled();
+  });
+
+  it('lists the protected tag of a template settings tab', () => {
+    component.store.view.settingsTabs.set([
+      { tag: 'system/prompt', origin: '', config: { settings: 'prompts' } },
+    ] as any);
+    route('system/prompt');
+
+    fixture.detectChanges();
+
+    expect(component.query.args()!.query).toBe('system/prompt@|+system/prompt@');
   });
 });

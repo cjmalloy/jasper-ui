@@ -95,14 +95,10 @@ export interface Config extends Tag {
      */
     defaultsConfirm?: string;
     /**
-     * Event fired by the load defaults button.
+     * Events fired by the load defaults button.
      * For example, `post:fn/oembed/defaults` posts to a server function.
      */
-    defaultsEvent?: string;
-    /**
-     * Refs overwritten in the local origin by the load defaults button.
-     */
-    defaultRefs?: Ref[];
+    defaultsEvent?: string | string[];
     /**
      * Snippet added to the AI system prompt.
      */

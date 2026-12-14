@@ -3,7 +3,7 @@ import { isEqual, uniq } from 'lodash-es';
 import { Ext } from '../model/ext';
 import { Plugin } from '../model/plugin';
 import { Ref, RefSort } from '../model/ref';
-import { TagSort } from '../model/tag';
+import { Config, TagSort } from '../model/tag';
 import { Template } from '../model/template';
 import { User } from '../model/user';
 import { RootConfig } from '../mods/root';
@@ -33,7 +33,7 @@ export type View =
   'tag' | 'tags' | 'query' |
   'inbox/all' | 'inbox/sent' | 'inbox/alarms' | 'inbox/dms' | 'inbox/modlist' | 'inbox/reports' | 'inbox/ref' |
   'ref/summary' | 'ref/comments' | 'ref/thread' | 'ref/responses' | 'ref/errors' | 'ref/sources' | 'ref/alts' | 'ref/versions' |
-  'settings/user' | 'settings/plugin' | 'settings/template' | 'settings/ref' | 'settings/prompt';
+  'settings/user' | 'settings/plugin' | 'settings/template' | 'settings/ref';
 
 export type Type = 'ref' | 'ext' | 'user' | 'plugin' | 'template';
 
@@ -79,7 +79,7 @@ export class ViewStore {
    */
   readonly modUpdates = signal<ReadonlySet<string>>(new Set());
   readonly inboxTabs = signal<Plugin[]>([]);
-  readonly settingsTabs = signal<Plugin[]>([]);
+  readonly settingsTabs = signal<Config[]>([]);
   /**
    * Current map center and zoom, updated as the map is panned.
    */
@@ -259,7 +259,7 @@ export class ViewStore {
    * Settings tabs merged by their settings label, in order.
    */
   readonly settingsGroups = computed(() => {
-    const groups = new Map<string, Plugin[]>();
+    const groups = new Map<string, Config[]>();
     for (const p of this.settingsTabs()) {
       const label = p.config?.settings || p.tag;
       groups.set(label, [...groups.get(label) || [], p]);
@@ -316,7 +316,6 @@ export class ViewStore {
           case 'plugin': return 'settings/plugin';
           case 'template': return 'settings/template';
           case 'ref/:tag': return 'settings/ref';
-          case 'prompt': return 'settings/prompt';
         }
         return undefined;
       case 'inbox':
@@ -340,7 +339,7 @@ export class ViewStore {
 
   readonly showRemotesCheckbox = computed(() => {
     if (this.originFilter()) return false;
-    return ['tags', 'settings/user', 'settings/plugin', 'settings/template', 'settings/ref', 'settings/prompt', 'inbox/ref'].includes(this.current()!);
+    return ['tags', 'settings/user', 'settings/plugin', 'settings/template', 'settings/ref', 'inbox/ref'].includes(this.current()!);
   });
 
   readonly type = computed((): Type | undefined => {
@@ -354,8 +353,7 @@ export class ViewStore {
       current ==='all' ||
       current ==='local' ||
       current ==='tag' ||
-      current ==='query' ||
-      current === 'settings/prompt') {
+      current ==='query' ) {
       return 'ref';
     }
     if (current.startsWith('settings/')) {

@@ -11,13 +11,13 @@ import { durationPlugin } from '../mods/media/duration';
 import { cachePlugin } from '../mods/system/cache';
 import { scrapePlugin } from '../mods/sync/scrape';
 import { userTemplate } from '../mods/user';
-import { modId, ORIGIN_WILDCARD_REGEX, TAG_ORIGIN_SELECTOR_REGEX } from '../util/format';
+import { isDefaultsFn } from '../mods/defaults';
+import { configGroups, modId, ORIGIN_WILDCARD_REGEX, TAG_ORIGIN_SELECTOR_REGEX } from '../util/format';
 import { validFilterColumn, validSortColumn } from '../util/query';
 import { catchError, firstValueFrom, of, Subject, throwError } from 'rxjs';
 import { Store } from '../store/store';
 import { AdminService, hotIndexSuggestions } from './admin.service';
 import { PluginService } from './api/plugin.service';
-import { RefService } from './api/ref.service';
 import { TemplateService } from './api/template.service';
 import { ConfigService } from './config.service';
 
@@ -90,20 +90,24 @@ describe('AdminService', () => {
     expect(create).toHaveBeenCalled();
   });
 
-  it('should overwrite default Refs in the local origin', () => {
-    TestBed.inject(Store).account.origin.set('@home');
-    const refs = TestBed.inject(RefService);
-    const calls: string[] = [];
-    vi.spyOn(refs, 'delete').mockImplementation((url, origin) => {
-      calls.push(`delete ${url}${origin}`);
-      return of(undefined);
-    });
-    vi.spyOn(refs, 'create').mockImplementation(ref => {
-      calls.push(`create ${ref.url}${ref.origin}`);
-      return of('');
-    });
-    service.loadDefaultRefs$([{ url: 'config:a' }, { url: 'config:b' }]).subscribe();
-    expect(calls).toEqual(['delete config:a@home', 'create config:a@home', 'delete config:b@home', 'create config:b@home']);
+  it('should run the default mods defaults functions on the first run', async () => {
+    await firstValueFrom(service.loadBundled$());
+    vi.spyOn(TestBed.inject(PluginService), 'create').mockReturnValue(of(null as any));
+    vi.spyOn(TestBed.inject(TemplateService), 'create').mockReturnValue(of(null as any));
+    vi.spyOn(service, 'init$', 'get').mockReturnValue(of(null));
+    const fire = vi.spyOn(TestBed.inject(Store).eventBus, 'fire');
+    service.installDefaults$().subscribe();
+    expect(fire.mock.calls.map(c => c[0])).toEqual(expect.arrayContaining(['post:fn/oembed/defaults', 'post:fn/scrape/defaults']));
+    expect(fire.mock.calls.map(c => c[0])).not.toContain('post:fn/navi/defaults');
+  });
+
+  it('should show each defaults function in the same setup group as its mod', async () => {
+    await firstValueFrom(service.loadBundled$());
+    const all = { ...service.def.plugins, ...service.def.templates };
+    for (const t of Object.values(service.def.templates).filter(t => isDefaultsFn(t.tag))) {
+      const groups = Object.values(configGroups(Object.fromEntries(Object.entries(all).filter(([, c]) => modId(c) === modId(t)))));
+      expect(groups.flat().length, t.tag).toBe(1);
+    }
   });
 
   it('should only report no mods when nothing but _config templates are installed', () => {
