@@ -9,7 +9,7 @@ export const translateQueryPlugin: Plugin = {
   name: $localize`🔡️️💭️ Translate`,
   config: {
     mod: $localize`🔡️ Translate`,
-    version: 3,
+    version: 4,
     type: 'tool',
     default: false,
     add: true,

@@ -9,7 +9,7 @@ export const summaryQueryPlugin: Plugin = {
   name: $localize`✂️️💭️ Summarize`,
   config: {
     mod: $localize`✂️ Summarize`,
-    version: 3,
+    version: 4,
     type: 'tool',
     default: false,
     add: true,
