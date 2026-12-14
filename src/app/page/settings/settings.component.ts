@@ -1,4 +1,4 @@
-import { Component, inject } from '@angular/core';
+import { Component, computed, inject } from '@angular/core';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { SidebarComponent } from '../../component/sidebar/sidebar.component';
 import { TabsComponent } from '../../component/tabs/tabs.component';
@@ -6,6 +6,7 @@ import { AdminService } from '../../service/admin.service';
 import { AuthzService } from '../../service/authz.service';
 import { ConfigService } from '../../service/config.service';
 import { Store } from '../../store/store';
+import { hasPrefix } from '../../util/tag';
 
 @Component({
   selector: 'app-settings-page',
@@ -25,6 +26,8 @@ export class SettingsPage {
   config = inject(ConfigService);
   private auth = inject(AuthzService);
   store = inject(Store);
+
+  readonly prompts = computed(() => Object.values(this.admin.status().plugins).some(p => hasPrefix(p?.tag, 'plugin/delta/ai')));
 
   constructor() {
     if (!this.store.view.settingsTabs().length) {

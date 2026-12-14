@@ -4,7 +4,7 @@ import { marked, MarkedExtension, Renderer, Token, TokenizerAndRendererExtension
 import type markedKatex from 'marked-katex-extension';
 import { catchError, EMPTY, forkJoin, map, Observable, of, retry, Subscription, switchMap } from 'rxjs';
 import { Ext } from '../model/ext';
-import { Oembed, resolveOembed } from '../model/oembed';
+import { Oembed } from '../model/oembed';
 import { Page } from '../model/page';
 import { Ref, RefPageArgs, RefSort } from '../model/ref';
 import { wikiUriFormat } from '../mods/org/wiki';
@@ -41,7 +41,7 @@ import { RefService } from './api/ref.service';
 import { ConfigService } from './config.service';
 import { EditorService } from './editor.service';
 import { VisibilityService } from './visibility.service';
-import { FnService } from './api/fn.service';
+import { OEmbedService } from './api/oembed.service';
 
 /**
  * marked is a global singleton, so KaTeX is gated per parse instead of
@@ -83,7 +83,7 @@ export class EmbedService {
   private editor = inject(EditorService);
   private refs = inject(RefService);
   private exts = inject(ExtService);
-  private fn = inject(FnService);
+  private oembeds = inject(OEmbedService);
   private store = inject(Store);
   private vis = inject(VisibilityService);
 
@@ -579,9 +579,8 @@ export class EmbedService {
                 t.remove();
               } else {
                 const theme = this.store.darkTheme() ? 'dark' : undefined;
-                return (!this.admin.getTemplate('fn/oembed') ? of<Oembed | null>(null) : this.fn.run<Oembed>('fn/oembed', { params: { url, theme }, cache: true }).pipe(
-                  map(o => resolveOembed(o, url)),
-                )).pipe(
+                const oembed$: Observable<Oembed | null> = this.admin.getTemplate('fn/oembed') ? this.oembeds.get(url, theme) : of(null);
+                return oembed$.pipe(
                   catchError(() => of(null)),
                   map(oembed => {
                     if (!oembed && !this.admin.getPlugin('plugin/image')) {

@@ -112,15 +112,11 @@ export interface Plugin extends Config {
      */
     published?: string;
     /**
-     * Has built in defaults available. Should respond to the event `${tag}:defaults`.
-     */
-    hasDefaults?: boolean;
-    /**
-     * Require user to confirm resetting defaults with this message.
+     * Require user to confirm loading defaults with this message.
      */
     defaultsConfirm?: string;
     /**
-     * Event to fire instead of `${tag}:defaults`, also fired after installing the default mods.
+     * Event fired by the load defaults button on the settings page.
      * For example, `post:fn/oembed/defaults` posts to a server function.
      */
     defaultsEvent?: string;

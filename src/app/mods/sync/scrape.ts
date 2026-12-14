@@ -22,7 +22,6 @@ export const scrapePlugin: Plugin = {
       { label: $localize`🪝`, title: $localize`Scrape Webpage`, event: 'scrape', eventDone: 'scrape-done', scheme: 'https:', global: true },
     ],
     description: $localize`Configure CSS classes for scraping websites.`,
-    hasDefaults: true,
     defaultsConfirm: $localize`Warning!
  This will load in the default scrape config to be used when a site-specific config cannot be found.
  If you have customized the default scrape config your changes will be overwritten.`,
@@ -660,5 +659,8 @@ export const scrapeMod: Mod = {
   ],
   template: [
     scrapeFnTemplate,
+  ],
+  defaultRefs: [
+    catchAll,
   ],
 };

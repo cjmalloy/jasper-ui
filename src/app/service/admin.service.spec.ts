@@ -13,10 +13,11 @@ import { scrapePlugin } from '../mods/sync/scrape';
 import { userTemplate } from '../mods/user';
 import { modId, ORIGIN_WILDCARD_REGEX, TAG_ORIGIN_SELECTOR_REGEX } from '../util/format';
 import { validFilterColumn, validSortColumn } from '../util/query';
-import { catchError, defer, firstValueFrom, of, Subject, throwError } from 'rxjs';
+import { catchError, firstValueFrom, of, Subject, throwError } from 'rxjs';
 import { Store } from '../store/store';
 import { AdminService, hotIndexSuggestions } from './admin.service';
 import { PluginService } from './api/plugin.service';
+import { RefService } from './api/ref.service';
 import { TemplateService } from './api/template.service';
 import { ConfigService } from './config.service';
 
@@ -89,26 +90,28 @@ describe('AdminService', () => {
     expect(create).toHaveBeenCalled();
   });
 
-  it('should load defaults after installing default mods', async () => {
-    await firstValueFrom(service.loadBundled$());
-    const store = TestBed.inject(Store);
-    store.account.admin = true;
+  it('should overwrite default Refs in the local origin', () => {
+    TestBed.inject(Store).account.origin.set('@home');
+    const refs = TestBed.inject(RefService);
     const calls: string[] = [];
-    vi.spyOn(TestBed.inject(PluginService), 'create').mockImplementation(() => defer(() => {
-      calls.push('install');
-      return of(null as any);
-    }));
-    vi.spyOn(TestBed.inject(TemplateService), 'create').mockImplementation(() => defer(() => {
-      calls.push('install');
-      return of(null as any);
-    }));
-    store.eventBus.events.subscribe(({ event }) => {
-      if (event === '*:defaults') calls.push('defaults');
+    vi.spyOn(refs, 'delete').mockImplementation((url, origin) => {
+      calls.push(`delete ${url}${origin}`);
+      return of(undefined);
     });
-    vi.spyOn(service, 'init$', 'get').mockReturnValue(of(null));
-    service.firstRun$.subscribe();
-    expect(calls.length).toBeGreaterThan(1);
-    expect(calls.indexOf('defaults')).toBe(calls.length - 1);
+    vi.spyOn(refs, 'create').mockImplementation(ref => {
+      calls.push(`create ${ref.url}${ref.origin}`);
+      return of('');
+    });
+    service.loadDefaultRefs$([{ url: 'config:a' }, { url: 'config:b' }]).subscribe();
+    expect(calls).toEqual(['delete config:a@home', 'create config:a@home', 'delete config:b@home', 'create config:b@home']);
+  });
+
+  it('should not log default Refs in mod receipts', () => {
+    const refs = TestBed.inject(RefService);
+    vi.spyOn(refs, 'delete').mockReturnValue(of(undefined));
+    const create = vi.spyOn(refs, 'create').mockReturnValue(of(''));
+    service.logModReceipt$('scrape', { plugin: [scrapePlugin], defaultRefs: [{ url: 'config:a' }] }, () => {}).subscribe();
+    expect(create.mock.calls[0][0].plugins!['plugin/mod']).toEqual({ plugin: [scrapePlugin] });
   });
 
   it('should only report no mods when nothing but _config templates are installed', () => {

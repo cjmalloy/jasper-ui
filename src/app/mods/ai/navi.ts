@@ -1964,7 +1964,7 @@ question or topic at hand.
 };
 
 export const naviMod: Mod = {
-  ref: [
+  defaultRefs: [
     systemPrompt,
     modPrompt,
     extPrompt,

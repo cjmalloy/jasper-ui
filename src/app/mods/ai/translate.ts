@@ -205,7 +205,7 @@ export const translatePromptIt: Ref = {
 };
 
 export const translateMod: Mod = {
-  ref: [
+  defaultRefs: [
     translatePrompt,
     translatePromptEn,
     translatePromptFr,

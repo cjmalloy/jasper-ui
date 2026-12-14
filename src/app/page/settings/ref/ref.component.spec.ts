@@ -4,6 +4,9 @@ import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { forwardRef } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
+import { firstValueFrom, of } from 'rxjs';
+import { catchAll } from '../../../mods/sync/scrape';
+import { AdminService } from '../../../service/admin.service';
 
 import { SettingsRefPage } from './ref.component';
 
@@ -78,10 +81,12 @@ describe('SettingsRefPage', () => {
     });
   }
 
-  it('fires the defaults event of each plugin', () => {
+  it('fires the defaults event and loads the default Refs of each plugin', async () => {
+    const admin = TestBed.inject(AdminService);
+    await firstValueFrom(admin.loadBundled$());
     component.store.view.settingsTabs.set([
-      { tag: '+plugin/oembed', origin: '', config: { settings: 'oembed', hasDefaults: true, defaultsEvent: 'post:fn/oembed/defaults' } },
-      { tag: '+plugin/scrape', origin: '', config: { settings: 'oembed', hasDefaults: true } },
+      { tag: '+plugin/oembed', origin: '', config: { settings: 'defaults', defaultsEvent: 'post:fn/oembed/defaults' } },
+      { tag: '+plugin/scrape', origin: '', config: { settings: 'defaults', defaultsConfirm: 'Sure?' } },
     ] as any);
     component.store.view.route.routeSnapshot.set({
       queryParams: {},
@@ -96,9 +101,12 @@ describe('SettingsRefPage', () => {
       },
     } as any);
     const fire = vi.spyOn(component.store.eventBus, 'fire');
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    const load = vi.spyOn(admin, 'loadDefaultRefs$').mockReturnValue(of([]));
 
     component.loadDefaults();
 
-    expect(fire.mock.calls.map(c => c[0])).toEqual(['post:fn/oembed/defaults', '+plugin/scrape:defaults']);
+    expect(fire.mock.calls.map(c => c[0])).toEqual(['post:fn/oembed/defaults']);
+    expect(load).toHaveBeenCalledWith([catchAll]);
   });
 });

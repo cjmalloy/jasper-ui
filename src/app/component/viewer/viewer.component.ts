@@ -21,7 +21,7 @@ import { BehaviorSubject, catchError, firstValueFrom, map, of, startWith, Subjec
 import { ImageDirective } from '../../directive/image.directive';
 import { ResizeHandleDirective } from '../../directive/resize-handle.directive';
 import { ResizeDirective } from '../../directive/resize.directive';
-import { Oembed, resolveOembed } from '../../model/oembed';
+import { Oembed } from '../../model/oembed';
 import { Page } from '../../model/page';
 import { getPluginScope, PluginApi } from '../../model/plugin';
 import { mapRef, Ref, RefUpdates } from '../../model/ref';
@@ -56,7 +56,7 @@ import { PlaylistComponent } from '../playlist/playlist.component';
 import { QrComponent } from '../qr/qr.component';
 import { RefComponent } from '../ref/ref.component';
 import { TodoComponent } from '../todo/todo.component';
-import { FnService } from '../../service/api/fn.service';
+import { OEmbedService } from '../../service/api/oembed.service';
 
 @Component({
   selector: 'app-viewer',
@@ -93,7 +93,7 @@ export class ViewerComponent {
   config = inject(ConfigService);
   admin = inject(AdminService);
   private proxy = inject(ProxyService);
-  private fn = inject(FnService);
+  private oembeds = inject(OEmbedService);
   private actions = inject(ActionService);
   private embeds = inject(EmbedService);
   private editor = inject(EditorService);
@@ -192,8 +192,7 @@ export class ViewerComponent {
   }, { equal: isEqual });
   /** undefined while loading, null if there is no oEmbed. */
   readonly oembed = toSignal(toObservable(this.oembedRequest).pipe(
-    switchMap(request => request && this.admin.getTemplate('fn/oembed') ? this.fn.run<Oembed>('fn/oembed', { params: { url: request.url, theme: request.theme, maxwidth: request.width, maxheight: request.height }, cache: true }).pipe(
-      map(o => resolveOembed(o, request.url)),
+    switchMap(request => request && this.admin.getTemplate('fn/oembed') ? this.oembeds.get(request.url, request.theme, request.width, request.height).pipe(
       catchError(() => of(null)),
       startWith(undefined),
     ) : of(request ? null : undefined)),

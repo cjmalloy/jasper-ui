@@ -33,7 +33,7 @@ export type View =
   'tag' | 'tags' | 'query' |
   'inbox/all' | 'inbox/sent' | 'inbox/alarms' | 'inbox/dms' | 'inbox/modlist' | 'inbox/reports' | 'inbox/ref' |
   'ref/summary' | 'ref/comments' | 'ref/thread' | 'ref/responses' | 'ref/errors' | 'ref/sources' | 'ref/alts' | 'ref/versions' |
-  'settings/user' | 'settings/plugin' | 'settings/template' | 'settings/ref';
+  'settings/user' | 'settings/plugin' | 'settings/template' | 'settings/ref' | 'settings/prompt';
 
 export type Type = 'ref' | 'ext' | 'user' | 'plugin' | 'template';
 
@@ -316,6 +316,7 @@ export class ViewStore {
           case 'plugin': return 'settings/plugin';
           case 'template': return 'settings/template';
           case 'ref/:tag': return 'settings/ref';
+          case 'prompt': return 'settings/prompt';
         }
         return undefined;
       case 'inbox':
@@ -339,7 +340,7 @@ export class ViewStore {
 
   readonly showRemotesCheckbox = computed(() => {
     if (this.originFilter()) return false;
-    return ['tags', 'settings/user', 'settings/plugin', 'settings/template', 'settings/ref', 'inbox/ref'].includes(this.current()!);
+    return ['tags', 'settings/user', 'settings/plugin', 'settings/template', 'settings/ref', 'settings/prompt', 'inbox/ref'].includes(this.current()!);
   });
 
   readonly type = computed((): Type | undefined => {
@@ -353,7 +354,8 @@ export class ViewStore {
       current ==='all' ||
       current ==='local' ||
       current ==='tag' ||
-      current ==='query' ) {
+      current ==='query' ||
+      current === 'settings/prompt') {
       return 'ref';
     }
     if (current.startsWith('settings/')) {

@@ -1,33 +1,27 @@
 import { inject, Injectable } from '@angular/core';
-import { catchError, Observable, throwError } from 'rxjs';
-import { catchAll } from '../../mods/sync/scrape';
-import { Store } from '../../store/store';
-import { RefService } from './ref.service';
+import { map, Observable } from 'rxjs';
+import { mapRef, Ref } from '../../model/ref';
+import { FnService } from './fn.service';
 
+/**
+ * Wraps the fn/scrape/web and fn/scrape/rss server functions.
+ */
 @Injectable({
   providedIn: 'root',
 })
 export class ScrapeService {
-  private store = inject(Store);
-  private refs = inject(RefService);
+  private fn = inject(FnService);
 
-
-  constructor() {
-    const store = this.store;
-
-    store.eventBus.events.subscribe(event => {
-      if (event.event === '+plugin/scrape:defaults' || event.event === '*:defaults') {
-        this.defaults().subscribe();
-      }
-    });
+  webScrape(url: string): Observable<Ref> {
+    return this.fn.run<Ref>('fn/scrape/web', { params: { url } }).pipe(
+      map(ref => {
+        if (!ref) throw 'Web scrape failed';
+        return mapRef(ref);
+      }),
+    );
   }
 
-  defaults(): Observable<any> {
-    return this.refs.update({ ...catchAll, origin: this.store.account.origin() }).pipe(
-      catchError(err => {
-        if (err.status === 404) return this.refs.create({ ...catchAll, origin: this.store.account.origin() });
-        return throwError(() => err);
-      })
-    );
+  rss(url: string): Observable<string> {
+    return this.fn.run<string>('fn/scrape/rss', { params: { url }, text: true });
   }
 }

@@ -123,7 +123,7 @@ export const summaryPrompt: Ref = {
 };
 
 export const summaryMod: Mod = {
-  ref: [
+  defaultRefs: [
     summaryPrompt,
   ],
   plugin: [

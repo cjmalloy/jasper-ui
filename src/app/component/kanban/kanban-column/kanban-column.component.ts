@@ -30,8 +30,8 @@ import { hasTag } from '../../../util/tag';
 import { LoadingComponent } from '../../loading/loading.component';
 import { KanbanCardComponent } from '../kanban-card/kanban-card.component';
 import type { KanbanDrag } from '../kanban.component';
-import { FnService } from '../../../service/api/fn.service';
-import { Oembed, resolveOembed } from '../../../model/oembed';
+import { OEmbedService } from '../../../service/api/oembed.service';
+import { Oembed } from '../../../model/oembed';
 
 interface PendingUpload {
   id: string;
@@ -67,7 +67,7 @@ export class KanbanColumnComponent implements HasChanges {
   private accounts = inject(AccountService);
   private admin = inject(AdminService);
   private store = inject(Store);
-  private fn = inject(FnService);
+  private oembeds = inject(OEmbedService);
   private refs = inject(RefService);
   private tags = inject(TaggingService);
   private proxy = inject(ProxyService);
@@ -269,10 +269,9 @@ export class KanbanColumnComponent implements HasChanges {
       title: text,
       tags: [...tagsWithAuthor],
     };
-    (!this.admin.getTemplate('fn/oembed') ? of<Oembed | null>(null) : this.fn.run<Oembed>('fn/oembed', { params: { url: ref.url }, cache: true }).pipe(
-      map(o => resolveOembed(o, ref.url)),
+    const oembed$: Observable<Oembed | null> = this.admin.getTemplate('fn/oembed') ? this.oembeds.get(ref.url) : of(null);
+    oembed$.pipe(
       catchError(() => of(null)),
-    )).pipe(
       tap(oembed => {
         ref.tags ||= [];
         if (oembed) {

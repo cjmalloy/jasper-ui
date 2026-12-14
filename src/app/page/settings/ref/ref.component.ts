@@ -1,13 +1,18 @@
 import { Component, computed, effect, inject, viewChild } from '@angular/core';
-import { without } from 'lodash-es';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { uniqBy, without } from 'lodash-es';
+import { catchError, of } from 'rxjs';
 import { RefListComponent } from '../../../component/ref/ref-list/ref-list.component';
 import { HasChanges } from '../../../guard/pending-changes.guard';
+import { Ref } from '../../../model/ref';
+import { Mod } from '../../../model/tag';
 import { AdminService } from '../../../service/admin.service';
 import { AuthzService } from '../../../service/authz.service';
 import { ModService } from '../../../service/mod.service';
 import { QueryStore } from '../../../store/query';
 import { Store } from '../../../store/store';
 import { getArgs } from '../../../util/query';
+import { hasTag } from '../../../util/tag';
 
 @Component({
   selector: 'app-settings-ref-page',
@@ -34,7 +39,16 @@ export class SettingsRefPage implements HasChanges {
   });
   readonly plugin = computed(() => this.plugins()[0]);
   readonly writeAccess = computed(() => this.plugins().some(p => this.auth.canAddTag(p.tag)) || this.auth.canAddTag(this.store.view.settingsTag()));
-  readonly hasDefaults = computed(() => this.plugins().some(p => p.config?.hasDefaults));
+  private readonly bundled = toSignal(this.admin.loadBundled$().pipe(catchError(() => of([] as Mod[]))), { initialValue: [] as Mod[] });
+  /**
+   * Plugins with a defaults event, or default Refs bundled with their mod that this page lists.
+   */
+  readonly defaults = computed(() => this.plugins()
+    .map(plugin => ({
+      plugin,
+      refs: (this.bundled().find(m => m.plugin?.some(b => b.tag === plugin.tag))?.defaultRefs || []).filter(ref => hasTag(plugin.tag, ref)),
+    }))
+    .filter(d => d.plugin.config?.defaultsEvent || d.refs.length));
   readonly hasClearCache = computed(() => this.plugins().find(p => p.config?.hasClearCache)?.config?.hasClearCache);
   readonly settingsQuery = computed(() => {
     const remotes = this.store.view.showRemotes();
@@ -69,11 +83,14 @@ export class SettingsRefPage implements HasChanges {
   }
 
   loadDefaults() {
-    for (const p of this.plugins().filter(p => p.config?.hasDefaults)) {
-      if (!p.config?.defaultsConfirm || confirm(p.config.defaultsConfirm)) {
-        this.store.eventBus.fire(p.config?.defaultsEvent || p.tag + ':defaults');
-      }
+    const refs: Ref[] = [];
+    for (const { plugin, refs: defaultRefs } of this.defaults()) {
+      if (plugin.config?.defaultsConfirm && !confirm(plugin.config.defaultsConfirm)) continue;
+      if (plugin.config?.defaultsEvent) this.store.eventBus.fire(plugin.config.defaultsEvent);
+      refs.push(...defaultRefs);
     }
+    if (!refs.length) return;
+    this.admin.loadDefaultRefs$(uniqBy(refs, 'url')).subscribe(() => this.query.refresh());
   }
 
   clearCache() {

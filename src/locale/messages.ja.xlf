@@ -6110,21 +6110,9 @@ F: フルスクリーン切替
         <source>Are you sure you want to delete this user?</source>
         <target>このユーザーを削除してもよろしいですか？</target>
       </trans-unit>
-      <trans-unit id="756914257828569003" datatype="html">
-        <source>Installing <x id="PH" equiv-text="def.title || def.url"/> ref...</source>
-        <target><x id="PH" equiv-text="def.title || def.url"/> Refをインストール中...</target>
-      </trans-unit>
       <trans-unit id="612983901370848355" datatype="html">
         <source>Logging <x id="PH" equiv-text="mod || ref.url"/> receipt...</source>
         <target><x id="PH" equiv-text="mod || ref.url"/> のインストール記録を保存中...</target>
-      </trans-unit>
-      <trans-unit id="3630868986759354735" datatype="html">
-        <source>Installing <x id="PH" equiv-text="def.name || def.tag"/> ext...</source>
-        <target><x id="PH" equiv-text="def.name || def.tag"/> Extをインストール中...</target>
-      </trans-unit>
-      <trans-unit id="3524609671751595375" datatype="html">
-        <source>Installing <x id="PH" equiv-text="def.name || def.tag"/> user...</source>
-        <target><x id="PH" equiv-text="def.name || def.tag"/> ユーザーをインストール中...</target>
       </trans-unit>
       <trans-unit id="4744345424867452582" datatype="html">
         <source>Installing <x id="PH" equiv-text="def.name || def.tag"/> plugin...</source>
@@ -6381,12 +6369,6 @@ F: フルスクリーン切替
       <trans-unit id="1855323934004027603" datatype="html">
         <source>Browse and install community created mods.</source>
         <target>コミュニティが作成したMODを閲覧してインストールします。</target>
-      </trans-unit>
-      <trans-unit id="644023663634842533" datatype="html">
-        <source>🎗️</source>
-      </trans-unit>
-      <trans-unit id="8712644532406329932" datatype="html">
-        <source>‼️</source>
       </trans-unit>
       <trans-unit id="8343499791089897061" datatype="html">
         <source>📦️ Root Plugin</source>
@@ -7482,10 +7464,6 @@ Each response contains the converted Markdown from a specific source format.</so
         <source>Notification Cursor</source>
         <target>通知カーソル</target>
       </trans-unit>
-      <trans-unit id="1858593291803956631" datatype="html">
-        <source>⚠️ Ext <x id="PH" equiv-text="def.name || def.tag"/> already exists...</source>
-        <target>⚠️ Ext <x id="PH" equiv-text="def.name || def.tag"/> は既に存在します...</target>
-      </trans-unit>
       <trans-unit id="2090507741999597777" datatype="html">
         <source>⚠️ Template <x id="PH" equiv-text="def.name || def.tag"/> already exists...</source>
         <target>⚠️ テンプレート <x id="PH" equiv-text="def.name || def.tag"/> は既に存在します...</target>
@@ -7497,14 +7475,6 @@ Each response contains the converted Markdown from a specific source format.</so
       <trans-unit id="5344791164491756179" datatype="html">
         <source>Playlist</source>
         <target>プレイリスト</target>
-      </trans-unit>
-      <trans-unit id="561504958933416072" datatype="html">
-        <source>⚠️ Ref <x id="PH" equiv-text="def.title || def.url"/> already exists...</source>
-        <target>⚠️ Ref <x id="PH" equiv-text="def.title || def.url"/> は既に存在します...</target>
-      </trans-unit>
-      <trans-unit id="7080347165498627487" datatype="html">
-        <source>⚠️ User <x id="PH" equiv-text="def.name || def.tag"/> already exists...</source>
-        <target>⚠️ ユーザー <x id="PH" equiv-text="def.name || def.tag"/> は既に存在します...</target>
       </trans-unit>
       <trans-unit id="8661911075375968481" datatype="html">
         <source>Pick location on map</source>
@@ -9721,6 +9691,34 @@ Each response contains the converted Markdown from a specific source format.</so
       <trans-unit id="3617426480952512168" datatype="html">
         <source>Enable restoring the default oEmbed providers with /api/v1/fn/oembed/defaults.</source>
         <target>/api/v1/fn/oembed/defaults でデフォルトのoEmbedプロバイダーの復元を有効にします。</target>
+      </trans-unit>
+      <trans-unit id="3092436548043383531" datatype="html">
+        <source>Prompts used by the AI mods.</source>
+        <target>AI MODで使用されるプロンプト。</target>
+      </trans-unit>
+      <trans-unit id="375447935632316017" datatype="html">
+        <source>🤖️ System Prompts</source>
+        <target>🤖️ システムプロンプト</target>
+      </trans-unit>
+      <trans-unit id="6740849089414916008" datatype="html">
+        <source>Settings: System Prompts</source>
+        <target>設定: システムプロンプト</target>
+      </trans-unit>
+      <trans-unit id="8197490537322813622" datatype="html">
+        <source>System Prompts</source>
+        <target>システムプロンプト</target>
+      </trans-unit>
+      <trans-unit id="9010160822463018309" datatype="html">
+        <source>prompts</source>
+        <target>プロンプト</target>
+      </trans-unit>
+      <trans-unit id="6532984356092976773" datatype="html">
+        <source>Warning!
+ This will load in the default system prompts.
+ If you have customized a default system prompt your changes will be overwritten.</source>
+        <target>警告！
+ デフォルトのシステムプロンプトを読み込みます。
+ デフォルトのシステムプロンプトをカスタマイズしている場合、変更は上書きされます。</target>
       </trans-unit>
     </body>
   </file>

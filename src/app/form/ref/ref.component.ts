@@ -28,12 +28,13 @@ import { v4 as uuid } from 'uuid';
 import { LoadingComponent } from '../../component/loading/loading.component';
 import { SelectPluginComponent } from '../../component/select-plugin/select-plugin.component';
 import { ResizeHandleDirective } from '../../directive/resize-handle.directive';
-import { Oembed, resolveOembed } from '../../model/oembed';
+import { Oembed } from '../../model/oembed';
 import { mapRef, Ref } from '../../model/ref';
 import { CssUrlPipe } from '../../pipe/css-url.pipe';
 import { ThumbnailPipe } from '../../pipe/thumbnail.pipe';
 import { AdminService } from '../../service/admin.service';
-import { FnService } from '../../service/api/fn.service';
+import { OEmbedService } from '../../service/api/oembed.service';
+import { ScrapeService } from '../../service/api/scrape.service';
 import { ConfigService } from '../../service/config.service';
 import { EditorService } from '../../service/editor.service';
 import { Store } from '../../store/store';
@@ -78,7 +79,8 @@ export class RefFormComponent {
   config = inject(ConfigService);
   admin = inject(AdminService);
   private editor = inject(EditorService);
-  private fn = inject(FnService);
+  private oembeds = inject(OEmbedService);
+  private scrape = inject(ScrapeService);
   private store = inject(Store);
   private fb = inject(UntypedFormBuilder);
   private cd = inject(ChangeDetectorRef);
@@ -302,11 +304,7 @@ export class RefFormComponent {
     if (scraped) return of(scraped);
     url ||= hasTag('plugin/repost', this.tags().value) ? this.sources().value?.[0] : this.url().value;
     if (!url || !this.admin.getTemplate('fn/scrape/web')) return EMPTY;
-    return this.fn.run<Ref>('fn/scrape/web', { params: { url } }).pipe(
-      map(ref => {
-        if (!ref) throw 'Web scrape failed';
-        return mapRef(ref);
-      }),
+    return this.scrape.webScrape(url).pipe(
       tap(s => {
         this.scraped.set(s);
         const current = this.ref();
@@ -348,8 +346,7 @@ export class RefFormComponent {
       // Without the fn/scrape/web Template, still try oEmbed for the URL
       defaultIfEmpty(<Ref> { url: this.url().value }),
       catchError(() => of(<Ref> { url: this.url().value })),
-      switchMap(s => !s.url || !this.admin.getTemplate('fn/oembed') ? of(s) : this.fn.run<Oembed>('fn/oembed', { params: { url: s.url }, cache: true }).pipe(
-        map(o => resolveOembed(o, s.url)),
+      switchMap(s => !s.url || !this.admin.getTemplate('fn/oembed') ? of(s) : this.oembeds.get(s.url).pipe(
         map(oembed => {
           this.oembed.set(oembed!);
           if (oembed) s.title ||= oembed.title || '';

@@ -4,8 +4,7 @@ import { Ref } from '../model/ref';
 import { AdminService } from '../service/admin.service';
 import { ProxyService } from '../service/api/proxy.service';
 import { hasTag } from '../util/tag';
-import { FnService } from '../service/api/fn.service';
-import { Oembed, resolveOembed } from '../model/oembed';
+import { OEmbedService } from '../service/api/oembed.service';
 
 type ThumbnailRef = Pick<Ref, 'url' | 'origin' | 'plugins' | 'tags'>;
 
@@ -15,7 +14,7 @@ type ThumbnailRef = Pick<Ref, 'url' | 'origin' | 'plugins' | 'tags'>;
 })
 export class ThumbnailPipe implements PipeTransform {
   private admin = inject(AdminService);
-  private fn = inject(FnService);
+  private oembeds = inject(OEmbedService);
   private proxy = inject(ProxyService);
 
 
@@ -34,8 +33,7 @@ export class ThumbnailPipe implements PipeTransform {
       if (hasTag('plugin/embed', ref)) {
         if (!this.admin.getTemplate('fn/oembed')) return of('');
         const url = ref.plugins?.['plugin/embed']?.url || ref.url;
-        return this.fn.run<Oembed>('fn/oembed', { params: { url }, cache: true }).pipe(
-          map(o => resolveOembed(o, url)),
+        return this.oembeds.get(url).pipe(
           catchError(() => of(null)),
           map(oembed => {
             if (oembed?.thumbnail_url) {

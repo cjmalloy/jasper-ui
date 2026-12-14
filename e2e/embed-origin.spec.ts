@@ -117,7 +117,7 @@ test.describe.serial('Embed iframe origin', () => {
   }
 
   test('enable mods', async ({ page }) => {
-    await mod(page, '#mod-root', '#mod-pdf', '#mod-cache', '#mod-filecache');
+    await mod(page, '#mod-root', '#mod-pdf', '#mod-cache', '#mod-filecache', '#mod-oembed');
   });
 
   test('UI and API share the jasper.test origin', async ({ page }) => {

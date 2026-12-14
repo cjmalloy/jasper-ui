@@ -1,5 +1,4 @@
 import { DateTime } from 'luxon';
-import { Ext } from '../../model/ext';
 import { Mod } from '../../model/tag';
 import { Template } from '../../model/template';
 
@@ -118,22 +117,8 @@ export const notesTemplate: Template = {
   }
 };
 
-export const reminderExt: Ext = {
-  tag: 'reminder',
-  name: $localize`🎗️`
-}
-
-export const importantExt: Ext = {
-  tag: 'reminder',
-  name: $localize`‼️`
-}
-
 export const notesMod: Mod = {
   template: [
     notesTemplate,
   ],
-  ext: [
-    reminderExt,
-    importantExt,
-  ]
 };
