@@ -21,7 +21,7 @@ import { v4 as uuid } from 'uuid';
 import { FakeLinkDirective } from '../../directive/fake-link.directive';
 import { Ext } from '../../model/ext';
 import { mapPlugin, Plugin } from '../../model/plugin';
-import { Config, hydrate } from '../../model/tag';
+import { hydrate } from '../../model/tag';
 import { getTemplateScope, mapTemplate, Template } from '../../model/template';
 import { getMailbox } from '../../mods/mailbox';
 import { RootConfig } from '../../mods/root';
@@ -109,7 +109,7 @@ export class SidebarComponent {
   readonly tagInput = input('', { alias: 'tag' });
   readonly tag = linkedSignal(() => this.tagInput() || this.ext()?.tag || '');
   readonly activeExts = input<Ext[]>([]);
-  readonly group = input<Config[]>([]);
+  readonly group = input<Plugin[]>([]);
   readonly showToggle = input(true);
   readonly home = input(false);
   readonly floating = input(true);
@@ -139,7 +139,7 @@ export class SidebarComponent {
    */
   readonly pluginSubmits = computed(() => {
     if (this.group().length < 2) return [];
-    return (this.group() as Plugin[])
+    return this.group()
       .filter(p => this.auth.canAddTag(p.tag) && !p.config?.reply)
       .map(p => {
         const addTags = getAddTags(p.tag, p, this.rootConfig(), this.home())

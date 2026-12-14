@@ -9688,18 +9688,6 @@ Each response contains the converted Markdown from a specific source format.</so
         <source>📡️ oEmbed Defaults Function</source>
         <target>📡️ oEmbedデフォルト関数</target>
       </trans-unit>
-      <trans-unit id="3092436548043383531" datatype="html">
-        <source>Prompts used by the AI mods.</source>
-        <target>AI MODで使用されるプロンプト。</target>
-      </trans-unit>
-      <trans-unit id="375447935632316017" datatype="html">
-        <source>🤖️ System Prompts</source>
-        <target>🤖️ システムプロンプト</target>
-      </trans-unit>
-      <trans-unit id="9010160822463018309" datatype="html">
-        <source>prompts</source>
-        <target>プロンプト</target>
-      </trans-unit>
       <trans-unit id="6532984356092976773" datatype="html">
         <source>Warning!
  This will load in the default system prompts.

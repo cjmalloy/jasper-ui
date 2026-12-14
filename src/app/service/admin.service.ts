@@ -611,8 +611,8 @@ export class AdminService {
     return this.pluginConfigProperty('submitDm');
   });
 
-  readonly settings = computed<Config[]>(() => {
-    return [...this.pluginConfigProperty('settings'), ...this.templateConfigProperty('settings')];
+  readonly settings = computed(() => {
+    return this.pluginConfigProperty('settings');
   });
 
   readonly submitSettings = computed(() => {
@@ -943,9 +943,9 @@ export class AdminService {
     }, {});
   }
 
-  getPluginSettings(tags?: string[]): Plugin[] {
+  getPluginSettings(tags?: string[]) {
     const match = ['plugin', ...(tags || [])];
-    return this.settings().filter(p => hasTag(p.tag, match)) as Plugin[];
+    return this.settings().filter(p => hasTag(p.tag, match));
   }
 
   getTemplates(tag = ''): Template[] {
@@ -1086,6 +1086,23 @@ export class AdminService {
     };
     if (!result.plugin.length && !result.template.length) return undefined;
     return result;
+  }
+
+  /**
+   * Has a defaults event, and the fn Template it posts to is installed.
+   */
+  canLoadDefaults(config: Config) {
+    const event = config.config?.defaultsEvent;
+    if (!event) return false;
+    return !event.startsWith('post:') || !!this.getTemplate(event.substring('post:'.length));
+  }
+
+  /**
+   * Fire the defaults event after the user confirms.
+   */
+  loadDefaults(config: Config) {
+    if (config.config?.defaultsConfirm && !confirm(config.config.defaultsConfirm)) return;
+    this.store.eventBus.fire(config.config!.defaultsEvent!);
   }
 
   installPlugin$(def: Plugin, _: progress) {

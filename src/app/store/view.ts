@@ -3,7 +3,7 @@ import { isEqual, uniq } from 'lodash-es';
 import { Ext } from '../model/ext';
 import { Plugin } from '../model/plugin';
 import { Ref, RefSort } from '../model/ref';
-import { Config, TagSort } from '../model/tag';
+import { TagSort } from '../model/tag';
 import { Template } from '../model/template';
 import { User } from '../model/user';
 import { RootConfig } from '../mods/root';
@@ -79,7 +79,7 @@ export class ViewStore {
    */
   readonly modUpdates = signal<ReadonlySet<string>>(new Set());
   readonly inboxTabs = signal<Plugin[]>([]);
-  readonly settingsTabs = signal<Config[]>([]);
+  readonly settingsTabs = signal<Plugin[]>([]);
   /**
    * Current map center and zoom, updated as the map is panned.
    */
@@ -259,7 +259,7 @@ export class ViewStore {
    * Settings tabs merged by their settings label, in order.
    */
   readonly settingsGroups = computed(() => {
-    const groups = new Map<string, Config[]>();
+    const groups = new Map<string, Plugin[]>();
     for (const p of this.settingsTabs()) {
       const label = p.config?.settings || p.tag;
       groups.set(label, [...groups.get(label) || [], p]);

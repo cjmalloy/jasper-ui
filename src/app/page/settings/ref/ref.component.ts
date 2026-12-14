@@ -1,15 +1,13 @@
 import { Component, computed, effect, inject, viewChild } from '@angular/core';
-import { castArray, flatMap, without } from 'lodash-es';
+import { without } from 'lodash-es';
 import { RefListComponent } from '../../../component/ref/ref-list/ref-list.component';
 import { HasChanges } from '../../../guard/pending-changes.guard';
-import { Config } from '../../../model/tag';
 import { AdminService } from '../../../service/admin.service';
 import { AuthzService } from '../../../service/authz.service';
 import { ModService } from '../../../service/mod.service';
 import { QueryStore } from '../../../store/query';
 import { Store } from '../../../store/store';
 import { getArgs } from '../../../util/query';
-import { isPlugin } from '../../../util/tag';
 
 @Component({
   selector: 'app-settings-ref-page',
@@ -26,40 +24,26 @@ export class SettingsRefPage implements HasChanges {
 
 
   /**
-   * The plugins and templates merged into this settings tab, or the plugin for the route.
+   * The plugins merged into this settings tab, or the plugin for the route.
    */
-  readonly plugins = computed<Config[]>(() => {
+  readonly plugins = computed(() => {
     const group = this.store.view.settingsGroup();
     if (group.length) return group;
     const plugin = this.admin.getPlugin(this.store.view.settingsTag());
     return plugin ? [plugin] : [];
   });
   readonly plugin = computed(() => this.plugins()[0]);
+  readonly writeAccess = computed(() => this.plugins().some(p => this.auth.canAddTag(p.tag)) || this.auth.canAddTag(this.store.view.settingsTag()));
   /**
-   * Tags listed in this settings tab. Templates also list their protected tag.
+   * Plugins with a defaults event, skipping functions that are not installed.
    */
-  readonly tags = computed(() => {
-    const plugins = this.plugins();
-    if (!plugins.length) return [{ tag: this.store.view.settingsTag(), origin: '' }];
-    return flatMap(plugins, p => isPlugin(p.tag)
-      ? [{ tag: p.tag, origin: p.origin || '' }]
-      : [{ tag: p.tag, origin: p.origin || '' }, { tag: '+' + p.tag, origin: p.origin || '' }]);
-  });
-  readonly writeAccess = computed(() => this.tags().some(t => this.auth.canAddTag(t.tag)));
-  /**
-   * Events fired by the load defaults button, skipping functions that are not installed.
-   */
-  readonly defaultsEvents = computed(() => this.plugins()
-    .filter(p => p.config?.defaultsEvent)
-    .map(p => ({
-      config: p,
-      events: castArray(p.config!.defaultsEvent!).filter(e => !e.startsWith('post:') || this.admin.getTemplate(e.substring('post:'.length))),
-    }))
-    .filter(d => d.events.length));
+  readonly defaults = computed(() => this.plugins().filter(p => this.admin.canLoadDefaults(p)));
   readonly hasClearCache = computed(() => this.plugins().find(p => p.config?.hasClearCache)?.config?.hasClearCache);
   readonly settingsQuery = computed(() => {
     const remotes = this.store.view.showRemotes();
-    return this.tags().map(t => t.tag + (remotes ? '' : (t.origin || '@'))).join('|');
+    const plugins = this.plugins();
+    if (!plugins.length) return this.store.view.settingsTag() + (remotes ? '' : '@');
+    return plugins.map(p => p.tag + (remotes ? '' : (p.origin || '@'))).join('|');
   });
 
   readonly list = viewChild<RefListComponent>('list');
@@ -88,10 +72,7 @@ export class SettingsRefPage implements HasChanges {
   }
 
   loadDefaults() {
-    for (const { config, events } of this.defaultsEvents()) {
-      if (config.config?.defaultsConfirm && !confirm(config.config.defaultsConfirm)) continue;
-      for (const e of events) this.store.eventBus.fire(e);
-    }
+    for (const p of this.defaults()) this.admin.loadDefaults(p);
   }
 
   clearCache() {

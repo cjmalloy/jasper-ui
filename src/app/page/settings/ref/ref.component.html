@@ -12,7 +12,7 @@
     <span><!-- Buttons --></span>
     <span class="buttons right">
       @if (writeAccess()) {
-        @if (defaultsEvents().length) {
+        @if (defaults().length) {
           <button type="button" class="load-defaults" (click)="loadDefaults()" i18n>🔁️ load defaults</button>
         }
         @if (hasClearCache()) {

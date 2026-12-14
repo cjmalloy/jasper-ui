@@ -109,6 +109,21 @@ describe('AdminService', () => {
     }
   });
 
+  it('should only load defaults from installed functions after confirming', () => {
+    const config = { tag: 'plugin/a', config: { defaultsEvent: 'post:fn/a/defaults', defaultsConfirm: 'Sure?' } };
+    expect(service.canLoadDefaults({ tag: 'plugin/b' })).toBe(false);
+    expect(service.canLoadDefaults(config)).toBe(false);
+    vi.spyOn(service, 'getTemplate').mockImplementation(tag => tag === 'fn/a/defaults' ? { tag } as any : undefined);
+    expect(service.canLoadDefaults(config)).toBe(true);
+    const fire = vi.spyOn(TestBed.inject(Store).eventBus, 'fire');
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    service.loadDefaults(config);
+    expect(fire).not.toHaveBeenCalled();
+    confirm.mockReturnValue(true);
+    service.loadDefaults(config);
+    expect(fire).toHaveBeenCalledWith('post:fn/a/defaults');
+  });
+
   it('should only report no mods when nothing but _config templates are installed', () => {
     expect(service.noMods()).toBe(true);
     (service as any).updateStatus((status: any) => status.templates['_config/server'] = { tag: '_config/server' });

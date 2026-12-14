@@ -446,6 +446,20 @@ export class SettingsSetupPage {
       .some(e => e.origin === this.store.account.origin() && this.defaultsFields(e).length);
   }
 
+  /**
+   * Installed plugins and templates of this mod with a defaults event.
+   */
+  modDefaults(config: Config) {
+    const installed = this.admin.getInstalledMod(modId(config));
+    if (!installed) return [];
+    return [...installed.plugin || [], ...installed.template || []]
+      .filter(e => e.origin === this.store.account.origin() && this.admin.canLoadDefaults(e));
+  }
+
+  loadDefaults(config: Config) {
+    for (const e of this.modDefaults(config)) this.admin.loadDefaults(e);
+  }
+
   configMod(config: Config) {
     if (this.configSaving()) return;
     // Don't discard unsaved edits to another mod

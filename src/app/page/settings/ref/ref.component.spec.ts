@@ -109,16 +109,6 @@ describe('SettingsRefPage', () => {
 
     expect(fire.mock.calls.map(c => c[0])).toEqual(['post:fn/oembed/defaults']);
     expect(confirm).not.toHaveBeenCalled();
-  });
-
-  it('lists the protected tag of a template settings tab', () => {
-    component.store.view.settingsTabs.set([
-      { tag: 'system/prompt', origin: '', config: { settings: 'prompts' } },
-    ] as any);
-    route('system/prompt');
-
-    fixture.detectChanges();
-
-    expect(component.query.args()!.query).toBe('system/prompt@|+system/prompt@');
+    expect(component.defaults().map(p => p.tag)).toEqual(['+plugin/oembed']);
   });
 });
