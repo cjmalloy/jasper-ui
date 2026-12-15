@@ -1404,6 +1404,7 @@ const indexConfigAdminForm: FormlyFieldConfig[] = [
   {
     key: 'fulltextLanguage',
     type: 'string',
+    className: 'fulltext-language',
     defaultValue: 'english',
     props: {
       label: $localize`Full Text Language:`,
@@ -1424,10 +1425,10 @@ const indexConfigAdminForm: FormlyFieldConfig[] = [
   { key: 'ignored', type: 'boolean', defaultValue: true, props: { label: $localize`Ignored:` } },
   { key: 'cascade', type: 'boolean', defaultValue: true, props: { label: $localize`Cascade:` } },
   { key: 'regen', type: 'boolean', defaultValue: true, props: { label: $localize`Regen:` } },
-  strings('hotTags', $localize`Hot Tags:`, $localize`+ Add another hot tag`, admin => admin.hotIndexSuggestions$().pipe(map(s => s.tags))),
-  strings('hotPlugins', $localize`Hot Plugins:`, $localize`+ Add another hot plugin`, admin => admin.hotIndexSuggestions$().pipe(map(s => s.plugins))),
-  strings('hotResponses', $localize`Hot Responses:`, $localize`+ Add another hot response`, admin => admin.hotIndexSuggestions$().pipe(map(s => s.responses))),
-  strings('hotRemoteResponses', $localize`Hot Remote Responses:`, $localize`+ Add another hot remote response`, admin => admin.hotIndexSuggestions$().pipe(map(s => s.remoteResponses))),
+  { ...strings('hotTags', $localize`Hot Tags:`, $localize`+ Add another hot tag`, admin => admin.hotIndexSuggestions$().pipe(map(s => s.tags))), className: 'hot-index' },
+  { ...strings('hotPlugins', $localize`Hot Plugins:`, $localize`+ Add another hot plugin`, admin => admin.hotIndexSuggestions$().pipe(map(s => s.plugins))), className: 'hot-index' },
+  { ...strings('hotResponses', $localize`Hot Responses:`, $localize`+ Add another hot response`, admin => admin.hotIndexSuggestions$().pipe(map(s => s.responses))), className: 'hot-index' },
+  { ...strings('hotRemoteResponses', $localize`Hot Remote Responses:`, $localize`+ Add another hot remote response`, admin => admin.hotIndexSuggestions$().pipe(map(s => s.remoteResponses))), className: 'hot-index' },
 ];
 
 const securityConfigAdminForm: FormlyFieldConfig[] = [
