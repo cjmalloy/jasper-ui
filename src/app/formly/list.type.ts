@@ -4,10 +4,10 @@ import { afterNextRender, ChangeDetectorRef, Component, DestroyRef, inject, sign
 import { FormlyConfig, FormlyField } from '@ngx-formly/core';
 import { cloneDeep, defer, isEqual } from 'lodash-es';
 import { Subscription } from 'rxjs';
-import { Store } from '../store/store';
 import { clipboardPasteValues } from '../util/clipboard';
 import { hasLocation } from '../util/geo';
 import { getPath } from '../util/http';
+import { hotkeyPressed } from '../util/keyboard';
 import { JasperFieldArrayType } from './field-array.type';
 import { mergedField, typeChain } from './formly-schema';
 import { closedRings, locationLists, locationPicker } from './location-picker';
@@ -98,7 +98,6 @@ function leafType(type?: string) {
   ],
 })
 export class ListTypeComponent extends JasperFieldArrayType {
-  private store = inject(Store);
   private formlyConfig = inject(FormlyConfig);
   private cdr = inject(ChangeDetectorRef);
 
@@ -413,7 +412,9 @@ export class ListTypeComponent extends JasperFieldArrayType {
   }
 
   drop(event: CdkDragDrop<ListTypeComponent>) {
-    if (!this.store.hotkey() || event.previousContainer === event.container) {
+    // Read the hotkey from the drop itself: when the placeholder moves items under
+    // the pointer, Chrome fires pointer events without modifier keys, clearing store.hotkey
+    if (!hotkeyPressed(event.event) || event.previousContainer === event.container) {
       event.previousContainer.data.remove(event.previousIndex);
     }
     let value = event.item.data;

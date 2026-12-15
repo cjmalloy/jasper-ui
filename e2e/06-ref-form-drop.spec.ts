@@ -141,4 +141,43 @@ test.describe.serial('Ref form drop between forms', () => {
     await expect(fromSources.locator('.list-drag')).toHaveCount(0);
     await expect(page.locator('.nested-form.show-drops')).toHaveCount(0);
   });
+
+  test('copies a tag to another form while holding the hotkey', async ({ page }) => {
+    await page.goto(`/tag/${tag}?debug=ADMIN&sort=title`, { waitUntil: 'networkidle' });
+    const item = (title: string) => page.locator('.ref-list-item').filter({ has: page.getByRole('link', { name: title, exact: true }) });
+    const fromRef = item('From');
+    const toRef = item('To');
+    await fromRef.getByText('edit', { exact: true }).click();
+    await toRef.getByText('edit', { exact: true }).click();
+    const tags = (ref: Locator) => ref.getByRole('button', { name: '+ Add another tag' }).locator('xpath=..');
+    const values = (list: Locator) => list.locator('.list-drag input:not(.preview)').evaluateAll(inputs => inputs.map(i => (i as HTMLInputElement).value));
+    const fromTags = tags(fromRef);
+    const toTags = tags(toRef);
+    await expect(fromTags.locator('.list-drag').first()).toBeVisible();
+    await expect(toTags.locator('.list-drag').first()).toBeVisible();
+    const fromValues = await values(fromTags);
+    const toValues = await values(toTags);
+
+    const handle = fromTags.locator('.list-drag label').last();
+    const from = (await handle.boundingBox())!;
+    await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+    await page.keyboard.down('Control');
+    await page.mouse.down();
+    // Move past the CDK drag threshold to start dragging
+    await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2 + 10, { steps: 5 });
+    const to = (await toTags.locator('.list-drag > button').first().boundingBox())!;
+    // Go around the other lists so their placeholders don't move the target
+    const side = to.x + to.width + 80;
+    await page.mouse.move(side, from.y + from.height / 2, { steps: 5 });
+    await page.mouse.move(side, to.y + to.height / 2, { steps: 10 });
+    // The placeholder moves the button out from under the pointer, and Chrome fires
+    // the resulting pointerout without modifier keys
+    await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 10 });
+    await page.mouse.up();
+    await page.keyboard.up('Control');
+
+    await expect(toTags.locator('.list-drag')).toHaveCount(toValues.length + 1);
+    expect(await values(fromTags)).toEqual(fromValues);
+    expect(await values(toTags)).toContain(fromValues[fromValues.length - 1]);
+  });
 });

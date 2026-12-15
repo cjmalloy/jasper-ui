@@ -15,7 +15,7 @@ import { ProxyService } from './service/api/proxy.service';
 import { ConfigService } from './service/config.service';
 import { Store } from './store/store';
 import { createPip } from './util/embed';
-import { isApple } from './util/keyboard';
+import { hotkeyPressed, isApple } from './util/keyboard';
 import { trackTextareaResize } from './util/resize';
 import { trackAndroidKeyboard } from './util/virtual-keyboard';
 import { isInvalidModelsJson, isModelsJson, notModelsError } from './util/zip';
@@ -145,7 +145,7 @@ export class AppComponent {
   }
 
   hotkeyActive(event: KeyboardEvent | PointerEvent) {
-    return this.macos ? event.metaKey : event.ctrlKey;
+    return hotkeyPressed(event, this.macos);
   }
 
   removeHotkey() {

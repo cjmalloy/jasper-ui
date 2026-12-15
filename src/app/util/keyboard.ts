@@ -8,6 +8,10 @@ export function isApple(nav: Navigator = navigator): boolean {
   return /^(mac|iphone|ipad|ipod)/i.test(platform) || /mac os x|macintosh|iphone|ipad|ipod/i.test(nav.userAgent || '');
 }
 
+export function hotkeyPressed(event: { ctrlKey: boolean, metaKey: boolean }, apple = isApple()): boolean {
+  return apple ? event.metaKey : event.ctrlKey;
+}
+
 export function seekEnd(media: HTMLMediaElement): number | undefined {
   if (isFinite(media.duration)) return media.duration;
   if (media.seekable.length) return media.seekable.end(media.seekable.length - 1);
