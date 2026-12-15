@@ -78,12 +78,8 @@ export class RefSummaryComponent implements HasChanges {
         switchMap(url => url ? this.stomp.watchResponses(url) : EMPTY),
         takeUntilDestroyed(),
       ).subscribe(({ ref, isNew }) => {
-        if (isNew) {
-          this.addResponse(ref);
-        } else {
-          this.accounts.clearNotificationsIfNone(ref.modified, ref.origin);
-          this.store.eventBus.refresh(ref);
-        }
+        this.accounts.clearNotificationsIfNone(ref.modified, ref.origin);
+        isNew ? this.addResponse(ref) : this.store.eventBus.refresh(ref);
       });
     }
   }
@@ -149,10 +145,8 @@ export class RefSummaryComponent implements HasChanges {
   private addResponse(ref: Ref) {
     this.store.view.addResponse(ref);
     if (hasTag('plugin/comment', ref)) {
-      this.accounts.clearNotificationsIfNone(ref.modified, ref.origin);
       this.newComment$.next(ref);
     } else if (hasTag('plugin/thread', ref)) {
-      this.accounts.clearNotificationsIfNone(ref.modified, ref.origin);
       this.newThread$.next(ref);
     } else if (!hasTag('internal', ref)) {
       this.newResp$.next(ref);
