@@ -198,7 +198,7 @@ const generateImage = async (prompt, aspectRatio, images) => {
     const { GoogleGenAI, Modality } = require('@google/genai');
     const ai = new GoogleGenAI({ apiKey: key });
     const result = await ai.models.generateContent({
-      model: config.imageModel || 'gemini-nano-banana-2.1',
+      model: config.imageModel || 'gemini-nano-banana-3',
       contents: [{
         role: 'user',
         parts: [
@@ -883,6 +883,7 @@ const providers = {
       return message;
     },
     async generate(messages, config) {
+      require('google-logging-utils');
       const { GoogleGenAI, Modality } = require('@google/genai');
       const ai = new GoogleGenAI({ apiKey });
       const system = messages
@@ -949,7 +950,7 @@ if (config.imageProvider === 'none') {
 } else if (config.imageProvider || config.imageModel) {
   config.imageProvider ||= config.provider === 'openai' ? 'openai' : 'gemini';
   // Drop another image provider's default model left over after switching providers
-  const imageModelDefaults = { gemini: 'gemini-nano-banana-2.1', openai: 'gpt-image-1.5' };
+  const imageModelDefaults = { gemini: 'gemini-nano-banana-3', openai: 'gpt-image-1.5' };
   if (Object.entries(imageModelDefaults).some(([p, m]) => p !== config.imageProvider && m === config.imageModel)) {
     config.imageModel = '';
   }
@@ -1724,7 +1725,7 @@ export const llmPlugin: Plugin = {
   },
   defaults: {
     imageProvider: 'gemini',
-    imageModel: 'gemini-nano-banana-2.1',
+    imageModel: 'gemini-nano-banana-3',
   },
   schema: {
     optionalProperties: {
