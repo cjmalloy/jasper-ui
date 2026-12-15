@@ -1,6 +1,5 @@
 import { Overlay, OverlayRef } from '@angular/cdk/overlay';
 import { TemplatePortal } from '@angular/cdk/portal';
-import { KeyValuePipe } from '@angular/common';
 import {
   Component,
   computed,
@@ -12,16 +11,15 @@ import {
   viewChild,
   ViewContainerRef
 } from '@angular/core';
-import { filter, Subscription, tap } from 'rxjs';
+import { filter, Subscription } from 'rxjs';
 import { FakeLinkDirective } from '../../../directive/fake-link.directive';
 import { TitleDirective } from '../../../directive/title.directive';
-import { Ref, writeRef } from '../../../model/ref';
-import { Action } from '../../../model/tag';
+import { Ref } from '../../../model/ref';
+import { Action, resolveActions } from '../../../model/tag';
 import { ActionService } from '../../../service/action.service';
-import { BackupService } from '../../../service/api/backup.service';
 import { ProxyService } from '../../../service/api/proxy.service';
 import { Store } from '../../../store/store';
-import { downloadRef, downloadUrl } from '../../../util/download';
+import { downloadUrl } from '../../../util/download';
 import { ConfirmActionComponent } from '../confirm-action/confirm-action.component';
 import { InlineButtonComponent } from '../inline-button/inline-button.component';
 
@@ -30,12 +28,11 @@ import { InlineButtonComponent } from '../inline-button/inline-button.component'
   templateUrl: './action-list.component.html',
   styleUrl: './action-list.component.scss',
   host: { 'class': 'action-list' },
-  imports: [FakeLinkDirective, ConfirmActionComponent, TitleDirective, InlineButtonComponent, KeyValuePipe]
+  imports: [FakeLinkDirective, ConfirmActionComponent, TitleDirective, InlineButtonComponent]
 })
 export class ActionListComponent {
   private proxy = inject(ProxyService);
   private acts = inject(ActionService);
-  private backups = inject(BackupService);
   readonly store = inject(Store);
   private overlay = inject(Overlay);
   private viewContainerRef = inject(ViewContainerRef);
@@ -43,7 +40,6 @@ export class ActionListComponent {
 
   readonly ref = input.required<Ref>();
   readonly repostRef = input<Ref>();
-  readonly showDownload = input(true);
   readonly mediaAttachment = input('');
   readonly groupedActions = input<Record<string, Action[]> | undefined>({});
   readonly groupedAdvancedActions = input<Record<string, Action[]>>();
@@ -64,33 +60,17 @@ export class ActionListComponent {
     });
   }
 
-  readonly advanced = computed(() => {
-    if (this.showRegen()) return true;
-    const actions = this.groupedAdvancedActions();
-    return !!actions && Object.keys(actions).length > 0;
-  });
-
-  readonly showRegen = computed(() => this.store.account.mod && !!this.ref().created);
+  readonly visibleActions = computed(() => resolveActions(this.groupedActions(), this.store.hotkey()));
+  readonly visibleAdvancedActions = computed(() => resolveActions(this.groupedAdvancedActions(), this.store.hotkey()));
+  readonly advanced = computed(() => this.visibleAdvancedActions().length > 0);
 
   apply$ = (actions: Action[]) => () => {
     this.closeAdvanced();
     const print = (a: Action) => 'event' in a && a.event === 'print';
+    const media = (a: Action) => 'event' in a && a.event === 'download:media';
     if (actions.some(print)) this.print.emit();
-    return this.acts.apply$(actions.filter(a => !print(a)), this.ref(), this.repostRef());
-  }
-
-  mark$ = () => {
-    return this.backups.mark(this.ref().origin || '', this.ref().url);
-  }
-
-  regen$ = () => {
-    return this.backups.regen(this.ref().origin || '', this.ref().url).pipe(
-      tap(() => this.store.eventBus.reload(this.ref())),
-    );
-  }
-
-  download() {
-    downloadRef(writeRef(this.ref()));
+    if (actions.some(media)) this.downloadMedia();
+    return this.acts.apply$(actions.filter(a => !print(a) && !media(a)), this.ref(), this.repostRef());
   }
 
   downloadMedia() {

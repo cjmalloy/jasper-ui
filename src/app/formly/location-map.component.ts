@@ -17,6 +17,7 @@ import { mapTemplate } from '../mods/map';
 import { AdminService } from '../service/admin.service';
 import { ConfigService } from '../service/config.service';
 import { GeocodeService } from '../service/geocode.service';
+import { Store } from '../store/store';
 import { geoFeatures, hasLocation, locationBounds } from '../util/geo';
 import { addGeoLayers } from '../util/geo-style';
 import { GeocoderPosition, isConfigured } from '../util/geocode';
@@ -59,6 +60,7 @@ export class LocationMapComponent {
   readonly config = inject(ConfigService);
   private admin = inject(AdminService);
   private geocoder = inject(GeocodeService);
+  private store = inject(Store);
 
   readonly picker = input.required<LocationPicker>();
 
@@ -117,6 +119,10 @@ export class LocationMapComponent {
     if (location) {
       style.center = location;
       style.zoom = this.picker().zoom?.() ?? Math.max(style.zoom ?? 0, 10);
+    } else if (this.store.view.currentMapView()) {
+      // Nothing placed yet, so start at the map being viewed
+      style.center = this.store.view.currentMapView()!.center;
+      style.zoom = this.store.view.currentMapView()!.zoom;
     }
     return style;
   }

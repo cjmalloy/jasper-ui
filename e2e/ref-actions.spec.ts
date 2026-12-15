@@ -13,7 +13,7 @@ test.describe.serial('Ref Actions', () => {
   });
 
   test('clear mods', async () => {
-    await mod(page, '#mod-error');
+    await mod(page, '#mod-root', '#mod-error');
   });
 
   test('creates a ref', async () => {

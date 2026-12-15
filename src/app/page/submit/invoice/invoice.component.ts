@@ -12,7 +12,7 @@ import {
 import { ActivatedRoute, Router } from '@angular/router';
 import { flatten, uniq, without } from 'lodash-es';
 import { DateTime } from 'luxon';
-import { catchError, firstValueFrom, forkJoin, interval, map, of, Subscription, switchMap, throwError } from 'rxjs';
+import { catchError, filter, firstValueFrom, forkJoin, interval, map, of, Subscription, switchMap, throwError } from 'rxjs';
 import { tap } from 'rxjs/operators';
 import { LoadingComponent } from '../../../component/loading/loading.component';
 import { EditorComponent } from '../../../form/editor/editor.component';
@@ -89,6 +89,11 @@ export class SubmitInvoicePage implements HasChanges {
       title: ['', [Validators.required]],
       comment: [''],
     });
+    // Only disable submit again after the next failed submit
+    this.invoiceForm.statusChanges.pipe(
+      filter(status => status === 'VALID'),
+      takeUntilDestroyed(),
+    ).subscribe(() => this.submitted.set(false));
     if (this.admin.editing()) {
       interval(5_000).pipe(
         takeUntilDestroyed(),

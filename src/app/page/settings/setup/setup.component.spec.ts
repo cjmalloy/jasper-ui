@@ -44,6 +44,7 @@ describe('SettingsSetupPage', () => {
                 getTemplate() { },
                 getMod() { },
                 getInstalledMod() { },
+                loadDefaults: vi.fn(),
                 updateMod$: vi.fn(() => of(null)),
                 noMods: vi.fn(() => false),
                 installingDefaults: signal(false),
@@ -259,6 +260,24 @@ describe('SettingsSetupPage', () => {
       expectMerged(admin.updateMod$.mock.calls[0][1]);
       expect(component.installMessages()).not.toContainEqual(expect.stringContaining('Skipped'));
     });
+  });
+
+  it('should load the defaults of every installed entity in the mod', () => {
+    const plugin = { tag: 'plugin/a', origin: '', config: { mod: 'Combo', defaultsEvent: 'post:fn/a/defaults' } };
+    const fn = { tag: 'fn/a/defaults', origin: '', config: { mod: 'Combo', defaultsEvent: 'post:fn/a/defaults' } };
+    const other = { tag: 'plugin/b', origin: '', config: { mod: 'Combo' } };
+    admin.getInstalledMod = () => ({ plugin: [plugin, other], template: [fn] });
+    expect(component.modDefaults(plugin)).toEqual([plugin, fn]);
+    component.loadDefaults(plugin);
+    expect(admin.loadDefaults.mock.calls.map((c: any) => c[0])).toEqual([plugin, fn]);
+    admin.getInstalledMod = () => undefined;
+    expect(component.modDefaults(plugin)).toEqual([]);
+  });
+
+  it('should only load defaults from the installed part of a mod', () => {
+    const other = { tag: 'plugin/b', origin: '', config: { mod: 'Combo' } };
+    admin.getInstalledMod = () => ({ plugin: [other], template: [] });
+    expect(component.modDefaults(other)).toEqual([]);
   });
 
   describe('configMod', () => {

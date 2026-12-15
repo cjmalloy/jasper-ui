@@ -19,6 +19,7 @@ import { DateTime } from 'luxon';
 import {
   catchError,
   EMPTY,
+  filter,
   firstValueFrom,
   forkJoin,
   interval,
@@ -40,7 +41,7 @@ import { Ref } from '../../../model/ref';
 import { AdminService } from '../../../service/admin.service';
 import { ExtService } from '../../../service/api/ext.service';
 import { RefService } from '../../../service/api/ref.service';
-import { ScrapeService } from '../../../service/api/scrape.service';
+import { ScrapeService } from '../../../service/scrape.service';
 import { TaggingService } from '../../../service/api/tagging.service';
 import { BookmarkService } from '../../../service/bookmark.service';
 import { EditorService } from '../../../service/editor.service';
@@ -106,6 +107,11 @@ export class SubmitWebPage implements HasChanges {
 
     this.setTitle($localize`Submit: Web Link`);
     this.webForm = refForm(fb);
+    // Only disable submit again after the next failed submit
+    this.webForm.statusChanges.pipe(
+      filter(status => status === 'VALID'),
+      takeUntilDestroyed(),
+    ).subscribe(() => this.submitted.set(false));
     if (this.admin.editing()) {
       interval(5_000).pipe(
         takeUntilDestroyed(),

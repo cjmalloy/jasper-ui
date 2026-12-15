@@ -57,6 +57,11 @@
                   <span class="fake-link no-select mod-config-link" (click)="configMod(c)" i18n>⚙️ config</span>
                 </span>
               }
+              @if (installed(c) && modDefaults(c).length) {
+                <span class="config">
+                  <span class="fake-link no-select mod-defaults-link" (click)="loadDefaults(c)" i18n>🔁️ load defaults</span>
+                </span>
+              }
               @if (modChangesLoaded() && (needsModUpdate(c) || canDiffMod(c))) {
                 <span class="update">
                   @if (needsModUpdate(c)) {

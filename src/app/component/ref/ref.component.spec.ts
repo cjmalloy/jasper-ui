@@ -313,30 +313,14 @@ describe('RefComponent', () => {
     expect(component.sent()).toBe(true);
   });
 
-  it('preserves protected and private plugin tags when copying', () => {
-    fixture.componentRef.setInput('ref', {
-      url: 'https://example.com',
-      origin: '@remote',
-      tags: ['public', '+restricted', '_private', '+plugin/secret', '_plugin/cache'],
-      plugins: {
-        '+plugin/secret': { value: 'secret' },
-        '_plugin/cache': { value: 'cached' },
-      },
-    });
+  it('updates ref when copied event is fired', () => {
+    const remote = { url: 'https://example.com', origin: '@remote', title: 'Remote' };
+    const local = { url: 'https://example.com', origin: '', title: 'Remote' };
+    fixture.componentRef.setInput('ref', remote);
     fixture.detectChanges();
-    const refs = (component as any).refs;
-    const auth = (component as any).auth;
-    vi.spyOn(auth, 'canAddTag').mockReturnValue(true);
-    const create = vi.spyOn(refs, 'create').mockReturnValue(of(component.ref()));
 
-    component.copy$();
+    component.store.eventBus.fire('copied', remote, local);
 
-    expect(create).toHaveBeenCalledWith(expect.objectContaining({
-      tags: ['public', '+plugin/secret', '_plugin/cache'],
-      plugins: {
-        '+plugin/secret': { value: 'secret' },
-        '_plugin/cache': { value: 'cached' },
-      },
-    }));
+    expect(component.ref()).toEqual(local);
   });
 });

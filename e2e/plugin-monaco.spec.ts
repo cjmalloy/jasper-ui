@@ -15,6 +15,32 @@ test.describe.serial('Monaco Editor', () => {
     await mod(page, '#mod-plugin\\/monaco', '#mod-config\\/editor', '#mod-plugin\\/code');
   });
 
+  test('forces a monaco language in a form editor', async ({ page, request, origin }) => {
+    const tag = 'monacoform' + Date.now().toString(36);
+    const res = await request.post(`${api}/template`, {
+      headers: await headers(request),
+      data: {
+        tag,
+        origin,
+        config: {
+          script: 'const x = 1;',
+          adminForm: [{ key: 'script', type: 'editor', props: { label: 'Script:', editors: ['plugin/monaco/js'] } }],
+        },
+      },
+    });
+    expect(res.ok(), await res.text()).toBeTruthy();
+    await page.goto(`/settings/template?debug=ADMIN&search=${tag}`, { waitUntil: 'networkidle' });
+    const item = page.locator('.template.list-item');
+    await item.locator('.actions .fake-link', { hasText: 'edit' }).click();
+
+    const field = item.locator('.admin-form .editor-field');
+    await expect(field.locator('.text-wrapper > textarea')).toHaveCount(0);
+    await expect(field.locator('.editor-toggle')).toHaveCount(0);
+    const monaco = field.locator('.text-wrapper > .monaco .monaco-editor');
+    await expect(monaco.locator('.view-lines')).toContainText('const x = 1;');
+    await expect(field.locator('[data-mode-id]').first()).toHaveAttribute('data-mode-id', 'javascript');
+  });
+
   test('toggles monaco from the editor ribbon', async ({ page }) => {
     await page.goto('/submit/text?debug=ADMIN', { waitUntil: 'networkidle' });
     const editor = page.locator('.fill-editor .editor');

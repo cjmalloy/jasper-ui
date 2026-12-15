@@ -2,13 +2,14 @@ import { DateTime } from 'luxon';
 import { Plugin } from '../../model/plugin';
 import { Ref } from '../../model/ref';
 import { Mod } from '../../model/tag';
+import { Template } from '../../model/template';
 
 export const naviQueryPlugin: Plugin = {
   tag: 'plugin/delta/ai/navi',
   name: $localize`👻️💭️ Ask Navi`,
   config: {
     mod: $localize`👻️ Navi Chat`,
-    version: 8,
+    version: 9,
     type: 'tool',
     default: false,
     add: true,
@@ -220,7 +221,7 @@ export const naviPlugin: Plugin = {
   name: $localize`👻️ Navi`,
   config: {
     mod: $localize`👻️ Navi Chat`,
-    version: 2,
+    version: 4,
     type: 'tool',
     default: false,
     genId: true,
@@ -950,6 +951,7 @@ It supports the following configuration options:
 | \`JASPER_OVERRIDE_SERVER_MAX_SOURCES\`                | Override the server max sources.                                                                                               |                                                                                                                                                                                                               |
 | \`JASPER_OVERRIDE_SERVER_MOD_SEALS\`                  | Override the server mod seals.                                                                                                 |                                                                                                                                                                                                               |
 | \`JASPER_OVERRIDE_SERVER_EDITOR_SEALS\`               | Override the server editor seals.                                                                                              |                                                                                                                                                                                                               |
+| \`JASPER_OVERRIDE_SERVER_CURSOR_SEALS\`               | Override the server cursor seals.                                                                                              |                                                                                                                                                                                                               |
 | \`JASPER_OVERRIDE_SERVER_WEB_ORIGINS\`                | Override the server origins with web access.                                                                                   |                                                                                                                                                                                                               |
 | \`JASPER_OVERRIDE_SERVER_MAX_REPL_ENTITY_BATCH\`      | Override the server maximum batch size for replicate controller.                                                               |                                                                                                                                                                                                               |
 | \`JASPER_OVERRIDE_SERVER_SSH_ORIGINS\`                | Override the server origins with SSH access.                                                                                   |                                                                                                                                                                                                               |
@@ -1004,8 +1006,10 @@ different nodes to run different workloads.
 | \`emailHost\`                | Email host used for sending emails.                                                             | \`jasper.local\`                             |
 | \`maxSources\`               | Maximum number of sources allowed per Ref.                                                      | \`1000\`                                     |
 | \`fuzzySearch\`              | Fuzzy and substring matching in Ref search.                                                     | \`true\`                                     |
-| \`modSeals\`                 | List of tags that act as mod seals (protected tags that only mods can add/remove).              | \`["seal", "+seal", "_seal", "_moderated"]\` |
+| \`modSeals\`                 | List of tags that act as mod seals (protected tags that only mods can add/remove).              | \`["_moderated"]\`                           |
 | \`editorSeals\`              | List of tags that act as editor seals.                                                          | \`["plugin/qc"]\`                            |
+| \`cursorSeals\`              | Seals removed on every non-admin edit. System edits (e.g. replication) keep them.               | \`["seal", "+seal", "_seal"]\`               |
+| \`audit\`                    | Record the editor as \`_seal/user/...\`, or \`_seal/system/[<worker>/]<timestamp>\` for system edits. | \`false\`                                    |
 | \`webOrigins\`               | Whitelist of origins allowed web access. Supports wildcards.                                    | \`[""]\` (root origin only)                  |
 | \`maxReplEntityBatch\`       | Maximum batch size for the replicate controller.                                                | \`500\`                                      |
 | \`sshOrigins\`               | Whitelist of origins allowed to open SSH tunnels.                                               | \`[""]\` (root origin only)                  |
@@ -1063,6 +1067,7 @@ values if it does not exist. Security settings are inherited from parent origins
 | \`defaultTagWriteAccess\`  | Default tag write access tags for all users.                                                     | \`null\`                                    |
 | \`maxRequests\`            | Maximum HTTP requests per origin every \`maxRequestsPeriod\` for this origin.                    | \`50\`                                      |
 | \`maxRequestsPeriod\`      | Refresh period for the per origin \`maxRequests\` rate limit (ISO-8601 duration).               | \`"PT0.0000005S"\` (500 nanoseconds)        |
+| \`maxConcurrentRequests\`  | Maximum concurrent HTTP requests per origin. Requests over the limit get 429. \`0\` is unlimited. | \`0\`                                       |
 | \`maxConcurrentScripts\`   | Maximum concurrent script executions per origin.                                                 | \`5\`                                       |
 | \`scriptLimits\`           | Per-origin script execution limits. Map of selector patterns to max concurrent value.            | \`{}\` (empty)                              |
 
@@ -1080,6 +1085,7 @@ and each disabled index is dropped.
 | \`responses\`         | GIN index on responses metadata (PostgreSQL only).                               | \`true\`        |
 | \`internalResponses\` | GIN index on internal responses metadata (PostgreSQL only).                      | \`true\`        |
 | \`fulltext\`          | Full text search index.                                                          | \`true\`        |
+| \`fulltextLanguage\`  | PostgreSQL text search configuration (\`simple\`, \`japanese\`, ...). Changing it rewrites and locks the \`ref\` table (PostgreSQL only). | \`"english"\` |
 | \`fuzzy\`             | Fuzzy and substring search indices: \`pg_trgm\` GIN on Ref title/comment/URL and Ext/User/Plugin/Template tag/name (PostgreSQL only). | \`true\` |
 | \`published\`         | Index on the published date.                                                     | \`true\`        |
 | \`modified\`          | Index on the modified date.                                                      | \`true\`        |
@@ -1962,15 +1968,38 @@ question or topic at hand.
 `,
 };
 
+export const naviDefaultsFnTemplate: Template = {
+  tag: 'fn/navi/defaults',
+  name: $localize`👻️ Navi Defaults Function`,
+  config: {
+    mod: $localize`👻️ Navi Chat`,
+    version: 3,
+    type: 'tool',
+    generated: $localize`Generated by jasper-ui ${DateTime.now().toISO()}`,
+    description: $localize`Enable restoring the default Navi system prompts with /api/v1/fn/navi/defaults.`,
+    auth: ['+system/prompt'],
+    defaultsEvent: 'post:fn/navi/defaults',
+    defaultsConfirm: $localize`Warning!
+ This will load in the default system prompts.
+ If you have customized a default system prompt your changes will be overwritten.`,
+    language: 'javascript',
+    // language=JavaScript
+    script: `
+if (JSON.parse(require('fs').readFileSync(0, 'utf-8')).httpMethod !== 'POST') {
+  console.log(JSON.stringify({ response: { statusCode: 405, headers: { Allow: 'POST' }, body: 'Method Not Allowed' } }));
+  return;
+}
+console.log(JSON.stringify(${JSON.stringify({ ref: [systemPrompt, modPrompt, extPrompt, appPrompt] })}));
+`,
+  },
+};
+
 export const naviMod: Mod = {
-  ref: [
-    systemPrompt,
-    modPrompt,
-    extPrompt,
-    appPrompt,
-  ],
   plugin: [
     naviPlugin,
     naviQueryPlugin,
+  ],
+  template: [
+    naviDefaultsFnTemplate,
   ],
 };

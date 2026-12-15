@@ -1,50 +1,34 @@
-@for (a of groupedActions() | keyvalue; track a.key; let i = $index) {
-  @if (a.value[0].confirm; as message) {
+@for (a of visibleActions(); track a.label) {
+  @if (a.actions[0].confirm; as message) {
     <app-confirm-action class="list-action"
+                        [class.hotkey-action]="a.hotkey"
                         [message]="message"
-                        [action]="apply$(a.value)"
-                        [appTitle]="a.value">{{ a.key }}</app-confirm-action>
+                        [action]="apply$(a.actions)"
+                        [appTitle]="a.actions">{{ a.label }}</app-confirm-action>
   } @else {
     <app-inline-button class="list-action"
-                       [action]="apply$(a.value)"
-                       [appTitle]="a.value">{{ a.key }}</app-inline-button>
+                       [class.hotkey-action]="a.hotkey"
+                       [action]="apply$(a.actions)"
+                       [appTitle]="a.actions">{{ a.label }}</app-inline-button>
   }
 }
-@if (advanced() || showDownload() || mediaAttachment()) {
+@if (advanced()) {
   <span class="fake-link show-more"
         (click)="showAdvanced($event)">…</span>
   <ng-template #actionsMenu>
     <div class="context-menu advanced-actions" (click)="$event.stopPropagation()">
-      @if (showDownload()) {
-        <a class="fake-link"
-           (click)="download()" i18n>download</a>
-      }
-      @if (mediaAttachment()) {
-      <a class="fake-link"
-         (click)="downloadMedia()" i18n>media</a>
-      }
-      @if (groupedAdvancedActions()) {
-        @for (a of groupedAdvancedActions() | keyvalue; track a.key) {
-          @if (a.value[0].confirm; as message) {
-            <app-confirm-action [message]="message"
-                                [action]="apply$(a.value)"
-                                [appTitle]="a.value">{{ a.key }}</app-confirm-action>
-          } @else {
-            <app-inline-button [action]="apply$(a.value)"
-                               [appTitle]="a.value">{{ a.key }}</app-inline-button>
-          }
+      @for (a of visibleAdvancedActions(); track a.label) {
+        @if (a.actions[0].confirm; as message) {
+          <app-confirm-action [class.hotkey-action]="a.hotkey"
+                              [message]="message"
+                              [action]="apply$(a.actions)"
+                              [appTitle]="a.actions">{{ a.label }}</app-confirm-action>
+        } @else {
+          <app-inline-button [class.hotkey-action]="a.hotkey"
+                             [action]="apply$(a.actions)"
+                             [appTitle]="a.actions">{{ a.label }}</app-inline-button>
         }
-      }
-      @if (showRegen()) {
-        <app-inline-button class="force-regen"
-                           [action]="store.hotkey() ? regen$ : mark$"
-                           title="Mark for background metadata regeneration, hold hotkey to regenerate now"
-                           i18n-title
-                           i18n>regen</app-inline-button>
       }
     </div>
   </ng-template>
-} @else if (showDownload()) {
-  <a class="fake-link"
-     (click)="download()" i18n>download</a>
 }

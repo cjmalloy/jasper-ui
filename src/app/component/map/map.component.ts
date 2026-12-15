@@ -253,6 +253,7 @@ export class MapComponent implements HasChanges {
         queryParams: {
           tag: [...this.addTags().filter(t => t !== 'plugin/geo/point'), 'plugin/geo/point'],
           location: location.join(','),
+          map: formatMapView(this.currentView) || undefined,
           ...name ? { title: name } : {},
         },
       });
