@@ -136,10 +136,11 @@ export class RefThreadComponent implements HasChanges {
             this.watch = this.stomp.watchResponses(topUrl).pipe(
               takeUntilDestroyed(this.destroyRef),
             ).subscribe(({ ref, isNew }) => {
-              this.accounts.clearNotificationsIfNone(ref.modified, ref.origin);
               if (isNew) {
                 if (hasTag('plugin/thread', ref)) this.newRefs$.next(ref);
               } else {
+                // New responses are marked read when they are added to the list
+                if (hasTag('plugin/thread', ref)) this.accounts.clearNotificationsIfNone(ref.modified, ref.origin);
                 this.store.eventBus.refresh(ref);
                 this.updateTo(ref);
               }
