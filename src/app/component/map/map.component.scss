@@ -8,6 +8,12 @@ mgl-map {
   container-type: inline-size;
   border-radius: 4px;
   overflow: hidden;
+
+  // Leave part of the page uncovered so touch scrolling can always escape the map
+  @media (max-width: 740px) {
+    height: 75vh;
+    height: 75svh;
+  }
 }
 
 .map-thumbnail {
