@@ -1,5 +1,5 @@
 /// <reference types="vitest/globals" />
-import { DateTime } from 'luxon';
+import { DateTime, Settings } from 'luxon';
 import {
   columnLabel,
   columnTags,
@@ -585,15 +585,25 @@ describe('Query Utils', () => {
     });
 
     it('parses now case-insensitively', () => {
-      expect(dateTimeLocal('NoW')).toBe(DateTime.fromISO('2026-07-09T23:36:00Z').toFormat("yyyy-MM-dd'T'T"));
+      expect(dateTimeLocal('NoW')).toBe(DateTime.fromISO('2026-07-09T23:36:00Z').toFormat("yyyy-MM-dd'T'HH:mm"));
     });
 
     it('subtracts ISO durations case-insensitively', () => {
-      expect(dateTimeLocal('p1d')).toBe(DateTime.fromISO('2026-07-08T23:36:00Z').toFormat("yyyy-MM-dd'T'T"));
+      expect(dateTimeLocal('p1d')).toBe(DateTime.fromISO('2026-07-08T23:36:00Z').toFormat("yyyy-MM-dd'T'HH:mm"));
     });
 
     it('parses standard ISO timestamps', () => {
-      expect(dateTimeLocal('2025-01-02T03:04:00Z')).toBe(DateTime.fromISO('2025-01-02T03:04:00Z').toFormat("yyyy-MM-dd'T'T"));
+      expect(dateTimeLocal('2025-01-02T03:04:00Z')).toBe(DateTime.fromISO('2025-01-02T03:04:00Z').toFormat("yyyy-MM-dd'T'HH:mm"));
+    });
+
+    it('zero pads hours regardless of locale', () => {
+      const locale = Settings.defaultLocale;
+      Settings.defaultLocale = 'ja';
+      try {
+        expect(dateTimeLocal(DateTime.fromISO('2025-01-02T03:04:00').toISO()!)).toBe('2025-01-02T03:04');
+      } finally {
+        Settings.defaultLocale = locale;
+      }
     });
 
     it('returns an empty value for malformed input', () => {
