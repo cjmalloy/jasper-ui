@@ -28,23 +28,21 @@ export const scrapePlugin: Plugin = {
       },
     }],
     aiInstructions: `# +plugin/scrape
-When asked to create, diagnose, or improve a \`+plugin/scrape\` configuration, use the installed \`+plugin/scrape\` Plugin schema. Do not invent fields that are absent from the schema.
+Use the installed \`+plugin/scrape\` schema; do not invent fields.
 
-Inspect the raw webpage DOM when selecting CSS selectors. Prefer attached raw HTML source. Do not treat sanitized, flattened, reader-mode, search-extracted, or rendered text as the original DOM, and do not infer site classes or claim selectors were verified from such content. If only sanitized content is available and reliable selectors cannot be established, ask for the raw HTML.
+Choose selectors from raw HTML only. Do not infer or claim to verify selectors from sanitized, reader-mode, or rendered text; ask for raw HTML if needed.
 
-Create a site-specific configuration using stable, reusable selectors. Prefer purpose-built attributes such as \`[data-post-content]\`, semantic elements, IDs, and stable descriptive classes. Avoid generated framework attributes, hashed classes, positional selectors, and selectors dependent on incidental heading order when a stable content container exists. Select the narrowest container containing the desired content. Do not use broad fallbacks such as \`body\`, \`main\`, or \`article\` when they also include navigation, comments, related content, forms, or other page chrome.
+Prefer stable selectors: \`data-*\` attributes, semantic elements, IDs, descriptive classes. Avoid hashed or generated classes and positional selectors. Select the narrowest container holding the content; avoid broad fallbacks like \`body\`, \`main\`, or \`article\` that include page chrome.
 
-Values in \`schemes\` use oEmbed-style URL-pattern matching. A plain URL prefix does not implicitly match descendant URLs. Use \`*\` for variable portions, such as \`https://example.com/*\` for a site or \`https://example.com/posts/*\` for post pages. Use the narrowest reusable pattern and verify that the supplied example URL actually matches at least one generated pattern before creating the configuration.
+\`schemes\` use oEmbed-style patterns: a plain prefix does not match child URLs, so use \`*\` (e.g. \`https://example.com/posts/*\`). Use the narrowest reusable pattern and confirm the example URL matches.
 
-Order \`textSelectors\` from the most specific reliable content selector to safe fallbacks. Use \`removeSelectors\` to remove unwanted descendants and \`removeAfterSelectors\` only when the desired container also contains a stable cutoff element. Exclude comments, comment forms, navigation, headers, footers, sidebars, related posts, subscription prompts, search interfaces, scripts, styles, templates, toolbars, and other page chrome. Prefer selecting the correct content container over extracting an overly broad container and cleaning it afterward.
+Order \`textSelectors\` from most specific to safe fallbacks. Use \`removeSelectors\` to strip comments, navigation, headers, footers, sidebars, related posts, prompts, scripts, and other chrome; use \`removeAfterSelectors\` only with a stable cutoff element. Fill \`publishedSelectors\` (prefer \`datetime\` attributes), \`imageSelectors\`, \`videoSelectors\`, \`audioSelectors\`, and \`thumbnailSelectors\` only when needed; leave others empty.
 
-Use \`publishedSelectors\`, \`imageSelectors\`, \`videoSelectors\`, \`audioSelectors\`, and \`thumbnailSelectors\` only when required and supported by the raw DOM. Prefer machine-readable \`datetime\` attributes for publication dates. Keep unused selector arrays empty.
+\`openGraph\` and \`ldJson\` can supply titles, dates, and images independently. Disable them to stop an unwanted page image overriding a thumbnail. Config changes only affect new scrapes; existing Refs must be rescraped.
 
-Understand that \`openGraph\` and \`ldJson\` may supply titles, descriptions, publication dates, images, or thumbnails independently of explicit selectors. If the user wants to prevent a page image from overriding an external or default thumbnail, inspect the page metadata and disable \`openGraph\` and/or \`ldJson\` when those sources contain the unwanted image. Explain that changing a scrape configuration does not automatically rewrite previously scraped Refs; they must be scraped again.
+If a config seems ignored, check that its \`schemes\` match and no other \`+plugin/scrape\` Ref matches before blaming caching.
 
-When an existing matching configuration appears ineffective, first verify that its \`schemes\` pattern matches the target URL and that no competing \`+plugin/scrape\` Ref also matches. Do not assume caching is broken until pattern matching, configuration selection, and a fresh scrape have been tested.
-
-Never claim that a configuration was created or updated unless the corresponding Ref was actually emitted. When updating an existing Ref directly, include its exact current identity and optimistic-lock fields and preserve all tags and fields that must remain.
+Only claim a config was created or updated if the Ref was actually emitted. When updating, include its exact identity and optimistic-lock fields and preserve existing tags and fields.
     `,
     description: $localize`Configure CSS classes for scraping websites.`,
     hasDefaults: true,

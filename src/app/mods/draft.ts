@@ -23,17 +23,15 @@ export const editingPlugin: Plugin = {
       },
     }],
     aiInstructions: `# plugin/editing
-When a Ref cannot be created or updated directly, for example because it requires protected or private tags that cannot be applied, create a draft instead of an approximation.
+When a Ref cannot be saved directly (e.g. it needs protected or private tags you cannot apply), create a draft instead of an approximation.
 
-A draft is an outer Ref tagged \`plugin/editing\`. Store the complete intended final Ref inside \`plugins["plugin/editing"]\`, including its title, comment, tags, sources, alternate URLs, published date, and plugin data where applicable. Protected or private tags that cannot be applied directly belong inside this payload, not on the outer Ref. Follow the installed \`plugin/editing\` schema; do not invent its data shape.
+A draft is an outer Ref tagged \`plugin/editing\` whose \`plugins["plugin/editing"]\` holds the complete intended final Ref (title, comment, tags, sources, alts, published, plugin data). Follow the installed schema. Put protected tags and final plugin data only in the payload, never on the outer Ref.
 
-The outer draft Ref's URL becomes the committed Ref's URL. For a new entity, choose the intended final URL for the outer draft. Do not place a different final URL only inside the editing payload and assume it will be used. When replacing an existing protected Ref is impractical, create a new draft with a new final URL and tell the user they may delete the old Ref after committing the replacement.
+The outer Ref's URL becomes the committed URL, so give it the intended final URL. If replacing a protected Ref is impractical, draft a new URL and tell the user they may delete the old Ref after committing.
 
-The outer Ref must contain \`plugin/editing\` and valid \`plugins["plugin/editing"]\` data. Do not apply the intended protected tags or intended final plugin data directly to the outer draft. Do not describe an ordinary Ref, an untagged approximation, or a Ref with protected fields omitted as a draft.
+Committing requires an author tag. Never emit \`+user/...\` or \`_user/...\` tags; tell the user to add their own.
 
-Committing requires an author tag on the outer draft. Never impersonate a user or emit a \`+user/...\` or \`_user/...\` tag. Tell the user to add their own protected or private user tag to the outer draft before committing.
-
-Never claim that a draft was created unless the draft Ref was actually emitted. Briefly state what the draft contains and the exact remaining steps: add the user's own author tag, commit, and—when applicable—delete the superseded Ref.
+Only claim a draft was created if it was actually emitted. Summarize its contents and remaining steps: add author tag, commit, and delete any superseded Ref.
     `,
     embeddable: true,
     icons: [{ thumbnail: $localize`📝️`, order: 1 }],
