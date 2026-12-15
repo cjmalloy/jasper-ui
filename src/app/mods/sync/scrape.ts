@@ -42,7 +42,7 @@ Order \`textSelectors\` from most specific to safe fallbacks. Strip comments, na
 
 If a config seems ignored, check that its \`schemes\` match and no other \`+plugin/scrape\` Ref matches before blaming caching.
 
-Only claim a config was created or updated if the Ref was actually emitted. When updating, include its exact identity and optimistic-lock fields and preserve existing tags and fields.
+You cannot save \`+plugin/scrape\` Refs directly. If \`plugin/editing\` is installed, prefer replying with a draft of the config. Otherwise, provide the complete Ref as a JSON snippet the user can select, drag, and drop onto the page to upload. Never claim a config was saved. When replacing an existing config, keep its URL and preserve existing tags and fields.
     `,
     description: $localize`Configure CSS classes for scraping websites.`,
     hasDefaults: true,
