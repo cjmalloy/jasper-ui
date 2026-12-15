@@ -1373,6 +1373,27 @@ export function hotIndexSuggestions(plugins: Plugin[], templates: Template[]): H
   };
 }
 
+/**
+ * Text search configurations built into PostgreSQL.
+ */
+const FULLTEXT_LANGUAGES = [
+  'simple', 'arabic', 'armenian', 'basque', 'catalan', 'danish', 'dutch', 'english', 'finnish', 'french',
+  'german', 'greek', 'hindi', 'hungarian', 'indonesian', 'irish', 'italian', 'lithuanian', 'nepali',
+  'norwegian', 'portuguese', 'romanian', 'russian', 'serbian', 'spanish', 'swedish', 'tamil', 'turkish', 'yiddish',
+];
+
+/**
+ * Languages written without spaces between words, which PostgreSQL can't split into words.
+ */
+const UNSEGMENTED_LANGUAGES = /^(japanese|chinese|korean|thai|cjk|ja|zh|ko|th)$/;
+
+export function fulltextLanguageHint(language?: string) {
+  if (UNSEGMENTED_LANGUAGES.test(language?.trim().toLowerCase() || '')) {
+    return $localize`PostgreSQL can't split ${language}:LANGUAGE: text into words. Install a parser extension such as pg_cjk_parser (or zhparser for Chinese), create a text search configuration in the public schema (e.g. config_2_gram_cjk), and enter its name here. Changing it rewrites and locks the ref table.`;
+  }
+  return $localize`PostgreSQL text search configuration. Changing it rewrites and locks the ref table.`;
+}
+
 const indexConfigAdminForm: FormlyFieldConfig[] = [
   { key: 'tags', type: 'boolean', defaultValue: true, props: { label: $localize`Tags:` } },
   { key: 'sources', type: 'boolean', defaultValue: true, props: { label: $localize`Sources:` } },
@@ -1380,6 +1401,19 @@ const indexConfigAdminForm: FormlyFieldConfig[] = [
   { key: 'responses', type: 'boolean', defaultValue: true, props: { label: $localize`Responses:` } },
   { key: 'internalResponses', type: 'boolean', defaultValue: true, props: { label: $localize`Internal Responses:` } },
   { key: 'fulltext', type: 'boolean', defaultValue: true, props: { label: $localize`Full Text:` } },
+  {
+    key: 'fulltextLanguage',
+    type: 'string',
+    className: 'fulltext-language',
+    defaultValue: 'english',
+    props: {
+      label: $localize`Full Text Language:`,
+      suggestions: () => of(FULLTEXT_LANGUAGES),
+    },
+    expressions: {
+      'props.hint': (field: FormlyFieldConfig) => fulltextLanguageHint(field.formControl?.value),
+    },
+  },
   { key: 'fuzzy', type: 'boolean', defaultValue: true, props: { label: $localize`Fuzzy:` } },
   { key: 'published', type: 'boolean', defaultValue: true, props: { label: $localize`Published:` } },
   { key: 'modified', type: 'boolean', defaultValue: true, props: { label: $localize`Modified:` } },
@@ -1391,10 +1425,10 @@ const indexConfigAdminForm: FormlyFieldConfig[] = [
   { key: 'ignored', type: 'boolean', defaultValue: true, props: { label: $localize`Ignored:` } },
   { key: 'cascade', type: 'boolean', defaultValue: true, props: { label: $localize`Cascade:` } },
   { key: 'regen', type: 'boolean', defaultValue: true, props: { label: $localize`Regen:` } },
-  strings('hotTags', $localize`Hot Tags:`, $localize`+ Add another hot tag`, admin => admin.hotIndexSuggestions$().pipe(map(s => s.tags))),
-  strings('hotPlugins', $localize`Hot Plugins:`, $localize`+ Add another hot plugin`, admin => admin.hotIndexSuggestions$().pipe(map(s => s.plugins))),
-  strings('hotResponses', $localize`Hot Responses:`, $localize`+ Add another hot response`, admin => admin.hotIndexSuggestions$().pipe(map(s => s.responses))),
-  strings('hotRemoteResponses', $localize`Hot Remote Responses:`, $localize`+ Add another hot remote response`, admin => admin.hotIndexSuggestions$().pipe(map(s => s.remoteResponses))),
+  { ...strings('hotTags', $localize`Hot Tags:`, $localize`+ Add another hot tag`, admin => admin.hotIndexSuggestions$().pipe(map(s => s.tags))), className: 'hot-index' },
+  { ...strings('hotPlugins', $localize`Hot Plugins:`, $localize`+ Add another hot plugin`, admin => admin.hotIndexSuggestions$().pipe(map(s => s.plugins))), className: 'hot-index' },
+  { ...strings('hotResponses', $localize`Hot Responses:`, $localize`+ Add another hot response`, admin => admin.hotIndexSuggestions$().pipe(map(s => s.responses))), className: 'hot-index' },
+  { ...strings('hotRemoteResponses', $localize`Hot Remote Responses:`, $localize`+ Add another hot remote response`, admin => admin.hotIndexSuggestions$().pipe(map(s => s.remoteResponses))), className: 'hot-index' },
 ];
 
 const securityConfigAdminForm: FormlyFieldConfig[] = [

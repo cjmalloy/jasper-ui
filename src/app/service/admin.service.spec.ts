@@ -15,7 +15,7 @@ import { configGroups, modId, ORIGIN_WILDCARD_REGEX, TAG_ORIGIN_SELECTOR_REGEX }
 import { validFilterColumn, validSortColumn } from '../util/query';
 import { catchError, firstValueFrom, of, Subject, throwError } from 'rxjs';
 import { Store } from '../store/store';
-import { AdminService, hotIndexSuggestions } from './admin.service';
+import { AdminService, fulltextLanguageHint, hotIndexSuggestions } from './admin.service';
 import { PluginService } from './api/plugin.service';
 import { TemplateService } from './api/template.service';
 import { ConfigService } from './config.service';
@@ -316,7 +316,7 @@ describe('AdminService', () => {
 
   it('should fall back to hard coded config admin forms', () => {
     expect(service.getTemplateAdminForm('_config/index').map(f => f.key)).toEqual([
-      'tags', 'sources', 'alts', 'responses', 'internalResponses', 'fulltext', 'fuzzy', 'published', 'modified', 'created', 'title', 'origin', 'newResponse', 'newReaction',
+      'tags', 'sources', 'alts', 'responses', 'internalResponses', 'fulltext', 'fulltextLanguage', 'fuzzy', 'published', 'modified', 'created', 'title', 'origin', 'newResponse', 'newReaction',
       'ignored', 'cascade', 'regen', 'hotTags', 'hotPlugins', 'hotResponses', 'hotRemoteResponses',
     ]);
     expect(service.getTemplateAdminForm('_config/security').map(f => f.key)).toContain('minRole');
@@ -328,6 +328,13 @@ describe('AdminService', () => {
       status.templates['_config/server'] = { tag: '_config/server', config: { adminForm: [{ key: 'a' }] } };
     });
     expect(service.getTemplateAdminForm('_config/server').map(f => f.key)).toEqual(['a']);
+  });
+
+  it('should suggest follow up steps for languages PostgreSQL cannot split into words', () => {
+    expect(fulltextLanguageHint('english')).not.toContain('pg_cjk_parser');
+    expect(fulltextLanguageHint(undefined)).not.toContain('pg_cjk_parser');
+    expect(fulltextLanguageHint('Japanese')).toContain('pg_cjk_parser');
+    expect(fulltextLanguageHint(' zh ')).toContain('pg_cjk_parser');
   });
 
   it('should edit the per origin concurrent request limit in the security config fallback form', () => {

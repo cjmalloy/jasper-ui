@@ -9746,6 +9746,18 @@ Each response contains the converted Markdown from a specific source format.</so
         <source>Enable restoring the default translate system prompts with /api/v1/fn/translate/defaults.</source>
         <target>/api/v1/fn/translate/defaults でデフォルトの翻訳システムプロンプトを復元できるようにします。</target>
       </trans-unit>
+      <trans-unit id="4111751317721318920" datatype="html">
+        <source>Full Text Language:</source>
+        <target>全文検索の言語:</target>
+      </trans-unit>
+      <trans-unit id="8739910637612498087" datatype="html">
+        <source>PostgreSQL text search configuration. Changing it rewrites and locks the ref table.</source>
+        <target>PostgreSQLのテキスト検索設定です。変更するとrefテーブルが再書き込みされ、ロックされます。</target>
+      </trans-unit>
+      <trans-unit id="926353621365406698" datatype="html">
+        <source>PostgreSQL can&apos;t split <x id="LANGUAGE" equiv-text="language"/> text into words. Install a parser extension such as pg_cjk_parser (or zhparser for Chinese), create a text search configuration in the public schema (e.g. config_2_gram_cjk), and enter its name here. Changing it rewrites and locks the ref table.</source>
+        <target>PostgreSQLは<x id="LANGUAGE" equiv-text="language"/>のテキストを単語に分割できません。pg_cjk_parser（中国語の場合はzhparser）などのパーサー拡張機能をインストールし、publicスキーマにテキスト検索設定（例: config_2_gram_cjk）を作成して、その名前をここに入力してください。変更するとrefテーブルが再書き込みされ、ロックされます。</target>
+      </trans-unit>
     </body>
   </file>
 </xliff>

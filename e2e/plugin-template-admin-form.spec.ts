@@ -227,7 +227,7 @@ test.describe.serial('Plugin/Template Admin Form', () => {
     for (const checkbox of await checkboxes.all()) await expect(checkbox).toBeChecked();
     await expect(edit).toHaveText('edit');
 
-    const inputs = item.locator('.admin-form input[list$=-suggestions]');
+    const inputs = item.locator('.admin-form .hot-index input[list$=-suggestions]');
     await expect(inputs).toHaveCount(3);
     const options = async (index: number) => {
       const input = inputs.nth(index);
@@ -240,5 +240,12 @@ test.describe.serial('Plugin/Template Admin Form', () => {
     await expect.poll(async () => values(await options(2))).toEqual(['plugin/custom->size:num']);
     // A new hot tag skips values already in the list (blank items are removed on blur, so check this last)
     await expect.poll(async () => values(await options(1))).toEqual(['plugin/custom/rank:num']);
+
+    // Languages PostgreSQL can't split into words suggest follow up steps
+    const language = item.locator('.admin-form .fulltext-language');
+    await expect(language.locator('input')).toHaveValue('english');
+    await expect(language.locator('.hints')).not.toContainText('pg_cjk_parser');
+    await language.locator('input').fill('japanese');
+    await expect(language.locator('.hints')).toContainText('pg_cjk_parser');
   });
 });

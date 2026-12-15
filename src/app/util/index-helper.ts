@@ -16,6 +16,7 @@ export interface IndexConfig {
   responses?: boolean;
   internalResponses?: boolean;
   fulltext?: boolean;
+  fulltextLanguage?: string;
   fuzzy?: boolean;
   published?: boolean;
   modified?: boolean;
