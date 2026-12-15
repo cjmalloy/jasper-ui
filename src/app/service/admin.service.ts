@@ -1382,6 +1382,18 @@ const FULLTEXT_LANGUAGES = [
   'norwegian', 'portuguese', 'romanian', 'russian', 'serbian', 'spanish', 'swedish', 'tamil', 'turkish', 'yiddish',
 ];
 
+/**
+ * Languages written without spaces between words, which PostgreSQL can't split into words.
+ */
+const UNSEGMENTED_LANGUAGES = /^(japanese|chinese|korean|thai|cjk|ja|zh|ko|th)$/;
+
+export function fulltextLanguageHint(language?: string) {
+  if (UNSEGMENTED_LANGUAGES.test(language?.trim().toLowerCase() || '')) {
+    return $localize`PostgreSQL can't split ${language}:LANGUAGE: text into words. Install a parser extension such as pg_cjk_parser (or zhparser for Chinese), create a text search configuration in the public schema (e.g. config_2_gram_cjk), and enter its name here. Changing it rewrites and locks the ref table.`;
+  }
+  return $localize`PostgreSQL text search configuration. Changing it rewrites and locks the ref table.`;
+}
+
 const indexConfigAdminForm: FormlyFieldConfig[] = [
   { key: 'tags', type: 'boolean', defaultValue: true, props: { label: $localize`Tags:` } },
   { key: 'sources', type: 'boolean', defaultValue: true, props: { label: $localize`Sources:` } },
@@ -1395,8 +1407,10 @@ const indexConfigAdminForm: FormlyFieldConfig[] = [
     defaultValue: 'english',
     props: {
       label: $localize`Full Text Language:`,
-      description: $localize`PostgreSQL text search configuration. Changing it rewrites and locks the ref table.`,
       suggestions: () => of(FULLTEXT_LANGUAGES),
+    },
+    expressions: {
+      'props.hint': (field: FormlyFieldConfig) => fulltextLanguageHint(field.formControl?.value),
     },
   },
   { key: 'fuzzy', type: 'boolean', defaultValue: true, props: { label: $localize`Fuzzy:` } },
