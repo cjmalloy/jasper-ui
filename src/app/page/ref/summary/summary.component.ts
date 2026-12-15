@@ -12,6 +12,7 @@ import { HasChanges } from '../../../guard/pending-changes.guard';
 
 import { Ref } from '../../../model/ref';
 import { getMailbox, mailboxes } from '../../../mods/mailbox';
+import { AccountService } from '../../../service/account.service';
 import { AdminService } from '../../../service/admin.service';
 import { StompService } from '../../../service/api/stomp.service';
 import { ConfigService } from '../../../service/config.service';
@@ -33,6 +34,7 @@ export class RefSummaryComponent implements HasChanges {
   private mod = inject(ModService);
   private config = inject(ConfigService);
   private stomp = inject(StompService);
+  private accounts = inject(AccountService);
   admin = inject(AdminService);
   store = inject(Store);
   thread = inject(ThreadStore);
@@ -75,7 +77,14 @@ export class RefSummaryComponent implements HasChanges {
       toObservable(this.store.view.url).pipe(
         switchMap(url => url ? this.stomp.watchResponses(url) : EMPTY),
         takeUntilDestroyed(),
-      ).subscribe(({ ref, isNew }) => isNew ? this.addResponse(ref) : this.store.eventBus.refresh(ref));
+      ).subscribe(({ ref, isNew }) => {
+        if (isNew) {
+          this.addResponse(ref);
+        } else {
+          this.accounts.clearNotificationsIfNone(ref.modified, ref.origin);
+          this.store.eventBus.refresh(ref);
+        }
+      });
     }
   }
 
@@ -140,8 +149,10 @@ export class RefSummaryComponent implements HasChanges {
   private addResponse(ref: Ref) {
     this.store.view.addResponse(ref);
     if (hasTag('plugin/comment', ref)) {
+      this.accounts.clearNotificationsIfNone(ref.modified, ref.origin);
       this.newComment$.next(ref);
     } else if (hasTag('plugin/thread', ref)) {
+      this.accounts.clearNotificationsIfNone(ref.modified, ref.origin);
       this.newThread$.next(ref);
     } else if (!hasTag('internal', ref)) {
       this.newResp$.next(ref);
