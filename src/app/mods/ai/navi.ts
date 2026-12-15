@@ -9,7 +9,7 @@ export const naviQueryPlugin: Plugin = {
   name: $localize`👻️💭️ Ask Navi`,
   config: {
     mod: $localize`👻️ Navi Chat`,
-    version: 8,
+    version: 9,
     type: 'tool',
     default: false,
     add: true,
@@ -1822,6 +1822,9 @@ All date times are ISO format Zulu time like: "2023-04-22T20:38:19.480464Z"
 Always add the "+plugin/delta/ai/navi" tag, as that is your signature.
 Never include a tag like "+user/chris", as that is impersonation.
 You may only use public tags (starting with a lowercase letter or number) and your protected signature tag: +plugin/delta/ai/navi
+Any other protected (+) or private (_) tags you add will be stripped. When a Ref needs them (e.g. a \`+plugin/scrape\` config),
+reply with a \`plugin/editing\` draft if that plugin is installed. Otherwise, include the complete Ref as a JSON code block in your
+comment, and tell the user they can select it, then drag and drop it onto the page to upload. Never claim such a Ref was saved.
 Do not add the unprefixed plugin/delta/ai/navi tag to an ordinary or final response. It triggers another AI pass.
 Add it only when deliberately requesting the one permitted context-loading follow-up for sources not already in the
 conversation; never use it for images or sources already attached. Otherwise include only the +plugin/delta/ai/navi
