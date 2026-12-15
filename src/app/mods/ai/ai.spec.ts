@@ -1526,7 +1526,7 @@ describe('aiQueryPlugin', () => {
 
     expect(generateContent).toHaveBeenCalledTimes(3);
     expect(generateContent.mock.calls[0][0].model).toBe('gemini-4-neon');
-    expect(generateContent.mock.calls[1][0].model).toBe('gemini-nano-banana-2.1');
+    expect(generateContent.mock.calls[1][0].model).toBe('gemini-nano-banana-3');
     expect(generateContent.mock.calls[1][0].config.imageConfig).toEqual({ aspectRatio: '16:9' });
     expect(generateContent.mock.calls[1][0].contents[0].parts).toEqual([
       { text: 'A purple sky' },
