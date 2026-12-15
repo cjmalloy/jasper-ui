@@ -338,7 +338,7 @@ $tablet-width: 948px;
     width: 100% !important;
   }
   // The grip hangs below the map like other embeds, so don't clip it
-  .map-embed mgl-map.resize-handle {
+  .map.ext > mgl-map.resize-handle {
     overflow: visible;
     margin-bottom: 26px;
     & > div {
