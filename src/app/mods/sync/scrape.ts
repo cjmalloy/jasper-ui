@@ -36,7 +36,7 @@ Prefer stable selectors: \`data-*\` attributes, semantic elements, IDs, descript
 
 \`schemes\` use oEmbed-style patterns: a plain prefix does not match child URLs, so use \`*\` (e.g. \`https://example.com/posts/*\`). Use the narrowest reusable pattern and confirm the example URL matches.
 
-Order \`textSelectors\` from most specific to safe fallbacks. Use \`removeSelectors\` to strip comments, navigation, headers, footers, sidebars, related posts, prompts, scripts, and other chrome; use \`removeAfterSelectors\` only with a stable cutoff element. Fill \`publishedSelectors\` (prefer \`datetime\` attributes), \`imageSelectors\`, \`videoSelectors\`, \`audioSelectors\`, and \`thumbnailSelectors\` only when needed; leave others empty.
+Order \`textSelectors\` from most specific to safe fallbacks. Strip comments, navigation, headers, footers, sidebars, related posts, prompts, scripts, and other chrome by selecting those containers themselves: \`removeSelectors\` removes them from the whole page before any extraction (also affecting metadata, images, and selector matching), while \`removeAfterSelectors\` removes matching descendants only inside the chosen text container. Neither truncates at a cutoff; following siblings are kept. Fill \`publishedSelectors\` (prefer \`datetime\` attributes), \`imageSelectors\`, \`videoSelectors\`, \`audioSelectors\`, and \`thumbnailSelectors\` only when needed; leave others empty.
 
 \`openGraph\` and \`ldJson\` can supply titles, dates, and images independently. Disable them to stop an unwanted page image overriding a thumbnail. Config changes only affect new scrapes; existing Refs must be rescraped.
 
