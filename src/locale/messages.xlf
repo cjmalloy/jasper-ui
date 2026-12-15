@@ -21258,13 +21258,6 @@ Each response contains the converted Markdown from a specific source format.</so
           <context context-type="linenumber">1318</context>
         </context-group>
       </trans-unit>
-      <trans-unit id="926353621365406698" datatype="html">
-        <source>PostgreSQL can&apos;t split <x id="LANGUAGE" equiv-text="language"/> text into words. Install a parser extension such as pg_cjk_parser (or zhparser for Chinese), create a text search configuration in the public schema (e.g. config_2_gram_cjk), and enter its name here. Changing it rewrites and locks the ref table.</source>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/service/admin.service.ts</context>
-          <context context-type="linenumber">1392</context>
-        </context-group>
-      </trans-unit>
       <trans-unit id="8739910637612498087" datatype="html">
         <source>PostgreSQL text search configuration. Changing it rewrites and locks the ref table.</source>
         <context-group purpose="location">
