@@ -238,9 +238,9 @@ describe('ActionService', () => {
       return of(null);
     }));
 
-    await firstValueFrom(service.apply$({ fn: 'origin/init', download: '{}' }, ref));
+    await firstValueFrom(service.apply$([{ event: 'post:fn/origin/init' }, { download: '{}' }], ref));
 
-    expect(run).toHaveBeenCalledWith('origin/init', { method: 'POST', params: { url: 'https://example.com', refOrigin: '@main' } });
+    expect(run).toHaveBeenCalledWith('fn/origin/init', { method: 'POST', params: { url: 'https://example.com', refOrigin: '@main' } });
     expect(order).toEqual(['fn', 'download']);
   });
 
@@ -253,7 +253,7 @@ describe('ActionService', () => {
       return of(null);
     }));
 
-    await firstValueFrom(service.apply$({ fn: 'origin/init', download: '{}' }, ref), { defaultValue: null }).catch(() => null);
+    await firstValueFrom(service.apply$([{ event: 'post:fn/origin/init' }, { download: '{}' }], ref), { defaultValue: null }).catch(() => null);
 
     expect(downloaded).toBe(false);
   });

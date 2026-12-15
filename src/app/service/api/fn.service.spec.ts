@@ -55,6 +55,14 @@ describe('FnService', () => {
     req.flush(null);
   });
 
+  it('passes the event Ref to the server function', () => {
+    TestBed.inject(Store).eventBus.fire('post:fn/origin/init', { url: 'https://example.com', origin: '@main' });
+    const req = httpMock.expectOne(r => r.url.endsWith('/api/v1/fn/origin/init'));
+    expect(req.request.params.get('url')).toBe('https://example.com');
+    expect(req.request.params.get('refOrigin')).toBe('@main');
+    req.flush(null);
+  });
+
   it.each([
     [403, 'Forbidden'],
     [404, 'Not Found'],

@@ -107,6 +107,9 @@ export class ActionService {
           deleted = true;
         } else if (a.event === 'regen:mark') {
           tasks.push(this.backups.mark(ref.origin || '', ref.url));
+        } else if (a.event.startsWith('post:fn/')) {
+          tasks.push(this.fns.post(a.event.substring('post:'.length), ref));
+          reload = true;
         } else if (a.event === 'regen') {
           tasks.push(this.backups.regen(ref.origin || '', ref.url));
           reload = true;
@@ -114,10 +117,6 @@ export class ActionService {
           tasks.push(this.event$(a.event, ref, repost));
           reload = true;
         }
-      }
-      if ('fn' in a) {
-        tasks.push(this.fns.run(a.fn, { method: 'POST', params: { url: ref.url, refOrigin: ref.origin } }));
-        reload = true;
       }
       if ('emit' in a) {
         tasks.push(this.emit$(a, ref));
