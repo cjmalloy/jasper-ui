@@ -724,7 +724,7 @@ export function dateTimeLocal(value: string) {
   } else {
     dt = DateTime.fromISO(value);
   }
-  return dt.isValid ? dt.toFormat("yyyy-MM-dd'T'T") : '';
+  return dt.isValid ? dt.toFormat("yyyy-MM-dd'T'HH:mm") : '';
 }
 
 export function fixDateTime(t: string) {
