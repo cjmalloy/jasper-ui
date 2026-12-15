@@ -1373,6 +1373,15 @@ export function hotIndexSuggestions(plugins: Plugin[], templates: Template[]): H
   };
 }
 
+/**
+ * Text search configurations built into PostgreSQL.
+ */
+const FULLTEXT_LANGUAGES = [
+  'simple', 'arabic', 'armenian', 'basque', 'catalan', 'danish', 'dutch', 'english', 'finnish', 'french',
+  'german', 'greek', 'hindi', 'hungarian', 'indonesian', 'irish', 'italian', 'lithuanian', 'nepali',
+  'norwegian', 'portuguese', 'romanian', 'russian', 'serbian', 'spanish', 'swedish', 'tamil', 'turkish', 'yiddish',
+];
+
 const indexConfigAdminForm: FormlyFieldConfig[] = [
   { key: 'tags', type: 'boolean', defaultValue: true, props: { label: $localize`Tags:` } },
   { key: 'sources', type: 'boolean', defaultValue: true, props: { label: $localize`Sources:` } },
@@ -1380,6 +1389,16 @@ const indexConfigAdminForm: FormlyFieldConfig[] = [
   { key: 'responses', type: 'boolean', defaultValue: true, props: { label: $localize`Responses:` } },
   { key: 'internalResponses', type: 'boolean', defaultValue: true, props: { label: $localize`Internal Responses:` } },
   { key: 'fulltext', type: 'boolean', defaultValue: true, props: { label: $localize`Full Text:` } },
+  {
+    key: 'fulltextLanguage',
+    type: 'string',
+    defaultValue: 'english',
+    props: {
+      label: $localize`Full Text Language:`,
+      description: $localize`PostgreSQL text search configuration. Changing it rewrites and locks the ref table.`,
+      suggestions: () => of(FULLTEXT_LANGUAGES),
+    },
+  },
   { key: 'fuzzy', type: 'boolean', defaultValue: true, props: { label: $localize`Fuzzy:` } },
   { key: 'published', type: 'boolean', defaultValue: true, props: { label: $localize`Published:` } },
   { key: 'modified', type: 'boolean', defaultValue: true, props: { label: $localize`Modified:` } },
