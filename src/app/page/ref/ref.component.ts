@@ -240,7 +240,7 @@ export class RefPage implements HasChanges {
   private showsResponse(ref: Ref) {
     switch (this.store.view.current()) {
       case 'ref/comments': return hasTag('plugin/comment', ref);
-      case 'ref/thread': return hasTag('plugin/thread', ref);
+      case 'ref/thread': return hasTag('plugin/thread', ref) && !hasTag('+plugin/placeholder', ref);
       case 'ref/errors': return hasTag('+plugin/log', ref);
       case 'ref/responses': return !hasTag('internal', ref);
       default: return hasTag('plugin/comment', ref) || hasTag('plugin/thread', ref) || !hasTag('internal', ref);
