@@ -188,6 +188,18 @@ test.describe.serial('User Clipboard Plugin', () => {
       .toContain('image/png');
   });
 
+  test('acknowledges the click before the image is copied', async ({ page, context, request }) => {
+    await setInterceptCopy(request, false);
+    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+    const image = await embedImage(page, request);
+    // Large images take a while to fetch and convert, so the write is still pending
+    await page.evaluate(() => navigator.clipboard.write = () => new Promise(() => {}));
+
+    await image.click();
+
+    await expect.poll(() => copyFeedback(page)).toMatchObject({ vibrations: 1, wiggles: [{ duration: 400 }] });
+  });
+
   test('clips an embedded image Ref instead when intercepting copy', async ({ page, context, request }) => {
     await setInterceptCopy(request, true);
     await context.grantPermissions(['clipboard-read', 'clipboard-write']);

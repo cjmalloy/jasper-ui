@@ -612,13 +612,12 @@ export class ViewerComponent {
   copyImage(el: HTMLElement) {
     const url = this.imageUrl();
     if (!url) return;
+    // Acknowledge the click right away, large images can take seconds to fetch and convert
+    this.imageCopied(el);
     const ref = this.ref();
     if (ref?.url) {
       const clip = new CustomEvent(CLIPBOARD_COPY_EVENT, { bubbles: true, cancelable: true, detail: ref });
-      if (!this.el.nativeElement.dispatchEvent(clip)) {
-        this.imageCopied(el);
-        return;
-      }
+      if (!this.el.nativeElement.dispatchEvent(clip)) return;
     }
     const image = this.imageProxied()
       ? firstValueFrom(this.proxy.fetch(this.imageSrc(), this.currentOrigin(), this.getFilename($localize`Untitled Image`)))
@@ -629,7 +628,7 @@ export class ViewerComponent {
         console.warn('Could not copy image, copying URL instead', err);
         return copyText(this.el.nativeElement.ownerDocument, url);
       })
-      .then(() => this.imageCopied(el), err => console.warn(err));
+      .catch(err => console.warn(err));
   }
 
   /**
