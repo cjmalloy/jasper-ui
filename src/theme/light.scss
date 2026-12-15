@@ -38,8 +38,13 @@ body.light-theme {
   figure::backdrop,
   .editor.fullscreen > .preview {
     background-color: var(--bg);
-    background-image: url("../assets/bg-light.png");
+    background-image: url("assets/bg-light.png");
     background-blend-mode: darken;
+  }
+
+  ngx-monaco-editor,
+  ngx-monaco-diff-editor {
+    background: var(--vscode-editor-background, #fffffe);
   }
 
   .link-style {
@@ -102,7 +107,7 @@ body.light-theme {
     background-color: var(--blue);
 
     .logo {
-      background-image: url("../assets/jasper-light.png");
+      background-image: url("assets/jasper-light.png");
     }
 
     & > a {
@@ -111,7 +116,7 @@ body.light-theme {
       }
 
       &.current-tab {
-        background-image: url("../assets/bg-light.png");
+        background-image: url("assets/bg-light.png");
         background-blend-mode: darken;
       }
     }

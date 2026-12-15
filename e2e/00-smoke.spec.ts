@@ -1,5 +1,5 @@
 import { expect } from '@playwright/test';
-import { deleteRef, localOrigin, openSidebar, test } from './setup';
+import { deleteRef, localOrigin, mod, openSidebar, test } from './setup';
 
 test.describe.serial('Smoke Tests', () => {
   test('loads the page', async ({ page }) => {
@@ -36,6 +36,7 @@ test.describe.serial('Smoke Tests', () => {
   });
 
   test('deletes a ref', async ({ page }) => {
+    await mod(page, '#mod-root');
     await page.goto(`/ref/e/${encodeURIComponent('https://jasperkm.info/')}?debug=ADMIN`);
     const deleteLink = page.locator('.full-page.ref .actions .fake-link', { hasText: 'delete' }).first();
     await expect(deleteLink).toHaveAttribute('role', 'button');
@@ -51,7 +52,7 @@ test.describe.serial('Smoke Tests', () => {
   });
 
   test('loads the ADMIN user', async ({ page }) => {
-    const whoamiPromise = page.waitForResponse(resp => resp.url().includes('/api/v1/user/whoami'));
+    const whoamiPromise = page.waitForResponse(resp => resp.url().includes('/api/v1/user/whoami') && resp.request().resourceType() === 'xhr');
     await page.goto('/?debug=ADMIN');
     const response = await whoamiPromise;
     const body = await response.json();
@@ -67,7 +68,7 @@ test.describe.serial('Smoke Tests', () => {
   });
 
   test('loads the MOD user', async ({ page }) => {
-    const whoamiPromise = page.waitForResponse(resp => resp.url().includes('/api/v1/user/whoami'));
+    const whoamiPromise = page.waitForResponse(resp => resp.url().includes('/api/v1/user/whoami') && resp.request().resourceType() === 'xhr');
     await page.goto('/?debug=MOD');
     const response = await whoamiPromise;
     const body = await response.json();
@@ -83,7 +84,7 @@ test.describe.serial('Smoke Tests', () => {
   });
 
   test('loads the EDITOR user', async ({ page }) => {
-    const whoamiPromise = page.waitForResponse(resp => resp.url().includes('/api/v1/user/whoami'));
+    const whoamiPromise = page.waitForResponse(resp => resp.url().includes('/api/v1/user/whoami') && resp.request().resourceType() === 'xhr');
     await page.goto('/?debug=EDITOR');
     const response = await whoamiPromise;
     const body = await response.json();
@@ -99,7 +100,7 @@ test.describe.serial('Smoke Tests', () => {
   });
 
   test('loads the USER user', async ({ page }) => {
-    const whoamiPromise = page.waitForResponse(resp => resp.url().includes('/api/v1/user/whoami'));
+    const whoamiPromise = page.waitForResponse(resp => resp.url().includes('/api/v1/user/whoami') && resp.request().resourceType() === 'xhr');
     await page.goto('/?debug=USER');
     const response = await whoamiPromise;
     const body = await response.json();
@@ -115,7 +116,7 @@ test.describe.serial('Smoke Tests', () => {
   });
 
   test('loads the VIEWER user', async ({ page }) => {
-    const whoamiPromise = page.waitForResponse(resp => resp.url().includes('/api/v1/user/whoami'));
+    const whoamiPromise = page.waitForResponse(resp => resp.url().includes('/api/v1/user/whoami') && resp.request().resourceType() === 'xhr');
     await page.goto('/?debug=VIEWER');
     const response = await whoamiPromise;
     const body = await response.json();
@@ -131,7 +132,7 @@ test.describe.serial('Smoke Tests', () => {
   });
 
   test('loads the ANON user', async ({ page }) => {
-    const whoamiPromise = page.waitForResponse(resp => resp.url().includes('/api/v1/user/whoami'));
+    const whoamiPromise = page.waitForResponse(resp => resp.url().includes('/api/v1/user/whoami') && resp.request().resourceType() === 'xhr');
     await page.goto('/?debug=ANON');
     const response = await whoamiPromise;
     const body = await response.json();

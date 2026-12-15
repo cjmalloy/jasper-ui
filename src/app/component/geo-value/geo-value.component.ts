@@ -7,7 +7,7 @@ import { LocationMapComponent } from '../../formly/location-map.component';
 import { LocationPicker } from '../../formly/location-picker';
 import { AdminService } from '../../service/admin.service';
 import { Store } from '../../store/store';
-import { isLonLat, parseMapView } from '../../util/geo';
+import { isLonLat } from '../../util/geo';
 import { GeoOp, geoNumber, parseGeoValue } from '../../util/query';
 import { BboxMapComponent } from '../../formly/bbox-map.component';
 
@@ -66,7 +66,7 @@ export class GeoValueComponent {
     const fit = () => area.value?.properties?.['bounds'];
     // A point has no area to fit, so open at the zoom of the map being viewed
     const zoom = this.op() === 'point'
-      ? () => parseMapView(this.store.view.liveMapView() || this.store.view.mapView())?.zoom
+      ? () => this.store.view.currentMapView()?.zoom
       : undefined;
     return { points, area, picker: new LocationPicker({ formControl: group } as FormlyFieldConfig, fit, isLonLat, zoom) };
   });

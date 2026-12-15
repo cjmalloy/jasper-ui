@@ -8,12 +8,18 @@ const debugSecret = Buffer.from(
   'base64',
 );
 const encodeJwt = (value: string | Buffer) => Buffer.from(value).toString('base64url');
-const jwtBody = [
-  encodeJwt(JSON.stringify({ alg: 'HS256', typ: 'JWT' })),
-  encodeJwt(JSON.stringify({ verified_email: true, sub: 'debug', auth: 'ROLE_ADMIN' })),
-].join('.');
+/**
+ * Debug JWT signed with the shared dev secret, accepted only by the dev/E2E servers.
+ */
+export function debugJwt(sub = 'debug', auth = 'ROLE_ADMIN') {
+  const jwtBody = [
+    encodeJwt(JSON.stringify({ alg: 'HS256', typ: 'JWT' })),
+    encodeJwt(JSON.stringify({ verified_email: true, sub, auth })),
+  ].join('.');
+  return `${jwtBody}.${createHmac('sha256', debugSecret).update(jwtBody).digest('base64url')}`;
+}
 export const adminHeaders = {
-  jwt: `${jwtBody}.${createHmac('sha256', debugSecret).update(jwtBody).digest('base64url')}`,
+  jwt: debugJwt(),
 };
 
 /**
@@ -272,15 +278,21 @@ export async function clearAll(page: Page, base = '', origin = '') {
 }
 
 export async function deleteRef(page: Page, url: string, base = '') {
-  await page.goto(base + `/ref/e/${encodeURIComponent(url)}?debug=ADMIN`, { waitUntil: 'networkidle' });
-  const deleteBtn = page.locator('.full-page.ref .actions .fake-link', { hasText: 'delete' });
-  if (!(await deleteBtn.isVisible({ timeout: 10_000 }).catch(() => false))) return;
-  const deletePromise = page.waitForResponse(resp => (
-    resp.url().includes('/api/v1/ref') && resp.request().method() === 'DELETE' && resp.ok()
-  ));
-  await deleteBtn.first().click();
-  await page.locator('.full-page.ref .actions .fake-link', { hasText: 'yes' }).first().click();
-  await deletePromise;
+  const isRepl = !!base && replHosts.includes(new URL(base).host);
+  const api = isRepl ? (process.env.REPL_API || 'http://localhost:8083') : (process.env.MAIN_API || 'http://localhost:8081');
+  const origin = isRepl ? replOrigin() : localOrigin();
+  await page.request.get(`${api}/api/v1/plugin/page`, { headers: { 'Local-Origin': origin } });
+  const { cookies } = await page.request.storageState();
+  const xsrf = cookies.find(c => c.name === 'XSRF-TOKEN')?.value || '';
+  const res = await page.request.delete(`${api}/api/v1/ref`, {
+    params: { url, origin },
+    headers: {
+      Authorization: 'Bearer ' + adminHeaders.jwt,
+      'X-XSRF-TOKEN': xsrf,
+      'Local-Origin': origin,
+    },
+  });
+  expect(res.ok() || res.status() === 404, await res.text()).toBe(true);
 }
 
 /**

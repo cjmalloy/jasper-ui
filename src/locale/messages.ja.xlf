@@ -2180,6 +2180,13 @@ Private tags start with an underscore.
         <source>Kimi</source>
         <target>Kimi</target>
       </trans-unit>
+      <trans-unit id="6672822895010164771" datatype="html">
+        <source>GLM</source>
+        <target>GLM</target>
+      </trans-unit>
+      <trans-unit id="6709382933727958253" datatype="html">
+        <source>SubQ Savant</source>
+      </trans-unit>
       <trans-unit id="347407180135731058" datatype="html">
         <source>Audio</source>
         <target>音声</target>
@@ -6103,21 +6110,9 @@ F: フルスクリーン切替
         <source>Are you sure you want to delete this user?</source>
         <target>このユーザーを削除してもよろしいですか？</target>
       </trans-unit>
-      <trans-unit id="756914257828569003" datatype="html">
-        <source>Installing <x id="PH" equiv-text="def.title || def.url"/> ref...</source>
-        <target><x id="PH" equiv-text="def.title || def.url"/> Refをインストール中...</target>
-      </trans-unit>
       <trans-unit id="612983901370848355" datatype="html">
         <source>Logging <x id="PH" equiv-text="mod || ref.url"/> receipt...</source>
         <target><x id="PH" equiv-text="mod || ref.url"/> のインストール記録を保存中...</target>
-      </trans-unit>
-      <trans-unit id="3630868986759354735" datatype="html">
-        <source>Installing <x id="PH" equiv-text="def.name || def.tag"/> ext...</source>
-        <target><x id="PH" equiv-text="def.name || def.tag"/> Extをインストール中...</target>
-      </trans-unit>
-      <trans-unit id="3524609671751595375" datatype="html">
-        <source>Installing <x id="PH" equiv-text="def.name || def.tag"/> user...</source>
-        <target><x id="PH" equiv-text="def.name || def.tag"/> ユーザーをインストール中...</target>
       </trans-unit>
       <trans-unit id="4744345424867452582" datatype="html">
         <source>Installing <x id="PH" equiv-text="def.name || def.tag"/> plugin...</source>
@@ -6374,12 +6369,6 @@ F: フルスクリーン切替
       <trans-unit id="1855323934004027603" datatype="html">
         <source>Browse and install community created mods.</source>
         <target>コミュニティが作成したMODを閲覧してインストールします。</target>
-      </trans-unit>
-      <trans-unit id="644023663634842533" datatype="html">
-        <source>🎗️</source>
-      </trans-unit>
-      <trans-unit id="8712644532406329932" datatype="html">
-        <source>‼️</source>
       </trans-unit>
       <trans-unit id="8343499791089897061" datatype="html">
         <source>📦️ Root Plugin</source>
@@ -7475,10 +7464,6 @@ Each response contains the converted Markdown from a specific source format.</so
         <source>Notification Cursor</source>
         <target>通知カーソル</target>
       </trans-unit>
-      <trans-unit id="1858593291803956631" datatype="html">
-        <source>⚠️ Ext <x id="PH" equiv-text="def.name || def.tag"/> already exists...</source>
-        <target>⚠️ Ext <x id="PH" equiv-text="def.name || def.tag"/> は既に存在します...</target>
-      </trans-unit>
       <trans-unit id="2090507741999597777" datatype="html">
         <source>⚠️ Template <x id="PH" equiv-text="def.name || def.tag"/> already exists...</source>
         <target>⚠️ テンプレート <x id="PH" equiv-text="def.name || def.tag"/> は既に存在します...</target>
@@ -7490,14 +7475,6 @@ Each response contains the converted Markdown from a specific source format.</so
       <trans-unit id="5344791164491756179" datatype="html">
         <source>Playlist</source>
         <target>プレイリスト</target>
-      </trans-unit>
-      <trans-unit id="561504958933416072" datatype="html">
-        <source>⚠️ Ref <x id="PH" equiv-text="def.title || def.url"/> already exists...</source>
-        <target>⚠️ Ref <x id="PH" equiv-text="def.title || def.url"/> は既に存在します...</target>
-      </trans-unit>
-      <trans-unit id="7080347165498627487" datatype="html">
-        <source>⚠️ User <x id="PH" equiv-text="def.name || def.tag"/> already exists...</source>
-        <target>⚠️ ユーザー <x id="PH" equiv-text="def.name || def.tag"/> は既に存在します...</target>
       </trans-unit>
       <trans-unit id="8661911075375968481" datatype="html">
         <source>Pick location on map</source>
@@ -8117,6 +8094,26 @@ Each response contains the converted Markdown from a specific source format.</so
       <trans-unit id="3099369741220407050" datatype="html">
         <source>Editor Seals:</source>
         <target>編集者シール:</target>
+      </trans-unit>
+      <trans-unit id="5277888199781716914" datatype="html">
+        <source>Cursor Seals:</source>
+        <target>カーソルシール:</target>
+      </trans-unit>
+      <trans-unit id="2860658329459423052" datatype="html">
+        <source>Sealed: <x id="PH" equiv-text="s.sealed.join(&apos;, &apos;)"/></source>
+        <target>封印: <x id="PH" equiv-text="s.sealed.join(&apos;, &apos;)"/></target>
+      </trans-unit>
+      <trans-unit id="3490051002512323786" datatype="html">
+        <source>Edited by: <x id="PH" equiv-text="s.editors.map(e =&gt; formatAuthor(e.substring(&apos;_seal/&apos;.length))).join(&apos;, &apos;)"/></source>
+        <target>編集者: <x id="PH" equiv-text="s.editors.map(e =&gt; formatAuthor(e.substring(&apos;_seal/&apos;.length))).join(&apos;, &apos;)"/></target>
+      </trans-unit>
+      <trans-unit id="3489467074340776245" datatype="html">
+        <source>System edit: <x id="PH" equiv-text="s.system.toLocal().toLocaleString(DateTime.DATETIME_MED)"/></source>
+        <target>システム編集: <x id="PH" equiv-text="s.system.toLocal().toLocaleString(DateTime.DATETIME_MED)"/></target>
+      </trans-unit>
+      <trans-unit id="1356087807955026424" datatype="html">
+        <source>System edit by <x id="worker" equiv-text="s.worker"/>: <x id="time" equiv-text="s.system.toLocal().toLocaleString(DateTime.DATETIME_MED)"/></source>
+        <target>システム編集 (<x id="worker" equiv-text="s.worker"/>): <x id="time" equiv-text="s.system.toLocal().toLocaleString(DateTime.DATETIME_MED)"/></target>
       </trans-unit>
       <trans-unit id="3159593655793344817" datatype="html">
         <source>Tag Write Access Claim:</source>
@@ -9398,17 +9395,17 @@ Each response contains the converted Markdown from a specific source format.</so
         <source>Minimum latitude</source>
         <target>最小緯度</target>
       </trans-unit>
-      <trans-unit id="2798637561539437515" datatype="html">
-        <source>Located inside a bounding box (needs PostGIS)</source>
-        <target>範囲内にある場所（PostGISが必要）</target>
+      <trans-unit id="1426012229296165295" datatype="html">
+        <source>Located inside a bounding box</source>
+        <target>範囲内にある場所</target>
       </trans-unit>
       <trans-unit id="2913328317961741034" datatype="html">
         <source>Use my location</source>
         <target>現在地を使用</target>
       </trans-unit>
-      <trans-unit id="3542332894221028502" datatype="html">
-        <source>Distance from a point (needs PostGIS)</source>
-        <target>地点からの距離（PostGISが必要）</target>
+      <trans-unit id="4810845637869598689" datatype="html">
+        <source>Distance from a point</source>
+        <target>地点からの距離</target>
       </trans-unit>
       <trans-unit id="4782189637901714596" datatype="html">
         <source>🗺️ in area</source>
@@ -9425,9 +9422,9 @@ Each response contains the converted Markdown from a specific source format.</so
       <trans-unit id="6044256456943348938" datatype="html">
         <source>km</source>
       </trans-unit>
-      <trans-unit id="6634361826906795188" datatype="html">
-        <source>Located within a distance of a point (needs PostGIS)</source>
-        <target>地点から一定距離内にある場所（PostGISが必要）</target>
+      <trans-unit id="2566578577482416150" datatype="html">
+        <source>Located within a distance of a point</source>
+        <target>地点から一定距離内にある場所</target>
       </trans-unit>
       <trans-unit id="7022322710285951198" datatype="html">
         <source>Maximum latitude</source>
@@ -9513,6 +9510,265 @@ Each response contains the converted Markdown from a specific source format.</so
       <trans-unit id="878588629250690226" datatype="html">
         <source>Configure the classifier and store its decision. Set plugin defaults to classify without per-Ref config.</source>
         <target>分類器を設定し、その判定を保存します。プラグインのデフォルトを設定すると、Refごとの設定なしで分類できます。</target>
+      </trans-unit>
+      <trans-unit id="8045155009504272026" datatype="html">
+        <source>Download Ref JSON</source>
+        <target>Ref JSONをダウンロード</target>
+      </trans-unit>
+      <trans-unit id="3549190809113775618" datatype="html">
+        <source>Download attached media</source>
+        <target>添付メディアをダウンロード</target>
+      </trans-unit>
+      <trans-unit id="4251371451619507806" datatype="html">
+        <source>Mark for background metadata regeneration</source>
+        <target>バックグラウンドでメタデータを再生成するようにマーク</target>
+      </trans-unit>
+      <trans-unit id="4243703159427217837" datatype="html">
+        <source>Regenerate metadata now</source>
+        <target>今すぐメタデータを再生成</target>
+      </trans-unit>
+      <trans-unit id="7954511282241472076" datatype="html">
+        <source>regen</source>
+        <target>再生成</target>
+      </trans-unit>
+      <trans-unit id="4360817980820061517" datatype="html">
+        <source>Copy Ref to local origin</source>
+        <target>Refをローカルオリジンにコピー</target>
+      </trans-unit>
+      <trans-unit id="9187970502234917226" datatype="html">
+        <source>Delete Ref</source>
+        <target>Refを削除</target>
+      </trans-unit>
+      <trans-unit id="2252108651270487885" datatype="html">
+        <source>Permanently delete Ref</source>
+        <target>Refを完全に削除</target>
+      </trans-unit>
+      <trans-unit id="4426870090598907332" datatype="html">
+        <source>Audit:</source>
+        <target>監査:</target>
+      </trans-unit>
+      <trans-unit id="2801118178325489740" datatype="html">
+        <source>Record the editor of each Ref as an audit seal.</source>
+        <target>各Refの編集者を監査シールとして記録します。</target>
+      </trans-unit>
+      <trans-unit id="6367658416273816189" datatype="html">
+        <source>SSH Key Type:</source>
+        <target>SSHキーの種類:</target>
+      </trans-unit>
+      <trans-unit id="3339940110355780046" datatype="html">
+        <source>RSA</source>
+      </trans-unit>
+      <trans-unit id="978117206527184333" datatype="html">
+        <source>ECDSA</source>
+      </trans-unit>
+      <trans-unit id="1546447255470558108" datatype="html">
+        <source>Ed25519</source>
+      </trans-unit>
+      <trans-unit id="6333483738950632562" datatype="html">
+        <source>SSH Key Size:</source>
+        <target>SSHキーのサイズ:</target>
+      </trans-unit>
+      <trans-unit id="2632076198901929298" datatype="html">
+        <source>Bits for generated ECDSA (256, 384 or 521, default 521) and RSA (default 4096) keys.</source>
+        <target>生成されるECDSAキー（256、384、521、デフォルト521）とRSAキー（デフォルト4096）のビット数。</target>
+      </trans-unit>
+      <trans-unit id="94466480905729358" datatype="html">
+        <source>Storage Routes:</source>
+        <target>ストレージルート:</target>
+      </trans-unit>
+      <trans-unit id="6681061570841150186" datatype="html">
+        <source>+ Add another storage route</source>
+        <target>+ ストレージルートを追加</target>
+      </trans-unit>
+      <trans-unit id="6581330743958360821" datatype="html">
+        <source>Bucket:</source>
+        <target>バケット:</target>
+      </trans-unit>
+      <trans-unit id="7369274151368818810" datatype="html">
+        <source>Namespaces:</source>
+        <target>名前空間:</target>
+      </trans-unit>
+      <trans-unit id="7959195450294808105" datatype="html">
+        <source>+ Add another namespace</source>
+        <target>+ 名前空間を追加</target>
+      </trans-unit>
+      <trans-unit id="1731935276031784671" datatype="html">
+        <source>Tenants:</source>
+        <target>テナント:</target>
+      </trans-unit>
+      <trans-unit id="7025855418641664365" datatype="html">
+        <source>+ Add another tenant</source>
+        <target>+ テナントを追加</target>
+      </trans-unit>
+      <trans-unit id="2186218242394555430" datatype="html">
+        <source>CDN Base URL:</source>
+        <target>CDNベースURL:</target>
+      </trans-unit>
+      <trans-unit id="5219817522974750101" datatype="html">
+        <source>Max Concurrent Requests (per origin):</source>
+        <target>最大同時リクエスト数 (オリジンごと):</target>
+      </trans-unit>
+      <trans-unit id="2467859581860907459" datatype="html">
+        <source>Maximum concurrent HTTP requests per origin. Requests over the limit get 429. 0 is unlimited.</source>
+        <target>オリジンごとの最大同時HTTPリクエスト数。制限を超えたリクエストには429が返されます。0は無制限です。</target>
+      </trans-unit>
+      <trans-unit id="2062012676682981542" datatype="html">
+        <source>Max concurrent scripts by origin or tag and origin. If more than one matches, the smallest limit is used.</source>
+        <target>オリジン、またはタグとオリジンごとの最大同時スクリプト数。複数一致する場合は最小の制限が使用されます。</target>
+      </trans-unit>
+      <trans-unit id="2795740088383526742" datatype="html">
+        <source>+ Add another script limit</source>
+        <target>+ スクリプト制限を追加</target>
+      </trans-unit>
+      <trans-unit id="3667949571823271511" datatype="html">
+        <source>Max</source>
+        <target>最大</target>
+      </trans-unit>
+      <trans-unit id="4356959274646577683" datatype="html">
+        <source>Tag or origin selector</source>
+        <target>タグまたはオリジンセレクター</target>
+      </trans-unit>
+      <trans-unit id="5071366019630671490" datatype="html">
+        <source>Script Limits:</source>
+        <target>スクリプト制限：</target>
+      </trans-unit>
+      <trans-unit id="811108913368078769" datatype="html">
+        <source>+ Add another entry</source>
+        <target>+ エントリを追加</target>
+      </trans-unit>
+      <trans-unit id="8914913989785001727" datatype="html">
+        <source>Maximum concurrent script executions per origin.</source>
+        <target>オリジンごとの最大同時スクリプト実行数。</target>
+      </trans-unit>
+      <trans-unit id="896231759581765397" datatype="html">
+        <source>Max Concurrent Scripts (per origin):</source>
+        <target>最大同時スクリプト数（オリジンごと）：</target>
+      </trans-unit>
+      <trans-unit id="9053075634100885223" datatype="html">
+        <source>Keys must be tags or origins, such as &quot;@origin&quot;, &quot;+plugin/delta@origin&quot; or &quot;_plugin/delta&quot;.</source>
+        <target>キーはタグまたはオリジンである必要があります（例: &quot;@origin&quot;、&quot;+plugin/delta@origin&quot;、&quot;_plugin/delta&quot;）。</target>
+      </trans-unit>
+      <trans-unit id="1648003387748435213" datatype="html">
+        <source>Integer Map</source>
+        <target>整数マップ</target>
+      </trans-unit>
+      <trans-unit id="2176659033176029418" datatype="html">
+        <source>Key</source>
+        <target>キー</target>
+      </trans-unit>
+      <trans-unit id="2823331923390244969" datatype="html">
+        <source>Values must be whole numbers.</source>
+        <target>値は整数である必要があります。</target>
+      </trans-unit>
+      <trans-unit id="5244794875902446332" datatype="html">
+        <source>Tag or Origin Selector Map</source>
+        <target>タグまたはオリジンセレクターマップ</target>
+      </trans-unit>
+      <trans-unit id="5270389272644107396" datatype="html">
+        <source>Remove entry</source>
+        <target>エントリを削除</target>
+      </trans-unit>
+      <trans-unit id="175461916233373162" datatype="html">
+        <source>📧️ SMTP Webhook</source>
+        <target>📧️ SMTP Webhook</target>
+      </trans-unit>
+      <trans-unit id="8647998502215417089" datatype="html">
+        <source>Receive emails posted by an admin (such as jasper-smtp) to /pub/api/v1/webhook/smtp</source>
+        <target>管理者（jasper-smtpなど）が /pub/api/v1/webhook/smtp に投稿したEメールを受信します</target>
+      </trans-unit>
+      <trans-unit id="8202195606578995745" datatype="html">
+        <source>🗞️ RSS Function</source>
+        <target>🗞️ RSS関数</target>
+      </trans-unit>
+      <trans-unit id="2530116111592269195" datatype="html">
+        <source>Enable finding feeds of webpages with /api/v1/fn/scrape/rss.</source>
+        <target>/api/v1/fn/scrape/rss でウェブページのフィード検出を有効にします。</target>
+      </trans-unit>
+      <trans-unit id="2293779059854588528" datatype="html">
+        <source>🪝 Scrape Function</source>
+        <target>🪝 スクレイプ関数</target>
+      </trans-unit>
+      <trans-unit id="6753249218047622485" datatype="html">
+        <source>Enable scraping webpages with /api/v1/fn/scrape/web.</source>
+        <target>/api/v1/fn/scrape/web でウェブページのスクレイピングを有効にします。</target>
+      </trans-unit>
+      <trans-unit id="1680195264362670663" datatype="html">
+        <source>📡️ oEmbed Function</source>
+        <target>📡️ oEmbed関数</target>
+      </trans-unit>
+      <trans-unit id="3392512917975993034" datatype="html">
+        <source>Enable fetching oEmbeds with /api/v1/fn/oembed.</source>
+        <target>/api/v1/fn/oembed でoEmbedの取得を有効にします。</target>
+      </trans-unit>
+      <trans-unit id="1717444112946910288" datatype="html">
+        <source>📡️ oEmbed Defaults Function</source>
+        <target>📡️ oEmbedデフォルト関数</target>
+      </trans-unit>
+      <trans-unit id="6532984356092976773" datatype="html">
+        <source>Warning!
+ This will load in the default system prompts.
+ If you have customized a default system prompt your changes will be overwritten.</source>
+        <target>警告！
+ デフォルトのシステムプロンプトを読み込みます。
+ デフォルトのシステムプロンプトをカスタマイズしている場合、変更は上書きされます。</target>
+      </trans-unit>
+      <trans-unit id="2156372022215045773" datatype="html">
+        <source>Enable restoring the default scrape config with /api/v1/fn/scrape/defaults.</source>
+        <target>/api/v1/fn/scrape/defaults でデフォルトのスクレイプ設定を復元できるようにします。</target>
+      </trans-unit>
+      <trans-unit id="2404743886770565066" datatype="html">
+        <source>🪝 Scrape Defaults Function</source>
+        <target>🪝 スクレイプのデフォルト関数</target>
+      </trans-unit>
+      <trans-unit id="2540722134248375863" datatype="html">
+        <source>✍️ Notes Defaults Function</source>
+        <target>✍️ ノートのデフォルト関数</target>
+      </trans-unit>
+      <trans-unit id="272579686488735967" datatype="html">
+        <source>Enable restoring the default summary system prompt with /api/v1/fn/summary/defaults.</source>
+        <target>/api/v1/fn/summary/defaults でデフォルトの要約システムプロンプトを復元できるようにします。</target>
+      </trans-unit>
+      <trans-unit id="3389268505109574989" datatype="html">
+        <source>Enable restoring the default Navi system prompts with /api/v1/fn/navi/defaults.</source>
+        <target>/api/v1/fn/navi/defaults でデフォルトのNaviシステムプロンプトを復元できるようにします。</target>
+      </trans-unit>
+      <trans-unit id="5452402780807487460" datatype="html">
+        <source>🔡️ Translate Defaults Function</source>
+        <target>🔡️ 翻訳のデフォルト関数</target>
+      </trans-unit>
+      <trans-unit id="5784108559315037152" datatype="html">
+        <source>Enable restoring the default oEmbed providers from oembed.com with /api/v1/fn/oembed/defaults.</source>
+        <target>/api/v1/fn/oembed/defaults で oembed.com からデフォルトのoEmbedプロバイダーを復元できるようにします。</target>
+      </trans-unit>
+      <trans-unit id="644023663634842533" datatype="html">
+        <source>🎗️</source>
+      </trans-unit>
+      <trans-unit id="7607030397491840443" datatype="html">
+        <source>👻️ Navi Defaults Function</source>
+        <target>👻️ Naviのデフォルト関数</target>
+      </trans-unit>
+      <trans-unit id="7903302048086384684" datatype="html">
+        <source>✂️ Summarize Defaults Function</source>
+        <target>✂️ 要約のデフォルト関数</target>
+      </trans-unit>
+      <trans-unit id="8712644532406329932" datatype="html">
+        <source>‼️</source>
+      </trans-unit>
+      <trans-unit id="8814624795539711626" datatype="html">
+        <source>Enable restoring the default notes badges with /api/v1/fn/notes/defaults.</source>
+        <target>/api/v1/fn/notes/defaults でデフォルトのノートバッジを復元できるようにします。</target>
+      </trans-unit>
+      <trans-unit id="9096173646134455394" datatype="html">
+        <source>Enable restoring the default translate system prompts with /api/v1/fn/translate/defaults.</source>
+        <target>/api/v1/fn/translate/defaults でデフォルトの翻訳システムプロンプトを復元できるようにします。</target>
+      </trans-unit>
+      <trans-unit id="4111751317721318920" datatype="html">
+        <source>Full Text Language:</source>
+        <target>全文検索の言語:</target>
+      </trans-unit>
+      <trans-unit id="8739910637612498087" datatype="html">
+        <source>PostgreSQL text search configuration. Changing it rewrites and locks the ref table.</source>
+        <target>PostgreSQLのテキスト検索設定です。変更するとrefテーブルが再書き込みされ、ロックされます。</target>
       </trans-unit>
     </body>
   </file>
