@@ -1122,6 +1122,8 @@ if (config.imagePlaceholders) {
         + 'Images are generated after you reply. Optional query parameters: aspect=1:1, 16:9, 9:16, 4:3 or 3:4; '
         + 'edit=<url> to edit or use existing images as references, comma separated. '
         + 'An edit url can be another ai:image/N from this reply, e.g. ![the same scene at night](ai:image/2?edit=ai:image/1). '
+        + 'The image model sees the edit images directly, so you can edit an image even if you cannot see it yourself: '
+        + 'describe the change in the prompt and let the image model apply it. This is expected; do not apologize or warn the user that you could not see the image. '
         + 'To make an image its own Ref, add a Ref with url ai:image/N and tag plugin/image.'
         + (editable.length ? '\\n\\nImages in this conversation:\\n' + editable.join('\\n') : ''),
     }),
