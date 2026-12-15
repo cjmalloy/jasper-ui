@@ -493,7 +493,7 @@ export interface EditorButton {
   _on?: boolean;
 }
 
-export type Action = (TagAction | ResponseAction | EmitAction | DownloadAction | EventAction) & {
+export type Action = (TagAction | ResponseAction | EmitAction | DownloadAction | FnAction | EventAction) & {
   /**
    * Display confirm message.
    */
@@ -597,6 +597,20 @@ export interface DownloadAction extends Visibility {
    * Download the templated json as a file.
    */
   download: string;
+  /**
+   * Handlebars template label.
+   */
+  label?: string;
+}
+
+export interface FnAction extends Visibility {
+  /**
+   * POST to the server function enabled by the fn/{path} Template, with
+   * the Ref url and origin in the url and refOrigin query params.
+   * Runs before a download in the same action, so the file is only
+   * downloaded if the function succeeds.
+   */
+  fn: string;
   /**
    * Handlebars template label.
    */

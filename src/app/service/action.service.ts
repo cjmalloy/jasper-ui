@@ -115,6 +115,10 @@ export class ActionService {
           reload = true;
         }
       }
+      if ('fn' in a) {
+        tasks.push(this.fns.run(a.fn, { method: 'POST', params: { url: ref.url, refOrigin: ref.origin } }));
+        reload = true;
+      }
       if ('emit' in a) {
         tasks.push(this.emit$(a, ref));
         reload = true;

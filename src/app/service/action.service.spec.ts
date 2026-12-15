@@ -3,7 +3,7 @@ import { provideHttpClient, withInterceptorsFromDi, withXhr } from '@angular/com
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { defer, firstValueFrom, of } from 'rxjs';
+import { defer, firstValueFrom, of, throwError } from 'rxjs';
 
 import { Store } from '../store/store';
 import { ActionService } from './action.service';
@@ -224,5 +224,37 @@ describe('ActionService', () => {
 
     expect(order).toEqual(['tag', 'delete']);
     expect(reload).not.toHaveBeenCalled();
+  });
+
+  it('should run a server function before downloading', async () => {
+    const ref = { url: 'https://example.com', origin: '@main', tags: ['public'] };
+    const order: string[] = [];
+    const run = vi.spyOn((service as any).fns, 'run').mockImplementation(() => defer(() => {
+      order.push('fn');
+      return of(null);
+    }));
+    vi.spyOn(service, 'download$').mockImplementation(() => defer(() => {
+      order.push('download');
+      return of(null);
+    }));
+
+    await firstValueFrom(service.apply$({ fn: 'origin/init', download: '{}' }, ref));
+
+    expect(run).toHaveBeenCalledWith('origin/init', { method: 'POST', params: { url: 'https://example.com', refOrigin: '@main' } });
+    expect(order).toEqual(['fn', 'download']);
+  });
+
+  it('should not download when the server function fails', async () => {
+    const ref = { url: 'https://example.com', origin: '', tags: ['public'] };
+    vi.spyOn((service as any).fns, 'run').mockReturnValue(throwError(() => new Error('fail')));
+    let downloaded = false;
+    vi.spyOn(service, 'download$').mockImplementation(() => defer(() => {
+      downloaded = true;
+      return of(null);
+    }));
+
+    await firstValueFrom(service.apply$({ fn: 'origin/init', download: '{}' }, ref), { defaultValue: null }).catch(() => null);
+
+    expect(downloaded).toBe(false);
   });
 });
