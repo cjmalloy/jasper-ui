@@ -176,6 +176,8 @@ export class EditorComponent {
   /** Monaco was shown, so a new textarea should keep the selection instead of autofocusing. */
   readonly editorSwitched = signal(false);
   private selectionEnd = 0;
+  /** A pointer is dragging a selection in the editor. */
+  private selecting = false;
   private blurTimeout = 0;
 
   private scrollMap = new Map<number, HTMLElement>();
@@ -254,8 +256,9 @@ export class EditorComponent {
       if (!model || !selection) return;
       this.selectionStart = model.getOffsetAt(selection.getStartPosition());
       this.selectionEnd = model.getOffsetAt(selection.getEndPosition());
-      if (this.selectionEnd > this.selectionStart) this.onSelectEditor();
+      if (!this.selecting && this.selectionEnd > this.selectionStart) this.onSelectEditor();
     });
+    editor.onMouseDown((event: any) => this.selectStart(event.event.browserEvent));
     // Capture file pastes before Monaco inserts them as text
     const dom: HTMLElement = editor.getDomNode();
     dom.addEventListener('paste', (event: ClipboardEvent) => this.drop(event, event.clipboardData?.items), true);
@@ -338,15 +341,40 @@ export class EditorComponent {
     }
   }
 
-  onSelect(event?: MouseEvent) {
-    if (event && !event.button) return;
-    defer(() => {
-      this.selectionStart = this.editor()?.nativeElement.selectionStart || 0;
-      this.selectionEnd = this.editor()?.nativeElement.selectionEnd || 0;
-      if (this.selectionEnd > this.selectionStart) {
-        this.onSelectEditor();
-      }
-    });
+  onSelect() {
+    if (this.selecting) return;
+    defer(() => this.syncSelection());
+  }
+
+  /** Waits until a dragged selection is released before scrolling the preview. */
+  selectStart(event: MouseEvent) {
+    if (event.button || this.selecting) return;
+    this.selecting = true;
+    const done = new AbortController();
+    const end = () => {
+      done.abort();
+      this.selecting = false;
+      defer(() => this.syncSelection());
+    };
+    window.addEventListener('pointerup', end, { capture: true, signal: done.signal });
+    window.addEventListener('pointercancel', end, { capture: true, signal: done.signal });
+  }
+
+  private syncSelection() {
+    const monaco = this.monacoEditor();
+    if (monaco) {
+      const model = monaco.getModel();
+      const selection = monaco.getSelection();
+      if (!model || !selection) return;
+      this.selectionStart = model.getOffsetAt(selection.getStartPosition());
+      this.selectionEnd = model.getOffsetAt(selection.getEndPosition());
+    } else {
+      const editor = this.editor()?.nativeElement;
+      if (!editor) return;
+      this.selectionStart = editor.selectionStart || 0;
+      this.selectionEnd = editor.selectionEnd || 0;
+    }
+    if (this.selectionEnd > this.selectionStart) this.onSelectEditor();
   }
 
   postProcessMarkdown() {
@@ -394,9 +422,12 @@ export class EditorComponent {
     const editor = this.editor();
     const hiddenMeasure = this.hiddenMeasure();
     if (!hiddenMeasure || !editor) return;
-    hiddenMeasure.nativeElement.style.width = editor.nativeElement.clientWidth + 'px';
-    hiddenMeasure.nativeElement.value = this.currentText().slice(0, start);
-    editor.nativeElement.scrollTop = hiddenMeasure.nativeElement.scrollHeight - editor.nativeElement.clientHeight / 2;
+    const measure = hiddenMeasure.nativeElement;
+    const style = getComputedStyle(editor.nativeElement);
+    const border = parseFloat(style.borderLeftWidth) + parseFloat(style.borderRightWidth) || 0;
+    measure.style.setProperty('width', editor.nativeElement.clientWidth + border + 'px', 'important');
+    measure.value = this.currentText().slice(0, start);
+    editor.nativeElement.scrollTop = measure.scrollHeight - editor.nativeElement.clientHeight / 2;
   }
 
   readonly addButtonClass = computed(() => this.addButton() && !this.editing() && !this.currentText());
