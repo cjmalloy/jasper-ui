@@ -1249,6 +1249,18 @@ describe('aiQueryPlugin', () => {
     expect(bundle.ref).not.toContainEqual(expect.objectContaining({ title: 'AI media ingestion' }));
   });
 
+  it('drops the OpenAI image_generation tool when another image provider is set', async () => {
+    const create = vi.fn().mockResolvedValueOnce(openAiAnswer);
+
+    await runMedia({ provider: 'openai', model: 'gpt-9-nova', imageProvider: 'gemini' }, create);
+
+    expect(create.mock.calls[0][0].tools ?? []).not.toContainEqual({ type: 'image_generation' });
+    expect(create.mock.calls[0][0].input).toContainEqual(expect.objectContaining({
+      role: 'system',
+      content: expect.arrayContaining([expect.objectContaining({ text: expect.stringContaining('ai:image/N') })]),
+    }));
+  });
+
   it('retries OpenAI without images when the model rejects them and logs it', async () => {
     const create = vi.fn()
       .mockRejectedValueOnce(Object.assign(new Error('image input not supported'), { status: 400 }))
