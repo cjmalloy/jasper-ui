@@ -32,9 +32,4 @@ export class Store {
   readonly helpStepIndex = signal(-1);
 
   readonly darkTheme = computed(() => this.theme() === 'dark-theme');
-
-  constructor() {
-    // @ts-ignore
-    window.store = this;
-  }
 }
