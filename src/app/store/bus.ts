@@ -10,20 +10,16 @@ import type { User } from '../model/user';
 import { printError } from '../util/http';
 
 export type progress = (msg?: string, p?: number) => void;
-/**
- * Ext, User, Plugin or Template an event was fired on.
- */
-export type EntityEvent = {
+
+export type BusEvent = {
+  event: string,
+  ref?: Ref,
+  repost?: Ref,
   ext?: Ext,
   user?: User,
   plugin?: Plugin,
   template?: Template,
-};
-export type BusEvent = EntityEvent & {
-  event: string,
-  ref?: Ref,
-  repost?: Ref,
-  errors: string[],
+  errors?: string[],
 };
 
 export class EventBus {
@@ -39,24 +35,17 @@ export class EventBus {
   readonly progressNum = computed(() => this.progressState().num);
   readonly progressDen = computed(() => this.progressState().den);
 
-  private setState(event: string, ref?: Ref, repost?: Ref, errors: string[] = [], entity: EntityEvent = {}) {
-    this.events.next({ event, ref, repost, ...entity, errors });
-    console.log('🚌️ Event Bus:', event, event === 'error' ? errors : '', ref || entity.ext || entity.user || entity.plugin || entity.template);
+  private setState(event: string, payload?: Omit<BusEvent, 'event'>) {
+    this.events.next({ event, ...payload });
+    if (payload) console.log('🚌️ Event Bus:', event, event === 'error' ? payload.errors : '', payload.ref || payload.ext || payload.user || payload.plugin || payload.template);
   }
 
   fire(event: string, ref?: Ref, repost?: Ref) {
-    this.setState(event, ref, repost);
-  }
-
-  /**
-   * Fire an event on an Ext, User, Plugin or Template.
-   */
-  fireEntity(event: string, entity: EntityEvent) {
-    this.setState(event, undefined, undefined, [], entity);
+    this.setState(event, { ref, repost });
   }
 
   fireError(errors: string[], ref?: Ref) {
-    this.setState('error', ref, undefined, [...errors]);
+    this.setState('error', { ref, errors: [...errors] });
   }
 
   /**
@@ -64,14 +53,14 @@ export class EventBus {
    * 'refresh' event.
    */
   reload(ref?: Ref) {
-    this.setState('reload', ref);
+    this.setState('reload', { ref });
   }
 
   /**
    * Notify latest version of ref is not available.
    */
   refresh(ref?: Ref) {
-    this.setState('refresh', ref);
+    this.setState('refresh', { ref });
   }
 
   /**
