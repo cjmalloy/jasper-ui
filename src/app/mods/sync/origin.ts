@@ -576,6 +576,25 @@ if (!pull) return respond(400, 'Not a remote user: ' + tag + origin);
 const local = pull.plugins['+plugin/origin'].local.trim();
 const outbox = subOrigin(parent, 'outbox.' + alias);
 const mailbox = 'plugin/outbox/' + alias + '/' + tag.substring(1);
+const plugins = { '+plugin/origin': { local, remote: pull.plugins['+plugin/origin'].remote || '' } };
+// Plugin data is only allowed for plugins in the same origin, so copy them in before writing to a new outbox
+const fetchPlugin = async (origin, tag) => ((await axios.get(api + '/pub/api/v1/repl/plugin', {
+  headers: admin(origin),
+  params: { origin, query: tag },
+}).catch(fail)).data || []).find(p => p.tag === tag);
+const missing = [];
+for (const plugin of Object.keys(plugins)) {
+  if (await fetchPlugin(outbox, plugin)) continue;
+  const source = await fetchPlugin(parent, plugin);
+  if (!source) return respond(400, 'Plugin ' + plugin + parent + ' not installed.');
+  missing.push({ ...source, origin: outbox });
+}
+if (missing.length) {
+  await axios.post(api + '/pub/api/v1/repl/plugin', missing, {
+    headers: admin(outbox),
+    params: { origin: outbox },
+  }).catch(fail);
+}
 await copyUsers(origin, [tag], outbox, 'ROLE_VIEWER', [mailbox]);
 // The remote needs this origin config to translate plugin/outbox/{alias} into its inbox
 const copy = ((await axios.get(api + '/pub/api/v1/repl/ref', {
@@ -588,7 +607,7 @@ if (!copy?.tags?.includes(tag)) {
     title: pull.title,
     // Tagged with every remote user so they can read it
     tags: ['internal', '+plugin/origin', '+plugin/origin/pull', ...userTags(copy?.tags), tag].filter((t, i, a) => a.indexOf(t) === i),
-    plugins: { '+plugin/origin': { local, remote: pull.plugins['+plugin/origin'].remote || '' } },
+    plugins,
     // Before the outbox Refs, so the push cursor does not skip them
     modified: new Date(0).toISOString(),
   }], {

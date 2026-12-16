@@ -93,6 +93,7 @@ export function printError(res: HttpErrorResponse): string[] {
     }
     return result;
   }
+  if (typeof res.error === 'string' && res.error.trim()) return [res.error];
   return [problem?.detail || res.message];
 }
 

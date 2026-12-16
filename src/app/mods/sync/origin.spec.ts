@@ -24,7 +24,7 @@ describe('OriginPlugin', () => {
   });
 });
 
-const runFn = async (script: string, ref?: any, users: any[] = [], refs: any[] = [], method = 'POST', query?: any, post = async (url: string, _body: any, _options: any): Promise<any> => ({ data: url })) => {
+const runFn = async (script: string, ref?: any, users: any[] = [], refs: any[] = [], method = 'POST', query?: any, post = async (url: string, _body: any, _options: any): Promise<any> => ({ data: url }), plugins: any[] = []) => {
   const axios = {
     get: vi.fn(async (url: string, options: any) => {
       if (url.endsWith('/api/v1/ref') && !url.includes('/repl/')) {
@@ -32,6 +32,7 @@ const runFn = async (script: string, ref?: any, users: any[] = [], refs: any[] =
         return { data: ref };
       }
       if (url.endsWith('/repl/ref')) return { data: refs.filter(r => r.origin === options.params.origin) };
+      if (url.endsWith('/repl/plugin')) return { data: plugins.filter(p => p.origin === options.params.origin && p.tag.startsWith(options.params.query)) };
       return {
         data: users.filter(u => u.origin === options.params.origin && (u.tag === options.params.query || u.tag.startsWith(options.params.query + '/'))),
       };
@@ -192,6 +193,9 @@ describe('originOutboxFn', () => {
     readAccess: ['a'], pubKey: 'key',
   };
   const user = (tag: string, tagOrigin: string) => ({ type: 'user', tag, tagOrigin });
+  const originConfig = { tag: '+plugin/origin', origin: '@main', name: 'Origin', schema: { properties: {} }, modified: '2020-01-01T00:00:00Z' };
+  const installed = [originConfig, { ...originConfig, origin: '@main.outbox.other' }];
+  const ok = async (url: string): Promise<any> => ({ data: url });
 
   it('only targets remote users', async () => {
     for (const query of [user('+user/bob', ''), user('plugin/bob', '@main.other'), { type: 'ext', tag: '+user/bob', tagOrigin: '@main.other' }]) {
@@ -209,7 +213,7 @@ describe('originOutboxFn', () => {
 
   it('lets the remote user pull their mailbox and pushes the outbox', async () => {
     vi.useFakeTimers({ now: new Date('2030-01-01T00:00:00.000Z'), toFake: ['Date'] });
-    const { axios, output, error } = await runFn(script, undefined, [bob], [pull], 'POST', user('+user/bob', '@main.other'));
+    const { axios, output, error } = await runFn(script, undefined, [bob], [pull], 'POST', user('+user/bob', '@main.other'), ok, installed);
     vi.useRealTimers();
     expect(error).toBeNull();
     expect(output).toBeUndefined();
@@ -247,7 +251,7 @@ describe('originOutboxFn', () => {
 
   it('finds the pull Ref in the default origin and adds the user to the origin config', async () => {
     const copy = { url: pull.url, origin: '@outbox.other', tags: ['internal', '+plugin/origin', '+plugin/origin/pull', '_user/alice'] };
-    const { axios, error } = await runFn(script, undefined, [{ ...bob, origin: '@other' }], [{ ...pull, origin: '' }, copy], 'POST', user('+user/bob', '@other'));
+    const { axios, error } = await runFn(script, undefined, [{ ...bob, origin: '@other' }], [{ ...pull, origin: '' }, copy], 'POST', user('+user/bob', '@other'), ok, [{ ...originConfig, origin: '@outbox.other' }]);
     expect(error).toBeNull();
     expect(axios.post.mock.calls.find(c => c[0].endsWith('/repl/ref'))![1][0].tags)
       .toEqual(['internal', '+plugin/origin', '+plugin/origin/pull', '_user/alice', '+user/bob']);
@@ -259,9 +263,31 @@ describe('originOutboxFn', () => {
     const { axios, error } = await runFn(script, undefined, [bob], [pull, copy], 'POST', user('+user/bob', '@main.other'), async url => {
       if (url.endsWith('/api/v1/ref')) throw { response: { status: 409 } };
       return { data: '' };
-    });
+    }, installed);
     expect(error).toBeNull();
     expect(axios.post.mock.calls.some(c => c[0].endsWith('/api/v1/ref'))).toBe(true);
     expect(axios.post.mock.calls.some(c => c[0].endsWith('/repl/ref'))).toBe(false);
+    expect(axios.post.mock.calls.some(c => c[0].endsWith('/repl/plugin'))).toBe(false);
+  });
+
+  it('copies the origin plugin into a new outbox before writing to it', async () => {
+    const { axios, error } = await runFn(script, undefined, [bob], [pull], 'POST', user('+user/bob', '@main.other'), ok, [originConfig]);
+    expect(error).toBeNull();
+    expect(axios.post.mock.calls[0]).toEqual(['http://jasper.test/pub/api/v1/repl/plugin', [{ ...originConfig, origin: '@main.outbox.other' }], {
+      headers: { 'Local-Origin': '@main.outbox.other', 'User-Role': 'ROLE_ADMIN' },
+      params: { origin: '@main.outbox.other' },
+    }]);
+    expect(axios.post.mock.calls.map(c => c[0])).toEqual([
+      'http://jasper.test/pub/api/v1/repl/plugin',
+      'http://jasper.test/pub/api/v1/repl/user',
+      'http://jasper.test/pub/api/v1/repl/ref',
+      'http://jasper.test/api/v1/ref',
+    ]);
+  });
+
+  it('fails before writing when the origin plugin is not installed', async () => {
+    const { axios, output } = await runFn(script, undefined, [bob], [pull], 'POST', user('+user/bob', '@main.other'));
+    expect(output.response.statusCode).toBe(400);
+    expect(axios.post).not.toHaveBeenCalled();
   });
 });

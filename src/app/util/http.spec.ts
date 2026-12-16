@@ -1,5 +1,6 @@
 import { banlistConfig } from '../mods/system/banlist';
-import { encodeBookmarkParams, fixUrl, getTitleFromFilename, parseBookmarkParams, resolveUrl, stripParams } from './http';
+import { HttpErrorResponse } from '@angular/common/http';
+import { encodeBookmarkParams, fixUrl, getTitleFromFilename, parseBookmarkParams, printError, resolveUrl, stripParams } from './http';
 
 describe('HTTP Utils', () => {
   describe('resolveUrl', () => {
@@ -286,6 +287,25 @@ describe('HTTP Utils', () => {
     it('should handle tag: scheme with single segment', () => {
       const title = getTitleFromFilename('tag:mytag');
       expect(title).toBeNull();
+    });
+  });
+
+  describe('printError', () => {
+    const err = (error: any) => new HttpErrorResponse({ error, status: 400, url: 'http://jasper.test/api/v1/fn' });
+
+    it('shows a plain text error body', () => {
+      expect(printError(err('Origin local is blank, not a sub-origin.'))).toEqual(['Origin local is blank, not a sub-origin.']);
+    });
+
+    it('falls back to the response message for a blank body', () => {
+      expect(printError(err('  '))).toEqual([err('  ').message]);
+      expect(printError(err(null))).toEqual([err(null).message]);
+    });
+
+    it('shows structured server errors', () => {
+      expect(printError(err({ detail: 'Bad thing' }))).toEqual(['Bad thing']);
+      expect(printError(err({ fieldErrors: [{ objectName: 'ref', field: 'url', message: 'invalid' }] }))).toEqual(['Error: ref url invalid']);
+      expect(printError(err({ violations: [{ field: 'url', message: 'invalid' }] }))).toEqual(['Error: url invalid']);
     });
   });
 });
