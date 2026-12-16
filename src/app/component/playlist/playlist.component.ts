@@ -58,7 +58,7 @@ export class PlaylistComponent {
   readonly sourcesChange = output<Page<Ref> | undefined>();
 
   constructor() {
-    this.bus.events.pipe(takeUntilDestroyed()).subscribe(event => {
+    this.bus.on('media').pipe(takeUntilDestroyed()).subscribe(event => {
       if (event.event === 'media' && this.ref() && this.bus.isRef(event, this.ref()!) && this.sources()?.content.length) {
         const mediaList = [];
         for (const s of this.sources()!.content) {

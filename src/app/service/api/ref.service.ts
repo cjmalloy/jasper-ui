@@ -28,7 +28,7 @@ export class RefService {
   private _cache = new Map<string, boolean>();
 
   constructor() {
-    this.bus.events.subscribe(event => {
+    this.bus.on('reload').subscribe(event => {
       if (event.event === 'reload') {
         this.bus.catchError$(this.get(event.ref!.url, event.ref!.origin!))
           .subscribe(ref => this.bus.refresh(ref));

@@ -115,7 +115,7 @@ export class UserClipboardComponent {
       .subscribe(event => {
         this.documentDrop(event);
       });
-    this.bus.events.pipe(takeUntilDestroyed()).subscribe(event => {
+    this.bus.on('clip').pipe(takeUntilDestroyed()).subscribe(event => {
       if (event.event === 'clip' && event.ref?.url) {
         this.addItem({ ref: event.ref });
       }

@@ -30,7 +30,7 @@ export class ProxyService {
   constructor() {
     const store = this.store;
 
-    this.bus.events.subscribe(event => {
+    this.bus.on('_plugin/cache:clear-cache').subscribe(event => {
       if (event.event === '_plugin/cache:clear-cache') {
         this.clearDeleted(store.account.origin()).subscribe();
       }

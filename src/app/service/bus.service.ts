@@ -1,6 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { computed, Injectable, signal } from '@angular/core';
-import { catchError, Observable, Subject, throwError } from 'rxjs';
+import { catchError, fromEvent, map, merge, Observable, throwError } from 'rxjs';
 import { tap } from 'rxjs/operators';
 import type { Ext } from '../model/ext';
 import type { Plugin } from '../model/plugin';
@@ -23,15 +23,14 @@ export type BusEvent = {
 };
 
 /**
- * Events are also dispatched on window as a CustomEvent with the BusEvent
- * as the detail, so mod snippets can listen with addEventListener.
+ * Events are dispatched on window as a CustomEvent with the BusEvent as the
+ * detail, so mod snippets can listen with addEventListener.
  */
 @Injectable({
   providedIn: 'root'
 })
 export class BusService {
 
-  readonly events = new Subject<BusEvent>();
   private readonly progressState = signal({
     messages: [] as string[],
     num: 0,
@@ -42,8 +41,14 @@ export class BusService {
   readonly progressNum = computed(() => this.progressState().num);
   readonly progressDen = computed(() => this.progressState().den);
 
+  /**
+   * Listen for any of the named events.
+   */
+  on(...events: string[]): Observable<BusEvent> {
+    return merge(...events.map(e => fromEvent<CustomEvent<BusEvent>>(window, e))).pipe(map(e => e.detail));
+  }
+
   private setState(event: string, payload?: Omit<BusEvent, 'event'>) {
-    this.events.next({ event, ...payload });
     window.dispatchEvent(new CustomEvent(event, { detail: { event, ...payload } }));
     if (payload) console.log('🚌️ Event Bus:', event, event === 'errors' ? payload.errors : '', payload.ref || payload.ext || payload.user || payload.plugin || payload.template);
   }

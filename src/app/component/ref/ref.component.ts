@@ -317,7 +317,7 @@ export class RefComponent implements HasChanges {
       style.textContent = animation.keyframes;
       document.head.appendChild(style);
     });
-    this.bus.events.pipe(takeUntilDestroyed()).subscribe(event => {
+    this.bus.on('refresh', 'refresh:uploads', 'errors', 'deleted', 'copied', 'toggle', 'toggle-all-open', 'toggle-all-closed').pipe(takeUntilDestroyed()).subscribe(event => {
       if (event.event === 'refresh') {
         if (this.ref()?.url && this.bus.isRef(event, this.ref())) {
           if (event.ref) this.latestRef.set(event.ref);

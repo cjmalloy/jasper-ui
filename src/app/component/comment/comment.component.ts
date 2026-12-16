@@ -123,7 +123,7 @@ export class CommentComponent implements HasChanges {
       this.ref();
       untracked(() => this.init());
     });
-    this.bus.events.pipe(takeUntilDestroyed()).subscribe(event => {
+    this.bus.on('refresh', 'errors').pipe(takeUntilDestroyed()).subscribe(event => {
       if (event.event === 'refresh') {
         if (this.ref()?.url && this.bus.isRef(event, this.ref())) {
           if (event.ref) this.ref.set(event.ref);

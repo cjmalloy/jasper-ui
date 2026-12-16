@@ -20,7 +20,7 @@ import {
   viewChild,
   ViewContainerRef
 } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { AbstractControl, FormBuilder, ReactiveFormsModule, UntypedFormArray, UntypedFormControl } from '@angular/forms';
 import { NavigationEnd, Router } from '@angular/router';
 import Europa from 'europa';
@@ -189,7 +189,10 @@ export class EditorComponent {
     this.router.events.pipe(
       filter(event => event instanceof NavigationEnd)
     ).subscribe(() => this.toggleFullscreen(false));
-    this.bus.events.pipe(takeUntilDestroyed()).subscribe(event => {
+    toObservable(this.editorButtons).pipe(
+      switchMap(buttons => this.bus.on(...new Set(buttons.flatMap(b => b.eventDone || [])))),
+      takeUntilDestroyed(),
+    ).subscribe(event => {
       this.loadingEvents.update(events => ({ ...events, [event.event]: false }));
     });
     // Locks Monaco while the control is disabled or uploads are in progress

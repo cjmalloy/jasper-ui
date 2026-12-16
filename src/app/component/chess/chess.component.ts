@@ -95,7 +95,7 @@ export class ChessComponent {
   private retry: string[] = [];
 
   constructor() {
-    this.bus.events.pipe(takeUntilDestroyed()).subscribe(event => {
+    this.bus.on('flip').pipe(takeUntilDestroyed()).subscribe(event => {
       if (event.event === 'flip' && event.ref?.url === this.ref()?.url) {
         this.flip.set(true);
         delay(() => {

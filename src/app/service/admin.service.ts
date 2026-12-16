@@ -21,6 +21,7 @@ import { modId } from '../util/format';
 import { getExtension, getHost } from '../util/http';
 import { convertFilter, validFilterColumn, validGeoFilter, validSortColumn } from '../util/query';
 import { addHierarchicalTags, directChild, hasPrefix, hasTag, localTag, tagIntersection, tagOrigin, test } from '../util/tag';
+import { FnService } from './api/fn.service';
 import { PluginService } from './api/plugin.service';
 import { RefService } from './api/ref.service';
 import { TemplateService } from './api/template.service';
@@ -73,6 +74,7 @@ export class AdminService {
   private templates = inject(TemplateService);
   private store = inject(Store);
   private bus = inject(BusService);
+  private fn = inject(FnService);
 
 
   private readonly _status = signal<AdminStatus>(emptyStatus());
@@ -143,7 +145,7 @@ export class AdminService {
   }
 
   constructor() {
-    this.bus.events.subscribe(event => {
+    this.bus.on('install').subscribe(event => {
       const mod = event.ref?.plugins?.['plugin/mod'];
       if (event.event === 'install') {
         this.bus.clearProgress(bundleSize(mod));
@@ -301,7 +303,7 @@ export class AdminService {
    */
   private runDefaultsFns() {
     for (const t of this.defaultTemplates.filter(t => t.tag.startsWith('fn/') && t.tag.endsWith('/defaults'))) {
-      this.bus.fire('post:' + t.tag);
+      this.fn.post$(t.tag).subscribe();
     }
   }
 
@@ -1099,11 +1101,11 @@ export class AdminService {
   }
 
   /**
-   * Fire the defaults event after the user confirms.
+   * POST to the defaults function after the user confirms.
    */
   loadDefaults(config: Config) {
     if (config.config?.defaultsConfirm && !confirm(config.config.defaultsConfirm)) return;
-    this.bus.fire(config.config!.defaultsEvent!);
+    this.fn.post$(config.config!.defaultsFn!).subscribe();
   }
 
   installPlugin$(def: Plugin, _: progress) {

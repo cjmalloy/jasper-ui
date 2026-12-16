@@ -36,7 +36,7 @@ export class SubmitStore {
     public route: RouterStore,
     private bus: BusService,
   ) {
-    this.bus.events.subscribe(event => {
+    this.bus.on('refresh').subscribe(event => {
       if (event.event === 'refresh') {
         if (event.ref) {
           this.setRef(event.ref)

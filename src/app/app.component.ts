@@ -97,7 +97,7 @@ export class AppComponent {
         document.body.classList.toggle('hotkey', hotkey);
       }
     }, { capture: true });
-    this.bus.events.subscribe(({ event, ref, repost }) => {
+    this.bus.on('pdf', 'archive', 'pip').subscribe(({ event, ref, repost }) => {
       const pdfPlugin = this.pdfPlugin();
       const archivePlugin = this.archivePlugin();
       const pipPlugin = this.pipPlugin();

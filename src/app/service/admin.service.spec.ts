@@ -19,7 +19,7 @@ import { AdminService, hotIndexSuggestions } from './admin.service';
 import { PluginService } from './api/plugin.service';
 import { TemplateService } from './api/template.service';
 import { ConfigService } from './config.service';
-import { BusService } from './bus.service';
+import { FnService } from './api/fn.service';
 
 describe('AdminService', () => {
   let service: AdminService;
@@ -95,10 +95,10 @@ describe('AdminService', () => {
     vi.spyOn(TestBed.inject(PluginService), 'create').mockReturnValue(of(null as any));
     vi.spyOn(TestBed.inject(TemplateService), 'create').mockReturnValue(of(null as any));
     vi.spyOn(service, 'init$', 'get').mockReturnValue(of(null));
-    const fire = vi.spyOn(TestBed.inject(BusService), 'fire');
+    const post = vi.spyOn(TestBed.inject(FnService), 'post$').mockReturnValue(of(null));
     service.installDefaults$().subscribe();
-    expect(fire.mock.calls.map(c => c[0])).toEqual(expect.arrayContaining(['post:fn/oembed/defaults', 'post:fn/scrape/defaults']));
-    expect(fire.mock.calls.map(c => c[0])).not.toContain('post:fn/navi/defaults');
+    expect(post.mock.calls.map(c => c[0])).toEqual(expect.arrayContaining(['fn/oembed/defaults', 'fn/scrape/defaults']));
+    expect(post.mock.calls.map(c => c[0])).not.toContain('fn/navi/defaults');
   });
 
   it('should show each defaults function in the same setup group as its mod', async () => {
@@ -111,14 +111,14 @@ describe('AdminService', () => {
   });
 
   it('should only load defaults after confirming', () => {
-    const config = { tag: 'plugin/a', config: { defaultsEvent: 'post:fn/a/defaults', defaultsConfirm: 'Sure?' } };
-    const fire = vi.spyOn(TestBed.inject(BusService), 'fire');
+    const config = { tag: 'plugin/a', config: { defaultsFn: 'a/defaults', defaultsConfirm: 'Sure?' } };
+    const post = vi.spyOn(TestBed.inject(FnService), 'post$').mockReturnValue(of(null));
     const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
     service.loadDefaults(config);
-    expect(fire).not.toHaveBeenCalled();
+    expect(post).not.toHaveBeenCalled();
     confirm.mockReturnValue(true);
     service.loadDefaults(config);
-    expect(fire).toHaveBeenCalledWith('post:fn/a/defaults');
+    expect(post).toHaveBeenCalledWith('a/defaults');
   });
 
   it('should only report no mods when nothing but _config templates are installed', () => {

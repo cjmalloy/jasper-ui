@@ -160,7 +160,7 @@ export class BlogEntryComponent implements HasChanges {
       this.refInput();
       untracked(() => this.submittingSubscription?.unsubscribe());
     });
-    this.bus.events.pipe(takeUntilDestroyed()).subscribe(event => {
+    this.bus.on('refresh', 'errors', 'deleted').pipe(takeUntilDestroyed()).subscribe(event => {
       if (event.event === 'refresh') {
         if (this.ref()?.url && this.bus.isRef(event, this.ref())) {
           if (event.ref) this.ref.set(event.ref);

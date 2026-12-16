@@ -40,7 +40,7 @@ export class ImageDirective {
   private loadingUrl = '';
 
   constructor() {
-    this.bus.events.pipe(takeUntilDestroyed()).subscribe(event => {
+    this.bus.on('refresh').pipe(takeUntilDestroyed()).subscribe(event => {
       if (event.event === 'refresh') {
         const ref = this.ref();
         if (ref?.url && this.bus.isRef(event, ref)) {

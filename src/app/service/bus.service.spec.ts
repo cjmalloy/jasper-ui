@@ -8,7 +8,7 @@ describe('BusService', () => {
   it('publishes events synchronously', () => {
     const bus = new BusService();
     const listener = vi.fn();
-    bus.events.subscribe(listener);
+    bus.on('test').subscribe(listener);
 
     bus.fire('test', ref);
 
@@ -24,7 +24,7 @@ describe('BusService', () => {
     const listener = vi.fn();
 
     bus.fire('test', ref);
-    bus.events.subscribe(listener);
+    bus.on('test').subscribe(listener);
 
     expect(listener).not.toHaveBeenCalled();
   });
@@ -33,7 +33,7 @@ describe('BusService', () => {
     const bus = new BusService();
     const errors = ['Failed'];
     let event;
-    bus.events.subscribe(value => event = value);
+    bus.on('errors').subscribe(value => event = value);
 
     bus.fireError(errors, ref);
     errors.push('Changed');
