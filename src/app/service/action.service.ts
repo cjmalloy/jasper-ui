@@ -141,13 +141,14 @@ export class ActionService {
 
   /**
    * Apply actions to an Ext, User, Plugin or Template.
-   * Responses are made to the tag:/{tag} URL of the entity.
+   * Responses are made to the tag:/{tag} URL of the entity, toggled by the
+   * response state of the tag:/{tag} Ref if given.
    */
-  applyEntity$(actions: Action | Action[], type: Exclude<Type, 'ref'>, entity: Tag) {
+  applyEntity$(actions: Action | Action[], type: Exclude<Type, 'ref'>, entity: Tag, responseRef?: Ref) {
     if (!isArray(actions)) actions = [actions];
     const tasks: Observable<any>[] = [];
     for (const a of actions) {
-      if ('response' in a) tasks.push(this.respond$(a.response, a.clear || [], { url: 'tag:/' + entity.tag }));
+      if ('response' in a) tasks.push(this.respond$(a.response, a.clear || [], responseRef || { url: 'tag:/' + entity.tag }));
       if ('event' in a) tasks.push(this.bus.fireEntity$(a.event, { [type]: entity }));
       if ('emit' in a) tasks.push(this.emit$(a, undefined, entity));
       if ('download' in a) tasks.push(this.download$(a, undefined, entity));

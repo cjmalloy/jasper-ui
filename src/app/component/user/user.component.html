@@ -60,8 +60,8 @@
       <app-confirm-action [action]="keygen$" i18n>keygen</app-confirm-action>
     }
   }
-  @if (created()) {
-    <app-action-list [entity]="user()!" type="user" (error)="serverError.set($event)" />
+  @if (created() || profile()) {
+    <app-action-list [entity]="entity()" type="user" (error)="serverError.set($event)" />
   }
 </div>
 

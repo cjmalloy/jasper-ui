@@ -149,6 +149,11 @@ export class UserComponent implements HasChanges {
     return tagOrigin(this.profile()?.tag) || this.user()?.origin || '';
   });
 
+  /**
+   * The User, or the tag and origin of a profile without a User.
+   */
+  readonly entity = computed(() => this.user() || { tag: this.localTag(), origin: this.origin() });
+
   readonly local = computed(() => {
     return this.profile()?.tag || (!this.user() || this.user()?.origin === this.store.account.origin());
   });

@@ -6,7 +6,7 @@ const api = (process.env.MAIN_API || 'http://localhost:8081') + '/api/v1';
 test.describe.serial('User Page', () => {
 
   test('clear mods', async ({ page }) => {
-    await mod(page, '#mod-user');
+    await mod(page, '#mod-user', '#mod-origin');
   });
 
   test('displays inbox and outbox navigation buttons on user page', async ({ page }) => {

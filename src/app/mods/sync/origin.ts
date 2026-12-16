@@ -597,6 +597,7 @@ if (!copy?.tags?.includes(tag)) {
   }).catch(fail);
 }
 // Saved in the owning origin through the API, since bundles are saved in the origin of the request
+const csrf = require('crypto').randomUUID();
 await axios.post(api + '/api/v1/ref', {
   url: 'outbox:' + alias,
   origin: parent,
@@ -609,7 +610,7 @@ await axios.post(api + '/api/v1/ref', {
     '+plugin/origin/push': { ...${JSON.stringify(originPushPlugin.defaults)}, query: 'plugin/outbox/' + alias },
   },
 }, {
-  headers: admin(parent),
+  headers: { ...admin(parent), 'X-XSRF-TOKEN': csrf, Cookie: 'XSRF-TOKEN=' + csrf },
 }).catch(e => e.response?.status === 409 ? null : fail(e));
     `,
   },

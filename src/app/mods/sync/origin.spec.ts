@@ -43,6 +43,7 @@ const runFn = async (script: string, ref?: any, users: any[] = [], refs: any[] =
   const require = (module: string) => ({
     'axios': axios,
     'fs': { readFileSync: () => JSON.stringify(request) },
+    'crypto': { randomUUID: () => 'csrf' },
   } as any)[module];
   const fn = new Function('require', 'process', 'console', `return (async () => {${script}})()`);
   const error = await fn(require, { env: { JASPER_API: 'http://jasper.test' } }, { log, error: vi.fn() })
@@ -240,7 +241,7 @@ describe('originOutboxFn', () => {
         '+plugin/origin/push': { ...originPushPlugin.defaults, query: 'plugin/outbox/other' },
       },
     }, {
-      headers: { 'Local-Origin': '@main', 'User-Role': 'ROLE_ADMIN' },
+      headers: { 'Local-Origin': '@main', 'User-Role': 'ROLE_ADMIN', 'X-XSRF-TOKEN': 'csrf', Cookie: 'XSRF-TOKEN=csrf' },
     });
   });
 

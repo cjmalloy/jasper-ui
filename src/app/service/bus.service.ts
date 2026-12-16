@@ -1,5 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { inject, Injectable, Injector } from '@angular/core';
+import { DestroyRef, inject, Injectable, Injector } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { catchError, defer, fromEvent, map, Observable, of, throwError } from 'rxjs';
 import { tap } from 'rxjs/operators';
 import type { Ext } from '../model/ext';
@@ -34,9 +35,13 @@ const fnEvent = /^(get|post|put|patch|delete):(fn\/.+)$/i;
 })
 export class BusService {
   private injector = inject(Injector);
+  private destroyRef = inject(DestroyRef);
 
+  /**
+   * Listen for the named event until the bus is destroyed.
+   */
   on(event: string): Observable<BusEvent> {
-    return fromEvent<CustomEvent<BusEvent>>(window, event).pipe(map(e => e.detail));
+    return fromEvent<CustomEvent<BusEvent>>(window, event).pipe(map(e => e.detail), takeUntilDestroyed(this.destroyRef));
   }
 
   /**

@@ -12,8 +12,9 @@ import {
   viewChild,
   ViewContainerRef
 } from '@angular/core';
+import { rxResource } from '@angular/core/rxjs-interop';
 import { groupBy } from 'lodash-es';
-import { catchError, filter, Subscription, throwError } from 'rxjs';
+import { catchError, filter, of, Subscription, tap, throwError } from 'rxjs';
 import { FakeLinkDirective } from '../../../directive/fake-link.directive';
 import { TitleDirective } from '../../../directive/title.directive';
 import { Ref } from '../../../model/ref';
@@ -21,11 +22,12 @@ import { Action, resolveActions, sortOrder, Tag, uniqueConfigs } from '../../../
 import { ActionService } from '../../../service/action.service';
 import { AdminService } from '../../../service/admin.service';
 import { ProxyService } from '../../../service/api/proxy.service';
+import { RefService } from '../../../service/api/ref.service';
 import { Store } from '../../../store/store';
 import { Type } from '../../../store/view';
 import { downloadUrl } from '../../../util/download';
 import { printError } from '../../../util/http';
-import { hasQuery, isSubOrigin } from '../../../util/tag';
+import { hasQuery, hasResponse, isSubOrigin } from '../../../util/tag';
 import { ConfirmActionComponent } from '../confirm-action/confirm-action.component';
 import { InlineButtonComponent } from '../inline-button/inline-button.component';
 
@@ -43,6 +45,7 @@ export class ActionListComponent {
   private admin = inject(AdminService);
   private proxy = inject(ProxyService);
   private acts = inject(ActionService);
+  private refs = inject(RefService);
   readonly store = inject(Store);
   private overlay = inject(Overlay);
   private viewContainerRef = inject(ViewContainerRef);
@@ -85,20 +88,39 @@ export class ActionListComponent {
     const local = this.store.account.origin();
     return !!origin && origin !== local && isSubOrigin(local, origin);
   });
-  private readonly entityActions = computed(() => this.groupEntityActions((e, type) => this.admin.getActions([e.tag], e.config, type, this.remote())));
-  private readonly entityAdvancedActions = computed(() => this.groupEntityActions((e, type) => this.admin.getAdvancedActions([e.tag], e.config, type, this.remote())));
+  private readonly allEntityActions = computed(() => this.getEntityActions((e, type) => this.admin.getActions([e.tag], e.config, type, this.remote())));
+  private readonly allEntityAdvancedActions = computed(() => this.getEntityActions((e, type) => this.admin.getAdvancedActions([e.tag], e.config, type, this.remote())));
+  /**
+   * The tag:/{tag} Ref that entity responses are made to, for the response state.
+   */
+  private readonly responseRef = rxResource({
+    params: () => {
+      const entity = this.entity();
+      if (!entity) return undefined;
+      if (![...this.allEntityActions(), ...this.allEntityAdvancedActions()].some(a => 'response' in a)) return undefined;
+      return 'tag:/' + entity.tag;
+    },
+    stream: ({ params: url }) => this.refs.getCurrent(url).pipe(catchError(() => of({ url } as Ref))),
+  });
+  private readonly entityActions = computed(() => this.groupEntityActions(this.allEntityActions()));
+  private readonly entityAdvancedActions = computed(() => this.groupEntityActions(this.allEntityAdvancedActions()));
 
   readonly visibleActions = computed(() => resolveActions(this.entity() ? this.entityActions() : this.groupedActions(), this.store.hotkey()));
   readonly visibleAdvancedActions = computed(() => resolveActions(this.entity() ? this.entityAdvancedActions() : this.groupedAdvancedActions(), this.store.hotkey()));
   readonly advanced = computed(() => this.visibleAdvancedActions().length > 0);
 
-  private groupEntityActions(get: (e: Tag & { config?: any }, type: Exclude<Type, 'ref'>) => Action[]) {
+  private getEntityActions(get: (e: Tag & { config?: any }, type: Exclude<Type, 'ref'>) => Action[]) {
     const entity = this.entity();
     const type = this.type();
-    if (!entity || !type) return undefined;
-    const label = (a: Action) => 'response' in a ? a.labelOff : 'label' in a ? a.label : undefined;
-    return groupBy(uniqueConfigs(sortOrder(get(entity, type)))
-      .filter(a => label(a) && (!a.if || hasQuery(a.if, [entity.tag]))), a => label(a)!);
+    if (!entity || !type) return [];
+    return uniqueConfigs(sortOrder(get(entity, type))).filter(a => !a.if || hasQuery(a.if, [entity.tag]));
+  }
+
+  private groupEntityActions(actions: Action[]) {
+    if (!this.entity()) return undefined;
+    const ref = this.responseRef.value();
+    const label = (a: Action) => 'response' in a ? (hasResponse(a.response, ref) ? a.labelOn : a.labelOff) : 'label' in a ? a.label : undefined;
+    return groupBy(actions.filter(a => label(a)), a => label(a)!);
   }
 
   apply$ = (actions: Action[]) => () => {
@@ -106,7 +128,10 @@ export class ActionListComponent {
     const entity = this.entity();
     const type = this.type();
     if (entity && type) {
-      return this.acts.applyEntity$(actions, type, entity).pipe(
+      return this.acts.applyEntity$(actions, type, entity, this.responseRef.value()).pipe(
+        tap(() => {
+          if (actions.some(a => 'response' in a)) this.responseRef.reload();
+        }),
         catchError((err: HttpErrorResponse) => {
           this.error.emit(printError(err));
           return throwError(() => err);
