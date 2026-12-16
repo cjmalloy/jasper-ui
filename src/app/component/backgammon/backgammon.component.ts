@@ -607,7 +607,7 @@ export class BackgammonComponent {
 
   constructor() {
     this.bus.on('flip').pipe(takeUntilDestroyed()).subscribe(event => {
-      if (event.event === 'flip' && event.ref?.url === this.ref()?.url) {
+      if (event.ref?.url === this.ref()?.url) {
         this.red.update(red => !red);
         defer(() => this.bus.fire('flip-done'));
       }

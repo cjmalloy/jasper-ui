@@ -116,7 +116,7 @@ export class UserClipboardComponent {
         this.documentDrop(event);
       });
     this.bus.on('clip').pipe(takeUntilDestroyed()).subscribe(event => {
-      if (event.event === 'clip' && event.ref?.url) {
+      if (event.ref?.url) {
         this.addItem({ ref: event.ref });
       }
     });

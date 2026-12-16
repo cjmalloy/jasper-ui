@@ -37,10 +37,8 @@ export class SubmitStore {
     private bus: BusService,
   ) {
     this.bus.on('refresh').subscribe(event => {
-      if (event.event === 'refresh') {
-        if (event.ref) {
-          this.setRef(event.ref)
-        }
+      if (event.ref) {
+        this.setRef(event.ref)
       }
     });
   }

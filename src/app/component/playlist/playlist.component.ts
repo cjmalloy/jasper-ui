@@ -59,7 +59,7 @@ export class PlaylistComponent {
 
   constructor() {
     this.bus.on('media').pipe(takeUntilDestroyed()).subscribe(event => {
-      if (event.event === 'media' && this.ref() && this.bus.isRef(event, this.ref()!) && this.sources()?.content.length) {
+      if (this.ref() && this.bus.isRef(event, this.ref()!) && this.sources()?.content.length) {
         const mediaList = [];
         for (const s of this.sources()!.content) {
           const file = this.getTag('plugin/file', s);

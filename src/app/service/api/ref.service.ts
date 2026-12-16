@@ -29,10 +29,8 @@ export class RefService {
 
   constructor() {
     this.bus.on('reload').subscribe(event => {
-      if (event.event === 'reload') {
-        this.bus.catchError$(this.get(event.ref!.url, event.ref!.origin!))
-          .subscribe(ref => this.bus.refresh(ref));
-      }
+      this.bus.catchError$(this.get(event.ref!.url, event.ref!.origin!))
+        .subscribe(ref => this.bus.refresh(ref));
     });
   }
 

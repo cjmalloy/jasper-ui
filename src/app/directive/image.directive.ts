@@ -41,12 +41,10 @@ export class ImageDirective {
 
   constructor() {
     this.bus.on('refresh').pipe(takeUntilDestroyed()).subscribe(event => {
-      if (event.event === 'refresh') {
-        const ref = this.ref();
-        if (ref?.url && this.bus.isRef(event, ref)) {
-          if (this.loading() && this.loadingUrl) {
-            this.loadUrl(this.loadingUrl);
-          }
+      const ref = this.ref();
+      if (ref?.url && this.bus.isRef(event, ref)) {
+        if (this.loading() && this.loadingUrl) {
+          this.loadUrl(this.loadingUrl);
         }
       }
     });

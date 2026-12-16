@@ -96,7 +96,7 @@ export class ChessComponent {
 
   constructor() {
     this.bus.on('flip').pipe(takeUntilDestroyed()).subscribe(event => {
-      if (event.event === 'flip' && event.ref?.url === this.ref()?.url) {
+      if (event.ref?.url === this.ref()?.url) {
         this.flip.set(true);
         delay(() => {
           this.flip.set(false);
