@@ -19,6 +19,7 @@ import { isApple } from './util/keyboard';
 import { trackTextareaResize } from './util/resize';
 import { trackAndroidKeyboard } from './util/virtual-keyboard';
 import { isInvalidModelsJson, isModelsJson, notModelsError } from './util/zip';
+import { BusService } from './service/bus.service';
 
 @Component({
   selector: 'app-root',
@@ -41,6 +42,7 @@ import { isInvalidModelsJson, isModelsJson, notModelsError } from './util/zip';
 export class AppComponent {
   config = inject(ConfigService);
   store = inject(Store);
+  bus = inject(BusService);
   private admin = inject(AdminService);
   private proxy = inject(ProxyService);
   private origins = inject(OriginService);
@@ -95,7 +97,7 @@ export class AppComponent {
         document.body.classList.toggle('hotkey', hotkey);
       }
     }, { capture: true });
-    this.store.eventBus.events.subscribe(({ event, ref, repost }) => {
+    this.bus.events.subscribe(({ event, ref, repost }) => {
       const pdfPlugin = this.pdfPlugin();
       const archivePlugin = this.archivePlugin();
       const pipPlugin = this.pipPlugin();

@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { computed, signal } from '@angular/core';
+import { computed, Injectable, signal } from '@angular/core';
 import { catchError, Observable, Subject, throwError } from 'rxjs';
 import { tap } from 'rxjs/operators';
 import type { Ext } from '../model/ext';
@@ -26,7 +26,10 @@ export type BusEvent = {
  * Events are also dispatched on window as a CustomEvent with the BusEvent
  * as the detail, so mod snippets can listen with addEventListener.
  */
-export class EventBus {
+@Injectable({
+  providedIn: 'root'
+})
+export class BusService {
 
   readonly events = new Subject<BusEvent>();
   private readonly progressState = signal({

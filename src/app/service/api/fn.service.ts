@@ -1,10 +1,10 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { catchError, EMPTY, Observable, throwError } from 'rxjs';
-import { Store } from '../../store/store';
 import { params } from '../../util/http';
 import { ConfigService } from '../config.service';
 import { LoginService } from '../login.service';
+import { BusService } from '../bus.service';
 
 export interface FnOptions {
   method?: 'GET' | 'POST';
@@ -27,10 +27,10 @@ export class FnService {
   private http = inject(HttpClient);
   private config = inject(ConfigService);
   private login = inject(LoginService);
-  private store = inject(Store);
+  private bus = inject(BusService);
 
   constructor() {
-    this.store.eventBus.events.subscribe(event => {
+    this.bus.events.subscribe(event => {
       if (!event.event.startsWith('post:fn/')) return;
       const type = (['ext', 'user', 'plugin', 'template'] as const).find(t => event[t]);
       const entity = type && event[type];

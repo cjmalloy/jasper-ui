@@ -47,6 +47,7 @@ import { Store } from '../../store/store';
 import { readFileAsDataURL, readFileAsString } from '../../util/async';
 import { controlState, controlValue } from '../../util/form';
 import { expandedTagsInclude, hasTag, test } from '../../util/tag';
+import { BusService } from '../../service/bus.service';
 
 export interface EditorUpload {
   id: string;
@@ -90,6 +91,7 @@ export class EditorComponent {
   private refs = inject(RefService);
   private ts = inject(TaggingService);
   store = inject(Store);
+  bus = inject(BusService);
   config = inject(ConfigService);
   private overlay = inject(Overlay);
   private router = inject(Router);
@@ -187,7 +189,7 @@ export class EditorComponent {
     this.router.events.pipe(
       filter(event => event instanceof NavigationEnd)
     ).subscribe(() => this.toggleFullscreen(false));
-    this.store.eventBus.events.pipe(takeUntilDestroyed()).subscribe(event => {
+    this.bus.events.pipe(takeUntilDestroyed()).subscribe(event => {
       this.loadingEvents.update(events => ({ ...events, [event.event]: false }));
     });
     // Locks Monaco while the control is disabled or uploads are in progress
@@ -712,7 +714,7 @@ export class EditorComponent {
     } else if (event === 'attach') {
       this.fileUpload().nativeElement.click();
     } else {
-      this.store.eventBus.fire(event);
+      this.bus.fire(event);
     }
     if (this.focused() !== false) this.focusEditor();
   }

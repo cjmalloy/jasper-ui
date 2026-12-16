@@ -13,7 +13,7 @@ import { Template } from '../model/template';
 import { tagDeleteNotice } from '../mods/delete';
 import { pdfEmbedUrl } from '../mods/media/pdf';
 import { DEFAULT_WIKI_PREFIX } from '../mods/org/wiki';
-import { progress } from '../store/bus';
+import { progress } from './bus.service';
 import { Store } from '../store/store';
 import { Type } from '../store/view';
 import { equalBundle } from '../util/diff';
@@ -26,6 +26,7 @@ import { RefService } from './api/ref.service';
 import { TemplateService } from './api/template.service';
 import { AuthzService } from './authz.service';
 import { ConfigService } from './config.service';
+import { BusService } from './bus.service';
 
 export interface AdminStatus {
   plugins: Record<string, Plugin>;
@@ -71,6 +72,7 @@ export class AdminService {
   private plugins = inject(PluginService);
   private templates = inject(TemplateService);
   private store = inject(Store);
+  private bus = inject(BusService);
 
 
   private readonly _status = signal<AdminStatus>(emptyStatus());
@@ -141,13 +143,11 @@ export class AdminService {
   }
 
   constructor() {
-    const store = this.store;
-
-    this.store.eventBus.events.subscribe(event => {
+    this.bus.events.subscribe(event => {
       const mod = event.ref?.plugins?.['plugin/mod'];
       if (event.event === 'install') {
-        store.eventBus.clearProgress(bundleSize(mod));
-        this.install$(event.ref?.title || '', mod, (msg, p = 0) => store.eventBus.progress(msg, p))
+        this.bus.clearProgress(bundleSize(mod));
+        this.install$(event.ref?.title || '', mod, (msg, p = 0) => this.bus.progress(msg, p))
           .subscribe(mod => {
             this.pluginToStatus(mod.plugin || []);
             this.templateToStatus(mod.template || []);
@@ -301,7 +301,7 @@ export class AdminService {
    */
   private runDefaultsFns() {
     for (const t of this.defaultTemplates.filter(t => t.tag.startsWith('fn/') && t.tag.endsWith('/defaults'))) {
-      this.store.eventBus.fire('post:' + t.tag);
+      this.bus.fire('post:' + t.tag);
     }
   }
 
@@ -1103,7 +1103,7 @@ export class AdminService {
    */
   loadDefaults(config: Config) {
     if (config.config?.defaultsConfirm && !confirm(config.config.defaultsConfirm)) return;
-    this.store.eventBus.fire(config.config!.defaultsEvent!);
+    this.bus.fire(config.config!.defaultsEvent!);
   }
 
   installPlugin$(def: Plugin, _: progress) {

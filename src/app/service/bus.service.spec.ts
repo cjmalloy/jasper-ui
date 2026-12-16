@@ -1,12 +1,12 @@
 /// <reference types="vitest/globals" />
 import { Ref } from '../model/ref';
-import { EventBus } from './bus';
+import { BusService } from './bus.service';
 
-describe('EventBus', () => {
+describe('BusService', () => {
   const ref = { url: 'https://example.com', origin: '' } as Ref;
 
   it('publishes events synchronously', () => {
-    const bus = new EventBus();
+    const bus = new BusService();
     const listener = vi.fn();
     bus.events.subscribe(listener);
 
@@ -20,7 +20,7 @@ describe('EventBus', () => {
   });
 
   it('does not replay events to new subscribers', () => {
-    const bus = new EventBus();
+    const bus = new BusService();
     const listener = vi.fn();
 
     bus.fire('test', ref);
@@ -30,7 +30,7 @@ describe('EventBus', () => {
   });
 
   it('publishes errors without mutating the provided array', () => {
-    const bus = new EventBus();
+    const bus = new BusService();
     const errors = ['Failed'];
     let event;
     bus.events.subscribe(value => event = value);
@@ -47,7 +47,7 @@ describe('EventBus', () => {
   });
 
   it('tracks progress with immutable signal updates', () => {
-    const bus = new EventBus();
+    const bus = new BusService();
 
     bus.clearProgress(2);
     bus.msg('Starting');
@@ -63,7 +63,7 @@ describe('EventBus', () => {
   });
 
   it('adds to ongoing progress and resets completed progress', () => {
-    const bus = new EventBus();
+    const bus = new BusService();
     bus.clearProgress(1);
     bus.clearProgress(2);
     expect(bus.progressDen()).toBe(3);

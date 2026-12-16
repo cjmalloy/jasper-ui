@@ -2,8 +2,6 @@ import { ElementRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { ConfigService } from '../service/config.service';
 import { ImageService } from '../service/image.service';
-import { EventBus } from '../store/bus';
-import { Store } from '../store/store';
 import { ImageDirective } from './image.directive';
 
 describe('ImageDirective', () => {
@@ -11,7 +9,6 @@ describe('ImageDirective', () => {
     TestBed.configureTestingModule({
       providers: [
         { provide: ConfigService, useValue: {} },
-        { provide: Store, useValue: { eventBus: new EventBus() } },
         { provide: ElementRef, useValue: { nativeElement: { style: {} } } },
         { provide: ImageService, useValue: {} },
       ],
@@ -28,7 +25,6 @@ describe('ImageDirective', () => {
     TestBed.configureTestingModule({
       providers: [
         { provide: ConfigService, useValue: { mobile: () => false } },
-        { provide: Store, useValue: { eventBus: new EventBus() } },
         { provide: ElementRef, useValue: { nativeElement: el } },
         { provide: ImageService, useValue: { getImage: () => Promise.resolve({ width: 1000, height: 500 }) } },
       ],
@@ -48,7 +44,6 @@ describe('ImageDirective', () => {
     TestBed.configureTestingModule({
       providers: [
         { provide: ConfigService, useValue: { mobile: () => false } },
-        { provide: Store, useValue: { eventBus: new EventBus() } },
         { provide: ElementRef, useValue: { nativeElement: el } },
         { provide: ImageService, useValue: { getImage: () => Promise.resolve({ width: 400, height: 800 }) } },
       ],

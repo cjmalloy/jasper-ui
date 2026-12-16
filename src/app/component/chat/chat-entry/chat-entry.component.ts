@@ -27,6 +27,7 @@ import { LoadingComponent } from '../../loading/loading.component';
 import { MdComponent } from '../../md/md.component';
 import { NavComponent } from '../../nav/nav.component';
 import { ViewerComponent } from '../../viewer/viewer.component';
+import { BusService } from '../../../service/bus.service';
 
 @Component({
   selector: 'app-chat-entry',
@@ -51,6 +52,7 @@ export class ChatEntryComponent {
   private config = inject(ConfigService);
   admin = inject(AdminService);
   store = inject(Store);
+  bus = inject(BusService);
   private auth = inject(AuthzService);
   private exts = inject(ExtService);
   private ts = inject(TaggingService);
@@ -180,7 +182,7 @@ export class ChatEntryComponent {
 
   tag$ = (tag: string) => {
     this.serverError.set([]);
-    return this.store.eventBus.runAndReload$(this.ts.create(tag, this.ref().url, this.ref().origin!), this.ref());
+    return this.bus.runAndReload$(this.ts.create(tag, this.ref().url, this.ref().origin!), this.ref());
   }
 
   readonly isAuthor = computed(() => this.authors().includes(this.store.account.tag()));
@@ -195,19 +197,19 @@ export class ChatEntryComponent {
   readonly groupedActions = computed(() => groupBy(this.actions(), a => this.label(a)));
 
   constructor() {
-    this.store.eventBus.events.pipe(takeUntilDestroyed()).subscribe(event => {
+    this.bus.events.pipe(takeUntilDestroyed()).subscribe(event => {
       if (event.event === 'refresh') {
-        if (this.ref()?.url && this.store.eventBus.isRef(event, this.ref())) {
+        if (this.ref()?.url && this.bus.isRef(event, this.ref())) {
           this.ref.set(event.ref!);
         }
       }
       if (event.event === 'errors') {
-        if (this.ref()?.url && this.store.eventBus.isRef(event, this.ref())) {
+        if (this.ref()?.url && this.bus.isRef(event, this.ref())) {
           this.serverError.set(event.errors || []);
         }
       }
       if (event.event === 'deleted') {
-        if (this.ref()?.url && this.store.eventBus.isRef(event, this.ref())) {
+        if (this.ref()?.url && this.bus.isRef(event, this.ref())) {
           this.deleted.set(true);
         }
       }

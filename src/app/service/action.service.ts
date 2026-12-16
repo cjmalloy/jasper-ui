@@ -21,6 +21,7 @@ import { RefService } from './api/ref.service';
 import { StompService } from './api/stomp.service';
 import { TaggingService } from './api/tagging.service';
 import { AuthzService } from './authz.service';
+import { BusService } from './bus.service';
 
 @Injectable({
   providedIn: 'root'
@@ -34,6 +35,7 @@ export class ActionService {
   private backups = inject(BackupService);
   private fn = inject(FnService);
   private store = inject(Store);
+  private bus = inject(BusService);
   private stomp = inject(StompService);
 
   constructor() {
@@ -137,8 +139,8 @@ export class ActionService {
     if (!tasks.length) return of(null);
     const stream$ = concat(...tasks).pipe(last());
     return reload && !deleted
-      ? this.store.eventBus.runAndReload$(stream$, ref)
-      : this.store.eventBus.catchError$(stream$, ref);
+      ? this.bus.runAndReload$(stream$, ref)
+      : this.bus.catchError$(stream$, ref);
   }
 
   /**
@@ -151,7 +153,7 @@ export class ActionService {
     for (const a of actions) {
       if ('response' in a) tasks.push(this.respond$(a.response, a.clear || [], { url: 'tag:/' + entity.tag }));
       if ('event' in a) tasks.push(defer(() => {
-        this.store.eventBus.fireEntity(a.event, { [type]: entity });
+        this.bus.fireEntity(a.event, { [type]: entity });
         return of(null);
       }));
       if ('fn' in a) tasks.push(this.fn.run(a.fn, { method: 'POST', params: { type, tag: entity.tag, tagOrigin: entity.origin } }));
@@ -163,11 +165,11 @@ export class ActionService {
   }
 
   event(event: string, ref?: Ref, repost?: Ref) {
-    this.store.eventBus.fire(event, ref, repost);
+    this.bus.fire(event, ref, repost);
   }
 
   event$(event: string, ref?: Ref, repost?: Ref) {
-    this.store.eventBus.fire(event, ref, repost);
+    this.bus.fire(event, ref, repost);
     return of(null);
   }
 
@@ -244,7 +246,7 @@ export class ActionService {
         return throwError(() => err);
       }),
       switchMap(() => this.refs.get(ref.url, this.store.account.origin())),
-      tap(localRef => this.store.eventBus.fire('copied', ref, localRef)),
+      tap(localRef => this.bus.fire('copied', ref, localRef)),
     );
   }
 
@@ -263,15 +265,15 @@ export class ActionService {
       tap((cursor: string) => {
         if (isComment) {
           if (cursor) {
-            this.store.eventBus.reload(notice());
+            this.bus.reload(notice());
           } else {
-            this.store.eventBus.refresh({ ...notice(), metadata: ref.metadata });
-            this.store.eventBus.fire('deleted', ref);
+            this.bus.refresh({ ...notice(), metadata: ref.metadata });
+            this.bus.fire('deleted', ref);
           }
         } else {
-          this.store.eventBus.fire('deleted', ref);
+          this.bus.fire('deleted', ref);
           if (this.store.account.mod && cursor) {
-            this.store.eventBus.reload(ref);
+            this.bus.reload(ref);
           }
         }
       }),
@@ -284,15 +286,15 @@ export class ActionService {
     return this.refs.delete(ref.url, ref.origin).pipe(
       tap(() => {
         if (isComment) {
-          this.store.eventBus.refresh(notice());
+          this.bus.refresh(notice());
         }
-        this.store.eventBus.fire('deleted', ref);
+        this.bus.fire('deleted', ref);
       }),
     );
   }
 
   comment(comment: string, ref: Ref) {
-    this.store.eventBus.runAndRefresh(this.comment$(comment, ref), ref);
+    this.bus.runAndRefresh(this.comment$(comment, ref), ref);
   }
 
   comment$(comment: string, ref: Ref) {
@@ -322,7 +324,7 @@ export class ActionService {
   }
 
   patch(patch: Partial<Ref>, ref: Ref) {
-    this.store.eventBus.runAndRefresh(this.patch$(patch, ref), ref);
+    this.bus.runAndRefresh(this.patch$(patch, ref), ref);
   }
 
   patch$(patch: Partial<Ref>, ref: Ref): Observable<string> {
@@ -353,7 +355,7 @@ export class ActionService {
   }
 
   tag(tag: string, ref: Ref) {
-    this.store.eventBus.runAndReload(this.tag$(tag, ref), ref);
+    this.bus.runAndReload(this.tag$(tag, ref), ref);
   }
 
   tag$(tag: string, ref: Ref) {
@@ -362,7 +364,7 @@ export class ActionService {
   }
 
   respond(response: string, clear: string[], ref: Ref) {
-    this.store.eventBus.runAndRefresh(this.respond$(response, clear, ref), ref);
+    this.bus.runAndRefresh(this.respond$(response, clear, ref), ref);
   }
 
   respond$(response: string, clear: string[], ref: Ref) {

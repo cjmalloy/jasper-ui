@@ -99,7 +99,7 @@ describe('SettingsRefPage', () => {
       { tag: '+plugin/scrape', origin: '', config: { settings: 'defaults', defaultsConfirm: 'Sure?', defaultsEvent: 'post:fn/scrape/defaults' } },
     ] as any);
     route('+plugin/oembed');
-    const fire = vi.spyOn(component.store.eventBus, 'fire');
+    const fire = vi.spyOn(component.bus, 'fire');
     const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
 
     component.loadDefaults();

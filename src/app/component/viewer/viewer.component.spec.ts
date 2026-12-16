@@ -13,6 +13,7 @@ import { Store } from '../../store/store';
 import { createEmbed, EMBED_NESTING } from '../../util/embed';
 import { EmbedPlaceholderComponent } from '../embed-placeholder/embed-placeholder.component';
 import { ViewerComponent } from './viewer.component';
+import { BusService } from '../../service/bus.service';
 
 describe('ViewerComponent', () => {
   let component: ViewerComponent;
@@ -91,7 +92,7 @@ describe('ViewerComponent', () => {
     });
 
     it('does not fire events or emit refs', () => {
-      const bus = TestBed.inject(Store).eventBus;
+      const bus = TestBed.inject(BusService);
       const fire = vi.spyOn(bus, 'fire');
       const http = TestBed.inject(HttpTestingController);
       const api = component.uiActions();

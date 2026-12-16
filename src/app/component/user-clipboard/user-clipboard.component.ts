@@ -19,6 +19,7 @@ import { EditorService } from '../../service/editor.service';
 import { Store } from '../../store/store';
 import { getTitle } from '../../util/format';
 import { getScheme } from '../../util/http';
+import { BusService } from '../../service/bus.service';
 
 const BUBBLE_START_X = 12;
 const BUBBLE_START_Y = 72;
@@ -83,6 +84,7 @@ interface DragState {
 export class UserClipboardComponent {
   private config = inject(ConfigService);
   store = inject(Store);
+  bus = inject(BusService);
   private admin = inject(AdminService);
   private tags = inject(TaggingService);
   private editor = inject(EditorService);
@@ -113,7 +115,7 @@ export class UserClipboardComponent {
       .subscribe(event => {
         this.documentDrop(event);
       });
-    this.store.eventBus.events.pipe(takeUntilDestroyed()).subscribe(event => {
+    this.bus.events.pipe(takeUntilDestroyed()).subscribe(event => {
       if (event.event === 'clip' && event.ref?.url) {
         this.addItem({ ref: event.ref });
       }

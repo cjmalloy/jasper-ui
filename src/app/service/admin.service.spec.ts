@@ -19,6 +19,7 @@ import { AdminService, hotIndexSuggestions } from './admin.service';
 import { PluginService } from './api/plugin.service';
 import { TemplateService } from './api/template.service';
 import { ConfigService } from './config.service';
+import { BusService } from './bus.service';
 
 describe('AdminService', () => {
   let service: AdminService;
@@ -94,7 +95,7 @@ describe('AdminService', () => {
     vi.spyOn(TestBed.inject(PluginService), 'create').mockReturnValue(of(null as any));
     vi.spyOn(TestBed.inject(TemplateService), 'create').mockReturnValue(of(null as any));
     vi.spyOn(service, 'init$', 'get').mockReturnValue(of(null));
-    const fire = vi.spyOn(TestBed.inject(Store).eventBus, 'fire');
+    const fire = vi.spyOn(TestBed.inject(BusService), 'fire');
     service.installDefaults$().subscribe();
     expect(fire.mock.calls.map(c => c[0])).toEqual(expect.arrayContaining(['post:fn/oembed/defaults', 'post:fn/scrape/defaults']));
     expect(fire.mock.calls.map(c => c[0])).not.toContain('post:fn/navi/defaults');
@@ -111,7 +112,7 @@ describe('AdminService', () => {
 
   it('should only load defaults after confirming', () => {
     const config = { tag: 'plugin/a', config: { defaultsEvent: 'post:fn/a/defaults', defaultsConfirm: 'Sure?' } };
-    const fire = vi.spyOn(TestBed.inject(Store).eventBus, 'fire');
+    const fire = vi.spyOn(TestBed.inject(BusService), 'fire');
     const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
     service.loadDefaults(config);
     expect(fire).not.toHaveBeenCalled();

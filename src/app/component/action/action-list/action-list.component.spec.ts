@@ -6,6 +6,7 @@ import { provideRouter } from '@angular/router';
 import { AdminService } from '../../../service/admin.service';
 import { Store } from '../../../store/store';
 import { ActionListComponent } from './action-list.component';
+import { BusService } from '../../../service/bus.service';
 
 describe('ActionListComponent', () => {
   let component: ActionListComponent;
@@ -92,7 +93,7 @@ describe('ActionListComponent', () => {
       expect(visible[0].label).toBe('regen');
       expect(visible[0].hotkey).toBe(true);
 
-      const reload = vi.spyOn(store.eventBus, 'reload');
+      const reload = vi.spyOn(TestBed.inject(BusService), 'reload');
       component.apply$(visible[0].actions)().subscribe();
       const req = http.expectOne(r => r.url.endsWith('/api/v1/backup/mark'));
       expect(req.request.method).toBe('POST');
@@ -111,7 +112,7 @@ describe('ActionListComponent', () => {
       expect(visible[0].label).toBe('regen');
       expect(visible[0].hotkey).toBe(true);
 
-      const reload = vi.spyOn(store.eventBus, 'reload');
+      const reload = vi.spyOn(TestBed.inject(BusService), 'reload');
       component.apply$(visible[0].actions)().subscribe();
       const req = http.expectOne(r => r.url.endsWith('/api/v1/backup/regen'));
       expect(req.request.params.get('url')).toBe('test:1');

@@ -7,6 +7,7 @@ import { defer, firstValueFrom, of, throwError } from 'rxjs';
 
 import { Store } from '../store/store';
 import { ActionService } from './action.service';
+import { BusService } from './bus.service';
 
 describe('ActionService', () => {
   let service: ActionService;
@@ -131,7 +132,7 @@ describe('ActionService', () => {
     const ref = { url: 'https://example.com', origin: '', tags: ['public'] };
     const del = vi.spyOn((service as any).refs, 'delete').mockReturnValue(of(null));
     const store = TestBed.inject(Store);
-    const fire = vi.spyOn(store.eventBus, 'fire');
+    const fire = vi.spyOn(TestBed.inject(BusService), 'fire');
 
     await firstValueFrom(service.apply$([{ event: 'delete' }], ref));
 
@@ -144,7 +145,7 @@ describe('ActionService', () => {
     vi.spyOn((service as any).admin, 'getPlugin').mockReturnValue({ tag: 'plugin/delete' });
     const update = vi.spyOn((service as any).refs, 'update').mockReturnValue(of('2026-01-01T00:00:01Z'));
     const store = TestBed.inject(Store);
-    const fire = vi.spyOn(store.eventBus, 'fire');
+    const fire = vi.spyOn(TestBed.inject(BusService), 'fire');
 
     await firstValueFrom(service.apply$([{ event: 'delete' }], ref));
 
@@ -159,8 +160,8 @@ describe('ActionService', () => {
     const ref = { url: 'comment:1', origin: '', sources: ['https://example.com'], tags: ['plugin/comment'] };
     const del = vi.spyOn((service as any).refs, 'delete').mockReturnValue(of(null));
     const store = TestBed.inject(Store);
-    const refresh = vi.spyOn(store.eventBus, 'refresh');
-    const fire = vi.spyOn(store.eventBus, 'fire');
+    const refresh = vi.spyOn(TestBed.inject(BusService), 'refresh');
+    const fire = vi.spyOn(TestBed.inject(BusService), 'fire');
 
     await firstValueFrom(service.apply$([{ event: 'force-delete' }], ref));
 
@@ -189,7 +190,7 @@ describe('ActionService', () => {
     const create = vi.spyOn((service as any).refs, 'create').mockReturnValue(of('2026-01-01T00:00:01Z'));
     const get = vi.spyOn((service as any).refs, 'get').mockReturnValue(of(copied));
     const store = TestBed.inject(Store);
-    const fire = vi.spyOn(store.eventBus, 'fire');
+    const fire = vi.spyOn(TestBed.inject(BusService), 'fire');
 
     await firstValueFrom(service.apply$([{ event: 'copy' }], ref));
 
@@ -218,7 +219,7 @@ describe('ActionService', () => {
       return of(null);
     }));
     const store = TestBed.inject(Store);
-    const reload = vi.spyOn(store.eventBus, 'reload');
+    const reload = vi.spyOn(TestBed.inject(BusService), 'reload');
 
     await firstValueFrom(service.apply$([{ tag: 'archived' }, { event: 'force-delete' }], ref));
 

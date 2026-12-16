@@ -6,7 +6,7 @@ import { Plugin } from '../model/plugin';
 import { Ref } from '../model/ref';
 import { DEFAULT_WIKI_PREFIX } from '../mods/org/wiki';
 import { refCacheIds } from '../util/cache';
-import { EventBus } from './bus';
+import { BusService } from '../service/bus.service';
 import { RouterStore } from './router';
 
 export type Saving = { url?: string, name: string, progress?: number };
@@ -34,9 +34,9 @@ export class SubmitStore {
 
   constructor(
     public route: RouterStore,
-    private eventBus: EventBus,
+    private bus: BusService,
   ) {
-    this.eventBus.events.subscribe(event => {
+    this.bus.events.subscribe(event => {
       if (event.event === 'refresh') {
         if (event.ref) {
           this.setRef(event.ref)
