@@ -9397,6 +9397,22 @@ Each response contains the converted Markdown from a specific source format.</so
         <source>🔒️ no access</source>
         <target>🔒️ アクセス権なし</target>
       </trans-unit>
+      <trans-unit id="7824424093816492185" datatype="html">
+        <source>Image Provider:</source>
+        <target>画像プロバイダー:</target>
+      </trans-unit>
+      <trans-unit id="5769292297914455214" datatype="html">
+        <source>Disabled</source>
+        <target>無効</target>
+      </trans-unit>
+      <trans-unit id="5162392946009723418" datatype="html">
+        <source>Image Model:</source>
+        <target>画像モデル:</target>
+      </trans-unit>
+      <trans-unit id="332267088348725885" datatype="html">
+        <source>🔑️ Image API Key Tag:</source>
+        <target>🔑️ 画像APIキータグ:</target>
+      </trans-unit>
       <trans-unit id="1524038601797438205" datatype="html">
         <source>Maximum longitude</source>
         <target>最大経度</target>
@@ -9771,6 +9787,14 @@ Each response contains the converted Markdown from a specific source format.</so
       <trans-unit id="9096173646134455394" datatype="html">
         <source>Enable restoring the default translate system prompts with /api/v1/fn/translate/defaults.</source>
         <target>/api/v1/fn/translate/defaults でデフォルトの翻訳システムプロンプトを復元できるようにします。</target>
+      </trans-unit>
+      <trans-unit id="4111751317721318920" datatype="html">
+        <source>Full Text Language:</source>
+        <target>全文検索の言語:</target>
+      </trans-unit>
+      <trans-unit id="8739910637612498087" datatype="html">
+        <source>PostgreSQL text search configuration. Changing it rewrites and locks the ref table.</source>
+        <target>PostgreSQLのテキスト検索設定です。変更するとrefテーブルが再書き込みされ、ロックされます。</target>
       </trans-unit>
     </body>
   </file>

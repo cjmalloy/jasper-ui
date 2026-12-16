@@ -368,7 +368,7 @@ export class RefFormComponent {
       finalize(() => this.scrapingPublished.set(false)),
     ).subscribe(ref => {
       this.scrapingPublished.set(false);
-      this.published().setValue(ref.published?.toFormat("YYYY-MM-DD'T'TT"));
+      this.published().setValue(ref.published?.toFormat("yyyy-MM-dd'T'HH:mm:ss"));
     });
   }
 
@@ -471,7 +471,7 @@ export function setRefForm(fb: UntypedFormBuilder, admin: AdminService, group: U
   }
   group.patchValue({
     ...ref,
-    published: ref.published ? ref.published.toFormat("yyyy-MM-dd'T'TT") : undefined,
+    published: ref.published ? ref.published.toFormat("yyyy-MM-dd'T'HH:mm:ss") : undefined,
   });
 }
 

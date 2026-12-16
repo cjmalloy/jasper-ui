@@ -20,6 +20,7 @@ import { HasChanges } from '../../../guard/pending-changes.guard';
 import { Page } from '../../../model/page';
 import { Ref } from '../../../model/ref';
 import { getMailbox, mailboxes } from '../../../mods/mailbox';
+import { AccountService } from '../../../service/account.service';
 import { AdminService } from '../../../service/admin.service';
 import { StompService } from '../../../service/api/stomp.service';
 import { ConfigService } from '../../../service/config.service';
@@ -44,6 +45,7 @@ export class RefThreadComponent implements HasChanges {
   store = inject(Store);
   query = inject(QueryStore);
   private stomp = inject(StompService);
+  private accounts = inject(AccountService);
 
 
   private readonly injector = inject(Injector);
@@ -137,6 +139,8 @@ export class RefThreadComponent implements HasChanges {
               if (isNew) {
                 if (hasTag('plugin/thread', ref)) this.newRefs$.next(ref);
               } else {
+                // New responses are marked read when they are added to the list
+                if (hasTag('plugin/thread', ref)) this.accounts.clearNotificationsIfNone(ref.modified, ref.origin);
                 this.store.eventBus.refresh(ref);
                 this.updateTo(ref);
               }

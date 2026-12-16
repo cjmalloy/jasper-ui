@@ -394,6 +394,25 @@ describe('EditorComponent', () => {
     expect(md.scrollTop).toBe(800 - 100);
   });
 
+  it('should wait for a dragged selection to be released before scrolling the preview', async () => {
+    component.control().setValue('# One\n\nTwo\n\nThree');
+    fixture.detectChanges();
+    const textarea = component.editor()!.nativeElement;
+    const sync = vi.spyOn(component, 'onSelectEditor');
+
+    textarea.dispatchEvent(new MouseEvent('pointerdown', { button: 0 }));
+    textarea.setSelectionRange(0, 5);
+    component.onSelect();
+    textarea.setSelectionRange(0, 10);
+    component.onSelect();
+    await new Promise(resolve => setTimeout(resolve, 10));
+    expect(sync).not.toHaveBeenCalled();
+
+    window.dispatchEvent(new MouseEvent('pointerup'));
+    await vi.waitFor(() => expect(sync).toHaveBeenCalledTimes(1));
+    expect((component as any).selectionEnd).toBe(10);
+  });
+
   it('should reload preview iframes after moving into and out of fullscreen', () => {
     component.preview.set(true);
     component.control().setValue('One');
