@@ -69,7 +69,19 @@ describe('BusService', () => {
     expect(req.request.method).toBe('POST');
     expect(req.request.params.get('url')).toBe('https://example.com');
     req.flush(null);
-    expect(listener).not.toHaveBeenCalled();
+    expect(listener).toHaveBeenCalledWith(expect.objectContaining({ event: 'post:fn/origin/init', ref }));
+  });
+
+  it('skips the server function when the event is prevented', () => {
+    const bus = TestBed.inject(BusService);
+    const prevent = (e: Event) => e.preventDefault();
+    window.addEventListener('post:fn/origin/init', prevent);
+    try {
+      bus.fire('post:fn/origin/init', ref);
+      TestBed.inject(HttpTestingController).expectNone(r => r.url.endsWith('/api/v1/fn/origin/init'));
+    } finally {
+      window.removeEventListener('post:fn/origin/init', prevent);
+    }
   });
 
   it('passes the entity to the server function', () => {

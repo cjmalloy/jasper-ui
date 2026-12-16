@@ -595,12 +595,12 @@ export interface EventAction extends Visibility {
   type?: Type;
   /**
    * Fire an event when action is triggered.
-   * Events named `{method}:fn/{path}` (ex. `post:fn/origin/init`) call the
-   * server function enabled by the fn/{path} Template instead. A Ref is sent
-   * in the url and refOrigin query params, and an Ext, User, Plugin or
-   * Template in the type, tag and tagOrigin query params. Runs before a
-   * download in the same action, so the file is only downloaded if the
-   * function succeeds.
+   * Events named `{method}:fn/{path}` (ex. `post:fn/origin/init`) also call
+   * the server function enabled by the fn/{path} Template, unless a listener
+   * calls preventDefault(). A Ref is sent in the url and refOrigin query
+   * params, and an Ext, User, Plugin or Template in the type, tag and
+   * tagOrigin query params. Runs before a download in the same action, so the
+   * file is only downloaded if the function succeeds.
    */
   event: string;
   /**

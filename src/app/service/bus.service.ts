@@ -26,7 +26,8 @@ const fnEvent = /^(get|post|put|patch|delete):(fn\/.+)$/i;
 /**
  * Events are dispatched on window as a CustomEvent with the BusEvent as the
  * detail, so mod snippets can listen with addEventListener.
- * Events named `{method}:fn/{path}` call the server function instead.
+ * Events named `{method}:fn/{path}` also call the server function, unless a
+ * listener calls preventDefault().
  */
 @Injectable({
   providedIn: 'root'
@@ -41,9 +42,29 @@ export class BusService {
     return merge(...events.map(e => fromEvent<CustomEvent<BusEvent>>(window, e))).pipe(map(e => e.detail));
   }
 
+  /**
+   * Returns false if a listener called preventDefault().
+   */
   private setState(event: string, payload?: Omit<BusEvent, 'event'>) {
-    window.dispatchEvent(new CustomEvent(event, { detail: { event, ...payload } }));
+    const result = window.dispatchEvent(new CustomEvent(event, { detail: { event, ...payload }, cancelable: true }));
     console.log('🚌️ Event Bus:', event, event === 'errors' ? payload?.errors : '', payload?.ref || payload?.ext || payload?.user || payload?.plugin || payload?.template || '');
+    return result;
+  }
+
+  /**
+   * Dispatch the event, then call the server function for `{method}:fn/{path}`
+   * events unless a listener called preventDefault().
+   */
+  private dispatch$(event: string, payload: Omit<BusEvent, 'event'>): Observable<any> {
+    return defer(() => {
+      const fn = this.setState(event, payload) && event.match(fnEvent);
+      if (!fn) return of(null);
+      const { ref, ext, user, plugin, template } = payload;
+      const [type, e] = Object.entries({ ext, user, plugin, template }).find(([, e]) => e) || [];
+      const params = ref ? { url: ref.url, refOrigin: ref.origin } : e && { type, tag: e.tag, tagOrigin: e.origin };
+      // Injected lazily since FnService depends on Store through LoginService
+      return this.injector.get(FnService).run(fn[2], { method: fn[1].toUpperCase(), params });
+    });
   }
 
   fire(event: string, ref?: Ref, repost?: Ref) {
@@ -53,12 +74,8 @@ export class BusService {
   /**
    * Fire an event. Completes after a `{method}:fn/{path}` function responds.
    */
-  fire$(event: string, ref?: Ref, repost?: Ref): Observable<any> {
-    return defer(() => {
-      if (fnEvent.test(event)) return this.fn$(event, ref && { url: ref.url, refOrigin: ref.origin });
-      this.setState(event, { ref, repost });
-      return of(null);
-    });
+  fire$(event: string, ref?: Ref, repost?: Ref) {
+    return this.dispatch$(event, { ref, repost });
   }
 
   /**
@@ -68,22 +85,8 @@ export class BusService {
     this.ignoreMissingFn(this.fireEntity$(event, entity)).subscribe();
   }
 
-  fireEntity$(event: string, entity: Pick<BusEvent, 'ext' | 'user' | 'plugin' | 'template'>): Observable<any> {
-    return defer(() => {
-      if (fnEvent.test(event)) {
-        const [type, e] = Object.entries(entity).find(([, e]) => e)!;
-        return this.fn$(event, { type, tag: e!.tag, tagOrigin: e!.origin });
-      }
-      this.setState(event, entity);
-      return of(null);
-    });
-  }
-
-  private fn$(event: string, params?: Record<string, any>) {
-    console.log('🚌️ Event Bus:', event, params || '');
-    const [, method, path] = event.match(fnEvent)!;
-    // Injected lazily since FnService depends on Store through LoginService
-    return this.injector.get(FnService).run(path, { method: method.toUpperCase(), params });
+  fireEntity$(event: string, entity: Pick<BusEvent, 'ext' | 'user' | 'plugin' | 'template'>) {
+    return this.dispatch$(event, entity);
   }
 
   private ignoreMissingFn(o: Observable<any>) {
