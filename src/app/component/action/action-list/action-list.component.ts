@@ -1,5 +1,6 @@
 import { Overlay, OverlayRef } from '@angular/cdk/overlay';
 import { TemplatePortal } from '@angular/cdk/portal';
+import { HttpErrorResponse } from '@angular/common/http';
 import {
   Component,
   computed,
@@ -11,18 +12,26 @@ import {
   viewChild,
   ViewContainerRef
 } from '@angular/core';
-import { filter, Subscription } from 'rxjs';
+import { groupBy } from 'lodash-es';
+import { catchError, filter, Subscription, throwError } from 'rxjs';
 import { FakeLinkDirective } from '../../../directive/fake-link.directive';
 import { TitleDirective } from '../../../directive/title.directive';
 import { Ref } from '../../../model/ref';
-import { Action, resolveActions } from '../../../model/tag';
+import { Action, resolveActions, sortOrder, Tag, uniqueConfigs } from '../../../model/tag';
 import { ActionService } from '../../../service/action.service';
+import { AdminService } from '../../../service/admin.service';
 import { ProxyService } from '../../../service/api/proxy.service';
 import { Store } from '../../../store/store';
+import { Type } from '../../../store/view';
 import { downloadUrl } from '../../../util/download';
+import { printError } from '../../../util/http';
+import { hasQuery } from '../../../util/tag';
 import { ConfirmActionComponent } from '../confirm-action/confirm-action.component';
 import { InlineButtonComponent } from '../inline-button/inline-button.component';
 
+/**
+ * Actions for a Ref, or for an Ext, User, Plugin or Template when entity is set.
+ */
 @Component({
   selector: 'app-action-list',
   templateUrl: './action-list.component.html',
@@ -31,6 +40,7 @@ import { InlineButtonComponent } from '../inline-button/inline-button.component'
   imports: [FakeLinkDirective, ConfirmActionComponent, TitleDirective, InlineButtonComponent]
 })
 export class ActionListComponent {
+  private admin = inject(AdminService);
   private proxy = inject(ProxyService);
   private acts = inject(ActionService);
   readonly store = inject(Store);
@@ -38,12 +48,22 @@ export class ActionListComponent {
   private viewContainerRef = inject(ViewContainerRef);
 
 
-  readonly ref = input.required<Ref>();
+  readonly ref = input<Ref>();
   readonly repostRef = input<Ref>();
   readonly mediaAttachment = input('');
   readonly groupedActions = input<Record<string, Action[]> | undefined>({});
   readonly groupedAdvancedActions = input<Record<string, Action[]>>();
+  /**
+   * Ext, User, Plugin or Template to show actions for instead of a Ref.
+   * Requires the entity type.
+   */
+  readonly entity = input<Tag & { config?: any }>();
+  readonly type = input<Exclude<Type, 'ref'>>();
   readonly print = output();
+  /**
+   * Errors from entity actions. Ref action errors go on the event bus.
+   */
+  readonly error = output<string[]>();
 
   readonly actionsMenu = viewChild.required<TemplateRef<any>>('actionsMenu');
 
@@ -60,17 +80,39 @@ export class ActionListComponent {
     });
   }
 
-  readonly visibleActions = computed(() => resolveActions(this.groupedActions(), this.store.hotkey()));
-  readonly visibleAdvancedActions = computed(() => resolveActions(this.groupedAdvancedActions(), this.store.hotkey()));
+  private readonly entityActions = computed(() => this.groupEntityActions((e, type) => this.admin.getActions([e.tag], e.config, type, e.origin)));
+  private readonly entityAdvancedActions = computed(() => this.groupEntityActions((e, type) => this.admin.getAdvancedActions([e.tag], e.config, type, e.origin)));
+
+  readonly visibleActions = computed(() => resolveActions(this.entity() ? this.entityActions() : this.groupedActions(), this.store.hotkey()));
+  readonly visibleAdvancedActions = computed(() => resolveActions(this.entity() ? this.entityAdvancedActions() : this.groupedAdvancedActions(), this.store.hotkey()));
   readonly advanced = computed(() => this.visibleAdvancedActions().length > 0);
+
+  private groupEntityActions(get: (e: Tag & { config?: any }, type: Exclude<Type, 'ref'>) => Action[]) {
+    const entity = this.entity();
+    const type = this.type();
+    if (!entity || !type) return undefined;
+    const label = (a: Action) => 'response' in a ? a.labelOff : 'label' in a ? a.label : undefined;
+    return groupBy(uniqueConfigs(sortOrder(get(entity, type)))
+      .filter(a => label(a) && (!a.if || hasQuery(a.if, [entity.tag]))), a => label(a)!);
+  }
 
   apply$ = (actions: Action[]) => () => {
     this.closeAdvanced();
+    const entity = this.entity();
+    const type = this.type();
+    if (entity && type) {
+      return this.acts.applyEntity$(actions, type, entity).pipe(
+        catchError((err: HttpErrorResponse) => {
+          this.error.emit(printError(err));
+          return throwError(() => err);
+        }),
+      );
+    }
     const print = (a: Action) => 'event' in a && a.event === 'print';
     const media = (a: Action) => 'event' in a && a.event === 'download:media';
     if (actions.some(print)) this.print.emit();
     if (actions.some(media)) this.downloadMedia();
-    return this.acts.apply$(actions.filter(a => !print(a) && !media(a)), this.ref(), this.repostRef());
+    return this.acts.apply$(actions.filter(a => !print(a) && !media(a)), this.ref()!, this.repostRef());
   }
 
   downloadMedia() {

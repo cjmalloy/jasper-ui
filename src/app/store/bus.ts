@@ -2,19 +2,27 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { computed, signal } from '@angular/core';
 import { catchError, Observable, Subject, throwError } from 'rxjs';
 import { tap } from 'rxjs/operators';
+import type { Ext } from '../model/ext';
+import type { Plugin } from '../model/plugin';
 import { Ref } from '../model/ref';
-import { Tag } from '../model/tag';
+import type { Template } from '../model/template';
+import type { User } from '../model/user';
 import { printError } from '../util/http';
 
 export type progress = (msg?: string, p?: number) => void;
-export type BusEvent = {
+/**
+ * Ext, User, Plugin or Template an event was fired on.
+ */
+export type EntityEvent = {
+  ext?: Ext,
+  user?: User,
+  plugin?: Plugin,
+  template?: Template,
+};
+export type BusEvent = EntityEvent & {
   event: string,
   ref?: Ref,
   repost?: Ref,
-  /**
-   * Ext, User, Plugin or Template the event was fired on.
-   */
-  entity?: Tag,
   errors: string[],
 };
 
@@ -31,9 +39,9 @@ export class EventBus {
   readonly progressNum = computed(() => this.progressState().num);
   readonly progressDen = computed(() => this.progressState().den);
 
-  private setState(event: string, ref?: Ref, repost?: Ref, errors: string[] = [], entity?: Tag) {
-    this.events.next({ event, ref, repost, entity, errors });
-    console.log('🚌️ Event Bus:', event, event === 'error' ? errors : '', ref || entity);
+  private setState(event: string, ref?: Ref, repost?: Ref, errors: string[] = [], entity: EntityEvent = {}) {
+    this.events.next({ event, ref, repost, ...entity, errors });
+    console.log('🚌️ Event Bus:', event, event === 'error' ? errors : '', ref || entity.ext || entity.user || entity.plugin || entity.template);
   }
 
   fire(event: string, ref?: Ref, repost?: Ref) {
@@ -43,7 +51,7 @@ export class EventBus {
   /**
    * Fire an event on an Ext, User, Plugin or Template.
    */
-  fireEntity(event: string, entity: Tag) {
+  fireEntity(event: string, entity: EntityEvent) {
     this.setState(event, undefined, undefined, [], entity);
   }
 

@@ -453,9 +453,9 @@ export const originOutboxFn: Template = {
       and the remote user may read their own mailbox there.
       The push goes through the server's own API, so it must accept writes the same way as scripts.`,
     role: 'ROLE_ADMIN',
-    entityActions: [
+    actions: [
       {
-        entities: ['user'],
+        type: 'user',
         remote: true,
         fn: 'origin/outbox',
         label: $localize`outbox`,

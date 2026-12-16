@@ -5,6 +5,7 @@ import { cloneDeep, defer, isEmpty, isEqual, isPlainObject, omitBy, uniqWith } f
 import { DateTime, Duration } from 'luxon';
 import { v4 as uuid } from 'uuid';
 import { dedent, formatDuration, interestingTags } from '../util/format';
+import type { Type } from '../store/view';
 import { LibSpec, libProxy, libsReady } from '../util/lib';
 import { hasAnyResponse, hasQuery, hasResponse, hasTag, hasPrefix, prefix, remotePlugins, subOrigin } from '../util/tag';
 import { filterModels } from '../util/zip';
@@ -170,17 +171,15 @@ export interface Config extends Tag {
      */
     filters?: FilterConfig[],
     /**
-     * Add an action to the Ref actions bar.
+     * Add an action to the actions bar of the Ref, Ext, User, Plugin or
+     * Template set in the action type.
      */
     actions?: Action[],
     /**
-     * Add an action to the Ref actions overflow bar.
+     * Add an action to the actions overflow bar of the Ref, Ext, User, Plugin
+     * or Template set in the action type.
      */
     advancedActions?: Action[],
-    /**
-     * Add an action to the Ext, User, Plugin and Template actions bar.
-     */
-    entityActions?: EntityAction[],
     /**
      * Add themes.
      */
@@ -508,25 +507,27 @@ export type Action = (TagAction | ResponseAction | EmitAction | DownloadAction |
    * runs the hotkey variant while the hotkey is held.
    */
   hotkey?: boolean;
-};
-
-export type EntityType = 'ext' | 'user' | 'plugin' | 'template';
-
-export type EntityAction = (FnAction | EventAction) & {
   /**
-   * Only show on these entity types. Shows on all if unset.
-   */
-  entities?: EntityType[];
-  /**
-   * Only show on entities in a sub-origin of the local origin,
-   * such as Users pulled from a remote origin.
+   * Only show on Refs, Exts, Users, Plugins or Templates in a sub-origin of
+   * the local origin, such as Users pulled from a remote origin.
    */
   remote?: boolean;
-  /**
-   * Display confirm message.
-   */
-  confirm?: string;
 };
+
+export interface TypedAction {
+  /**
+   * Show this action on a Ref, Ext, User, Plugin or Template.
+   * Defaults to 'ref'. Add one action for each type to show it on.
+   */
+  type?: Type;
+}
+
+/**
+ * The type of entity an action is shown on.
+ */
+export function actionType(a: Action): Type {
+  return ('type' in a && a.type) || 'ref';
+}
 
 export interface ActionGroup {
   label: string;
@@ -567,9 +568,10 @@ export interface TagAction extends Visibility {
   labelOff?: string;
 }
 
-export interface ResponseAction extends Visibility {
+export interface ResponseAction extends Visibility, TypedAction {
   /**
-   * Add a tag response to the Ref.
+   * Add a tag response to the Ref. For other action types, responds to the
+   * tag:/{tag} URL of the entity.
    */
   response: `plugin/user/${string}` | `+plugin/user/${string}` | `_plugin/user/${string}` | `!plugin/user/${string}` | `!+plugin/user/${string}` | `!_plugin/user/${string}`;
   /**
@@ -588,7 +590,7 @@ export interface ResponseAction extends Visibility {
   labelOff?: string;
 }
 
-export interface EventAction extends Visibility {
+export interface EventAction extends Visibility, TypedAction {
   /**
    * Fire an event when action is triggered.
    */
@@ -603,9 +605,10 @@ export interface EventAction extends Visibility {
   label?: string;
 }
 
-export interface EmitAction extends Visibility {
+export interface EmitAction extends Visibility, TypedAction {
   /**
-   * Emit the templated json models.
+   * Emit the templated json models. The template is given the ref, or the
+   * entity for other action types.
    */
   emit: string;
   /**
@@ -614,9 +617,10 @@ export interface EmitAction extends Visibility {
   label?: string;
 }
 
-export interface DownloadAction extends Visibility {
+export interface DownloadAction extends Visibility, TypedAction {
   /**
-   * Download the templated json as a file.
+   * Download the templated json as a file. The template is given the ref, or
+   * the entity for other action types.
    */
   download: string;
   /**
@@ -625,7 +629,7 @@ export interface DownloadAction extends Visibility {
   label?: string;
 }
 
-export interface FnAction extends Visibility {
+export interface FnAction extends Visibility, TypedAction {
   /**
    * POST to the server function enabled by the fn/{path} Template.
    * A Ref is sent in the url and refOrigin query params, and an Ext,
@@ -742,19 +746,21 @@ export function hydrate(config: any, field: string, model: any): string {
   }
 }
 
-export function emitModels(action: EmitAction, ref?: Ref, user?: string) {
+export function emitModels(action: EmitAction, ref?: Ref, user?: string, entity?: Tag) {
   const hydrated = hydrate(action, 'emit', {
     action: cloneDeep(action),
     ref: cloneDeep(ref),
+    entity: cloneDeep(entity),
     user: user,
   });
   return filterModels(JSON.parse(hydrated));
 }
 
-export function downloadModel(action: DownloadAction, ref?: Ref, user?: string) {
+export function downloadModel(action: DownloadAction, ref?: Ref, user?: string, entity?: Tag) {
   return JSON.parse(hydrate(action, 'download', {
     action: cloneDeep(action),
     ref: cloneDeep(ref),
+    entity: cloneDeep(entity),
     user: user,
   }));
 }

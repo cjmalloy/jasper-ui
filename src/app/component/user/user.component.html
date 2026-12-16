@@ -62,7 +62,7 @@
     }
   }
   @if (created()) {
-    <app-entity-actions [entity]="user()!" type="user" (error)="serverError.set($event)" />
+    <app-action-list [entity]="user()!" type="user" (error)="serverError.set($event)" />
   }
 </div>
 

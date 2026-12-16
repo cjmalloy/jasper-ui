@@ -188,7 +188,7 @@ export class ChatEntryComponent {
 
   readonly actions = computed(() => {
     const ref = this.ref();
-    return sortOrder(uniqueConfigs(this.admin.getActions(ref.tags, ref.plugins)))
+    return sortOrder(uniqueConfigs(this.admin.getActions(ref.tags, ref.plugins, 'ref', ref.origin)))
       .filter(a => !('tag' in a) || this.auth.canAddTag(a.tag))
       .filter(a => this.showAction(a));
   });

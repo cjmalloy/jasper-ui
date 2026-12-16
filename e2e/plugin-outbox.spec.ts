@@ -160,13 +160,13 @@ test.describe.serial('Outbox Plugin: Remote Notifications', () => {
     await page.goto('/settings/user?debug=ADMIN&showRemotes', { waitUntil: 'networkidle' });
     const userRow = (o: string) => page.locator('.profile', { has: page.locator('.link .host', { hasText: `(${o})` }) });
     await expect(userRow(remoteUsers).first()).toBeVisible();
-    await expect(userRow(remoteUsers).first().locator('.actions .entity-action', { hasText: 'outbox' })).toBeVisible();
+    await expect(userRow(remoteUsers).first().locator('.actions .list-action', { hasText: 'outbox' })).toBeVisible();
     await expect(page.locator('.profile', { hasNot: page.locator('.link .host', { hasText: remoteUsers }) })
-      .locator('.entity-action', { hasText: 'outbox' })).toHaveCount(0);
+      .locator('.list-action', { hasText: 'outbox' })).toHaveCount(0);
     const tag = (await userRow(remoteUsers).first().locator('.link a').getAttribute('href'))!;
     const post = page.waitForRequest(req => req.url().includes('/api/v1/fn/origin/outbox') && req.method() === 'POST');
-    await userRow(remoteUsers).first().locator('.entity-action', { hasText: 'outbox' }).click();
-    await userRow(remoteUsers).first().locator('.entity-action .fake-link', { hasText: 'yes' }).click();
+    await userRow(remoteUsers).first().locator('.list-action', { hasText: 'outbox' }).click();
+    await userRow(remoteUsers).first().locator('.list-action .fake-link', { hasText: 'yes' }).click();
     const params = new URL((await post).url()).searchParams;
     expect(params.get('type')).toBe('user');
     expect(params.get('tagOrigin')).toBe(remoteUsers);

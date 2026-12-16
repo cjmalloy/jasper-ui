@@ -34,7 +34,7 @@
     <app-confirm-action [action]="delete$" i18n>delete</app-confirm-action>
   }
   @if (created()) {
-    <app-entity-actions [entity]="plugin()" type="plugin" (error)="serverError.set($event)" />
+    <app-action-list [entity]="plugin()" type="plugin" (error)="serverError.set($event)" />
   }
 </div>
 

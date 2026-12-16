@@ -6,9 +6,10 @@ import { catchError, concat, defer, last, map, merge, Observable, of, Subscripti
 import { tap } from 'rxjs/operators';
 import { PluginApi } from '../model/plugin';
 import { equalsRef, Ref, writeRef } from '../model/ref';
-import { Action, DownloadAction, downloadModel, EmitAction, emitModels, EntityAction, Tag } from '../model/tag';
+import { Action, DownloadAction, downloadModel, EmitAction, emitModels, Tag } from '../model/tag';
 import { deleteNotice } from '../mods/delete';
 import { Store } from '../store/store';
+import { Type } from '../store/view';
 import { merge3 } from '../util/diff';
 import { downloadRef, downloadTag, file, saveAs } from '../util/download';
 import { hasPrefix, hasTag, subOrigin } from '../util/tag';
@@ -57,7 +58,7 @@ export class ActionService {
       download: (a: DownloadAction) => {
         this.download(a, ref);
       },
-      fn: (template, options) => this.fns.run(template, options),
+      fn: (template, options) => this.fns.fn(template, options),
       tag: (tag: string) => {
         if (!ref) throw 'Error: No ref to tag';
         this.tag(tag, ref);
@@ -116,7 +117,7 @@ export class ActionService {
         }
       }
       if ('fn' in a) {
-        tasks.push(this.fns.post(a.fn, ref));
+        tasks.push(this.fns.fn(a.fn, { method: 'POST', params: { url: ref.url, refOrigin: ref.origin } }));
         reload = true;
       }
       if ('emit' in a) {
@@ -137,16 +138,20 @@ export class ActionService {
 
   /**
    * Apply actions to an Ext, User, Plugin or Template.
+   * Responses are made to the tag:/{tag} URL of the entity.
    */
-  applyEntity$(actions: EntityAction | EntityAction[], entity: Tag) {
+  applyEntity$(actions: Action | Action[], type: Exclude<Type, 'ref'>, entity: Tag) {
     if (!isArray(actions)) actions = [actions];
     const tasks: Observable<any>[] = [];
     for (const a of actions) {
-      if ('fn' in a) tasks.push(this.fns.post(a.fn, entity));
+      if ('response' in a) tasks.push(this.respond$(a.response, a.clear || [], { url: 'tag:/' + entity.tag }));
       if ('event' in a) tasks.push(defer(() => {
-        this.store.eventBus.fireEntity(a.event, entity);
+        this.store.eventBus.fireEntity(a.event, { [type]: entity });
         return of(null);
       }));
+      if ('fn' in a) tasks.push(this.fns.fn(a.fn, { method: 'POST', params: { type, tag: entity.tag, tagOrigin: entity.origin } }));
+      if ('emit' in a) tasks.push(this.emit$(a, undefined, entity));
+      if ('download' in a) tasks.push(this.download$(a, undefined, entity));
     }
     if (!tasks.length) return of(null);
     return concat(...tasks).pipe(last());
@@ -165,8 +170,8 @@ export class ActionService {
     this.emit$(a, ref).subscribe();
   }
 
-  emit$(a: EmitAction, ref?: Ref) {
-    const models = emitModels(a, ref, this.store.account.localTag());
+  emit$(a: EmitAction, ref?: Ref, entity?: Tag) {
+    const models = emitModels(a, ref, this.store.account.localTag(), entity);
     const uploads = [
       ...models.ref.map(ref => this.refs.create(ref)),
       ...models.ext.map(ext => this.exts.create(ext)),
@@ -178,9 +183,9 @@ export class ActionService {
     this.download$(a, ref).subscribe();
   }
 
-  download$(a: DownloadAction, ref?: Ref) {
+  download$(a: DownloadAction, ref?: Ref, entity?: Tag) {
     return defer(() => {
-      const model = downloadModel(a, ref, this.store.account.localTag());
+      const model = downloadModel(a, ref, this.store.account.localTag(), entity);
       if (model?.url) {
         downloadRef(model);
       } else if (model?.tag) {

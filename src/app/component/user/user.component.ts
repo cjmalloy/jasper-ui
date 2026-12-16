@@ -28,8 +28,8 @@ import { downloadRef, downloadTag } from '../../util/download';
 import { controlState, scrollToFirstInvalid } from '../../util/form';
 import { printError } from '../../util/http';
 import { localTag, subOrigin, tagOrigin } from '../../util/tag';
+import { ActionListComponent } from '../action/action-list/action-list.component';
 import { ConfirmActionComponent } from '../action/confirm-action/confirm-action.component';
-import { EntityActionsComponent } from '../action/entity-actions/entity-actions.component';
 import { InlineButtonComponent } from '../action/inline-button/inline-button.component';
 import { InlinePasswordComponent } from '../action/inline-password/inline-password.component';
 import { InlineSelectComponent } from '../action/inline-select/inline-select.component';
@@ -44,7 +44,7 @@ import { InlineSelectComponent } from '../action/inline-select/inline-select.com
     '[class.deleted]': 'deleted()',
     '[class.editing]': 'editing()',
   },
-  imports: [EntityActionsComponent, FloatingDirective, FakeLinkDirective, RouterLink, TitleDirective, ConfirmActionComponent, InlineButtonComponent, InlinePasswordComponent, InlineSelectComponent, ReactiveFormsModule, UserFormComponent]
+  imports: [ActionListComponent, FloatingDirective, FakeLinkDirective, RouterLink, TitleDirective, ConfirmActionComponent, InlineButtonComponent, InlinePasswordComponent, InlineSelectComponent, ReactiveFormsModule, UserFormComponent]
 })
 export class UserComponent implements HasChanges {
   admin = inject(AdminService);

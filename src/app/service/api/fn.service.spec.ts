@@ -31,7 +31,7 @@ describe('FnService', () => {
 
   it('calls the server function for the fn/ Template', () => {
     let result: any;
-    service.run('fn/scrape/web', { params: { url: 'https://example.com' } }).subscribe(r => result = r);
+    service.fn('fn/scrape/web', { params: { url: 'https://example.com' } }).subscribe(r => result = r);
     const req = httpMock.expectOne(r => r.url.endsWith('/api/v1/fn/scrape/web'));
     expect(req.request.method).toBe('GET');
     expect(req.request.params.get('url')).toBe('https://example.com');
@@ -41,7 +41,7 @@ describe('FnService', () => {
 
   it('reads text responses', () => {
     let result: any;
-    service.run('fn/scrape/rss', { text: true }).subscribe(r => result = r);
+    service.fn('fn/scrape/rss', { text: true }).subscribe(r => result = r);
     const req = httpMock.expectOne(r => r.url.endsWith('/api/v1/fn/scrape/rss'));
     expect(req.request.responseType).toBe('text');
     req.flush('https://example.com/rss');
@@ -60,6 +60,15 @@ describe('FnService', () => {
     const req = httpMock.expectOne(r => r.url.endsWith('/api/v1/fn/origin/init'));
     expect(req.request.params.get('url')).toBe('https://example.com');
     expect(req.request.params.get('refOrigin')).toBe('@main');
+    req.flush(null);
+  });
+
+  it('passes the event entity to the server function', () => {
+    TestBed.inject(Store).eventBus.fireEntity('post:fn/origin/outbox', { user: { tag: '+user/bob', origin: '@main.other' } });
+    const req = httpMock.expectOne(r => r.url.endsWith('/api/v1/fn/origin/outbox'));
+    expect(req.request.params.get('type')).toBe('user');
+    expect(req.request.params.get('tag')).toBe('+user/bob');
+    expect(req.request.params.get('tagOrigin')).toBe('@main.other');
     req.flush(null);
   });
 

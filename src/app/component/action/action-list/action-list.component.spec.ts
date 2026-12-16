@@ -3,6 +3,7 @@ import { provideHttpClient, withInterceptorsFromDi, withXhr } from '@angular/com
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
+import { AdminService } from '../../../service/admin.service';
 import { Store } from '../../../store/store';
 import { ActionListComponent } from './action-list.component';
 
@@ -118,5 +119,32 @@ describe('ActionListComponent', () => {
       req.flush(null);
       expect(reload).toHaveBeenCalled();
     });
+  });
+
+  it('shows actions for an entity type and posts the entity to the function', () => {
+    const http = TestBed.inject(HttpTestingController);
+    (TestBed.inject(AdminService) as any).updateStatus((status: any) => status.templates['fn/test'] = {
+      tag: 'fn/test',
+      config: {
+        actions: [
+          { fn: 'ref', label: 'ref', global: true },
+          { type: 'user', fn: 'test', label: 'user', global: true },
+          { type: 'ext', fn: 'test', label: 'ext', global: true },
+        ],
+      },
+    });
+    fixture.componentRef.setInput('entity', { tag: '+user/bob', origin: '@a' });
+    fixture.componentRef.setInput('type', 'user');
+    fixture.detectChanges();
+
+    const visible = component.visibleActions();
+    expect(visible.map(a => a.label)).toEqual(['user']);
+    component.apply$(visible[0].actions)().subscribe();
+    const req = http.expectOne(r => r.url.endsWith('/api/v1/fn/test'));
+    expect(req.request.method).toBe('POST');
+    expect(req.request.params.get('type')).toBe('user');
+    expect(req.request.params.get('tag')).toBe('+user/bob');
+    expect(req.request.params.get('tagOrigin')).toBe('@a');
+    req.flush(null);
   });
 });

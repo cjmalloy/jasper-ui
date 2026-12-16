@@ -255,12 +255,12 @@ export class RefComponent implements HasChanges {
   readonly alarm = computed(() => capturesAny(this.store.account.alarms(), this.fieldRef().tags));
   readonly actions = computed(() => {
     const ref = this.fieldRef();
-    return ref.created ? uniqueConfigs(sortOrder(this.admin.getActions(ref.tags, ref.plugins))) : [];
+    return ref.created ? uniqueConfigs(sortOrder(this.admin.getActions(ref.tags, ref.plugins, 'ref', ref.origin))) : [];
   });
   readonly groupedActions = computed(() => groupBy(this.actions().filter(a => this.showAction(a)), a => (a as any)[this.label(a)]));
   readonly advancedActions = computed(() => {
     const ref = this.fieldRef();
-    return ref.created ? sortOrder(this.admin.getAdvancedActions(ref.tags, ref.plugins)) : [];
+    return ref.created ? sortOrder(this.admin.getAdvancedActions(ref.tags, ref.plugins, 'ref', ref.origin)) : [];
   });
   readonly groupedAdvancedActions = computed(() => groupBy(this.advancedActions().filter(a => this.showAction(a)), a => (a as any)[this.label(a)]));
   readonly infoUis = computed(() => this.admin.getPluginInfoUis(this.fieldRef().tags));

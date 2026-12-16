@@ -398,16 +398,29 @@ describe('AdminService', () => {
     expect(button).toEqual({ label: '🧪️', ribbon: true });
   });
 
-  it('should only show remote entity actions on matching entities in a sub-origin', () => {
+  it('should only show actions on their type', () => {
+    (service as any).updateStatus((status: any) => status.templates['fn/test'] = {
+      tag: 'fn/test',
+      config: {
+        actions: [{ fn: 'test', label: 'ref', global: true }, { type: 'user', fn: 'test', label: 'user', global: true }],
+        advancedActions: [{ type: 'ext', fn: 'test', label: 'ext', global: true }],
+      },
+    });
+    expect(service.getActions([]).map((a: any) => a.label)).toEqual(['ref']);
+    expect(service.getActions(['+user/bob'], undefined, 'user').map((a: any) => a.label)).toEqual(['user']);
+    expect(service.getActions(['bob'], undefined, 'ext')).toEqual([]);
+    expect(service.getAdvancedActions(['bob'], undefined, 'ext').map((a: any) => a.label)).toEqual(['ext']);
+  });
+
+  it('should only show remote actions in a sub-origin', () => {
     vi.spyOn(TestBed.inject(Store).account, 'origin').mockReturnValue('@main');
     (service as any).updateStatus((status: any) => status.templates['fn/test'] = {
       tag: 'fn/test',
-      config: { entityActions: [{ entities: ['user'], remote: true, fn: 'test', label: 'test', global: true }] },
+      config: { actions: [{ type: 'user', remote: true, fn: 'test', label: 'test', global: true }] },
     });
-    const labels = (tag: string, origin: string, type: any = 'user') => service.getEntityActions({ type, tag, origin }).map(a => a.label);
-    expect(labels('+user/bob', '@main.other')).toEqual(['test']);
-    expect(labels('+user/bob', '@main')).toEqual([]);
-    expect(labels('+user/bob', '@other')).toEqual([]);
-    expect(labels('+user/bob', '@main.other', 'ext')).toEqual([]);
+    const labels = (origin: string) => service.getActions(['+user/bob'], undefined, 'user', origin).map((a: any) => a.label);
+    expect(labels('@main.other')).toEqual(['test']);
+    expect(labels('@main')).toEqual([]);
+    expect(labels('@other')).toEqual([]);
   });
 });
