@@ -1,3 +1,4 @@
+import type { Jasper } from '../jasper';
 import * as luxon from 'luxon';
 import { version as abcjsVersion } from '../../../node_modules/abcjs/package.json';
 import { version as d3Version } from '../../../node_modules/d3/package.json';
@@ -251,4 +252,4 @@ function evalLib(code: string, global?: string) {
   return global ? (globalThis as any)[global] : module.exports;
 }
 
-(window as any).jasper = { ...(window as any).jasper, lib, libSync, libs };
+window.jasper = { ...window.jasper, lib, libSync, libs } as Jasper;
