@@ -63,7 +63,7 @@ test.describe.serial('User Page', () => {
       has: page.getByRole('link', { name: '+user', exact: true }),
     });
     const downloadPromise = page.waitForEvent('download');
-    await profile.locator('.connect-action').click();
+    await profile.locator('.list-action', { hasText: 'connect' }).click();
     const download = await downloadPromise;
     expect(download.suggestedFilename()).toBe(`${origin}.json`);
     const stream = await download.createReadStream();
