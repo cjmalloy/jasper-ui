@@ -14,7 +14,7 @@ import {
 } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { groupBy } from 'lodash-es';
-import { catchError, filter, of, Subscription, tap, throwError } from 'rxjs';
+import { catchError, filter, map, of, Subscription, tap, throwError } from 'rxjs';
 import { FakeLinkDirective } from '../../../directive/fake-link.directive';
 import { TitleDirective } from '../../../directive/title.directive';
 import { Ref } from '../../../model/ref';
@@ -22,7 +22,7 @@ import { Action, resolveActions, sortOrder, Tag, uniqueConfigs } from '../../../
 import { ActionService } from '../../../service/action.service';
 import { AdminService } from '../../../service/admin.service';
 import { ProxyService } from '../../../service/api/proxy.service';
-import { RefService } from '../../../service/api/ref.service';
+import { TaggingService } from '../../../service/api/tagging.service';
 import { Store } from '../../../store/store';
 import { Type } from '../../../store/view';
 import { downloadUrl } from '../../../util/download';
@@ -45,7 +45,7 @@ export class ActionListComponent {
   private admin = inject(AdminService);
   private proxy = inject(ProxyService);
   private acts = inject(ActionService);
-  private refs = inject(RefService);
+  private tags = inject(TaggingService);
   readonly store = inject(Store);
   private overlay = inject(Overlay);
   private viewContainerRef = inject(ViewContainerRef);
@@ -91,7 +91,8 @@ export class ActionListComponent {
   private readonly allEntityActions = computed(() => this.getEntityActions((e, type) => this.admin.getActions([e.tag], e.config, type, this.remote())));
   private readonly allEntityAdvancedActions = computed(() => this.getEntityActions((e, type) => this.admin.getAdvancedActions([e.tag], e.config, type, this.remote())));
   /**
-   * The tag:/{tag} Ref that entity responses are made to, for the response state.
+   * The tag:/{tag} url that entity responses are made to, with the user's response tags as userUrls.
+   * Loaded from the user's response, since the tag:/{tag} Ref may not exist.
    */
   private readonly responseRef = rxResource({
     params: () => {
@@ -100,7 +101,10 @@ export class ActionListComponent {
       if (![...this.allEntityActions(), ...this.allEntityAdvancedActions()].some(a => 'response' in a)) return undefined;
       return 'tag:/' + entity.tag;
     },
-    stream: ({ params: url }) => this.refs.getCurrent(url).pipe(catchError(() => of({ url } as Ref))),
+    stream: ({ params: url }) => this.tags.getResponse(url).pipe(
+      map(res => ({ url, metadata: { userUrls: res.tags || [] } } as Ref)),
+      catchError(() => of({ url } as Ref)),
+    ),
   });
   private readonly entityActions = computed(() => this.groupEntityActions(this.allEntityActions()));
   private readonly entityAdvancedActions = computed(() => this.groupEntityActions(this.allEntityAdvancedActions()));
