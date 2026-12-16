@@ -161,7 +161,7 @@ test.describe.serial('Ref form drop between forms', () => {
     const handle = fromTags.locator('.list-drag label').last();
     const from = (await handle.boundingBox())!;
     await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
-    await page.keyboard.down('Control');
+    await page.keyboard.down('ControlOrMeta');
     await page.mouse.down();
     // Move past the CDK drag threshold to start dragging
     await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2 + 10, { steps: 5 });
@@ -173,8 +173,9 @@ test.describe.serial('Ref form drop between forms', () => {
     // The placeholder moves the button out from under the pointer, and Chrome fires
     // the resulting pointerout without modifier keys
     await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 10 });
+    await expect(page.locator('body')).toHaveClass(/\bhotkey\b/);
     await page.mouse.up();
-    await page.keyboard.up('Control');
+    await page.keyboard.up('ControlOrMeta');
 
     await expect(toTags.locator('.list-drag')).toHaveCount(toValues.length + 1);
     expect(await values(fromTags)).toEqual(fromValues);

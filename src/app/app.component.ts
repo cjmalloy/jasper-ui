@@ -81,20 +81,20 @@ export class AppComponent {
         document.body.classList.toggle('hotkey', hotkey);
       }
     }, { capture: true });
-    window.addEventListener('pointerenter', event => {
+    // Key events inside an iframe or outside the window never reach us, so resync when
+    // the pointer crosses those boundaries. Other boundary events are ignored: Chrome fires
+    // them without modifier keys when a drag reflows elements under the pointer.
+    const syncPointer = (event: PointerEvent) => {
+      const related = event.relatedTarget as Element | null;
+      if (related && related.tagName !== 'IFRAME') return;
       const hotkey = this.hotkeyActive(event);
       if (this.store.hotkey() !== hotkey) {
         this.store.hotkey.set(hotkey);
         document.body.classList.toggle('hotkey', hotkey);
       }
-    }, { capture: true });
-    window.addEventListener('pointerout', event => {
-      const hotkey = this.hotkeyActive(event);
-      if (this.store.hotkey() !== hotkey) {
-        this.store.hotkey.set(hotkey);
-        document.body.classList.toggle('hotkey', hotkey);
-      }
-    }, { capture: true });
+    };
+    window.addEventListener('pointerover', syncPointer, { capture: true });
+    window.addEventListener('pointerout', syncPointer, { capture: true });
     this.store.eventBus.events.subscribe(({ event, ref, repost }) => {
       const pdfPlugin = this.pdfPlugin();
       const archivePlugin = this.archivePlugin();

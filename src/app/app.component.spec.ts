@@ -59,4 +59,24 @@ describe('AppComponent', () => {
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('.log')).toBeNull();
   });
+
+  it('only resyncs the hotkey from pointer events at window or iframe boundaries', () => {
+    const pointer = (type: string, relatedTarget: EventTarget | null) =>
+      document.body.dispatchEvent(new MouseEvent(type, { bubbles: true, relatedTarget }));
+    component.store.hotkey.set(true);
+    document.body.classList.add('hotkey');
+
+    pointer('pointerout', document.createElement('div'));
+    pointer('pointerover', document.createElement('div'));
+    expect(component.store.hotkey()).toBe(true);
+    expect(document.body.classList.contains('hotkey')).toBe(true);
+
+    pointer('pointerover', document.createElement('iframe'));
+    expect(component.store.hotkey()).toBe(false);
+    expect(document.body.classList.contains('hotkey')).toBe(false);
+
+    component.store.hotkey.set(true);
+    pointer('pointerout', null);
+    expect(component.store.hotkey()).toBe(false);
+  });
 });
