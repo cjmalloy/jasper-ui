@@ -142,7 +142,7 @@ test.describe.serial('Ref form drop between forms', () => {
     await expect(page.locator('.nested-form.show-drops')).toHaveCount(0);
   });
 
-  test('copies a tag to another form while holding the hotkey', async ({ page }) => {
+  async function copyTag(page: Page, { iframeFocus = false } = {}) {
     await page.goto(`/tag/${tag}?debug=ADMIN&sort=title`, { waitUntil: 'networkidle' });
     const item = (title: string) => page.locator('.ref-list-item').filter({ has: page.getByRole('link', { name: title, exact: true }) });
     const fromRef = item('From');
@@ -158,10 +158,25 @@ test.describe.serial('Ref form drop between forms', () => {
     const fromValues = await values(fromTags);
     const toValues = await values(toTags);
 
+    if (iframeFocus) {
+      await page.evaluate(() => {
+        const iframe = document.createElement('iframe');
+        iframe.id = 'focus-trap';
+        iframe.srcdoc = '<input>';
+        iframe.style.cssText = 'position: fixed; top: 0; right: 0; width: 100px; height: 50px';
+        document.body.append(iframe);
+      });
+      await page.frameLocator('#focus-trap').locator('input').click();
+    }
+
     const handle = fromTags.locator('.list-drag label').last();
     const from = (await handle.boundingBox())!;
     await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
     await page.keyboard.down('ControlOrMeta');
+    if (iframeFocus) {
+      // The iframe keeps keyboard focus, so the keydown never reaches the window
+      await expect(page.locator('body')).not.toHaveClass(/\bhotkey\b/);
+    }
     await page.mouse.down();
     // Move past the CDK drag threshold to start dragging
     await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2 + 10, { steps: 5 });
@@ -180,5 +195,13 @@ test.describe.serial('Ref form drop between forms', () => {
     await expect(toTags.locator('.list-drag')).toHaveCount(toValues.length + 1);
     expect(await values(fromTags)).toEqual(fromValues);
     expect((await values(toTags)).sort()).toEqual([...toValues, fromValues[fromValues.length - 1]].sort());
+  }
+
+  test('copies a tag to another form while holding the hotkey', async ({ page }) => {
+    await copyTag(page);
+  });
+
+  test('copies a tag to another form when the hotkey is pressed while an iframe has focus', async ({ page }) => {
+    await copyTag(page, { iframeFocus: true });
   });
 });
