@@ -36,6 +36,10 @@ export class ActionService {
   private store = inject(Store);
   private stomp = inject(StompService);
 
+  constructor() {
+    // @ts-ignore
+    window.actionService = this;
+  }
 
   wrap(ref?: Ref): PluginApi {
     let o: Subscription | undefined = undefined;

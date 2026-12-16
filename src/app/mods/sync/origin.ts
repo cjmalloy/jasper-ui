@@ -327,6 +327,22 @@ export const originTunnelPlugin: Plugin = {
   },
 };
 
+/**
+ * Origin Ref set up to push to the sub-origin, downloaded after init.
+ */
+// language=Handlebars
+export const originInitDownload = `{
+  "url": {{{json ref.url}}},
+  "title": {{#if ref.title}}{{{json ref.title}}}{{else}}{{{json (subOrigin ref.origin ref.plugins.[+plugin/origin].local)}}}{{/if}},
+  "tags": ["public", "internal", "+plugin/cron", "+plugin/origin/push", "+plugin/origin/tunnel"],
+  "plugins": {
+    "+plugin/cron": ${JSON.stringify(cronPlugin.defaults)},
+    "+plugin/origin": { "remote": {{{json (subOrigin ref.origin ref.plugins.[+plugin/origin].local)}}} },
+    "+plugin/origin/push": ${JSON.stringify(originPushPlugin.defaults)},
+    "+plugin/origin/tunnel": { "remoteUser": "{{first (userTags ref.tags)}}{{subOrigin ref.origin ref.plugins.[+plugin/origin].local}}" }
+  }
+}`;
+
 export const originInitFn: Template = {
   tag: 'fn/origin/init',
   name: $localize`🏛️🔑️ Init Sub-Origin`,
@@ -342,26 +358,27 @@ export const originInitFn: Template = {
     advancedActions: [
       {
         if: '+plugin/origin:!+plugin/origin/push:!+plugin/origin/pull:(+user|_user)',
-        fn: 'origin/init',
+        event: 'origin/init',
         label: $localize`init`,
         title: $localize`Grant admin permissions in the sub-origin to all signing users.`,
         confirm: $localize`Are you sure you want to make all signing users admins in the sub-origin?`,
         role: 'ROLE_ADMIN',
         global: true,
-        // language=Handlebars
-        download: `{
-          "url": {{{json ref.url}}},
-          "title": {{#if ref.title}}{{{json ref.title}}}{{else}}{{{json (subOrigin ref.origin ref.plugins.[+plugin/origin].local)}}}{{/if}},
-          "tags": ["public", "internal", "+plugin/cron", "+plugin/origin/push", "+plugin/origin/tunnel"],
-          "plugins": {
-            "+plugin/cron": ${JSON.stringify(cronPlugin.defaults)},
-            "+plugin/origin": { "remote": {{{json (subOrigin ref.origin ref.plugins.[+plugin/origin].local)}}} },
-            "+plugin/origin/push": ${JSON.stringify(originPushPlugin.defaults)},
-            "+plugin/origin/tunnel": { "remoteUser": "{{first (userTags ref.tags)}}{{subOrigin ref.origin ref.plugins.[+plugin/origin].local}}" }
-          }
-        }`,
       },
     ],
+    // language=HTML
+    snippet: `
+      <script>
+        window.originInit?.unsubscribe();
+        window.originInit = store.eventBus.events.subscribe(({ event, ref }) => {
+          if (event !== 'origin/init' || !ref) return;
+          store.eventBus.runAndReload$(fnService.run('origin/init', {
+            method: 'POST',
+            params: { url: ref.url, refOrigin: ref.origin },
+          }), ref).subscribe(() => actionService.download({ download: ${JSON.stringify(originInitDownload)} }, ref));
+        });
+      </script>
+    `,
     timeoutMs: 30_000,
     language: 'javascript',
     subDiff: ['script'],

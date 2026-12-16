@@ -30,6 +30,8 @@ export class FnService {
   private store = inject(Store);
 
   constructor() {
+    // @ts-ignore
+    window.fnService = this;
     this.store.eventBus.events.subscribe(event => {
       if (!event.event.startsWith('post:fn/')) return;
       const type = (['ext', 'user', 'plugin', 'template'] as const).find(t => event[t]);

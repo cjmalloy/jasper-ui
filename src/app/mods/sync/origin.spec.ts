@@ -2,7 +2,7 @@
 import { Ref } from '../../model/ref';
 import { DownloadAction, downloadModel } from '../../model/tag';
 import { cronPlugin } from '../system/script';
-import { isReplicating, originInitFn, originOutboxFn, originPushPlugin } from './origin';
+import { isReplicating, originInitDownload, originInitFn, originOutboxFn, originPushPlugin } from './origin';
 
 describe('OriginPlugin', () => {
   const ref = (url: string, origin: string, target: string, source = ''): Ref => ({
@@ -111,7 +111,7 @@ describe('originInitFn', () => {
   });
 
   it('downloads a template origin ref that pushes to the sub-origin', () => {
-    const model = downloadModel(originInitFn.config!.advancedActions![0] as DownloadAction, {
+    const model = downloadModel({ download: originInitDownload } as DownloadAction, {
       url: 'https://jasper.test/',
       origin: '@main',
       tags: ['+plugin/origin', 'public', '+user/chris', '_user/bob'],
