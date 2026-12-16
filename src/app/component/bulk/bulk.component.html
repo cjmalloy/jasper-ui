@@ -26,7 +26,7 @@
       <app-inline-tag [action]="tag$" i18n>tag</app-inline-tag>
       <app-confirm-action [action]="copy$" i18n>copy</app-confirm-action>
     }
-    <app-confirm-action class="force-delete" [action]="store.hotkey() ? forceDelete$ : delete$" i18n>delete</app-confirm-action>
+    <app-confirm-action class="hotkey-action" [action]="store.hotkey() ? forceDelete$ : delete$" i18n>delete</app-confirm-action>
     @if (type() === 'ref') {
       @if (admin.getPlugin('plugin/invoice')) {
         <a routerLink="/submit/invoice" [queryParams]="{url: urls()}" i18n>invoice</a>
@@ -37,14 +37,16 @@
                            [value]="defaults()"
                            [appTitle]="f">{{ f.name || f.tag.substring('plugin/'.length) }}</app-inline-plugin>
       }
-      @for (a of groupedActions() | keyvalue; track a.key) {
-        @if (a.value[0].confirm; as message) {
-          <app-confirm-action [message]="message"
-                              [action]="doAction$(a.value)"
-                              [appTitle]="a.value">{{ a.key }}</app-confirm-action>
+      @for (a of visibleActions(); track a.label) {
+        @if (a.actions[0].confirm; as message) {
+          <app-confirm-action [class.hotkey-action]="a.hotkey"
+                              [message]="message"
+                              [action]="doAction$(a.label)"
+                              [appTitle]="a.actions">{{ a.label }}</app-confirm-action>
         } @else {
-          <app-inline-button [action]="doAction$(a.value)"
-                             [appTitle]="a.value">{{ a.key }}</app-inline-button>
+          <app-inline-button [class.hotkey-action]="a.hotkey"
+                             [action]="doAction$(a.label)"
+                             [appTitle]="a.actions">{{ a.label }}</app-inline-button>
         }
       }
     }

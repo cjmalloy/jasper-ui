@@ -138,6 +138,7 @@ export class RefSummaryComponent implements HasChanges {
   }
 
   private addResponse(ref: Ref) {
+    if (hasTag('+plugin/placeholder', ref)) return;
     this.store.view.addResponse(ref);
     if (hasTag('plugin/comment', ref)) {
       this.newComment$.next(ref);

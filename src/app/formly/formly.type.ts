@@ -33,6 +33,7 @@ export function typeGroups(): [string, [string, string][]][] {
       ['integer', $localize`Integer`],
       ['range', $localize`Slider`],
       ['duration', $localize`Duration`],
+      ['map', $localize`Integer Map`],
     ]],
     [$localize`Date and Time`, [
       ['date', $localize`Date`],
@@ -69,6 +70,7 @@ export function typeGroups(): [string, [string, string][]][] {
       ['selectors', $localize`Tag Selectors`],
       ['tagOriginSelector', $localize`Tag or Origin Selector`],
       ['tagOriginSelectors', $localize`Tag or Origin Selectors`],
+      ['tagOriginSelectorMap', $localize`Tag or Origin Selector Map`],
       ['plugin', $localize`Plugin`],
       ['template', $localize`Template`],
       ['stencil', $localize`Stencil`],

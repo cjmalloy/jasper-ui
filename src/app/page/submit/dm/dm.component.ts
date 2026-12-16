@@ -26,6 +26,7 @@ import { DateTime } from 'luxon';
 import { MonacoEditorModule } from 'ngx-monaco-editor';
 import {
   catchError,
+  filter,
   firstValueFrom,
   forkJoin,
   interval,
@@ -140,6 +141,11 @@ export class SubmitDmPage implements HasChanges {
       comment: [''],
       tags: fb.array([]),
     });
+    // Only disable submit again after the next failed submit
+    this.dmForm.statusChanges.pipe(
+      filter(status => status === 'VALID'),
+      takeUntilDestroyed(),
+    ).subscribe(() => this.submitted.set(false));
     if (this.admin.editing()) {
       interval(5_000).pipe(
         takeUntilDestroyed(),

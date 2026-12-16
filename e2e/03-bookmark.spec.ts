@@ -249,7 +249,7 @@ test.describe.serial('Bookmark Formly Type', () => {
     const label = popup.locator('.filter-range-label');
     await expect(label).toHaveText('5 min');
     await popup.locator('.filter-range').press('ArrowRight');
-    await expect(popup.locator('.controls select')).not.toHaveValue('tags->plugin/duration:dur/before/pt5m');
+    await expect(popup.locator('.controls select')).toHaveValue(/^tags->plugin\/duration:dur\/before\/(?!pt5m$)./);
     const text = await label.textContent();
     const value = (await popup.locator('.controls select').inputValue()).replace('tags->plugin/duration:dur/before/', '');
     expect(value).not.toBe('pt5m');
@@ -314,5 +314,18 @@ test.describe.serial('Bookmark Formly Type', () => {
     const value = await textInput.inputValue();
     expect(value).toContain('filter=obsolete');
     expect(value).not.toContain('%3D');
+  });
+
+  test('sidebar bookmarks the all page only with a filter', async ({ page }) => {
+    await page.goto('/tag/@*?debug=USER', { waitUntil: 'networkidle' });
+    await openSidebar(page);
+    await expect(page.locator('.tag-header')).toHaveCount(1);
+    await expect(page.locator('.tag-header button.bookmark')).toHaveCount(0);
+
+    await page.goto('/tag/@*?debug=USER&filter=query/science', { waitUntil: 'networkidle' });
+    await openSidebar(page);
+    await expect(page.locator('.tag-header button.bookmark')).toHaveText('+ bookmark');
+    await expect(page.locator('.tag-header button.subscribe')).toHaveCount(0);
+    await expect(page.locator('.tag-header button.alarm')).toHaveCount(0);
   });
 });

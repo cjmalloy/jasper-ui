@@ -67,11 +67,19 @@ export class BackupService {
     );
   }
 
-  regen(origin: string): Observable<void> {
+  regen(origin: string, url?: string): Observable<void> {
     return this.http.post<void>(`${this.base}/regen`, null, {
-      params: params({ origin }),
+      params: params({ origin, url }),
     }).pipe(
         catchError(err => this.login.handleHttpError(err)),
+    );
+  }
+
+  mark(origin: string, url: string): Observable<void> {
+    return this.http.post<void>(`${this.base}/mark`, null, {
+      params: params({ origin, url }),
+    }).pipe(
+      catchError(err => this.login.handleHttpError(err)),
     );
   }
 

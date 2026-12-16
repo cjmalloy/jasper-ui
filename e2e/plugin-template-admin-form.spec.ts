@@ -227,7 +227,7 @@ test.describe.serial('Plugin/Template Admin Form', () => {
     for (const checkbox of await checkboxes.all()) await expect(checkbox).toBeChecked();
     await expect(edit).toHaveText('edit');
 
-    const inputs = item.locator('.admin-form input[list$=-suggestions]');
+    const inputs = item.locator('.admin-form .hot-index input[list$=-suggestions]');
     await expect(inputs).toHaveCount(3);
     const options = async (index: number) => {
       const input = inputs.nth(index);

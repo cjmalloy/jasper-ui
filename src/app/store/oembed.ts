@@ -1,7 +1,7 @@
 import { inject, Injectable } from '@angular/core';
-import { catchError, Observable, of, shareReplay, Subject, throwError } from 'rxjs';
+import { catchError, Observable, of, ReplaySubject, shareReplay, throwError } from 'rxjs';
 import { Oembed } from '../model/oembed';
-import { OEmbedService } from '../service/api/oembed.service';
+import { OEmbedService } from '../service/oembed.service';
 
 @Injectable({
   providedIn: 'root'
@@ -17,7 +17,7 @@ export class OembedStore {
   get(url: string, theme?: string, maxwidth?: number, maxheight?: number) {
     const key = `${url}-${theme}-${maxwidth}-${maxheight}`;
     if (!this.cache.has(key)) {
-      const sub = new Subject<Oembed | null>();
+      const sub = new ReplaySubject<Oembed | null>(1);
       this.cache.set(key, sub.pipe(shareReplay(1)));
       this.loading.push(() => this.oembeds.get(url, theme, maxwidth, maxheight).pipe(
         catchError(() => of(null)),

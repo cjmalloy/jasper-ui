@@ -338,7 +338,7 @@ $tablet-width: 948px;
     width: 100% !important;
   }
   // The grip hangs below the map like other embeds, so don't clip it
-  .map-embed mgl-map.resize-handle {
+  .map.ext > mgl-map.resize-handle {
     overflow: visible;
     margin-bottom: 26px;
     & > div {
@@ -367,8 +367,15 @@ $tablet-width: 948px;
   ngx-monaco-editor,
   ngx-monaco-diff-editor,
   app-wysiwyg {
-    width: 100vw !important;
+    width: 100% !important;
+    min-width: 0 !important;
     max-height: 50vh;
+  }
+
+  .monaco-editor {
+    .inputarea, .native-edit-context, .ime-text-area {
+      font-size: 16px !important;
+    }
   }
 
   .resize-handle:before {
@@ -473,6 +480,15 @@ $tablet-width: 948px;
 
     a, .fake-link {
       line-height: 28px;
+    }
+  }
+
+  .actions, .advanced-actions {
+    .action > span > select {
+      height: 24px;
+      padding-block: 0;
+      position: relative;
+      top: -1px;
     }
   }
 

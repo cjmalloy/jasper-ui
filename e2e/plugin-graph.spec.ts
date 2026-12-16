@@ -13,7 +13,7 @@ test.describe.serial('Graph Plugin', () => {
   });
 
   test('turn on graphing', async () => {
-    await mod(page, '#mod-experiments', '#mod-graph');
+    await mod(page, '#mod-root', '#mod-experiments', '#mod-graph');
   });
 
   test('creates a ref', async () => {

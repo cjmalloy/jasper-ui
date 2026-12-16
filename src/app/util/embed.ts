@@ -208,7 +208,10 @@ export async function createPip(vc: ViewContainerRef, ref: Ref, config: PipWindo
   </style>`;
   pipWindow.document.head.innerHTML = document.head.innerHTML + pipStyle;
   document.body.classList.forEach(c => pipWindow.document.body.classList.add(c));
-  pipWindow.document.body.append(createEmbed(vc, ref, true).location.nativeElement);
+  const embed = createEmbed(vc, ref, true);
+  pipWindow.document.body.append(embed.location.nativeElement);
+  // Destroy the viewer when the window closes so it releases resources such as the wake lock
+  pipWindow.addEventListener('pagehide', () => embed.destroy(), { once: true });
   pipWindow.document.addEventListener('keydown', (event: KeyboardEvent) => {
     const video = pipWindow.document.querySelector('video');
     if (video) {
