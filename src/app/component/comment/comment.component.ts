@@ -104,8 +104,8 @@ export class CommentComponent implements HasChanges {
   readonly newComments = signal(0);
   newComments$ = new Subject<Ref | undefined>();
   readonly icons = computed(() => uniqueConfigs(sortOrder(this.admin.getIcons(this.ref().tags, this.ref().plugins, getScheme(this.ref().url)))));
-  readonly actions = computed(() => uniqueConfigs(sortOrder(this.admin.getActions(this.ref().tags, this.ref().plugins, 'ref', this.ref().origin))));
-  readonly advancedActions = computed(() => uniqueConfigs(sortOrder(this.admin.getAdvancedActions(this.ref().tags, this.ref().plugins, 'ref', this.ref().origin))));
+  readonly actions = computed(() => uniqueConfigs(sortOrder(this.admin.getActions(this.ref().tags, this.ref().plugins))));
+  readonly advancedActions = computed(() => uniqueConfigs(sortOrder(this.admin.getAdvancedActions(this.ref().tags, this.ref().plugins))));
   readonly groupedActions = computed(() => groupBy(this.actions().filter(a => this.showAction(a)), a => (a as any)[this.label(a)]));
   readonly groupedAdvancedActions = computed(() => groupBy(this.advancedActions().filter(a => this.showAction(a)), a => (a as any)[this.label(a)]));
   readonly collapsed = linkedSignal(() => !this.store.local.isRefToggled('comment:' + this.ref().url, true));

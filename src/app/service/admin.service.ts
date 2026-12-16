@@ -20,7 +20,7 @@ import { equalBundle } from '../util/diff';
 import { modId } from '../util/format';
 import { getExtension, getHost } from '../util/http';
 import { convertFilter, validFilterColumn, validGeoFilter, validSortColumn } from '../util/query';
-import { addHierarchicalTags, directChild, hasPrefix, hasTag, isSubOrigin, localTag, tagIntersection, tagOrigin, test } from '../util/tag';
+import { addHierarchicalTags, directChild, hasPrefix, hasTag, localTag, tagIntersection, tagOrigin, test } from '../util/tag';
 import { PluginService } from './api/plugin.service';
 import { RefService } from './api/ref.service';
 import { TemplateService } from './api/template.service';
@@ -811,25 +811,24 @@ export class AdminService {
    * Actions for a Ref, or for an Ext, User, Plugin or Template when type is set.
    * Ref config is the Ref plugins, entity config is the entity config.
    */
-  getActions(tags?: string[], config?: any, type: Type = 'ref', origin?: string) {
-    return this.filterActions(this.actions(), 'actions', tags, config, type, origin);
+  getActions(tags?: string[], config?: any, type: Type = 'ref', remote = false) {
+    return this.filterActions(this.actions(), 'actions', tags, config, type, remote);
   }
 
   /**
    * Advanced actions for a Ref, or for an Ext, User, Plugin or Template when type is set.
    * Ref config is the Ref plugins, entity config is the entity config.
    */
-  getAdvancedActions(tags?: string[], config?: any, type: Type = 'ref', origin?: string) {
-    return this.filterActions(this.advancedActions(), 'advancedActions', tags, config, type, origin);
+  getAdvancedActions(tags?: string[], config?: any, type: Type = 'ref', remote = false) {
+    return this.filterActions(this.advancedActions(), 'advancedActions', tags, config, type, remote);
   }
 
-  private filterActions(configs: Config[], key: 'actions' | 'advancedActions', tags: string[] | undefined, config: any, type: Type, origin?: string) {
+  private filterActions(configs: Config[], key: 'actions' | 'advancedActions', tags: string[] | undefined, config: any, type: Type, remote: boolean) {
     const match = ['plugin', ...(tags || [])];
-    const local = this.store.account.origin();
     return configs
       .flatMap(p => p.config![key]!.filter(a => {
         if (actionType(a) !== type) return false;
-        if (a.remote && (!origin || origin === local || !isSubOrigin(local, origin))) return false;
+        if (a.remote && !remote) return false;
         if (a.condition && !condition(a.condition, type === 'ref' ? config?.[p.tag] : config)) return false;
         if (a.global) return true;
         return hasTag(p.tag, match);

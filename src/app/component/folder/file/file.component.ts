@@ -73,7 +73,7 @@ export class FileComponent {
   readonly editing = linkedSignal(() => { this.ref(); return false; });
   readonly viewSource = linkedSignal(() => { this.ref(); return false; });
   readonly icons = computed(() => uniqueConfigs(sortOrder(this.admin.getIcons(this.ref().tags, this.ref().plugins, getScheme(this.ref().url)))));
-  readonly actions = computed(() => uniqueConfigs(sortOrder(this.admin.getActions(this.ref().tags, this.ref().plugins, 'ref', this.ref().origin))));
+  readonly actions = computed(() => uniqueConfigs(sortOrder(this.admin.getActions(this.ref().tags, this.ref().plugins))));
   readonly writeAccess = computed(() => this.auth.writeAccess(this.ref()));
   readonly taggingAccess = computed(() => this.auth.taggingAccess(this.ref()));
   readonly serverError = linkedSignal<string[]>(() => { this.ref(); return []; });

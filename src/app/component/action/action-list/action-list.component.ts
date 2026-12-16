@@ -25,7 +25,7 @@ import { Store } from '../../../store/store';
 import { Type } from '../../../store/view';
 import { downloadUrl } from '../../../util/download';
 import { printError } from '../../../util/http';
-import { hasQuery } from '../../../util/tag';
+import { hasQuery, isSubOrigin } from '../../../util/tag';
 import { ConfirmActionComponent } from '../confirm-action/confirm-action.component';
 import { InlineButtonComponent } from '../inline-button/inline-button.component';
 
@@ -80,8 +80,13 @@ export class ActionListComponent {
     });
   }
 
-  private readonly entityActions = computed(() => this.groupEntityActions((e, type) => this.admin.getActions([e.tag], e.config, type, e.origin)));
-  private readonly entityAdvancedActions = computed(() => this.groupEntityActions((e, type) => this.admin.getAdvancedActions([e.tag], e.config, type, e.origin)));
+  private readonly remote = computed(() => {
+    const origin = this.entity()?.origin;
+    const local = this.store.account.origin();
+    return !!origin && origin !== local && isSubOrigin(local, origin);
+  });
+  private readonly entityActions = computed(() => this.groupEntityActions((e, type) => this.admin.getActions([e.tag], e.config, type, this.remote())));
+  private readonly entityAdvancedActions = computed(() => this.groupEntityActions((e, type) => this.admin.getAdvancedActions([e.tag], e.config, type, this.remote())));
 
   readonly visibleActions = computed(() => resolveActions(this.entity() ? this.entityActions() : this.groupedActions(), this.store.hotkey()));
   readonly visibleAdvancedActions = computed(() => resolveActions(this.entity() ? this.entityAdvancedActions() : this.groupedAdvancedActions(), this.store.hotkey()));

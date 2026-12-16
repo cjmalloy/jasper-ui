@@ -412,15 +412,12 @@ describe('AdminService', () => {
     expect(service.getAdvancedActions(['bob'], undefined, 'ext').map((a: any) => a.label)).toEqual(['ext']);
   });
 
-  it('should only show remote actions in a sub-origin', () => {
-    vi.spyOn(TestBed.inject(Store).account, 'origin').mockReturnValue('@main');
+  it('should only show remote actions when remote', () => {
     (service as any).updateStatus((status: any) => status.templates['fn/test'] = {
       tag: 'fn/test',
       config: { actions: [{ type: 'user', remote: true, fn: 'test', label: 'test', global: true }] },
     });
-    const labels = (origin: string) => service.getActions(['+user/bob'], undefined, 'user', origin).map((a: any) => a.label);
-    expect(labels('@main.other')).toEqual(['test']);
-    expect(labels('@main')).toEqual([]);
-    expect(labels('@other')).toEqual([]);
+    expect(service.getActions(['+user/bob'], undefined, 'user', true).map((a: any) => a.label)).toEqual(['test']);
+    expect(service.getActions(['+user/bob'], undefined, 'user')).toEqual([]);
   });
 });
