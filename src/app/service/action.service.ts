@@ -17,9 +17,16 @@ import { AdminService } from './admin.service';
 import { BackupService } from './api/backup.service';
 import { ExtService } from './api/ext.service';
 import { FnService } from './api/fn.service';
+import { GraphService } from './api/graph.service';
+import { OriginService } from './api/origin.service';
+import { PluginService } from './api/plugin.service';
+import { ProfileService } from './api/profile.service';
+import { ProxyService } from './api/proxy.service';
 import { RefService } from './api/ref.service';
 import { StompService } from './api/stomp.service';
 import { TaggingService } from './api/tagging.service';
+import { TemplateService } from './api/template.service';
+import { UserService } from './api/user.service';
 import { AuthzService } from './authz.service';
 import { BusService } from './bus.service';
 
@@ -37,6 +44,26 @@ export class ActionService {
   private store = inject(Store);
   private bus = inject(BusService);
   private stomp = inject(StompService);
+
+  /**
+   * Server API for mods, available as window.actionService.api.
+   * Requests go through the app HttpClient, so auth and CSRF are handled.
+   */
+  readonly api = {
+    refs: this.refs,
+    exts: this.exts,
+    users: inject(UserService),
+    plugins: inject(PluginService),
+    templates: inject(TemplateService),
+    tags: this.tags,
+    fn: this.fn,
+    origins: inject(OriginService),
+    proxy: inject(ProxyService),
+    graph: inject(GraphService),
+    backups: this.backups,
+    profiles: inject(ProfileService),
+    stomp: this.stomp,
+  };
 
   constructor() {
     // @ts-ignore
