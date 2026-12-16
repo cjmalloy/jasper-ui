@@ -508,8 +508,8 @@ export type Action = (TagAction | ResponseAction | EmitAction | DownloadAction |
    */
   hotkey?: boolean;
   /**
-   * Only show on Refs, Exts, Users, Plugins or Templates in a sub-origin of
-   * the local origin, such as Users pulled from a remote origin.
+   * Only show on Exts, Users, Plugins or Templates in a sub-origin of the
+   * local origin, such as Users pulled from a remote origin.
    */
   remote?: boolean;
 };

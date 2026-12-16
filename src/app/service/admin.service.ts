@@ -810,6 +810,7 @@ export class AdminService {
   /**
    * Actions for a Ref, or for an Ext, User, Plugin or Template when type is set.
    * Ref config is the Ref plugins, entity config is the entity config.
+   * Set remote to include remote actions.
    */
   getActions(tags?: string[], config?: any, type: Type = 'ref', remote = false) {
     return this.filterActions(this.actions(), 'actions', tags, config, type, remote);
@@ -818,6 +819,7 @@ export class AdminService {
   /**
    * Advanced actions for a Ref, or for an Ext, User, Plugin or Template when type is set.
    * Ref config is the Ref plugins, entity config is the entity config.
+   * Set remote to include remote actions.
    */
   getAdvancedActions(tags?: string[], config?: any, type: Type = 'ref', remote = false) {
     return this.filterActions(this.advancedActions(), 'advancedActions', tags, config, type, remote);
