@@ -317,59 +317,47 @@ export class RefComponent implements HasChanges {
       style.textContent = animation.keyframes;
       document.head.appendChild(style);
     });
-    this.bus.on('refresh', 'refresh:uploads', 'errors', 'deleted', 'copied', 'toggle', 'toggle-all-open', 'toggle-all-closed').pipe(takeUntilDestroyed()).subscribe(event => {
-      if (event.event === 'refresh') {
-        if (this.ref()?.url && this.bus.isRef(event, this.ref())) {
-          if (event.ref) this.latestRef.set(event.ref);
-          if (this.holding()) {
-            this.remoteEdits.set(true);
-            return;
-          }
-          this.ref.set(event.ref!);
-          this.remoteEdits.set(false);
-          this.init();
-          if (this.refreshTap) {
-            this.refreshTap();
-            delete this.refreshTap;
-          }
-        }
+    this.bus.on('refresh').pipe(takeUntilDestroyed()).subscribe(event => {
+      if (!(this.ref()?.url && this.bus.isRef(event, this.ref()))) return;
+      if (event.ref) this.latestRef.set(event.ref);
+      if (this.holding()) {
+        this.remoteEdits.set(true);
+        return;
       }
-      if (this.ref()?.upload && event.event === 'refresh:uploads') {
-        if (this.holding()) {
-          // TODO: show somewhere
-          console.warn('Ignoring Ref edit.');
-          return;
-        }
-        this.init();
-      }
-      if (event.event === 'errors') {
-        if (this.ref()?.url && this.bus.isRef(event, this.ref())) {
-          this.serverError.set(event.errors || []);
-        }
-      }
-      if (event.event === 'deleted') {
-        if (this.ref()?.url && this.bus.isRef(event, this.ref())) {
-          this.deleted.set(true);
-        }
-      }
-      if (event.event === 'copied') {
-        if (this.ref()?.url && this.bus.isRef(event, this.ref()) && event.repost) {
-          this.ref.set(event.repost);
-          this.init();
-        }
-      }
-      if (event.event === 'toggle') {
-        if (this.ref()?.url && this.bus.isRef(event, this.ref())) {
-          this.expanded.set(!this.expanded());
-        }
-      }
-      if (event.event === 'toggle-all-open') {
-        this.expanded.set(true);
-      }
-      if (event.event === 'toggle-all-closed') {
-        this.expanded.set(false);
+      this.ref.set(event.ref!);
+      this.remoteEdits.set(false);
+      this.init();
+      if (this.refreshTap) {
+        this.refreshTap();
+        delete this.refreshTap;
       }
     });
+    this.bus.on('refresh:uploads').pipe(takeUntilDestroyed()).subscribe(() => {
+      if (!this.ref()?.upload) return;
+      if (this.holding()) {
+        // TODO: show somewhere
+        console.warn('Ignoring Ref edit.');
+        return;
+      }
+      this.init();
+    });
+    this.bus.on('errors').pipe(takeUntilDestroyed()).subscribe(event => {
+      if (this.ref()?.url && this.bus.isRef(event, this.ref())) this.serverError.set(event.errors || []);
+    });
+    this.bus.on('deleted').pipe(takeUntilDestroyed()).subscribe(event => {
+      if (this.ref()?.url && this.bus.isRef(event, this.ref())) this.deleted.set(true);
+    });
+    this.bus.on('copied').pipe(takeUntilDestroyed()).subscribe(event => {
+      if (this.ref()?.url && this.bus.isRef(event, this.ref()) && event.repost) {
+        this.ref.set(event.repost);
+        this.init();
+      }
+    });
+    this.bus.on('toggle').pipe(takeUntilDestroyed()).subscribe(event => {
+      if (this.ref()?.url && this.bus.isRef(event, this.ref())) this.expanded.set(!this.expanded());
+    });
+    this.bus.on('toggle-all-open').pipe(takeUntilDestroyed()).subscribe(() => this.expanded.set(true));
+    this.bus.on('toggle-all-closed').pipe(takeUntilDestroyed()).subscribe(() => this.expanded.set(false));
   }
 
   saveChanges() {

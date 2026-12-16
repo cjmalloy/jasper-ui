@@ -160,22 +160,14 @@ export class BlogEntryComponent implements HasChanges {
       this.refInput();
       untracked(() => this.submittingSubscription?.unsubscribe());
     });
-    this.bus.on('refresh', 'errors', 'deleted').pipe(takeUntilDestroyed()).subscribe(event => {
-      if (event.event === 'refresh') {
-        if (this.ref()?.url && this.bus.isRef(event, this.ref())) {
-          if (event.ref) this.ref.set(event.ref);
-        }
-      }
-      if (event.event === 'errors') {
-        if (this.ref()?.url && this.bus.isRef(event, this.ref())) {
-          this.serverError.set(event.errors || []);
-        }
-      }
-      if (event.event === 'deleted') {
-        if (this.ref()?.url && this.bus.isRef(event, this.ref())) {
-          this.deleted.set(true);
-        }
-      }
+    this.bus.on('refresh').pipe(takeUntilDestroyed()).subscribe(event => {
+      if (this.ref()?.url && this.bus.isRef(event, this.ref()) && event.ref) this.ref.set(event.ref);
+    });
+    this.bus.on('errors').pipe(takeUntilDestroyed()).subscribe(event => {
+      if (this.ref()?.url && this.bus.isRef(event, this.ref())) this.serverError.set(event.errors || []);
+    });
+    this.bus.on('deleted').pipe(takeUntilDestroyed()).subscribe(event => {
+      if (this.ref()?.url && this.bus.isRef(event, this.ref())) this.deleted.set(true);
     });
   }
 

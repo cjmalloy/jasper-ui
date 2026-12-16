@@ -26,7 +26,7 @@ import { NavigationEnd, Router } from '@angular/router';
 import Europa from 'europa';
 import { debounce, defer, delay, isEqual, sortedLastIndex, uniq, without } from 'lodash-es';
 import { MonacoEditorModule } from 'ngx-monaco-editor';
-import { catchError, filter, finalize, last, map, Observable, of, Subscription, switchMap, tap } from 'rxjs';
+import { catchError, filter, finalize, last, map, merge, Observable, of, Subscription, switchMap, tap } from 'rxjs';
 import { v4 as uuid } from 'uuid';
 import { LoadingComponent } from '../../component/loading/loading.component';
 import { MdComponent } from '../../component/md/md.component';
@@ -190,7 +190,7 @@ export class EditorComponent {
       filter(event => event instanceof NavigationEnd)
     ).subscribe(() => this.toggleFullscreen(false));
     toObservable(this.editorButtons).pipe(
-      switchMap(buttons => this.bus.on(...new Set(buttons.flatMap(b => b.eventDone || [])))),
+      switchMap(buttons => merge(...[...new Set(buttons.flatMap(b => b.eventDone || []))].map(e => this.bus.on(e)))),
       takeUntilDestroyed(),
     ).subscribe(event => {
       this.loadingEvents.update(events => ({ ...events, [event.event]: false }));
