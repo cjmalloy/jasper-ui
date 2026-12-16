@@ -514,14 +514,6 @@ export type Action = (TagAction | ResponseAction | EmitAction | DownloadAction |
   remote?: boolean;
 };
 
-export interface TypedAction {
-  /**
-   * Show this action on a Ref, Ext, User, Plugin or Template.
-   * Defaults to 'ref'. Add one action for each type to show it on.
-   */
-  type?: Type;
-}
-
 /**
  * The type of entity an action is shown on.
  */
@@ -568,7 +560,12 @@ export interface TagAction extends Visibility {
   labelOff?: string;
 }
 
-export interface ResponseAction extends Visibility, TypedAction {
+export interface ResponseAction extends Visibility {
+  /**
+   * Show this action on a Ref, Ext, User, Plugin or Template.
+   * Defaults to 'ref'. Add one action for each type to show it on.
+   */
+  type?: Type;
   /**
    * Add a tag response to the Ref. For other action types, responds to the
    * tag:/{tag} URL of the entity.
@@ -590,7 +587,12 @@ export interface ResponseAction extends Visibility, TypedAction {
   labelOff?: string;
 }
 
-export interface EventAction extends Visibility, TypedAction {
+export interface EventAction extends Visibility {
+  /**
+   * Show this action on a Ref, Ext, User, Plugin or Template.
+   * Defaults to 'ref'. Add one action for each type to show it on.
+   */
+  type?: Type;
   /**
    * Fire an event when action is triggered.
    */
@@ -605,7 +607,12 @@ export interface EventAction extends Visibility, TypedAction {
   label?: string;
 }
 
-export interface EmitAction extends Visibility, TypedAction {
+export interface EmitAction extends Visibility {
+  /**
+   * Show this action on a Ref, Ext, User, Plugin or Template.
+   * Defaults to 'ref'. Add one action for each type to show it on.
+   */
+  type?: Type;
   /**
    * Emit the templated json models. The template is given the ref, or the
    * entity for other action types.
@@ -617,7 +624,12 @@ export interface EmitAction extends Visibility, TypedAction {
   label?: string;
 }
 
-export interface DownloadAction extends Visibility, TypedAction {
+export interface DownloadAction extends Visibility {
+  /**
+   * Show this action on a Ref, Ext, User, Plugin or Template.
+   * Defaults to 'ref'. Add one action for each type to show it on.
+   */
+  type?: Type;
   /**
    * Download the templated json as a file. The template is given the ref, or
    * the entity for other action types.
@@ -629,7 +641,12 @@ export interface DownloadAction extends Visibility, TypedAction {
   label?: string;
 }
 
-export interface FnAction extends Visibility, TypedAction {
+export interface FnAction extends Visibility {
+  /**
+   * Show this action on a Ref, Ext, User, Plugin or Template.
+   * Defaults to 'ref'. Add one action for each type to show it on.
+   */
+  type?: Type;
   /**
    * POST to the server function enabled by the fn/{path} Template.
    * A Ref is sent in the url and refOrigin query params, and an Ext,
