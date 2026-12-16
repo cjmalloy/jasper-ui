@@ -48,14 +48,14 @@ describe('AppComponent', () => {
   });
 
   it('renders reactive progress updates', () => {
-    component.bus.clearProgress(2);
-    component.bus.progress('First step');
+    component.store.progress.clear(2);
+    component.store.progress.progress('First step');
     fixture.detectChanges();
 
     expect(fixture.nativeElement.querySelector('progress').value).toBe(1);
     expect(fixture.nativeElement.querySelector('.log').textContent).toContain('First step');
 
-    component.bus.clearProgress();
+    component.store.progress.clear();
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('.log')).toBeNull();
   });

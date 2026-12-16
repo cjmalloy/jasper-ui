@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { computed, inject, Injectable, Injector, signal } from '@angular/core';
+import { inject, Injectable, Injector } from '@angular/core';
 import { catchError, defer, fromEvent, map, merge, Observable, of, throwError } from 'rxjs';
 import { tap } from 'rxjs/operators';
 import type { Ext } from '../model/ext';
@@ -9,8 +9,6 @@ import type { Template } from '../model/template';
 import type { User } from '../model/user';
 import { printError } from '../util/http';
 import { FnService } from './api/fn.service';
-
-export type progress = (msg?: string, p?: number) => void;
 
 export type BusEvent = {
   event: string,
@@ -35,16 +33,6 @@ const fnEvent = /^(get|post|put|patch|delete):(fn\/.+)$/i;
 })
 export class BusService {
   private injector = inject(Injector);
-
-  private readonly progressState = signal({
-    messages: [] as string[],
-    num: 0,
-    den: 0,
-  });
-
-  readonly progressMessages = computed(() => this.progressState().messages);
-  readonly progressNum = computed(() => this.progressState().num);
-  readonly progressDen = computed(() => this.progressState().den);
 
   /**
    * Listen for any of the named events.
@@ -149,29 +137,5 @@ export class BusService {
 
   isRef(event: BusEvent, r: Ref) {
     return event.ref?.url === r.url && event.ref.origin === r.origin;
-  }
-
-  clearProgress(steps = 0) {
-    if (!steps || !this.progressDen() || this.progressNum() >= this.progressDen()) {
-      this.progressState.set({ messages: [], num: 0, den: steps });
-    } else {
-      this.progressState.update(progress => ({ ...progress, den: progress.den + steps }));
-    }
-  }
-
-  msg(msg: string) {
-    this.progressState.update(progress => ({ ...progress, messages: [...progress.messages, msg] }));
-  }
-
-  steps(steps = 1) {
-    this.progressState.update(progress => ({ ...progress, den: progress.den + steps }));
-  }
-
-  progress(msg?: string, steps = 1) {
-    this.progressState.update(progress => ({
-      ...progress,
-      messages: msg ? [...progress.messages, msg] : progress.messages,
-      num: progress.num + steps,
-    }));
   }
 }

@@ -25,15 +25,15 @@
       <p class="version stretch" i18n>
         Powered by Jasper <a [href]="website()">{{ config.version || '' }}</a>
       </p>
-      @if (bus.progressDen()) {
+      @if (store.progress.den()) {
         <div class="log stretch">
-          @if (bus.progressDen() > 1) {
-            <progress [value]="bus.progressNum()" [max]="bus.progressDen()"></progress>
+          @if (store.progress.den() > 1) {
+            <progress [value]="store.progress.num()" [max]="store.progress.den()"></progress>
           }
-          @for (msg of bus.progressMessages(); track msg) {
+          @for (msg of store.progress.messages(); track msg) {
             <div>{{ msg }}</div>
           }
-          <button type="button" (click)="bus.clearProgress()" i18n>clear</button>
+          <button type="button" (click)="store.progress.clear()" i18n>clear</button>
         </div>
       }
     </div>

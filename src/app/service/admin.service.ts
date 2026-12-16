@@ -13,7 +13,7 @@ import { Template } from '../model/template';
 import { tagDeleteNotice } from '../mods/delete';
 import { pdfEmbedUrl } from '../mods/media/pdf';
 import { DEFAULT_WIKI_PREFIX } from '../mods/org/wiki';
-import { progress } from './bus.service';
+import { progress } from '../store/progress';
 import { Store } from '../store/store';
 import { Type } from '../store/view';
 import { equalBundle } from '../util/diff';
@@ -146,8 +146,8 @@ export class AdminService {
     this.bus.on('install').subscribe(event => {
       const mod = event.ref?.plugins?.['plugin/mod'];
       if (event.event === 'install') {
-        this.bus.clearProgress(bundleSize(mod));
-        this.install$(event.ref?.title || '', mod, (msg, p = 0) => this.bus.progress(msg, p))
+        this.store.progress.clear(bundleSize(mod));
+        this.install$(event.ref?.title || '', mod, (msg, p = 0) => this.store.progress.progress(msg, p))
           .subscribe(mod => {
             this.pluginToStatus(mod.plugin || []);
             this.templateToStatus(mod.template || []);
