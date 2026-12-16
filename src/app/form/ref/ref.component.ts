@@ -22,7 +22,7 @@ import {
 } from '@angular/forms';
 import { isEqual, some } from 'lodash-es';
 import { MonacoEditorModule } from 'ngx-monaco-editor';
-import { catchError, map, Observable, of, switchMap, throwError } from 'rxjs';
+import { catchError, defaultIfEmpty, EMPTY, finalize, map, Observable, of, switchMap, throwError } from 'rxjs';
 import { tap } from 'rxjs/operators';
 import { v4 as uuid } from 'uuid';
 import { LoadingComponent } from '../../component/loading/loading.component';
@@ -33,7 +33,7 @@ import { Ref } from '../../model/ref';
 import { CssUrlPipe } from '../../pipe/css-url.pipe';
 import { ThumbnailPipe } from '../../pipe/thumbnail.pipe';
 import { AdminService } from '../../service/admin.service';
-import { ScrapeService } from '../../service/api/scrape.service';
+import { ScrapeService } from '../../service/scrape.service';
 import { ConfigService } from '../../service/config.service';
 import { EditorService } from '../../service/editor.service';
 import { OembedStore } from '../../store/oembed';
@@ -56,8 +56,8 @@ import { fillTags, TagsFormComponent } from '../tags/tags.component';
     '[class.show-drops]': 'dropping()',
     '(dragenter)': 'onDragEnter()',
     '(window:dragend)': 'onDragEnd()',
-    '(jasper-drag-end)': 'onDragEnd()',
-    '(jasper-drag-start)': 'onCdkDragStart()',
+    '(document:jasper-drag-end)': 'onDragEnd()',
+    '(document:jasper-drag-start)': 'onCdkDragStart()',
   },
   imports: [
     forwardRef(() => EditorComponent),
@@ -303,7 +303,8 @@ export class RefFormComponent {
     const scraped = this.scraped();
     if (scraped) return of(scraped);
     url ||= hasTag('plugin/repost', this.tags().value) ? this.sources().value?.[0] : this.url().value;
-    return this.scrape.webScrape(url!).pipe(
+    if (!url) return EMPTY;
+    return this.scrape.webScrape(url).pipe(
       tap(s => {
         this.scraped.set(s);
         const current = this.ref();
@@ -342,6 +343,7 @@ export class RefFormComponent {
 
   private get webTitle$(): Observable<string | undefined> {
     return this.scrape$.pipe(
+      defaultIfEmpty(<Ref> { url: this.url().value }),
       catchError(() => of(<Ref> { url: this.url().value })),
       switchMap(s => this.oembeds.get(s.url).pipe(
         map(oembed => {
@@ -362,10 +364,11 @@ export class RefFormComponent {
         this.scrapingPublished.set(false);
         // TODO: Write error
         return throwError(() => err);
-      })
+      }),
+      finalize(() => this.scrapingPublished.set(false)),
     ).subscribe(ref => {
       this.scrapingPublished.set(false);
-      this.published().setValue(ref.published?.toFormat("YYYY-MM-DD'T'TT"));
+      this.published().setValue(ref.published?.toFormat("yyyy-MM-dd'T'HH:mm:ss"));
     });
   }
 
@@ -378,7 +381,8 @@ export class RefFormComponent {
         catchError(err => {
           this.scrapingAll.set(false);
           return throwError(() => err);
-        })
+        }),
+        finalize(() => this.scrapingAll.set(false)),
       ).subscribe(s => {
         if (!hasMedia(s) || hasMedia(this.group().value)) {
           this.scrapeComment();
@@ -467,7 +471,7 @@ export function setRefForm(fb: UntypedFormBuilder, admin: AdminService, group: U
   }
   group.patchValue({
     ...ref,
-    published: ref.published ? ref.published.toFormat("yyyy-MM-dd'T'TT") : undefined,
+    published: ref.published ? ref.published.toFormat("yyyy-MM-dd'T'HH:mm:ss") : undefined,
   });
 }
 

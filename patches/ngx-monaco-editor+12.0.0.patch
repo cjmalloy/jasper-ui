@@ -1,8 +1,65 @@
 diff --git a/node_modules/ngx-monaco-editor/fesm2015/ngx-monaco-editor.js b/node_modules/ngx-monaco-editor/fesm2015/ngx-monaco-editor.js
-index 3e8bf9e..8d5e247 100644
+index 3e8bf9e..be430bf 100644
 --- a/node_modules/ngx-monaco-editor/fesm2015/ngx-monaco-editor.js
 +++ b/node_modules/ngx-monaco-editor/fesm2015/ngx-monaco-editor.js
-@@ -139,6 +139,9 @@ class EditorComponent extends BaseEditor {
+@@ -17,7 +17,9 @@ class BaseEditor {
+         if (loadedMonaco) {
+             // Wait until monaco editor is available
+             loadPromise.then(() => {
+-                this.initMonaco(this._options);
++                if (!this._destroyed) {
++                    this.initMonaco(this._options);
++                }
+             });
+         }
+         else {
+@@ -28,15 +30,33 @@ class BaseEditor {
+                     resolve();
+                     return;
+                 }
++                const preload = document.createElement('link');
++                preload.rel = 'preload';
++                preload.as = 'style';
++                preload.href = `${baseUrl}/editor/editor.main.css`;
++                document.head.appendChild(preload);
+                 const onGotAmdLoader = () => {
+                     // Load monaco
+                     window.require.config({ paths: { 'vs': `${baseUrl}` } });
+                     window.require([`vs/editor/editor.main`], () => {
+-                        if (typeof this.config.onMonacoLoad === 'function') {
+-                            this.config.onMonacoLoad();
++                        const finish = () => {
++                            if (typeof this.config.onMonacoLoad === 'function') {
++                                this.config.onMonacoLoad();
++                            }
++                            if (!this._destroyed) {
++                                this.initMonaco(this._options);
++                            }
++                            resolve();
++                        };
++                        // Wait for Monaco's stylesheet before creating the editor DOM to avoid a flash of unstyled content
++                        const css = document.querySelector('link[rel="stylesheet"][href*="editor.main.css"]');
++                        if (!css || css.sheet) {
++                            finish();
++                        }
++                        else {
++                            css.addEventListener('load', finish, { once: true });
++                            css.addEventListener('error', finish, { once: true });
+                         }
+-                        this.initMonaco(this._options);
+-                        resolve();
+                     });
+                 };
+                 // Load AMD loader if necessary
+@@ -54,6 +74,7 @@ class BaseEditor {
+         }
+     }
+     ngOnDestroy() {
++        this._destroyed = true;
+         if (this._windowResizeSubscription) {
+             this._windowResizeSubscription.unsubscribe();
+         }
+@@ -139,6 +160,9 @@ class EditorComponent extends BaseEditor {
          }
          this._editor.onDidChangeModelContent((e) => {
              const value = this._editor.getValue();

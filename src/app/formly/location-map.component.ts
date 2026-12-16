@@ -17,10 +17,12 @@ import { mapTemplate } from '../mods/map';
 import { AdminService } from '../service/admin.service';
 import { ConfigService } from '../service/config.service';
 import { GeocodeService } from '../service/geocode.service';
+import { Store } from '../store/store';
 import { geoFeatures, hasLocation, locationBounds } from '../util/geo';
 import { addGeoLayers } from '../util/geo-style';
 import { GeocoderPosition, isConfigured } from '../util/geocode';
 import { closedRings, LocationList, locationLists, LocationPicker } from './location-picker';
+import maplibreWorker from 'maplibre-gl/dist/maplibre-gl-worker.mjs' with { loader: 'file' };
 
 /**
  * Map picker shared by all location inputs in a plugin form. Every location
@@ -52,12 +54,13 @@ import { closedRings, LocationList, locationLists, LocationPicker } from './loca
   styleUrls: ['./location-map.component.scss'],
   encapsulation: ViewEncapsulation.None,
   imports: [MglComponent, ResizeHandleDirective],
-  providers: [provideMaplibreWorker('assets/maplibre-gl-worker.mjs')],
+  providers: [provideMaplibreWorker(maplibreWorker)],
 })
 export class LocationMapComponent {
   readonly config = inject(ConfigService);
   private admin = inject(AdminService);
   private geocoder = inject(GeocodeService);
+  private store = inject(Store);
 
   readonly picker = input.required<LocationPicker>();
 
@@ -116,6 +119,10 @@ export class LocationMapComponent {
     if (location) {
       style.center = location;
       style.zoom = this.picker().zoom?.() ?? Math.max(style.zoom ?? 0, 10);
+    } else if (this.store.view.currentMapView()) {
+      // Nothing placed yet, so start at the map being viewed
+      style.center = this.store.view.currentMapView()!.center;
+      style.zoom = this.store.view.currentMapView()!.zoom;
     }
     return style;
   }

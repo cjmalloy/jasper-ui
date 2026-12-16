@@ -1,3 +1,3 @@
-FROM mcr.microsoft.com/playwright:v1.65.2-noble
+FROM mcr.microsoft.com/playwright:v1.66.0-noble
 RUN apt-get update && apt-get install fonts-noto-color-emoji -y
 CMD ["npx", "playwright", "test"]

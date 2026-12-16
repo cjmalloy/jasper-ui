@@ -16,6 +16,7 @@ import { ConfigService } from '../service/config.service';
 import { GeocodeService } from '../service/geocode.service';
 import { GeocoderPosition, isConfigured } from '../util/geocode';
 import { geoNumber } from '../util/query';
+import maplibreWorker from 'maplibre-gl/dist/maplibre-gl-worker.mjs' with { loader: 'file' };
 
 /**
  * Crop handles, with the index of the bbox longitude and latitude they move.
@@ -60,7 +61,7 @@ const HANDLES: { name: string, lon?: 0 | 2, lat?: 1 | 3 }[] = [
   styleUrls: ['./location-map.component.scss', './bbox-map.component.scss'],
   encapsulation: ViewEncapsulation.None,
   imports: [MglComponent, ResizeHandleDirective],
-  providers: [provideMaplibreWorker('assets/maplibre-gl-worker.mjs')],
+  providers: [provideMaplibreWorker(maplibreWorker)],
 })
 export class BboxMapComponent {
   readonly config = inject(ConfigService);

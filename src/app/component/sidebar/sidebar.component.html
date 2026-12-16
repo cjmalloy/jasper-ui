@@ -85,7 +85,7 @@
       </div>
       } @else if (plugin()?.config?.submit && plugin()?.config?.genId) {
         <div class="submit-button" routerLink="/submit/web" tabindex="0"
-             [queryParams]="{ tag: addTags(), url: genUrl, location: location() }">
+             [queryParams]="{ tag: addTags(), url: genUrl, location: location(), map: mapView() }">
           <span i18n-title title="Submit" i18n>📝️</span> <label i18n>Submit
           &nbsp;
           &nbsp;
@@ -93,7 +93,7 @@
         </div>
       } @else {
         <div class="submit-button" routerLink="/submit" tabindex="0"
-             [queryParams]="{ tag: addTags(), location: location() }">
+             [queryParams]="{ tag: addTags(), location: location(), map: mapView() }">
           <span i18n-title title="Submit" i18n>📝️</span> <label i18n>Submit
           &nbsp;
           &nbsp;
@@ -207,7 +207,7 @@
       @if (store.view.current() === 'tag') {
         <h3>{{ ext()?.name || tag() }}</h3>
       }
-      @if (store.account.signedIn() && tag() && tag() !== '@*' && tag() != '*' && admin.getTemplate('user')) {
+      @if (store.account.signedIn() && tag() && (!allTag() || bookmarkParams()) && admin.getTemplate('user')) {
         <div class="row center">
           <span class="saving-wrapper">
             @if (inBookmarks()) {
@@ -229,7 +229,7 @@
               <app-loading class="saving-placeholder" />
             }
           </span>
-          @if (admin.home()) {
+          @if (admin.home() && !allTag()) {
             <span class="saving-wrapper">
               @if (user()) {
                 @if (inSubs()) {
@@ -269,26 +269,28 @@
               }
             </span>
           }
-          <span class="saving-wrapper">
-            @if (inAlarms()) {
-              <button type="button"
-                      class="alarm"
-                      i18n-title title="Remove alarm"
-                      [disabled]="savingAlarm()"
-                      [class.saving]="savingAlarm()"
-                      (click)="removeAlarm()" i18n>🔇</button>
-            } @else {
-              <button type="button"
-                      (click)="addAlarm()"
-                      i18n-title title="Add alarm"
-                      [disabled]="savingAlarm()"
-                      [class.saving]="savingAlarm()"
-                      class="alarm" i18n>🔔</button>
-            }
-            @if (savingAlarm()) {
-              <app-loading class="saving-placeholder" />
-            }
-          </span>
+          @if (!allTag()) {
+            <span class="saving-wrapper">
+              @if (inAlarms()) {
+                <button type="button"
+                        class="alarm"
+                        i18n-title title="Remove alarm"
+                        [disabled]="savingAlarm()"
+                        [class.saving]="savingAlarm()"
+                        (click)="removeAlarm()" i18n>🔇</button>
+              } @else {
+                <button type="button"
+                        (click)="addAlarm()"
+                        i18n-title title="Add alarm"
+                        [disabled]="savingAlarm()"
+                        [class.saving]="savingAlarm()"
+                        class="alarm" i18n>🔔</button>
+              }
+              @if (savingAlarm()) {
+                <app-loading class="saving-placeholder" />
+              }
+            </span>
+          }
         </div>
       }
     </div>

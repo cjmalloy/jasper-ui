@@ -266,6 +266,15 @@ export function getUrl(url: string): URL | null {
   return null;
 }
 
+export function resolveUrl(url: string, base?: string): string {
+  if (!url || !base || getUrl(url)) return url;
+  try {
+    return new URL(url, base).href;
+  } catch {
+    return url;
+  }
+}
+
 export function getHost(url: string): string | null {
   const parsed = getUrl(url);
   if (!parsed) return null;
@@ -302,8 +311,8 @@ export function getExtension(url: string): string | null {
   return parsed.pathname.substring(parsed.pathname.lastIndexOf('.')).toLowerCase();
 }
 
-export function getTitleFromFilename(url: string): string | null {
-  if (!url.includes('/')) return null;
+export function getTitleFromFilename(url?: string | null): string | null {
+  if (!url?.includes('/')) return null;
   const path = getPath(url);
   if (!path) return null;
   const segments = path.split('/').filter(s => !!s);

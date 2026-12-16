@@ -39,6 +39,7 @@ import { PageControlsComponent } from '../page-controls/page-controls.component'
 import { addGeocoder } from './geocoder';
 import { preventSelectionDrag } from './selection-drag';
 import { DOUBLE_CLICK_DELAY, isRepeatClick, onSingleClick } from './single-click';
+import maplibreWorker from 'maplibre-gl/dist/maplibre-gl-worker.mjs' with { loader: 'file' };
 
 export { formatMapView, minimalLngInterval, parseMapView };
 export type { MapView };
@@ -51,7 +52,7 @@ type MapEntry = [ref: Ref, bareRepost?: Ref];
   styleUrls: ['./map.component.scss'],
   encapsulation: ViewEncapsulation.None,
   host: { 'class': 'map ext' },
-  providers: [provideMaplibreWorker('assets/maplibre-gl-worker.mjs')],
+  providers: [provideMaplibreWorker(maplibreWorker)],
   imports: [
     MglComponent,
     ControlComponent,
@@ -252,6 +253,7 @@ export class MapComponent implements HasChanges {
         queryParams: {
           tag: [...this.addTags().filter(t => t !== 'plugin/geo/point'), 'plugin/geo/point'],
           location: location.join(','),
+          map: formatMapView(this.currentView) || undefined,
           ...name ? { title: name } : {},
         },
       });

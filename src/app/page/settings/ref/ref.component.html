@@ -12,8 +12,8 @@
     <span><!-- Buttons --></span>
     <span class="buttons right">
       @if (writeAccess()) {
-        @if (hasDefaults()) {
-          <button type="button" (click)="loadDefaults()" i18n>🔁️ load defaults</button>
+        @if (defaults().length) {
+          <button type="button" class="load-defaults" (click)="loadDefaults()" i18n>🔁️ load defaults</button>
         }
         @if (hasClearCache()) {
           <button type="button" (click)="clearCache()">{{ hasClearCache() }}</button>

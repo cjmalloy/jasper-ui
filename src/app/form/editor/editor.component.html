@@ -139,7 +139,7 @@
                 [id]="id()"
                 [formControl]="control()"
                 (focusin)="setEditing(true)"
-                (pointerup)="onSelect($event)"
+                (pointerdown)="selectStart($event)"
                 (select)="onSelect()"
                 (selectionchange)="onSelect()"
                 (input)="setText($any($event).target.value)"

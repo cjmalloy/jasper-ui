@@ -12,7 +12,6 @@ import {
 } from '@angular/core';
 import { bootstrapApplication } from '@angular/platform-browser';
 import {
-  PreloadAllModules,
   provideRouter,
   UrlSerializer,
   withInMemoryScrolling,
@@ -33,13 +32,13 @@ import { rateLimitInterceptor } from './app/http/rate-limit.interceptor';
 import { AccountService } from './app/service/account.service';
 import { AdminService } from './app/service/admin.service';
 import { ExtService } from './app/service/api/ext.service';
-import { OEmbedService } from './app/service/api/oembed.service';
-import { ScrapeService } from './app/service/api/scrape.service';
+import { FnService } from './app/service/api/fn.service';
 import { StompService } from './app/service/api/stomp.service';
 import { ConfigService } from './app/service/config.service';
 import { DebugService } from './app/service/debug.service';
 import { ModService } from './app/service/mod.service';
 import { OriginMapService } from './app/service/origin-map.service';
+import { IdlePreloading } from './app/util/preloading';
 import { environment } from './environments/environment';
 
 function load() {
@@ -51,9 +50,8 @@ function load() {
   const mods = inject(ModService);
   const exts = inject(ExtService);
   const stomp = inject(StompService);
-  // Listen for *:defaults before the first admin run fires it
-  inject(OEmbedService);
-  inject(ScrapeService);
+  // Listen for post:fn/... events
+  inject(FnService);
   return config.load$.pipe(
     tap(() => stomp.initialize()),
     tap(() => console.log('-{1}- Loading Jasper')),
@@ -106,7 +104,7 @@ bootstrapApplication(AppComponent, {
       onSameUrlNavigation: 'reload',
     }), withInMemoryScrolling({
       scrollPositionRestoration: 'enabled',
-    }), withPreloading(PreloadAllModules)),
+    }), withPreloading(IdlePreloading)),
     { provide: UrlSerializer, useClass: CustomUrlSerializer },
     { provide: NGX_MONACO_EDITOR_CONFIG, useValue: {} },
     provideJasperFormly(),

@@ -6,7 +6,6 @@ import {
   forwardRef,
   inject,
   input,
-  linkedSignal,
   output,
   signal,
   viewChild
@@ -57,8 +56,7 @@ export class CommentReplyComponent implements HasChanges {
 
   readonly to = input.required<Ref>();
   readonly selectResponseType = input(false);
-  readonly tagsInput = input<string[]>([], { alias: 'tags' });
-  readonly tags = linkedSignal(() => this.tagsInput());
+  readonly tags = input<string[]>([]);
   readonly showCancel = input(false);
   readonly autofocus = input(false);
   readonly save = output<Ref | undefined>();
@@ -171,8 +169,6 @@ export class CommentReplyComponent implements HasChanges {
       this.serverError.set([]);
       this.editor()?.syncText('');
       this.commentForm.reset();
-      this.editorTags.set(this.tags().slice());
-      this.tags.update(tags => [...tags]);
       this.completedUploads.set([]);
 
       const update = {
