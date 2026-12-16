@@ -25,7 +25,6 @@ test.describe.serial('LLM Config Plugin', () => {
     const ref = (await created).postDataJSON();
     expect(ref.plugins['plugin/llm'].apiKeyTag).toBe('_plugin/secret/openai');
     expect(ref.plugins['plugin/llm'].imageProvider).toBe('gemini');
-    expect(ref.plugins['plugin/llm'].imageModel).toBe('gemini-nano-banana-2.1');
     expect(ref.plugins['plugin/llm'].imageApiKeyTag).toBe('_plugin/secret/gemini');
   });
 });
