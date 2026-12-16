@@ -327,57 +327,6 @@ export const originTunnelPlugin: Plugin = {
   },
 };
 
-// language=JavaScript
-const originFnScript = `
-const axios = require('axios');
-const request = JSON.parse(require('fs').readFileSync(0, 'utf-8'));
-const respond = (statusCode, body, headers = {}) => console.log(JSON.stringify({
-  response: { statusCode, headers: { 'Content-Type': 'text/plain', ...headers }, body },
-}));
-if (request.httpMethod !== 'POST') return respond(405, 'Method Not Allowed', { Allow: 'POST' });
-const query = request.queryStringParameters || {};
-const api = process.env.JASPER_API;
-const admin = origin => ({
-  'Local-Origin': origin || 'default',
-  'User-Role': 'ROLE_ADMIN',
-});
-const fail = e => {
-  console.error(e.response?.data);
-  throw new Error(e);
-};
-const subOrigin = (origin, name) => (origin ? origin + '.' : '@') + name.replace(/^@/, '');
-const isUser = t => t === '+user' || t === '_user' || t.startsWith('+user/') || t.startsWith('_user/');
-const userTags = tags => (tags || []).filter(isUser).filter((t, i, a) => a.indexOf(t) === i);
-const fetchUser = async (origin, tag) => ((await axios.get(api + '/pub/api/v1/repl/user', {
-  headers: admin(origin),
-  params: { origin, query: tag },
-}).catch(fail)).data || []).find(u => u.tag === tag);
-const copyUsers = async (origin, tags, target, role, readAccess) => {
-  const now = Date.now();
-  const push = [];
-  for (const tag of tags) {
-    const user = {
-      ...(await fetchUser(origin, tag) || {}),
-      tag,
-      origin: target,
-      role,
-      modified: new Date(now + push.length).toISOString(),
-    };
-    delete user.readAccess;
-    delete user.writeAccess;
-    delete user.tagReadAccess;
-    delete user.tagWriteAccess;
-    if (readAccess) user.readAccess = readAccess;
-    push.push(user);
-  }
-  if (!push.length) return;
-  await axios.post(api + '/pub/api/v1/repl/user', push, {
-    headers: admin(target),
-    params: { origin: target },
-  }).catch(fail);
-};
-`;
-
 export const originInitFn: Template = {
   tag: 'fn/origin/init',
   name: $localize`🏛️🔑️ Init Sub-Origin`,
@@ -425,7 +374,53 @@ export const originInitFn: Template = {
       },
     }],
     // language=JavaScript
-    script: originFnScript + `
+    script: `
+const axios = require('axios');
+const request = JSON.parse(require('fs').readFileSync(0, 'utf-8'));
+const respond = (statusCode, body, headers = {}) => console.log(JSON.stringify({
+  response: { statusCode, headers: { 'Content-Type': 'text/plain', ...headers }, body },
+}));
+if (request.httpMethod !== 'POST') return respond(405, 'Method Not Allowed', { Allow: 'POST' });
+const query = request.queryStringParameters || {};
+const api = process.env.JASPER_API;
+const admin = origin => ({
+  'Local-Origin': origin || 'default',
+  'User-Role': 'ROLE_ADMIN',
+});
+const fail = e => {
+  console.error(e.response?.data);
+  throw new Error(e);
+};
+const subOrigin = (origin, name) => (origin ? origin + '.' : '@') + name.replace(/^@/, '');
+const isUser = t => t === '+user' || t === '_user' || t.startsWith('+user/') || t.startsWith('_user/');
+const userTags = tags => (tags || []).filter(isUser).filter((t, i, a) => a.indexOf(t) === i);
+const fetchUser = async (origin, tag) => ((await axios.get(api + '/pub/api/v1/repl/user', {
+  headers: admin(origin),
+  params: { origin, query: tag },
+}).catch(fail)).data || []).find(u => u.tag === tag);
+const copyUsers = async (origin, tags, target, role) => {
+  const now = Date.now();
+  const push = [];
+  for (const tag of tags) {
+    const user = {
+      ...(await fetchUser(origin, tag) || {}),
+      tag,
+      origin: target,
+      role,
+      modified: new Date(now + push.length).toISOString(),
+    };
+    delete user.readAccess;
+    delete user.writeAccess;
+    delete user.tagReadAccess;
+    delete user.tagWriteAccess;
+    push.push(user);
+  }
+  if (!push.length) return;
+  await axios.post(api + '/pub/api/v1/repl/user', push, {
+    headers: admin(target),
+    params: { origin: target },
+  }).catch(fail);
+};
 const url = query.url;
 const origin = query.refOrigin || '';
 const ref = url && (await axios.get(api + '/api/v1/ref', {
@@ -477,7 +472,54 @@ export const originOutboxFn: Template = {
       },
     }],
     // language=JavaScript
-    script: originFnScript + `
+    script: `
+const axios = require('axios');
+const request = JSON.parse(require('fs').readFileSync(0, 'utf-8'));
+const respond = (statusCode, body, headers = {}) => console.log(JSON.stringify({
+  response: { statusCode, headers: { 'Content-Type': 'text/plain', ...headers }, body },
+}));
+if (request.httpMethod !== 'POST') return respond(405, 'Method Not Allowed', { Allow: 'POST' });
+const query = request.queryStringParameters || {};
+const api = process.env.JASPER_API;
+const admin = origin => ({
+  'Local-Origin': origin || 'default',
+  'User-Role': 'ROLE_ADMIN',
+});
+const fail = e => {
+  console.error(e.response?.data);
+  throw new Error(e);
+};
+const subOrigin = (origin, name) => (origin ? origin + '.' : '@') + name.replace(/^@/, '');
+const isUser = t => t === '+user' || t === '_user' || t.startsWith('+user/') || t.startsWith('_user/');
+const userTags = tags => (tags || []).filter(isUser).filter((t, i, a) => a.indexOf(t) === i);
+const fetchUser = async (origin, tag) => ((await axios.get(api + '/pub/api/v1/repl/user', {
+  headers: admin(origin),
+  params: { origin, query: tag },
+}).catch(fail)).data || []).find(u => u.tag === tag);
+const copyUsers = async (origin, tags, target, role, readAccess) => {
+  const now = Date.now();
+  const push = [];
+  for (const tag of tags) {
+    const user = {
+      ...(await fetchUser(origin, tag) || {}),
+      tag,
+      origin: target,
+      role,
+      modified: new Date(now + push.length).toISOString(),
+    };
+    delete user.readAccess;
+    delete user.writeAccess;
+    delete user.tagReadAccess;
+    delete user.tagWriteAccess;
+    if (readAccess) user.readAccess = readAccess;
+    push.push(user);
+  }
+  if (!push.length) return;
+  await axios.post(api + '/pub/api/v1/repl/user', push, {
+    headers: admin(target),
+    params: { origin: target },
+  }).catch(fail);
+};
 const tag = query.tag || '';
 const origin = query.tagOrigin || '';
 if (query.type !== 'user' || !isUser(tag) || !origin) return respond(400, 'Not a remote user: ' + tag + origin);

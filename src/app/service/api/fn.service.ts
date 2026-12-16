@@ -37,14 +37,14 @@ export class FnService {
       const params = event.ref ? { url: event.ref.url, refOrigin: event.ref.origin }
         : entity ? { type, tag: entity.tag, tagOrigin: entity.origin }
         : undefined;
-      this.fn(event.event.substring('post:'.length), { method: 'POST', params }).pipe(
+      this.run(event.event.substring('post:'.length), { method: 'POST', params }).pipe(
         // The server responds 403 (404 on older servers) without the Template
         catchError(err => err.status === 403 || err.status === 404 ? EMPTY : throwError(() => err)),
       ).subscribe();
     });
   }
 
-  fn<T = any>(template: string, options: FnOptions = {}): Observable<T> {
+  run<T = any>(template: string, options: FnOptions = {}): Observable<T> {
     return this.http.request(options.method || 'GET', this.config.api + '/api/v1/fn/' + template.replace(/^fn\//, ''), {
       params: params(options.params),
       body: options.body,

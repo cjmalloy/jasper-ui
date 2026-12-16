@@ -28,10 +28,12 @@ describe('ActionService', () => {
   });
 
   it('should call server functions from the plugin API', async () => {
-    const run = vi.spyOn((service as any).fns, 'fn').mockReturnValue(of('ok'));
+    const run = vi.spyOn((service as any).fn, 'run').mockReturnValue(of('ok'));
 
     expect(await firstValueFrom(service.wrap().fn('fn/scrape/web', { params: { url: 'https://example.com' } }))).toBe('ok');
     expect(run).toHaveBeenCalledWith('fn/scrape/web', { params: { url: 'https://example.com' } });
+    expect(await firstValueFrom(service.wrap().fn.run('fn/scrape/rss'))).toBe('ok');
+    expect(run).toHaveBeenCalledWith('fn/scrape/rss', undefined);
   });
 
   it('should store a single plugin value', async () => {
@@ -229,7 +231,7 @@ describe('ActionService', () => {
   it('should run a server function before downloading', async () => {
     const ref = { url: 'https://example.com', origin: '@main', tags: ['public'] };
     const order: string[] = [];
-    const run = vi.spyOn((service as any).fns, 'fn').mockImplementation(() => defer(() => {
+    const run = vi.spyOn((service as any).fn, 'run').mockImplementation(() => defer(() => {
       order.push('fn');
       return of(null);
     }));
@@ -246,7 +248,7 @@ describe('ActionService', () => {
 
   it('should not download when the server function fails', async () => {
     const ref = { url: 'https://example.com', origin: '', tags: ['public'] };
-    vi.spyOn((service as any).fns, 'fn').mockReturnValue(throwError(() => new Error('fail')));
+    vi.spyOn((service as any).fn, 'run').mockReturnValue(throwError(() => new Error('fail')));
     let downloaded = false;
     vi.spyOn(service, 'download$').mockImplementation(() => defer(() => {
       downloaded = true;
@@ -259,7 +261,7 @@ describe('ActionService', () => {
   });
 
   it('should pass an entity to a server function', async () => {
-    const run = vi.spyOn((service as any).fns, 'fn').mockReturnValue(of(null));
+    const run = vi.spyOn((service as any).fn, 'run').mockReturnValue(of(null));
 
     await firstValueFrom(service.applyEntity$({ fn: 'origin/outbox' }, 'user', { tag: '+user/bob', origin: '@main.other' }));
 

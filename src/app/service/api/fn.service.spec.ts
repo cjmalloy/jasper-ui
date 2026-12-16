@@ -31,7 +31,7 @@ describe('FnService', () => {
 
   it('calls the server function for the fn/ Template', () => {
     let result: any;
-    service.fn('fn/scrape/web', { params: { url: 'https://example.com' } }).subscribe(r => result = r);
+    service.run('fn/scrape/web', { params: { url: 'https://example.com' } }).subscribe(r => result = r);
     const req = httpMock.expectOne(r => r.url.endsWith('/api/v1/fn/scrape/web'));
     expect(req.request.method).toBe('GET');
     expect(req.request.params.get('url')).toBe('https://example.com');
@@ -41,7 +41,7 @@ describe('FnService', () => {
 
   it('reads text responses', () => {
     let result: any;
-    service.fn('fn/scrape/rss', { text: true }).subscribe(r => result = r);
+    service.run('fn/scrape/rss', { text: true }).subscribe(r => result = r);
     const req = httpMock.expectOne(r => r.url.endsWith('/api/v1/fn/scrape/rss'));
     expect(req.request.responseType).toBe('text');
     req.flush('https://example.com/rss');

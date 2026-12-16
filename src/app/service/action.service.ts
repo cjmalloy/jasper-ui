@@ -16,7 +16,7 @@ import { hasPrefix, hasTag, subOrigin } from '../util/tag';
 import { AdminService } from './admin.service';
 import { BackupService } from './api/backup.service';
 import { ExtService } from './api/ext.service';
-import { FnService } from './api/fn.service';
+import { FnOptions, FnService } from './api/fn.service';
 import { RefService } from './api/ref.service';
 import { StompService } from './api/stomp.service';
 import { TaggingService } from './api/tagging.service';
@@ -32,13 +32,14 @@ export class ActionService {
   private exts = inject(ExtService);
   private tags = inject(TaggingService);
   private backups = inject(BackupService);
-  private fns = inject(FnService);
+  private fn = inject(FnService);
   private store = inject(Store);
   private stomp = inject(StompService);
 
 
   wrap(ref?: Ref): PluginApi {
     let o: Subscription | undefined = undefined;
+    const run = <T>(template: string, options?: FnOptions) => this.fn.run<T>(template, options);
     return {
       comment: debounce((comment: string) => {
         if (!ref) throw 'Error: No ref to save';
@@ -58,7 +59,7 @@ export class ActionService {
       download: (a: DownloadAction) => {
         this.download(a, ref);
       },
-      fn: (template, options) => this.fns.fn(template, options),
+      fn: Object.assign(run, { run }),
       tag: (tag: string) => {
         if (!ref) throw 'Error: No ref to tag';
         this.tag(tag, ref);
@@ -117,7 +118,7 @@ export class ActionService {
         }
       }
       if ('fn' in a) {
-        tasks.push(this.fns.fn(a.fn, { method: 'POST', params: { url: ref.url, refOrigin: ref.origin } }));
+        tasks.push(this.fn.run(a.fn, { method: 'POST', params: { url: ref.url, refOrigin: ref.origin } }));
         reload = true;
       }
       if ('emit' in a) {
@@ -149,7 +150,7 @@ export class ActionService {
         this.store.eventBus.fireEntity(a.event, { [type]: entity });
         return of(null);
       }));
-      if ('fn' in a) tasks.push(this.fns.fn(a.fn, { method: 'POST', params: { type, tag: entity.tag, tagOrigin: entity.origin } }));
+      if ('fn' in a) tasks.push(this.fn.run(a.fn, { method: 'POST', params: { type, tag: entity.tag, tagOrigin: entity.origin } }));
       if ('emit' in a) tasks.push(this.emit$(a, undefined, entity));
       if ('download' in a) tasks.push(this.download$(a, undefined, entity));
     }

@@ -155,8 +155,11 @@ export interface PluginApi {
   download: (a: DownloadAction) => void;
   /**
    * Call the server function enabled by the fn/{path} Template.
+   * fn.run is an alias.
    */
-  fn: <T = any>(template: string, options?: FnOptions) => Observable<T>;
+  fn: (<T = any>(template: string, options?: FnOptions) => Observable<T>) & {
+    run: <T = any>(template: string, options?: FnOptions) => Observable<T>,
+  };
   patch?: (patch: Partial<Ref>) => void;
   tag: (tag: string) => void;
   respond: (response: string, clear?: string[]) => void;

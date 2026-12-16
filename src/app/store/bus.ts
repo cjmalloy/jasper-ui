@@ -44,6 +44,13 @@ export class EventBus {
     this.setState(event, { ref, repost });
   }
 
+  /**
+   * Fire an event on an Ext, User, Plugin or Template.
+   */
+  fireEntity(event: string, entity: Pick<BusEvent, 'ext' | 'user' | 'plugin' | 'template'>) {
+    this.setState(event, entity);
+  }
+
   fireError(errors: string[], ref?: Ref) {
     this.setState('error', { ref, errors: [...errors] });
   }

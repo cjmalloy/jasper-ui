@@ -203,7 +203,7 @@ export class ChatEntryComponent {
       }
       if (event.event === 'error') {
         if (this.ref()?.url && this.store.eventBus.isRef(event, this.ref())) {
-          this.serverError.set(event.errors);
+          this.serverError.set(event.errors || []);
         }
       }
       if (event.event === 'deleted') {

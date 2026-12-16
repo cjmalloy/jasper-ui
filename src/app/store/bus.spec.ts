@@ -16,7 +16,6 @@ describe('EventBus', () => {
       event: 'test',
       ref,
       repost: undefined,
-      errors: [],
     });
   });
 

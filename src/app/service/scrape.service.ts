@@ -16,7 +16,7 @@ export class ScrapeService {
    */
   webScrape(url: string): Observable<Ref> {
     if (!this.admin.getTemplate('fn/scrape/web')) return EMPTY;
-    return this.fn.fn<Ref>('fn/scrape/web', {
+    return this.fn.run<Ref>('fn/scrape/web', {
       params: { url },
     }).pipe(
       map(ref => {
@@ -34,7 +34,7 @@ export class ScrapeService {
    */
   rss(url: string): Observable<string> {
     if (!this.admin.getTemplate('fn/scrape/rss')) return of('');
-    return this.fn.fn<string>('fn/scrape/rss', {
+    return this.fn.run<string>('fn/scrape/rss', {
       params: { url },
       text: true,
     });
