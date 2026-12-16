@@ -65,14 +65,12 @@ const users = [chris, {
 describe('originPlugin connect', () => {
   const script = originPlugin.config!.snippet!.match(/<script>([\s\S]*)<\/script>/)![1];
   const connect = (api: string, user: { tag: string, origin?: string }, origins: Ref[] = []) => {
-    let listener: any;
+    const target = new EventTarget();
     const download = vi.fn();
-    const store = {
-      origins: { origins: () => origins },
-      eventBus: { events: { subscribe: (fn: any) => listener = fn } },
-    };
-    new Function('store', 'configService', 'actionService', script)(store, { api }, { download });
-    listener({ event: 'origin/connect', user });
+    const store = { origins: { origins: () => origins } };
+    new Function('addEventListener', 'store', 'configService', 'actionService', script)(
+      target.addEventListener.bind(target), store, { api }, { download });
+    target.dispatchEvent(new CustomEvent('origin/connect', { detail: { event: 'origin/connect', user } }));
     return downloadModel(download.mock.calls[0][0]);
   };
 

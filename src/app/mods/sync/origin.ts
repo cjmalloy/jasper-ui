@@ -32,8 +32,8 @@ export const originPlugin: Plugin = {
     // language=HTML
     snippet: `
       <script>
-        store.eventBus.events.subscribe(({ event, user }) => {
-          if (event !== 'origin/connect' || !user) return;
+        addEventListener('origin/connect', ({ detail: { user } }) => {
+          if (!user) return;
           const origin = user.origin || '';
           const subOrigin = (local, name) => !name ? local || '' : (local ? local + '.' : '@') + name.replace(/^@/, '');
           const template = store.origins.origins().find(ref =>

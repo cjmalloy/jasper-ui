@@ -340,7 +340,7 @@ export class RefComponent implements HasChanges {
         }
         this.init();
       }
-      if (event.event === 'error') {
+      if (event.event === 'errors') {
         if (this.ref()?.url && this.store.eventBus.isRef(event, this.ref())) {
           this.serverError.set(event.errors || []);
         }

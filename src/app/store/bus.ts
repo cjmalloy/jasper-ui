@@ -22,6 +22,10 @@ export type BusEvent = {
   errors?: string[],
 };
 
+/**
+ * Events are also dispatched on window as a CustomEvent with the BusEvent
+ * as the detail, so mod snippets can listen with addEventListener.
+ */
 export class EventBus {
 
   readonly events = new Subject<BusEvent>();
@@ -37,7 +41,8 @@ export class EventBus {
 
   private setState(event: string, payload?: Omit<BusEvent, 'event'>) {
     this.events.next({ event, ...payload });
-    if (payload) console.log('🚌️ Event Bus:', event, event === 'error' ? payload.errors : '', payload.ref || payload.ext || payload.user || payload.plugin || payload.template);
+    window.dispatchEvent(new CustomEvent(event, { detail: { event, ...payload } }));
+    if (payload) console.log('🚌️ Event Bus:', event, event === 'errors' ? payload.errors : '', payload.ref || payload.ext || payload.user || payload.plugin || payload.template);
   }
 
   fire(event: string, ref?: Ref, repost?: Ref) {
@@ -52,7 +57,7 @@ export class EventBus {
   }
 
   fireError(errors: string[], ref?: Ref) {
-    this.setState('error', { ref, errors: [...errors] });
+    this.setState('errors', { ref, errors: [...errors] });
   }
 
   /**

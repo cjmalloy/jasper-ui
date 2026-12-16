@@ -39,7 +39,7 @@ describe('EventBus', () => {
     errors.push('Changed');
 
     expect(event).toEqual({
-      event: 'error',
+      event: 'errors',
       ref,
       repost: undefined,
       errors: ['Failed'],
