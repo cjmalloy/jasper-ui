@@ -179,6 +179,6 @@ test.describe.serial('Ref form drop between forms', () => {
 
     await expect(toTags.locator('.list-drag')).toHaveCount(toValues.length + 1);
     expect(await values(fromTags)).toEqual(fromValues);
-    expect(await values(toTags)).toContain(fromValues[fromValues.length - 1]);
+    expect((await values(toTags)).sort()).toEqual([...toValues, fromValues[fromValues.length - 1]].sort());
   });
 });

@@ -60,7 +60,7 @@ describe('AppComponent', () => {
     expect(fixture.nativeElement.querySelector('.log')).toBeNull();
   });
 
-  it('only resyncs the hotkey from pointer events at window or iframe boundaries', () => {
+  it('resyncs the hotkey on pointer presses and window or iframe boundaries', () => {
     const pointer = (type: string, relatedTarget: EventTarget | null) =>
       document.body.dispatchEvent(new MouseEvent(type, { bubbles: true, relatedTarget }));
     component.store.hotkey.set(true);
@@ -78,5 +78,10 @@ describe('AppComponent', () => {
     component.store.hotkey.set(true);
     pointer('pointerout', null);
     expect(component.store.hotkey()).toBe(false);
+
+    pointer('pointerdown', document.createElement('div'));
+    expect(component.store.hotkey()).toBe(false);
+    document.body.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, ctrlKey: true, metaKey: true }));
+    expect(component.store.hotkey()).toBe(true);
   });
 });

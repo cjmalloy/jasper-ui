@@ -15,7 +15,7 @@ import { ProxyService } from './service/api/proxy.service';
 import { ConfigService } from './service/config.service';
 import { Store } from './store/store';
 import { createPip } from './util/embed';
-import { hotkeyPressed, isApple } from './util/keyboard';
+import { isApple } from './util/keyboard';
 import { trackTextareaResize } from './util/resize';
 import { trackAndroidKeyboard } from './util/virtual-keyboard';
 import { isInvalidModelsJson, isModelsJson, notModelsError } from './util/zip';
@@ -82,19 +82,22 @@ export class AppComponent {
       }
     }, { capture: true });
     // Key events inside an iframe or outside the window never reach us, so resync when
-    // the pointer crosses those boundaries. Other boundary events are ignored: Chrome fires
-    // them without modifier keys when a drag reflows elements under the pointer.
-    const syncPointer = (event: PointerEvent) => {
-      const related = event.relatedTarget as Element | null;
-      if (related && related.tagName !== 'IFRAME') return;
+    // the pointer crosses those boundaries or is pressed. Other boundary events are ignored:
+    // Chrome fires them without modifier keys when a drag reflows elements under the pointer.
+    const syncHotkey = (event: PointerEvent) => {
       const hotkey = this.hotkeyActive(event);
       if (this.store.hotkey() !== hotkey) {
         this.store.hotkey.set(hotkey);
         document.body.classList.toggle('hotkey', hotkey);
       }
     };
-    window.addEventListener('pointerover', syncPointer, { capture: true });
-    window.addEventListener('pointerout', syncPointer, { capture: true });
+    const syncBoundary = (event: PointerEvent) => {
+      const related = event.relatedTarget as Element | null;
+      if (!related || related.tagName === 'IFRAME') syncHotkey(event);
+    };
+    window.addEventListener('pointerover', syncBoundary, { capture: true });
+    window.addEventListener('pointerout', syncBoundary, { capture: true });
+    window.addEventListener('pointerdown', syncHotkey, { capture: true });
     this.store.eventBus.events.subscribe(({ event, ref, repost }) => {
       const pdfPlugin = this.pdfPlugin();
       const archivePlugin = this.archivePlugin();
@@ -145,7 +148,7 @@ export class AppComponent {
   }
 
   hotkeyActive(event: KeyboardEvent | PointerEvent) {
-    return hotkeyPressed(event, this.macos);
+    return this.macos ? event.metaKey : event.ctrlKey;
   }
 
   removeHotkey() {
