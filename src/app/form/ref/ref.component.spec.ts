@@ -4,6 +4,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ReactiveFormsModule, UntypedFormArray, UntypedFormControl, UntypedFormGroup } from '@angular/forms';
 import { provideRouter } from '@angular/router';
+import { DateTime, Settings } from 'luxon';
 import { provideJasperFormly } from '../../formly/formly.config';
 import { oembedFnTemplate } from '../../mods/system/oembed';
 import { scrapeFnTemplate } from '../../mods/sync/scrape';
@@ -55,6 +56,17 @@ describe('RefFormComponent', () => {
 
   it('should create', () => {
     expect(component).toBeTruthy();
+  });
+
+  it('fills published as a valid datetime-local value in any locale', () => {
+    const locale = Settings.defaultLocale;
+    Settings.defaultLocale = 'ja';
+    try {
+      component.setRef({ url: 'https://example.com', published: DateTime.fromISO('2025-01-02T03:04:05') });
+      expect(component.group().get('published')!.value).toBe('2025-01-02T03:04:05');
+    } finally {
+      Settings.defaultLocale = locale;
+    }
   });
 
   it('shows a thumbnail preview only when creating a Ref with thumbnail data', () => {
