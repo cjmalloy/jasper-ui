@@ -97,24 +97,25 @@ export class AppComponent {
         document.body.classList.toggle('hotkey', hotkey);
       }
     }, { capture: true });
-    this.bus.on('pdf', 'archive', 'pip').subscribe(({ event, ref, repost }) => {
+    this.bus.on('pdf').subscribe(({ ref, repost }) => {
       const pdfPlugin = this.pdfPlugin();
+      if (!pdfPlugin) return;
+      let pdf = pdfUrl(pdfPlugin, ref, repost);
+      if (!pdf) return;
+      if (pdf.url.startsWith('cache:') || pdfPlugin.config?.proxy) pdf.url = this.proxy.getFetch(pdf.url, pdf.origin, (pdf.title || '') + (pdf.title?.toLowerCase().endsWith('.pdf') ? '' : '.pdf'));
+      open(pdf.url, '_blank');
+    });
+    this.bus.on('archive').subscribe(({ ref, repost }) => {
       const archivePlugin = this.archivePlugin();
+      if (!archivePlugin) return;
+      let url = archiveUrl(archivePlugin, ref, repost);
+      if (!url) return;
+      open(url, '_blank');
+    });
+    this.bus.on('pip').subscribe(({ ref }) => {
       const pipPlugin = this.pipPlugin();
-      if (event === 'pdf' && pdfPlugin) {
-        let pdf = pdfUrl(pdfPlugin, ref, repost);
-        if (!pdf) return;
-        if (pdf.url.startsWith('cache:') || pdfPlugin.config?.proxy) pdf.url = this.proxy.getFetch(pdf.url, pdf.origin, (pdf.title || '') + (pdf.title?.toLowerCase().endsWith('.pdf') ? '' : '.pdf'));
-        open(pdf.url, '_blank');
-      }
-      if (event === 'archive' && archivePlugin) {
-        let url = archiveUrl(archivePlugin, ref, repost);
-        if (!url) return;
-        open(url, '_blank');
-      }
-      if (event === 'pip' && pipPlugin) {
-        createPip(this.vc, ref!, pipPlugin.config?.windowConfig);
-      }
+      if (!pipPlugin) return;
+      createPip(this.vc, ref!, pipPlugin.config?.windowConfig);
     });
     window.visualViewport?.addEventListener('resize', event => {
       const vv = event?.target as VisualViewport;
