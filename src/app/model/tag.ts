@@ -96,10 +96,10 @@ export interface Config extends Tag {
      */
     defaultsConfirm?: string;
     /**
-     * Server function POSTed to by the load defaults button.
-     * For example, `oembed/defaults`.
+     * Event fired by the load defaults button.
+     * For example, `post:fn/oembed/defaults` posts to a server function.
      */
-    defaultsFn?: string;
+    defaultsEvent?: string;
     /**
      * Snippet added to the AI system prompt.
      */
@@ -496,7 +496,7 @@ export interface EditorButton {
   _on?: boolean;
 }
 
-export type Action = (TagAction | ResponseAction | EmitAction | DownloadAction | FnAction | EventAction) & {
+export type Action = (TagAction | ResponseAction | EmitAction | DownloadAction | EventAction) & {
   /**
    * Display confirm message.
    */
@@ -595,6 +595,12 @@ export interface EventAction extends Visibility {
   type?: Type;
   /**
    * Fire an event when action is triggered.
+   * Events named `{method}:fn/{path}` (ex. `post:fn/origin/init`) call the
+   * server function enabled by the fn/{path} Template instead. A Ref is sent
+   * in the url and refOrigin query params, and an Ext, User, Plugin or
+   * Template in the type, tag and tagOrigin query params. Runs before a
+   * download in the same action, so the file is only downloaded if the
+   * function succeeds.
    */
   event: string;
   /**
@@ -635,26 +641,6 @@ export interface DownloadAction extends Visibility {
    * the entity for other action types.
    */
   download: string;
-  /**
-   * Handlebars template label.
-   */
-  label?: string;
-}
-
-export interface FnAction extends Visibility {
-  /**
-   * Show this action on a Ref, Ext, User, Plugin or Template.
-   * Defaults to 'ref'. Add one action for each type to show it on.
-   */
-  type?: Type;
-  /**
-   * POST to the server function enabled by the fn/{path} Template.
-   * A Ref is sent in the url and refOrigin query params, and an Ext,
-   * User, Plugin or Template in the type, tag and tagOrigin query params.
-   * Runs before a download in the same action, so the file is only
-   * downloaded if the function succeeds.
-   */
-  fn: string;
   /**
    * Handlebars template label.
    */

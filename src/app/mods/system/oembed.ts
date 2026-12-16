@@ -17,7 +17,7 @@ export const oEmbedPlugin: Plugin = {
     internal: true,
     icons: [{ label: $localize`📡️`, order: 3 }],
     description: $localize`Register an oEmbed API.`,
-    defaultsFn: 'oembed/defaults',
+    defaultsEvent: 'post:fn/oembed/defaults',
     defaultsConfirm: $localize`Warning!
  This will load in the default set of oEmbed settings, overwriting any changes you have made.
  Any additional oEmbed settings you have added will not be deleted.`,

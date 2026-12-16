@@ -1,12 +1,12 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
-import { catchError, Observable, of, throwError } from 'rxjs';
+import { catchError, Observable } from 'rxjs';
 import { params } from '../../util/http';
 import { ConfigService } from '../config.service';
 import { LoginService } from '../login.service';
 
 export interface FnOptions {
-  method?: 'GET' | 'POST';
+  method?: string;
   params?: Record<string, any>;
   body?: any;
   /** Response is plain text instead of JSON. */
@@ -32,15 +32,5 @@ export class FnService {
     }).pipe(
       catchError(err => this.login.handleHttpError(err)),
     ) as Observable<T>;
-  }
-
-  /**
-   * POST to a function, ignored if the server does not have the fn/{path} Template.
-   */
-  post$(template: string, params?: Record<string, any>) {
-    return this.run(template, { method: 'POST', params }).pipe(
-      // The server responds 403 (404 on older servers) without the Template
-      catchError(err => err.status === 403 || err.status === 404 ? of(null) : throwError(() => err)),
-    );
   }
 }

@@ -5,8 +5,6 @@ import { forwardRef } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 
-import { of } from 'rxjs';
-import { FnService } from '../../../service/api/fn.service';
 import { SettingsRefPage } from './ref.component';
 
 describe('SettingsRefPage', () => {
@@ -97,16 +95,16 @@ describe('SettingsRefPage', () => {
 
   it('fires the defaults event of each plugin after confirming', () => {
     component.store.view.settingsTabs.set([
-      { tag: '+plugin/oembed', origin: '', config: { settings: 'defaults', defaultsFn: 'oembed/defaults' } },
-      { tag: '+plugin/scrape', origin: '', config: { settings: 'defaults', defaultsConfirm: 'Sure?', defaultsFn: 'scrape/defaults' } },
+      { tag: '+plugin/oembed', origin: '', config: { settings: 'defaults', defaultsEvent: 'post:fn/oembed/defaults' } },
+      { tag: '+plugin/scrape', origin: '', config: { settings: 'defaults', defaultsConfirm: 'Sure?', defaultsEvent: 'post:fn/scrape/defaults' } },
     ] as any);
     route('+plugin/oembed');
-    const post = vi.spyOn(TestBed.inject(FnService), 'post$').mockReturnValue(of(null));
+    const post = vi.spyOn(component.bus, 'fire');
     const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
 
     component.loadDefaults();
 
-    expect(post.mock.calls.map(c => c[0])).toEqual(['oembed/defaults', 'scrape/defaults']);
+    expect(post.mock.calls.map(c => c[0])).toEqual(['post:fn/oembed/defaults', 'post:fn/scrape/defaults']);
     expect(confirm).toHaveBeenCalledTimes(1);
   });
 });

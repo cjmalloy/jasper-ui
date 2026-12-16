@@ -46,7 +46,7 @@ If a config seems ignored, check that its \`schemes\` match and no other \`+plug
 \`+plugin/scrape\` is a protected tag, so deliver configs as described in the general instructions for protected tags. When replacing an existing config, keep its URL and preserve existing tags and fields.
     `,
     description: $localize`Configure CSS classes for scraping websites.`,
-    defaultsFn: 'scrape/defaults',
+    defaultsEvent: 'post:fn/scrape/defaults',
     defaultsConfirm: $localize`Warning!
  This will load in the default scrape config to be used when a site-specific config cannot be found.
  If you have customized the default scrape config your changes will be overwritten.`,

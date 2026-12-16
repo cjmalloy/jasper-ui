@@ -263,8 +263,8 @@ describe('SettingsSetupPage', () => {
   });
 
   it('should load the defaults of every installed entity in the mod', () => {
-    const plugin = { tag: 'plugin/a', origin: '', config: { mod: 'Combo', defaultsFn: 'a/defaults' } };
-    const fn = { tag: 'fn/a/defaults', origin: '', config: { mod: 'Combo', defaultsFn: 'a/defaults' } };
+    const plugin = { tag: 'plugin/a', origin: '', config: { mod: 'Combo', defaultsEvent: 'post:fn/a/defaults' } };
+    const fn = { tag: 'fn/a/defaults', origin: '', config: { mod: 'Combo', defaultsEvent: 'post:fn/a/defaults' } };
     const other = { tag: 'plugin/b', origin: '', config: { mod: 'Combo' } };
     admin.getInstalledMod = () => ({ plugin: [plugin, other], template: [fn] });
     expect(component.modDefaults(plugin)).toEqual([plugin, fn]);

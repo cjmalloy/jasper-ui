@@ -123,10 +123,6 @@ export class ActionService {
           reload = true;
         }
       }
-      if ('fn' in a) {
-        tasks.push(this.fn.run(a.fn, { method: 'POST', params: { url: ref.url, refOrigin: ref.origin } }));
-        reload = true;
-      }
       if ('emit' in a) {
         tasks.push(this.emit$(a, ref));
         reload = true;
@@ -152,11 +148,7 @@ export class ActionService {
     const tasks: Observable<any>[] = [];
     for (const a of actions) {
       if ('response' in a) tasks.push(this.respond$(a.response, a.clear || [], { url: 'tag:/' + entity.tag }));
-      if ('event' in a) tasks.push(defer(() => {
-        this.bus.fireEntity(a.event, { [type]: entity });
-        return of(null);
-      }));
-      if ('fn' in a) tasks.push(this.fn.run(a.fn, { method: 'POST', params: { type, tag: entity.tag, tagOrigin: entity.origin } }));
+      if ('event' in a) tasks.push(this.bus.fireEntity$(a.event, { [type]: entity }));
       if ('emit' in a) tasks.push(this.emit$(a, undefined, entity));
       if ('download' in a) tasks.push(this.download$(a, undefined, entity));
     }
@@ -169,8 +161,7 @@ export class ActionService {
   }
 
   event$(event: string, ref?: Ref, repost?: Ref) {
-    this.bus.fire(event, ref, repost);
-    return of(null);
+    return this.bus.fire$(event, ref, repost);
   }
 
   emit(a: EmitAction, ref?: Ref) {

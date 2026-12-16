@@ -378,7 +378,7 @@ export const originInitFn: Template = {
     advancedActions: [
       {
         if: '+plugin/origin:!+plugin/origin/push:!+plugin/origin/pull:(+user|_user)',
-        fn: 'origin/init',
+        event: 'post:fn/origin/init',
         label: $localize`init`,
         title: $localize`Grant admin permissions in the sub-origin to all signing users.`,
         confirm: $localize`Are you sure you want to make all signing users admins in the sub-origin?`,
@@ -488,7 +488,7 @@ export const originOutboxFn: Template = {
       {
         type: 'user',
         remote: true,
-        fn: 'origin/outbox',
+        event: 'post:fn/origin/outbox',
         label: $localize`outbox`,
         title: $localize`Push this remote's outbox to a sub-origin that this user may pull their messages from.`,
         confirm: $localize`Are you sure you want to let this user pull their messages from an outbox?`,

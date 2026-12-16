@@ -1,6 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { computed, Injectable, signal } from '@angular/core';
-import { catchError, fromEvent, map, merge, Observable, throwError } from 'rxjs';
+import { computed, inject, Injectable, Injector, signal } from '@angular/core';
+import { catchError, defer, fromEvent, map, merge, Observable, of, throwError } from 'rxjs';
 import { tap } from 'rxjs/operators';
 import type { Ext } from '../model/ext';
 import type { Plugin } from '../model/plugin';
@@ -8,6 +8,7 @@ import { Ref } from '../model/ref';
 import type { Template } from '../model/template';
 import type { User } from '../model/user';
 import { printError } from '../util/http';
+import { FnService } from './api/fn.service';
 
 export type progress = (msg?: string, p?: number) => void;
 
@@ -22,14 +23,18 @@ export type BusEvent = {
   errors?: string[],
 };
 
+const fnEvent = /^(get|post|put|patch|delete):(fn\/.+)$/i;
+
 /**
  * Events are dispatched on window as a CustomEvent with the BusEvent as the
  * detail, so mod snippets can listen with addEventListener.
+ * Events named `{method}:fn/{path}` call the server function instead.
  */
 @Injectable({
   providedIn: 'root'
 })
 export class BusService {
+  private injector = inject(Injector);
 
   private readonly progressState = signal({
     messages: [] as string[],
@@ -50,18 +55,52 @@ export class BusService {
 
   private setState(event: string, payload?: Omit<BusEvent, 'event'>) {
     window.dispatchEvent(new CustomEvent(event, { detail: { event, ...payload } }));
-    if (payload) console.log('🚌️ Event Bus:', event, event === 'errors' ? payload.errors : '', payload.ref || payload.ext || payload.user || payload.plugin || payload.template);
+    console.log('🚌️ Event Bus:', event, event === 'errors' ? payload?.errors : '', payload?.ref || payload?.ext || payload?.user || payload?.plugin || payload?.template || '');
   }
 
   fire(event: string, ref?: Ref, repost?: Ref) {
-    this.setState(event, { ref, repost });
+    this.ignoreMissingFn(this.fire$(event, ref, repost)).subscribe();
+  }
+
+  /**
+   * Fire an event. Completes after a `{method}:fn/{path}` function responds.
+   */
+  fire$(event: string, ref?: Ref, repost?: Ref): Observable<any> {
+    return defer(() => {
+      if (fnEvent.test(event)) return this.fn$(event, ref && { url: ref.url, refOrigin: ref.origin });
+      this.setState(event, { ref, repost });
+      return of(null);
+    });
   }
 
   /**
    * Fire an event on an Ext, User, Plugin or Template.
    */
   fireEntity(event: string, entity: Pick<BusEvent, 'ext' | 'user' | 'plugin' | 'template'>) {
-    this.setState(event, entity);
+    this.ignoreMissingFn(this.fireEntity$(event, entity)).subscribe();
+  }
+
+  fireEntity$(event: string, entity: Pick<BusEvent, 'ext' | 'user' | 'plugin' | 'template'>): Observable<any> {
+    return defer(() => {
+      if (fnEvent.test(event)) {
+        const [type, e] = Object.entries(entity).find(([, e]) => e)!;
+        return this.fn$(event, { type, tag: e!.tag, tagOrigin: e!.origin });
+      }
+      this.setState(event, entity);
+      return of(null);
+    });
+  }
+
+  private fn$(event: string, params?: Record<string, any>) {
+    console.log('🚌️ Event Bus:', event, params || '');
+    const [, method, path] = event.match(fnEvent)!;
+    // Injected lazily since FnService depends on Store through LoginService
+    return this.injector.get(FnService).run(path, { method: method.toUpperCase(), params });
+  }
+
+  private ignoreMissingFn(o: Observable<any>) {
+    // The server responds 403 (404 on older servers) without the fn/{path} Template
+    return o.pipe(catchError(err => err.status === 403 || err.status === 404 ? of(null) : throwError(() => err)));
   }
 
   fireError(errors: string[], ref?: Ref) {
@@ -81,13 +120,6 @@ export class BusService {
    */
   refresh(ref?: Ref) {
     this.setState('refresh', { ref });
-  }
-
-  /**
-   * Clear event bus state for sending duplicate events.
-   */
-  reset() {
-    this.setState('');
   }
 
   runAndReload(o: Observable<any>, ref?: Ref) {

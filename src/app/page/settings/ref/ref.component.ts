@@ -36,7 +36,7 @@ export class SettingsRefPage implements HasChanges {
   });
   readonly plugin = computed(() => this.plugins()[0]);
   readonly writeAccess = computed(() => this.plugins().some(p => this.auth.canAddTag(p.tag)) || this.auth.canAddTag(this.store.view.settingsTag()));
-  readonly defaults = computed(() => this.plugins().filter(p => p.config?.defaultsFn));
+  readonly defaults = computed(() => this.plugins().filter(p => p.config?.defaultsEvent));
   readonly hasClearCache = computed(() => this.plugins().find(p => p.config?.hasClearCache)?.config?.hasClearCache);
   readonly settingsQuery = computed(() => {
     const remotes = this.store.view.showRemotes();

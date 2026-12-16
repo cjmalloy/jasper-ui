@@ -19,7 +19,7 @@ import { AdminService, hotIndexSuggestions } from './admin.service';
 import { PluginService } from './api/plugin.service';
 import { TemplateService } from './api/template.service';
 import { ConfigService } from './config.service';
-import { FnService } from './api/fn.service';
+import { BusService } from './bus.service';
 
 describe('AdminService', () => {
   let service: AdminService;
@@ -95,10 +95,10 @@ describe('AdminService', () => {
     vi.spyOn(TestBed.inject(PluginService), 'create').mockReturnValue(of(null as any));
     vi.spyOn(TestBed.inject(TemplateService), 'create').mockReturnValue(of(null as any));
     vi.spyOn(service, 'init$', 'get').mockReturnValue(of(null));
-    const post = vi.spyOn(TestBed.inject(FnService), 'post$').mockReturnValue(of(null));
+    const post = vi.spyOn(TestBed.inject(BusService), 'fire').mockImplementation(() => {});
     service.installDefaults$().subscribe();
-    expect(post.mock.calls.map(c => c[0])).toEqual(expect.arrayContaining(['fn/oembed/defaults', 'fn/scrape/defaults']));
-    expect(post.mock.calls.map(c => c[0])).not.toContain('fn/navi/defaults');
+    expect(post.mock.calls.map(c => c[0])).toEqual(expect.arrayContaining(['post:fn/oembed/defaults', 'post:fn/scrape/defaults']));
+    expect(post.mock.calls.map(c => c[0])).not.toContain('post:fn/navi/defaults');
   });
 
   it('should show each defaults function in the same setup group as its mod', async () => {
@@ -111,14 +111,14 @@ describe('AdminService', () => {
   });
 
   it('should only load defaults after confirming', () => {
-    const config = { tag: 'plugin/a', config: { defaultsFn: 'a/defaults', defaultsConfirm: 'Sure?' } };
-    const post = vi.spyOn(TestBed.inject(FnService), 'post$').mockReturnValue(of(null));
+    const config = { tag: 'plugin/a', config: { defaultsEvent: 'post:fn/a/defaults', defaultsConfirm: 'Sure?' } };
+    const post = vi.spyOn(TestBed.inject(BusService), 'fire').mockImplementation(() => {});
     const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
     service.loadDefaults(config);
     expect(post).not.toHaveBeenCalled();
     confirm.mockReturnValue(true);
     service.loadDefaults(config);
-    expect(post).toHaveBeenCalledWith('a/defaults');
+    expect(post).toHaveBeenCalledWith('post:fn/a/defaults');
   });
 
   it('should only report no mods when nothing but _config templates are installed', () => {
@@ -403,8 +403,8 @@ describe('AdminService', () => {
     (service as any).updateStatus((status: any) => status.templates['fn/test'] = {
       tag: 'fn/test',
       config: {
-        actions: [{ fn: 'test', label: 'ref', global: true }, { type: 'user', fn: 'test', label: 'user', global: true }],
-        advancedActions: [{ type: 'ext', fn: 'test', label: 'ext', global: true }],
+        actions: [{ event: 'test', label: 'ref', global: true }, { type: 'user', event: 'test', label: 'user', global: true }],
+        advancedActions: [{ type: 'ext', event: 'test', label: 'ext', global: true }],
       },
     });
     expect(service.getActions([]).map((a: any) => a.label)).toEqual(['ref']);
@@ -416,7 +416,7 @@ describe('AdminService', () => {
   it('should only show remote actions when remote', () => {
     (service as any).updateStatus((status: any) => status.templates['fn/test'] = {
       tag: 'fn/test',
-      config: { actions: [{ type: 'user', remote: true, fn: 'test', label: 'test', global: true }] },
+      config: { actions: [{ type: 'user', remote: true, event: 'test', label: 'test', global: true }] },
     });
     expect(service.getActions(['+user/bob'], undefined, 'user', true).map((a: any) => a.label)).toEqual(['test']);
     expect(service.getActions(['+user/bob'], undefined, 'user')).toEqual([]);

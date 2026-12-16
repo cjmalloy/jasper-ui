@@ -45,32 +45,4 @@ describe('FnService', () => {
     req.flush('https://example.com/rss');
     expect(result).toBe('https://example.com/rss');
   });
-
-  it('posts to the server function', () => {
-    service.post$('oembed/defaults').subscribe();
-    const req = httpMock.expectOne(r => r.url.endsWith('/api/v1/fn/oembed/defaults'));
-    expect(req.request.method).toBe('POST');
-    req.flush(null);
-  });
-
-  it('passes params to the server function', () => {
-    service.post$('origin/outbox', { type: 'user', tag: '+user/bob' }).subscribe();
-    const req = httpMock.expectOne(r => r.url.endsWith('/api/v1/fn/origin/outbox'));
-    expect(req.request.params.get('type')).toBe('user');
-    expect(req.request.params.get('tag')).toBe('+user/bob');
-    req.flush(null);
-  });
-
-  it.each([
-    [403, 'Forbidden'],
-    [404, 'Not Found'],
-  ])('ignores a missing Template (%i)', (status, statusText) => {
-    const next = vi.fn();
-    const error = vi.fn();
-    service.post$('oembed/defaults').subscribe({ next, error });
-    httpMock.expectOne(r => r.url.endsWith('/api/v1/fn/oembed/defaults'))
-      .flush(null, { status, statusText });
-    expect(next).toHaveBeenCalledWith(null);
-    expect(error).not.toHaveBeenCalled();
-  });
 });

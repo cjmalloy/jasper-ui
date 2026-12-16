@@ -128,9 +128,9 @@ describe('ActionListComponent', () => {
       tag: 'fn/test',
       config: {
         actions: [
-          { fn: 'ref', label: 'ref', global: true },
-          { type: 'user', fn: 'test', label: 'user', global: true },
-          { type: 'ext', fn: 'test', label: 'ext', global: true },
+          { event: 'post:fn/ref', label: 'ref', global: true },
+          { type: 'user', event: 'post:fn/test', label: 'user', global: true },
+          { type: 'ext', event: 'post:fn/test', label: 'ext', global: true },
         ],
       },
     });
