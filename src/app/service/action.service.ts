@@ -16,7 +16,7 @@ import { hasPrefix, hasTag, subOrigin } from '../util/tag';
 import { AdminService } from './admin.service';
 import { BackupService } from './api/backup.service';
 import { ExtService } from './api/ext.service';
-import { FnOptions, FnService } from './api/fn.service';
+import { FnService } from './api/fn.service';
 import { RefService } from './api/ref.service';
 import { StompService } from './api/stomp.service';
 import { TaggingService } from './api/tagging.service';
@@ -39,7 +39,6 @@ export class ActionService {
 
   wrap(ref?: Ref): PluginApi {
     let o: Subscription | undefined = undefined;
-    const run = <T>(template: string, options?: FnOptions) => this.fn.run<T>(template, options);
     return {
       comment: debounce((comment: string) => {
         if (!ref) throw 'Error: No ref to save';
@@ -59,7 +58,7 @@ export class ActionService {
       download: (a: DownloadAction) => {
         this.download(a, ref);
       },
-      fn: Object.assign(run, { run }),
+      fn: (template, options) => this.fn.run(template, options),
       tag: (tag: string) => {
         if (!ref) throw 'Error: No ref to tag';
         this.tag(tag, ref);

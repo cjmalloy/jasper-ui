@@ -32,8 +32,6 @@ describe('ActionService', () => {
 
     expect(await firstValueFrom(service.wrap().fn('fn/scrape/web', { params: { url: 'https://example.com' } }))).toBe('ok');
     expect(run).toHaveBeenCalledWith('fn/scrape/web', { params: { url: 'https://example.com' } });
-    expect(await firstValueFrom(service.wrap().fn.run('fn/scrape/rss'))).toBe('ok');
-    expect(run).toHaveBeenCalledWith('fn/scrape/rss', undefined);
   });
 
   it('should store a single plugin value', async () => {

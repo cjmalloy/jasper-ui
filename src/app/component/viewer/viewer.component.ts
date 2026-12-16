@@ -17,7 +17,7 @@ import {
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { FormControl } from '@angular/forms';
 import { isEqual, pickBy, some, uniq, without } from 'lodash-es';
-import { BehaviorSubject, catchError, EMPTY, firstValueFrom, Observable, of, startWith, Subject, switchMap } from 'rxjs';
+import { BehaviorSubject, catchError, EMPTY, firstValueFrom, of, startWith, Subject, switchMap } from 'rxjs';
 import { ImageDirective } from '../../directive/image.directive';
 import { ResizeHandleDirective } from '../../directive/resize-handle.directive';
 import { ResizeDirective } from '../../directive/resize.directive';
@@ -30,7 +30,6 @@ import { codeLanguage } from '../../mods/media/code';
 import { pdfEmbedUrl } from '../../mods/media/pdf';
 import { ActionService } from '../../service/action.service';
 import { AdminService } from '../../service/admin.service';
-import { FnOptions } from '../../service/api/fn.service';
 import { ProxyService } from '../../service/api/proxy.service';
 import { RefService } from '../../service/api/ref.service';
 import { AuthzService } from '../../service/authz.service';
@@ -693,7 +692,6 @@ export class ViewerComponent {
 
   /** Plugin UI API for the editor preview. Edits go to the editor and never to the server. */
   private readonly previewActions = computed<PluginApi>(() => {
-    const run = <T>(template: string, options?: FnOptions): Observable<T> => (options?.method || 'GET') === 'GET' ? this.actions.wrap().fn.run<T>(template, options) : EMPTY;
     const setTags = (tags: string[]) => {
       this.tags.set(tags);
       this.tagsChange.emit(tags);
@@ -707,7 +705,7 @@ export class ViewerComponent {
       event: () => {},
       emit: () => {},
       download: (a: DownloadAction) => this.actions.download(a, this.refOrDefault()),
-      fn: Object.assign(run, { run }),
+      fn: (template, options) => (options?.method || 'GET') === 'GET' ? this.actions.wrap().fn(template, options) : EMPTY,
       tag: (tag: string) => {
         const tags = this.tags() || [];
         setTags(hasTag(tag, tags) ? tags.filter(t => !expandedTagsInclude(t, tag)) : [...tags, tag]);
