@@ -37,6 +37,7 @@ import { tagLink } from '../../util/format';
 import { printError } from '../../util/http';
 import { hasPrefix, parentTag } from '../../util/tag';
 import { ConfirmActionComponent } from '../action/confirm-action/confirm-action.component';
+import { EntityActionsComponent } from '../action/entity-actions/entity-actions.component';
 
 @Component({
   selector: 'app-ext',
@@ -50,7 +51,7 @@ import { ConfirmActionComponent } from '../action/confirm-action/confirm-action.
     '[class.upload]': "uploadedFile()",
     '[class.exists]': "existsFile()",
   },
-  imports: [FloatingDirective, 
+  imports: [EntityActionsComponent, FloatingDirective, 
     RelativePipe,
     FakeLinkDirective,
     forwardRef(() => ExtFormComponent),

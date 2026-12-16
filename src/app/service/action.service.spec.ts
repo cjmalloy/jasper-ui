@@ -238,9 +238,9 @@ describe('ActionService', () => {
       return of(null);
     }));
 
-    await firstValueFrom(service.apply$([{ event: 'post:fn/origin/init' }, { download: '{}' }], ref));
+    await firstValueFrom(service.apply$({ fn: 'origin/init', download: '{}' }, ref));
 
-    expect(run).toHaveBeenCalledWith('fn/origin/init', { method: 'POST', params: { url: 'https://example.com', refOrigin: '@main' } });
+    expect(run).toHaveBeenCalledWith('origin/init', { method: 'POST', params: { url: 'https://example.com', refOrigin: '@main' } });
     expect(order).toEqual(['fn', 'download']);
   });
 
@@ -253,8 +253,16 @@ describe('ActionService', () => {
       return of(null);
     }));
 
-    await firstValueFrom(service.apply$([{ event: 'post:fn/origin/init' }, { download: '{}' }], ref), { defaultValue: null }).catch(() => null);
+    await firstValueFrom(service.apply$({ fn: 'origin/init', download: '{}' }, ref), { defaultValue: null }).catch(() => null);
 
     expect(downloaded).toBe(false);
+  });
+
+  it('should pass an entity to a server function', async () => {
+    const run = vi.spyOn((service as any).fns, 'run').mockReturnValue(of(null));
+
+    await firstValueFrom(service.applyEntity$({ fn: 'origin/outbox' }, { type: 'user', tag: '+user/bob', origin: '@main.other' }));
+
+    expect(run).toHaveBeenCalledWith('origin/outbox', { method: 'POST', params: { type: 'user', tag: '+user/bob', tagOrigin: '@main.other' } });
   });
 });

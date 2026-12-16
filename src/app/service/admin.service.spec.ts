@@ -397,4 +397,17 @@ describe('AdminService', () => {
     expect(buttons[0].toggle).toBe('plugin/test');
     expect(button).toEqual({ label: '🧪️', ribbon: true });
   });
+
+  it('should only show remote entity actions on matching entities in a sub-origin', () => {
+    vi.spyOn(TestBed.inject(Store).account, 'origin').mockReturnValue('@main');
+    (service as any).updateStatus((status: any) => status.templates['fn/test'] = {
+      tag: 'fn/test',
+      config: { entityActions: [{ entities: ['user'], remote: true, fn: 'test', label: 'test', global: true }] },
+    });
+    const labels = (tag: string, origin: string, type: any = 'user') => service.getEntityActions({ type, tag, origin }).map(a => a.label);
+    expect(labels('+user/bob', '@main.other')).toEqual(['test']);
+    expect(labels('+user/bob', '@main')).toEqual([]);
+    expect(labels('+user/bob', '@other')).toEqual([]);
+    expect(labels('+user/bob', '@main.other', 'ext')).toEqual([]);
+  });
 });

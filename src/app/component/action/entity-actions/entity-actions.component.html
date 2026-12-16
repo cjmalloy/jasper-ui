@@ -1,0 +1,12 @@
+@for (g of groups(); track g.label) {
+  @if (g.confirm; as message) {
+    <app-confirm-action class="entity-action"
+                        [message]="message"
+                        [action]="g.apply$"
+                        [appTitle]="g.actions">{{ g.label }}</app-confirm-action>
+  } @else {
+    <app-inline-button class="entity-action"
+                       [action]="g.apply$"
+                       [appTitle]="g.actions">{{ g.label }}</app-inline-button>
+  }
+}

@@ -7923,27 +7923,27 @@ Each response contains the converted Markdown from a specific source format.</so
         <source>🏛️📬️ Origin Outbox</source>
         <target>🏛️📬️ オリジン送信トレイ</target>
       </trans-unit>
-      <trans-unit id="4488746181528613163" datatype="html">
-        <source>Create an outbox sub-origin for a remote origin. Every Ref in the
-      remote&apos;s outbox (plugin/outbox/{remote}) is pushed to the outbox, and all users who
-      have signed the origin may pull from it.
+      <trans-unit id="7857898878217525457" datatype="html">
+        <source>Let a remote user pull their messages from an outbox sub-origin.
+      Every Ref in the remote&apos;s outbox (plugin/outbox/{remote}) is pushed to the outbox,
+      and the remote user may read their own mailbox there.
       The push goes through the server&apos;s own API, so it must accept writes the same way as scripts.</source>
-        <target>リモートオリジン用の送信トレイサブオリジンを作成します。リモートの送信トレイ
-      (plugin/outbox/{remote}) のすべてのRefが送信トレイにプッシュされ、オリジンに署名した
-      すべてのユーザーがそこからプルできます。
+        <target>リモートユーザーが送信トレイサブオリジンからメッセージをプルできるようにします。
+      リモートの送信トレイ (plugin/outbox/{remote}) のすべてのRefが送信トレイにプッシュされ、
+      リモートユーザーはそこで自分のメールボックスを読むことができます。
       プッシュはサーバー自身のAPIを経由するため、スクリプトと同じ方法で書き込みを受け付ける必要があります。</target>
       </trans-unit>
       <trans-unit id="4757412079977813510" datatype="html">
         <source>outbox</source>
         <target>送信トレイ</target>
       </trans-unit>
-      <trans-unit id="6295848782298467838" datatype="html">
-        <source>Push this remote&apos;s outbox to a sub-origin that all signing users may pull from.</source>
-        <target>このリモートの送信トレイを、署名したすべてのユーザーがプルできるサブオリジンにプッシュします。</target>
+      <trans-unit id="8553901967835256788" datatype="html">
+        <source>Push this remote&apos;s outbox to a sub-origin that this user may pull their messages from.</source>
+        <target>このリモートの送信トレイを、このユーザーがメッセージをプルできるサブオリジンにプッシュします。</target>
       </trans-unit>
-      <trans-unit id="2815899755362066147" datatype="html">
-        <source>Are you sure you want to create an outbox and let all signing users pull from it?</source>
-        <target>送信トレイを作成し、署名したすべてのユーザーがそこからプルできるようにしてもよろしいですか？</target>
+      <trans-unit id="6892781755446270851" datatype="html">
+        <source>Are you sure you want to let this user pull their messages from an outbox?</source>
+        <target>このユーザーが送信トレイからメッセージをプルできるようにしてもよろしいですか？</target>
       </trans-unit>
       <trans-unit id="1269111960920949095" datatype="html">
         <source>Modified:</source>

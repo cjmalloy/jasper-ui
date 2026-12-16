@@ -6,7 +6,7 @@ import { catchError, concat, defer, last, map, merge, Observable, of, Subscripti
 import { tap } from 'rxjs/operators';
 import { PluginApi } from '../model/plugin';
 import { equalsRef, Ref, writeRef } from '../model/ref';
-import { Action, DownloadAction, downloadModel, EmitAction, emitModels } from '../model/tag';
+import { Action, DownloadAction, downloadModel, EmitAction, emitModels, EntityAction, Tag } from '../model/tag';
 import { deleteNotice } from '../mods/delete';
 import { Store } from '../store/store';
 import { merge3 } from '../util/diff';
@@ -107,9 +107,6 @@ export class ActionService {
           deleted = true;
         } else if (a.event === 'regen:mark') {
           tasks.push(this.backups.mark(ref.origin || '', ref.url));
-        } else if (a.event.startsWith('post:fn/')) {
-          tasks.push(this.fns.post(a.event.substring('post:'.length), ref));
-          reload = true;
         } else if (a.event === 'regen') {
           tasks.push(this.backups.regen(ref.origin || '', ref.url));
           reload = true;
@@ -117,6 +114,10 @@ export class ActionService {
           tasks.push(this.event$(a.event, ref, repost));
           reload = true;
         }
+      }
+      if ('fn' in a) {
+        tasks.push(this.fns.post(a.fn, ref));
+        reload = true;
       }
       if ('emit' in a) {
         tasks.push(this.emit$(a, ref));
@@ -132,6 +133,23 @@ export class ActionService {
     return reload && !deleted
       ? this.store.eventBus.runAndReload$(stream$, ref)
       : this.store.eventBus.catchError$(stream$, ref);
+  }
+
+  /**
+   * Apply actions to an Ext, User, Plugin or Template.
+   */
+  applyEntity$(actions: EntityAction | EntityAction[], entity: Tag) {
+    if (!isArray(actions)) actions = [actions];
+    const tasks: Observable<any>[] = [];
+    for (const a of actions) {
+      if ('fn' in a) tasks.push(this.fns.post(a.fn, entity));
+      if ('event' in a) tasks.push(defer(() => {
+        this.store.eventBus.fireEntity(a.event, entity);
+        return of(null);
+      }));
+    }
+    if (!tasks.length) return of(null);
+    return concat(...tasks).pipe(last());
   }
 
   event(event: string, ref?: Ref, repost?: Ref) {

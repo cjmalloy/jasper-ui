@@ -47,6 +47,9 @@
       <a class="fake-link" (click)="toggleViewSource()" i18n>source</a>
     }
     <a class="fake-link" (click)="download()" i18n>download</a>
+    @if (ext().modified) {
+      <app-entity-actions [entity]="ext()" type="ext" (error)="serverError.set($event)" />
+    }
     @if (store.account.mod || writeAccess()) {
       <app-confirm-action [action]="delete$" i18n>delete</app-confirm-action>
     }

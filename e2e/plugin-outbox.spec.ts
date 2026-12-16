@@ -155,6 +155,24 @@ test.describe.serial('Outbox Plugin: Remote Notifications', () => {
     await expect(page.locator('.settings .notification')).toBeHidden();
   });
 
+  test('@\u{ff20}main : outbox action only on remote users', async ({ page }) => {
+    const remoteUsers = origin + '.repl';
+    await page.goto('/settings/user?debug=ADMIN&showRemotes', { waitUntil: 'networkidle' });
+    const userRow = (o: string) => page.locator('.profile', { has: page.locator('.link .host', { hasText: `(${o})` }) });
+    await expect(userRow(remoteUsers).first()).toBeVisible();
+    await expect(userRow(remoteUsers).first().locator('.actions .entity-action', { hasText: 'outbox' })).toBeVisible();
+    await expect(page.locator('.profile', { hasNot: page.locator('.link .host', { hasText: remoteUsers }) })
+      .locator('.entity-action', { hasText: 'outbox' })).toHaveCount(0);
+    const tag = (await userRow(remoteUsers).first().locator('.link a').getAttribute('href'))!;
+    const post = page.waitForRequest(req => req.url().includes('/api/v1/fn/origin/outbox') && req.method() === 'POST');
+    await userRow(remoteUsers).first().locator('.entity-action', { hasText: 'outbox' }).click();
+    await userRow(remoteUsers).first().locator('.entity-action .fake-link', { hasText: 'yes' }).click();
+    const params = new URL((await post).url()).searchParams;
+    expect(params.get('type')).toBe('user');
+    expect(params.get('tagOrigin')).toBe(remoteUsers);
+    expect(decodeURIComponent(tag)).toContain(params.get('tag')! + remoteUsers);
+  });
+
   test('@\u{ff20}main : local bob is different from remote bob', async ({ page }) => {
     await page.goto('/?debug=USER&tag=bob', { waitUntil: 'networkidle' });
     await expect(page.locator('.settings .notification')).toBeHidden();

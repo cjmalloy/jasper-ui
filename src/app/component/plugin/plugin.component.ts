@@ -20,6 +20,7 @@ import { downloadPluginExport, downloadTag } from '../../util/download';
 import { controlState, scrollToFirstInvalid } from '../../util/form';
 import { printError } from '../../util/http';
 import { ConfirmActionComponent } from '../action/confirm-action/confirm-action.component';
+import { EntityActionsComponent } from '../action/entity-actions/entity-actions.component';
 import { InlineButtonComponent } from '../action/inline-button/inline-button.component';
 import { LoadingComponent } from '../loading/loading.component';
 
@@ -27,7 +28,7 @@ import { LoadingComponent } from '../loading/loading.component';
   selector: 'app-plugin',
   templateUrl: './plugin.component.html',
   styleUrls: ['./plugin.component.scss'],
-  imports: [FloatingDirective, 
+  imports: [EntityActionsComponent, FloatingDirective, 
     RelativePipe,FakeLinkDirective, RouterLink, ConfirmActionComponent, InlineButtonComponent, ReactiveFormsModule, PluginFormComponent, LoadingComponent, DiffComponent],
   host: {
     '[attr.tabindex]': '0',

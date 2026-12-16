@@ -8,7 +8,7 @@ import { Ext } from '../model/ext';
 import { Page } from '../model/page';
 import { Plugin } from '../model/plugin';
 import { Ref } from '../model/ref';
-import { bundleSize, clear, condition, Config, EditorButton, Mod, TagPageArgs } from '../model/tag';
+import { bundleSize, clear, condition, Config, EditorButton, Mod, Tag, TagPageArgs } from '../model/tag';
 import { Template } from '../model/template';
 import { tagDeleteNotice } from '../mods/delete';
 import { pdfEmbedUrl } from '../mods/media/pdf';
@@ -19,7 +19,7 @@ import { equalBundle } from '../util/diff';
 import { modId } from '../util/format';
 import { getExtension, getHost } from '../util/http';
 import { convertFilter, validFilterColumn, validGeoFilter, validSortColumn } from '../util/query';
-import { addHierarchicalTags, directChild, hasPrefix, hasTag, localTag, tagIntersection, tagOrigin, test } from '../util/tag';
+import { addHierarchicalTags, directChild, hasPrefix, hasQuery, hasTag, isSubOrigin, localTag, tagIntersection, tagOrigin, test } from '../util/tag';
 import { PluginService } from './api/plugin.service';
 import { RefService } from './api/ref.service';
 import { TemplateService } from './api/template.service';
@@ -696,6 +696,10 @@ export class AdminService {
     return this.configProperty('advancedActions');
   });
 
+  readonly entityActions = computed(() => {
+    return this.configProperty('entityActions');
+  });
+
   readonly themes = computed(() => {
     return this.configProperty('themes');
   });
@@ -822,6 +826,24 @@ export class AdminService {
     return this.advancedActions()
       .flatMap(p => p.config!.advancedActions!.filter(a => {
         if (a.condition && !condition(a.condition, config?.[p.tag])) return false;
+        if (a.global) return true;
+        return hasTag(p.tag, match);
+      }).map(addParent(p)))
+      .filter(a => !a.role || this.auth.hasRole(a.role));
+  }
+
+  /**
+   * Actions for an Ext, User, Plugin or Template.
+   */
+  getEntityActions(entity: Tag & { config?: any }) {
+    const match = ['plugin', entity.tag];
+    const local = this.store.account.origin();
+    return this.entityActions()
+      .flatMap(p => p.config!.entityActions!.filter(a => {
+        if (a.entities && (!entity.type || !a.entities.includes(entity.type))) return false;
+        if (a.remote && (!entity.origin || entity.origin === local || !isSubOrigin(local, entity.origin))) return false;
+        if (a.condition && !condition(a.condition, entity.config)) return false;
+        if (a.if && !hasQuery(a.if, [entity.tag])) return false;
         if (a.global) return true;
         return hasTag(p.tag, match);
       }).map(addParent(p)))

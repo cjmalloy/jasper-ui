@@ -22,6 +22,9 @@
   }
   <a class="fake-link" (click)="download()" i18n>download</a>
   <a class="fake-link connect-action" (click)="connect()" i18n>connect</a>
+  @if (created()) {
+    <app-entity-actions [entity]="user()!" type="user" (error)="serverError.set($event)" />
+  }
   @if (store.account.root() && store.account.mod && config.scim && !profile()) {
     <app-inline-button [action]="activate$" i18n>sync</app-inline-button>
   }

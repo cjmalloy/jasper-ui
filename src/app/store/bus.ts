@@ -3,6 +3,7 @@ import { computed, signal } from '@angular/core';
 import { catchError, Observable, Subject, throwError } from 'rxjs';
 import { tap } from 'rxjs/operators';
 import { Ref } from '../model/ref';
+import { Tag } from '../model/tag';
 import { printError } from '../util/http';
 
 export type progress = (msg?: string, p?: number) => void;
@@ -10,6 +11,10 @@ export type BusEvent = {
   event: string,
   ref?: Ref,
   repost?: Ref,
+  /**
+   * Ext, User, Plugin or Template the event was fired on.
+   */
+  entity?: Tag,
   errors: string[],
 };
 
@@ -26,13 +31,20 @@ export class EventBus {
   readonly progressNum = computed(() => this.progressState().num);
   readonly progressDen = computed(() => this.progressState().den);
 
-  private setState(event: string, ref?: Ref, repost?: Ref, errors: string[] = []) {
-    this.events.next({ event, ref, repost, errors });
-    console.log('🚌️ Event Bus:', event, event === 'error' ? errors : '', ref);
+  private setState(event: string, ref?: Ref, repost?: Ref, errors: string[] = [], entity?: Tag) {
+    this.events.next({ event, ref, repost, entity, errors });
+    console.log('🚌️ Event Bus:', event, event === 'error' ? errors : '', ref || entity);
   }
 
   fire(event: string, ref?: Ref, repost?: Ref) {
     this.setState(event, ref, repost);
+  }
+
+  /**
+   * Fire an event on an Ext, User, Plugin or Template.
+   */
+  fireEntity(event: string, entity: Tag) {
+    this.setState(event, undefined, undefined, [], entity);
   }
 
   fireError(errors: string[], ref?: Ref) {

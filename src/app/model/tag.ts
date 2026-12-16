@@ -178,6 +178,10 @@ export interface Config extends Tag {
      */
     advancedActions?: Action[],
     /**
+     * Add an action to the Ext, User, Plugin and Template actions bar.
+     */
+    entityActions?: EntityAction[],
+    /**
      * Add themes.
      */
     themes?: Record<string, string>,
@@ -493,7 +497,7 @@ export interface EditorButton {
   _on?: boolean;
 }
 
-export type Action = (TagAction | ResponseAction | EmitAction | DownloadAction | EventAction) & {
+export type Action = (TagAction | ResponseAction | EmitAction | DownloadAction | FnAction | EventAction) & {
   /**
    * Display confirm message.
    */
@@ -504,6 +508,24 @@ export type Action = (TagAction | ResponseAction | EmitAction | DownloadAction |
    * runs the hotkey variant while the hotkey is held.
    */
   hotkey?: boolean;
+};
+
+export type EntityType = 'ext' | 'user' | 'plugin' | 'template';
+
+export type EntityAction = (FnAction | EventAction) & {
+  /**
+   * Only show on these entity types. Shows on all if unset.
+   */
+  entities?: EntityType[];
+  /**
+   * Only show on entities in a sub-origin of the local origin,
+   * such as Users pulled from a remote origin.
+   */
+  remote?: boolean;
+  /**
+   * Display confirm message.
+   */
+  confirm?: string;
 };
 
 export interface ActionGroup {
@@ -597,6 +619,21 @@ export interface DownloadAction extends Visibility {
    * Download the templated json as a file.
    */
   download: string;
+  /**
+   * Handlebars template label.
+   */
+  label?: string;
+}
+
+export interface FnAction extends Visibility {
+  /**
+   * POST to the server function enabled by the fn/{path} Template.
+   * A Ref is sent in the url and refOrigin query params, and an Ext,
+   * User, Plugin or Template in the type, tag and tagOrigin query params.
+   * Runs before a download in the same action, so the file is only
+   * downloaded if the function succeeds.
+   */
+  fn: string;
   /**
    * Handlebars template label.
    */
