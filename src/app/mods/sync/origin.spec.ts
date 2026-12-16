@@ -71,7 +71,7 @@ describe('originPlugin connect', () => {
       origins: { origins: () => origins },
       eventBus: { events: { subscribe: (fn: any) => listener = fn } },
     };
-    new Function('window', 'store', 'configService', 'actionService', script)({}, store, { api }, { download });
+    new Function('store', 'configService', 'actionService', script)(store, { api }, { download });
     listener({ event: 'origin/connect', user });
     return downloadModel(download.mock.calls[0][0]);
   };

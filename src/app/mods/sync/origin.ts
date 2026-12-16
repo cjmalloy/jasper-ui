@@ -32,8 +32,7 @@ export const originPlugin: Plugin = {
     // language=HTML
     snippet: `
       <script>
-        window.originConnect?.unsubscribe();
-        window.originConnect = store.eventBus.events.subscribe(({ event, user }) => {
+        store.eventBus.events.subscribe(({ event, user }) => {
           if (event !== 'origin/connect' || !user) return;
           const origin = user.origin || '';
           const subOrigin = (local, name) => !name ? local || '' : (local ? local + '.' : '@') + name.replace(/^@/, '');
