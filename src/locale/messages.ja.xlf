@@ -9848,6 +9848,18 @@ Each response contains the converted Markdown from a specific source format.</so
         <source>PostgreSQL text search configuration. Changing it rewrites and locks the ref table.</source>
         <target>PostgreSQLのテキスト検索設定です。変更するとrefテーブルが再書き込みされ、ロックされます。</target>
       </trans-unit>
+      <trans-unit id="1708424693351171029" datatype="html">
+        <source>📞️ Calling Function</source>
+        <target>📞️ 着信関数</target>
+      </trans-unit>
+      <trans-unit id="3503490449113387785" datatype="html">
+        <source>Enable showing who is calling in a chatroom with /api/v1/fn/chat/calling.</source>
+        <target>/api/v1/fn/chat/calling でチャットルームで誰が呼び出しているかを表示します。</target>
+      </trans-unit>
+      <trans-unit id="8500841228011556756" datatype="html">
+        <source>{name} is calling</source>
+        <target>{name}さんが呼び出し中</target>
+      </trans-unit>
       <trans-unit id="1472335438556244898" datatype="html">
         <source>Tag Page</source>
         <target>タグページ</target>

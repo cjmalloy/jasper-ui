@@ -7998,7 +7998,11 @@ Private tags start with an underscore.
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mods/chat.ts</context>
-          <context context-type="linenumber">136</context>
+          <context context-type="linenumber">135</context>
+        </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mods/chat.ts</context>
+          <context context-type="linenumber">185</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mods/clipboard.ts</context>
@@ -8665,6 +8669,10 @@ Private tags start with an underscore.
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mods/ai/translate.ts</context>
           <context context-type="linenumber">29</context>
+        </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mods/chat.ts</context>
+          <context context-type="linenumber">144</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mods/draft.ts</context>
@@ -10384,6 +10392,10 @@ Private tags start with an underscore.
           <context context-type="sourcefile">src/app/mods/chat.ts</context>
           <context context-type="linenumber">133</context>
         </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mods/chat.ts</context>
+          <context context-type="linenumber">182</context>
+        </context-group>
       </trans-unit>
       <trans-unit id="1760486941548606273" datatype="html">
         <source>🗨️ chat/</source>
@@ -10505,60 +10517,81 @@ Private tags start with an underscore.
           <context context-type="linenumber">124</context>
         </context-group>
       </trans-unit>
+      <trans-unit id="1708424693351171029" datatype="html">
+        <source>📞️ Calling Function</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mods/chat.ts</context>
+          <context context-type="linenumber">131</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="3503490449113387785" datatype="html">
+        <source>Enable showing who is calling in a chatroom with /api/v1/fn/chat/calling.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mods/chat.ts</context>
+          <context context-type="linenumber">136</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="8500841228011556756" datatype="html">
+        <source>{name} is calling</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mods/chat.ts</context>
+          <context context-type="linenumber">173</context>
+        </context-group>
+      </trans-unit>
       <trans-unit id="2344929101735853930" datatype="html">
         <source>📞️ Video Call</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mods/chat.ts</context>
-          <context context-type="linenumber">131</context>
+          <context context-type="linenumber">180</context>
         </context-group>
       </trans-unit>
       <trans-unit id="4161827698228185049" datatype="html">
         <source>Join others in a video call</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mods/chat.ts</context>
-          <context context-type="linenumber">137</context>
+          <context context-type="linenumber">186</context>
         </context-group>
       </trans-unit>
       <trans-unit id="3822966180583212693" datatype="html">
         <source>Candidates: </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mods/chat.ts</context>
-          <context context-type="linenumber">161</context>
+          <context context-type="linenumber">210</context>
         </context-group>
       </trans-unit>
       <trans-unit id="2405026999475509249" datatype="html">
         <source>+ Add Candidate</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mods/chat.ts</context>
-          <context context-type="linenumber">162</context>
+          <context context-type="linenumber">211</context>
         </context-group>
       </trans-unit>
       <trans-unit id="5155228583367491266" datatype="html">
         <source>Offer Type</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mods/chat.ts</context>
-          <context context-type="linenumber">191</context>
+          <context context-type="linenumber">240</context>
         </context-group>
       </trans-unit>
       <trans-unit id="5687593619536341548" datatype="html">
         <source>Offer SDP</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mods/chat.ts</context>
-          <context context-type="linenumber">197</context>
+          <context context-type="linenumber">246</context>
         </context-group>
       </trans-unit>
       <trans-unit id="103450073191293956" datatype="html">
         <source>Answer Type</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mods/chat.ts</context>
-          <context context-type="linenumber">210</context>
+          <context context-type="linenumber">259</context>
         </context-group>
       </trans-unit>
       <trans-unit id="5893085126483662103" datatype="html">
         <source>Answer SDP</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mods/chat.ts</context>
-          <context context-type="linenumber">216</context>
+          <context context-type="linenumber">265</context>
         </context-group>
       </trans-unit>
       <trans-unit id="8152769947293450888" datatype="html">
