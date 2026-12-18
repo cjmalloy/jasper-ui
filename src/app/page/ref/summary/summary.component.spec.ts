@@ -29,4 +29,22 @@ describe('RefSummaryComponent', () => {
   it('should create', () => {
     expect(component).toBeTruthy();
   });
+
+  it('should tag replies internal when comments already exist', () => {
+    vi.spyOn(component.admin, 'getPlugin').mockImplementation(tag => tag === 'plugin/comment' ? { tag } as any : undefined);
+    component.store.view.ref.set({
+      url: 'https://example.com', origin: '',
+      metadata: { plugins: { 'plugin/comment': 2 } },
+    } as any);
+    expect(component.replyTags()).toEqual(expect.arrayContaining(['plugin/comment', 'internal']));
+  });
+
+  it('should tag replies internal when threads already exist', () => {
+    vi.spyOn(component.admin, 'getPlugin').mockImplementation(tag => tag === 'plugin/thread' ? { tag } as any : undefined);
+    component.store.view.ref.set({
+      url: 'https://example.com', origin: '',
+      metadata: { plugins: { 'plugin/thread': 2 } },
+    } as any);
+    expect(component.replyTags()).toEqual(expect.arrayContaining(['plugin/thread', 'internal']));
+  });
 });
