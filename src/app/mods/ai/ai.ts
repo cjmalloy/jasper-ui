@@ -1903,7 +1903,64 @@ export const aiMod: Mod = {
     {
       tag: 'plugin/llm/request',
       name: $localize`AI permission request`,
-      config: { mod: llmPlugin.config?.mod, version: 1, type: 'tool', inherit: false },
+      config: {
+        mod: llmPlugin.config?.mod, version: 1, type: 'tool', inherit: false,
+        // language=HTML
+        snippet: `
+          <script>
+            Handlebars.registerHelper('aiPermissionRequest', (ref, actions, el) => {
+              const request = ref?.plugins?.['plugin/llm/request'];
+              if (!request || !ref.modifiedString || !actions?.isAuthor || !actions.patch) return;
+              const current = ref.plugins['plugin/llm'] || {};
+              const updated = { ...current };
+              const roles = ${JSON.stringify(roles)};
+              const labels = [];
+              if (roles.includes(request.role)) {
+                labels.push(${JSON.stringify($localize`Role:`)} + ' ' + request.role);
+                if (roles.indexOf(request.role) > roles.indexOf(current.role)) updated.role = request.role;
+              }
+              const access = ${JSON.stringify({
+                read: $localize`Read Access:`,
+                write: $localize`Write Access:`,
+                tagRead: $localize`Tag Read Access:`,
+                tagWrite: $localize`Tag Write Access:`,
+              })};
+              for (const [key, label] of Object.entries(access)) {
+                const tags = request[key];
+                if (!Array.isArray(tags) || !tags.length || !tags.every(t =>
+                    typeof t === 'string' && /^[_+]?[a-z0-9]+([./][a-z0-9]+)*$/.test(t))) continue;
+                labels.push(label + ' ' + tags.join(', '));
+                updated[key] = [...new Set([...(current[key] || []), ...tags])];
+              }
+              if (!labels.length) return;
+              return {
+                summary: labels.join('; '),
+                bind: () => {
+                  const root = el.querySelector(':scope > .plugin_llm_request .ai-permission-request');
+                  if (!root) return;
+                  root.querySelector('.approve').onclick = () => actions.patch({
+                    plugins: { 'plugin/llm/request': null, 'plugin/llm': updated },
+                  });
+                  root.querySelector('.cancel').onclick = () => actions.patch({
+                    plugins: { 'plugin/llm/request': null },
+                  });
+                },
+              };
+            });
+          </script>
+        `,
+        // language=Handlebars
+        ui: `
+          {{#with (aiPermissionRequest ref actions el)}}
+          <div class="ai-permission-request">
+            <strong>${$localize`Requesting permissions:`}</strong> {{summary}}
+            <button class="approve" type="button">${$localize`OK`}</button>
+            <button class="cancel" type="button">${$localize`Cancel`}</button>
+            {{defer ../el bind}}
+          </div>
+          {{/with}}
+        `,
+      },
       schema: { optionalProperties: permissions },
     },
     {

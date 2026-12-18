@@ -22,7 +22,6 @@ import { authors, clickableLink, formatAuthor, getNiceTitle } from '../../../uti
 import { getScheme, printError } from '../../../util/http';
 import { hasTag, pluginResponses, tagOrigin } from '../../../util/tag';
 import { ActionListComponent } from '../../action/action-list/action-list.component';
-import { AiPermissionRequestComponent } from '../../action/ai-permission-request/ai-permission-request.component';
 import { InlineTagComponent } from '../../action/inline-tag/inline-tag.component';
 import { LoadingComponent } from '../../loading/loading.component';
 import { MdComponent } from '../../md/md.component';
@@ -45,7 +44,6 @@ import { ViewerComponent } from '../../viewer/viewer.component';
     LoadingComponent,
     NavComponent,
     ActionListComponent,
-    AiPermissionRequestComponent,
     InlineTagComponent,
   ],
 })

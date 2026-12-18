@@ -49,7 +49,6 @@ import { getScheme } from '../../util/http';
 import { printElement } from '../../util/print';
 import { addPluginResponse, hasTag, hasUserUrlResponse, pluginResponses, removeTag, tagOrigin } from '../../util/tag';
 import { ActionListComponent } from '../action/action-list/action-list.component';
-import { AiPermissionRequestComponent } from '../action/ai-permission-request/ai-permission-request.component';
 import { InlineTagComponent } from '../action/inline-tag/inline-tag.component';
 import { ViewerComponent } from '../viewer/viewer.component';
 import { CommentEditComponent } from './comment-edit/comment-edit.component';
@@ -71,7 +70,6 @@ import { CommentThreadComponent } from './comment-thread/comment-thread.componen
     CommentEditComponent,
     InlineTagComponent,
     ActionListComponent,
-    AiPermissionRequestComponent,
     CommentReplyComponent,
   ],
 })

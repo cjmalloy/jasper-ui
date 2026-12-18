@@ -32,9 +32,6 @@
       (pointerenter)="setHovering(true)"
       (pointerleave)="setHovering(false)">
   <div class="content" [class.has-title]="clickableLink() || title() && !focused()">
-    @if (ref().plugins?.['plugin/llm/request']) {
-      <app-ai-permission-request [ref]="ref()" />
-    }
     @if (tagLink()) {
       <app-nav [url]="ref().url" [text]="title()" />
     } @else if (clickableLink() && (title() && !focused() || !media())) {

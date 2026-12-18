@@ -165,8 +165,8 @@ Use a least-privileged account: tool results are sent to the provider and can ap
 The model can call `request_auth` before making a Jasper call or after a denial.
 Denied calls return the error and suggested permissions, but the model decides
 which permissions to request, if any. Only `request_auth`
-adds `plugin/llm/request` to the original prompt; it never grants access. On that prompt,
-the author can choose **OK** to merge the listed permissions into the Ref's `plugin/llm`
+adds `plugin/llm/request` to the original prompt; it never grants access. In the plugin UI
+on that prompt, the author can choose **OK** to merge the listed permissions into the Ref's `plugin/llm`
 settings or **Cancel** to dismiss the request without changing permissions. Set
 `plugin/llm.config.askPermission` to `false` to return only the error and disable `request_auth`.
 Stored Responses conversations resume from the private `_plugin/ai` on the parent reply
