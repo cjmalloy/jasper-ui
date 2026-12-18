@@ -92,21 +92,16 @@ describe('Navi Jasper tools', () => {
     })]);
   });
 
-  it('serves the inlined API docs for callable endpoints', async () => {
-    const { create, axios } = await run({}, {}, {
-      requestFirst: true, docs: [{}, { path: '/api/v1/proxy/prefetch/a.png?url=x' }, { path: '/api/v1/fn/a/b' }, { path: '/api/v1/user/keygen' }],
-    });
+  it('serves the inlined API docs by section', async () => {
+    const { create, axios } = await run({}, {}, { requestFirst: true, docs: [{}, { section: 'repl' }, { section: 'x' }] });
     expect(create.mock.calls[0][0].tools).toContainEqual(expect.objectContaining({ name: 'jasper_docs' }));
     expect(axios.request).not.toHaveBeenCalled();
-    const [index, prefetch, fn, missing] = create.mock.calls[1][0].input.map((i: { output: string }) => JSON.parse(i.output));
-    expect(index).toContain('GET /api/v1/ref/page');
-    expect(index).toContain('POST /pub/api/v1/repl/ref');
-    expect(index).not.toContain('POST /api/v1/ref');
-    expect(prefetch).toMatchObject({ path: '/api/v1/proxy/prefetch/{filename}', get: expect.any(Object) });
-    expect(fn.path).toBe('/api/v1/fn/{tag}');
-    expect(Object.keys(fn)).toEqual(['path', 'get']);
-    expect(missing.error).toContain('No docs');
-    expect(JSON.stringify(prefetch)).not.toContain('$ref');
+    const [all, repl, invalid] = create.mock.calls[1][0].input.map((i: { output: string }) => i.output);
+    for (const section of ['# types', '# ref', '# tag', '# repl', '# other']) expect(all).toContain(section);
+    expect(all).toContain('GET /api/v1/ref/page');
+    expect(repl).toContain('GET /pub/api/v1/repl/{type}/cursor');
+    expect(repl).not.toContain('# ref');
+    expect(JSON.parse(invalid).error).toBe('Invalid section');
   });
 
   it.each([false, true])('logs each tool call in debug mode (paused: %s)', async paused => {
