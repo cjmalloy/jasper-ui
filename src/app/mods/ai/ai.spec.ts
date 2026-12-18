@@ -5,8 +5,8 @@ import { naviQueryPlugin } from './navi';
 
 describe('Navi Jasper tools', () => {
   const run = async (settings: object, adminConfig = {}, {
-    askPermission = true, state, request, tag = 'plugin/delta/ai/navi',
-  }: { askPermission?: boolean, state?: object, request?: object, tag?: string } = {}) => {
+    askPermission = true, state, request, requestFirst = false, tag = 'plugin/delta/ai/navi',
+  }: { askPermission?: boolean, state?: object, request?: object, requestFirst?: boolean, tag?: string } = {}) => {
     const prompt = {
       url: 'spec:question', origin: '@test', tags: ['+user/alice', tag],
       comment: 'Question', sources: ['ai:parent'], plugins: { 'plugin/llm': settings },
@@ -30,7 +30,8 @@ describe('Navi Jasper tools', () => {
         .mockResolvedValueOnce({ status: 200 }).mockResolvedValueOnce({ status: 200 })
         .mockRejectedValueOnce({ response: { status: 403 } }),
     };
-    const create = vi.fn().mockResolvedValueOnce({
+    const create = vi.fn();
+    if (!requestFirst) create.mockResolvedValueOnce({
       id: 'intermediate',
       output: [
         { method: 'GET', path: '/api/v1/ref/page?query=_notes' },
@@ -82,13 +83,24 @@ describe('Navi Jasper tools', () => {
     });
   });
 
-  it('does not modify the prompt when the model skips asking or exceeds the recommendation', async () => {
+  it('does not modify the prompt when the model skips asking', async () => {
     const skipped = await run({});
     expect(skipped.refs).toHaveLength(1);
     expect(skipped.create.mock.calls[0][0].tools).toContainEqual(expect.objectContaining({ name: 'request_auth' }));
-    const excessive = await run({}, {}, { request: { role: 'ROLE_ADMIN' } });
-    expect(excessive.refs).toHaveLength(1);
-    expect(JSON.parse(excessive.create.mock.calls[2][0].input[0].output).error).toBeTruthy();
+  });
+
+  it.each([true, false])('records model-selected permissions without granting them (requestFirst: %s)', async requestFirst => {
+    const request = { role: 'ROLE_USER', write: ['_drafts'] };
+    const { refs, create, axios } = await run({}, {}, { request, requestFirst });
+    if (requestFirst) expect(axios.request).not.toHaveBeenCalled();
+    expect(refs[1].plugins['plugin/llm/request']).toEqual(request);
+    expect(JSON.parse(create.mock.calls.at(-1)![0].input[0].output)).toEqual({ requested: request, granted: false });
+  });
+
+  it('rejects proactive requests when the admin disables them', async () => {
+    const { refs, create } = await run({}, {}, { askPermission: false, requestFirst: true, request: { read: ['_notes'] } });
+    expect(refs).toHaveLength(1);
+    expect(JSON.parse(create.mock.calls[1][0].input[0].output).error).toBeTruthy();
   });
 
   it('sets the selected User-Tag unless the admin enables author tag inheritance', async () => {

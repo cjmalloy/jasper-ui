@@ -79,8 +79,8 @@ const jasper = {
 };
 const requestAuth = {
   name: 'request_auth',
-  description: 'Ask the user for the minimum permissions needed for denied Jasper calls. ' +
-    'Omit unnecessary fields, reduce the role or narrow tags. Skip this tool if you can answer without more access. ' +
+  description: 'Ask the user for the minimum permissions needed for Jasper calls, before or after a denial. ' +
+    'Suggested permissions are guidance. Skip this tool if you can answer without more access. ' +
     'This only records a request on the original prompt. It never grants access or retries the operation.',
   parameters: {
     type: 'object',
@@ -97,16 +97,17 @@ const mergePermissions = (target, grants) => {
     if (grants[key]?.length) target[key] = [...target[key] || [], ...grants[key]].filter(uniq);
   }
 };
-let recommendation, permissionRequest;
+let permissionRequest;
 const askPermission = enabled && (await pluginConfig('plugin/llm'))?.askPermission !== false;
 const jasperFunctions = askPermission ? [jasper, requestAuth] : [jasper];
 const recordRequest = grants => {
-  if (!recommendation || !grants || typeof grants !== 'object' || Array.isArray(grants) ||
-      !Object.keys(grants).length || !Object.entries(grants).every(([key, value]) => {
-        if (key === 'role') return roles.includes(value) && roles.indexOf(value) <= roles.indexOf(recommendation.role);
+  if (!askPermission) return '{"error":"Permission requests are disabled"}';
+  if (!grants || typeof grants !== 'object' || Array.isArray(grants) ||
+      !Object.entries(grants).every(([key, value]) => {
+        if (key === 'role') return roles.includes(value);
         return Object.hasOwn(accessHeaders, key) && Array.isArray(value) && value.every(tag =>
-          typeof tag === 'string' && tagPattern.test(tag) && recommendation[key]?.some(t => capturesDownwards(t, tag)));
-      })) return '{"error":"Request only permissions recommended for denied calls, or a narrower subset."}';
+          typeof tag === 'string' && tagPattern.test(tag));
+      })) return '{"error":"Invalid permission request"}';
   const requested = {};
   mergePermissions(requested, grants);
   if (!Object.keys(requested).length) return '{"error":"Empty permission request"}';
@@ -159,8 +160,6 @@ const recommendPermission = async (url, method, data) => {
   }
   if (roles.indexOf(role) > roles.indexOf(headers['User-Role'] || 'ROLE_ANONYMOUS')) needed.role = role;
   if (!Object.keys(needed).length) return;
-  recommendation ||= {};
-  mergePermissions(recommendation, needed);
   return needed;
 };
 const errorMessage = response => {
