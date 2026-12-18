@@ -10,7 +10,7 @@ export const naviQueryPlugin: Plugin = {
   name: $localize`👻️💭️ Ask Navi`,
   config: {
     mod: $localize`👻️ Navi Chat`,
-    version: 11,
+    version: 10,
     type: 'tool',
     default: false,
     add: true,
