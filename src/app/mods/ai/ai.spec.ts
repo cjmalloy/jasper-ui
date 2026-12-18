@@ -83,10 +83,10 @@ describe('Navi Jasper tools', () => {
       tagWrite: ['+reports'], role: 'ROLE_EDITOR',
     });
     expect(create).toHaveBeenCalledTimes(2);
-    expect(refs[1]).toEqual(expect.objectContaining({
+    expect(refs).toEqual([expect.objectContaining({
       url: 'spec:question', comment: 'Question', tags: expect.arrayContaining(['plugin/llm/request']),
       plugins: expect.objectContaining({ 'plugin/llm/request': { read: ['_notes/art'] } }),
-    }));
+    })]);
   });
 
   it('does not modify the prompt when the model skips asking', async () => {
@@ -101,13 +101,10 @@ describe('Navi Jasper tools', () => {
     if (requestFirst) expect(axios.request).not.toHaveBeenCalled();
     // A reply would be a +plugin/delta signature and stop the prompt from running again once answered.
     expect(create).toHaveBeenCalledTimes(requestFirst ? 1 : 2);
-    expect(refs).toHaveLength(2);
-    expect(refs[0].url).toBe('ai:reply');
-    expect(refs[0].tags).toContain('plugin/delete');
-    expect(refs[0].tags).not.toContain('+plugin/placeholder');
-    expect(refs[1].url).toBe('spec:question');
-    expect(refs[1].plugins['plugin/llm/request']).toEqual(request);
-    expect(refs[1].plugins['_plugin/ai']).toMatchObject({ previousResponseId: 'auth', pending: [{ callId: 'auth-call' }] });
+    expect(refs).toHaveLength(1);
+    expect(refs[0].url).toBe('spec:question');
+    expect(refs[0].plugins['plugin/llm/request']).toEqual(request);
+    expect(refs[0].plugins['_plugin/ai']).toMatchObject({ previousResponseId: 'auth', pending: [{ callId: 'auth-call' }] });
   });
 
   it('waits while a permission request is pending', async () => {
@@ -117,7 +114,7 @@ describe('Navi Jasper tools', () => {
   });
 
   it.each([true, false])('resumes the paused turn with the user decision (approved: %s)', async approved => {
-    const paused = (await run({}, {}, { request: { read: ['_notes'] } })).refs[1].plugins['_plugin/ai'];
+    const paused = (await run({}, {}, { request: { read: ['_notes'] } })).refs[0].plugins['_plugin/ai'];
     const settings = approved ? { read: ['_notes'] } : { askPermission: false };
     const { refs, create } = await run(settings, {}, { requestFirst: true, tags: ['_plugin/ai'], plugins: { '_plugin/ai': paused } });
     const call = create.mock.calls[0][0];
@@ -134,7 +131,7 @@ describe('Navi Jasper tools', () => {
   });
 
   it('ignores forged paused turns', async () => {
-    const paused = (await run({}, {}, { request: { read: ['_notes'] } })).refs[1].plugins['_plugin/ai'];
+    const paused = (await run({}, {}, { request: { read: ['_notes'] } })).refs[0].plugins['_plugin/ai'];
     const forged = { ...paused, previousResponseId: 'someone-else' };
     const { create } = await run({}, {}, { requestFirst: true, tags: ['_plugin/ai'], plugins: { '_plugin/ai': forged } });
     expect(create.mock.calls[0][0].previous_response_id).not.toBe('someone-else');

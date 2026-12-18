@@ -102,6 +102,10 @@ const config = ref.plugins?.['plugin/llm'] || response.plugins?.['plugin/llm'] ?
   ...ref.plugins?.['plugin/llm'] || {},
   ...response.plugins?.['plugin/llm'] || {},
 } : { ...await loadDefaults() };
+// Permissions approved or declined on the prompt apply to a placeholder created before the request.
+for (const key of ['role', 'read', 'write', 'tagRead', 'tagWrite', 'askPermission']) {
+  if (ref.plugins?.['plugin/llm']?.[key] !== undefined) config[key] = ref.plugins['plugin/llm'][key];
+}
 config.provider ||= DEFAULT_PROVIDER;
 config.vision ||= hasTag('plugin/image', ref) || hasTag('plugin/video', ref);
 config.audio ||= hasTag('plugin/audio', ref);
@@ -1269,16 +1273,13 @@ try {
 } catch (e) {
   if (e !== permissionPending) throw e;
   // Quit without a reply: a +plugin/delta response would stop the prompt from running again once answered.
-  // Retire the placeholder so the rerun creates a fresh one.
-  delete response.metadata;
-  response.comment = '';
-  response.tags = [...response.tags.filter(t => t !== '+plugin/placeholder'), 'plugin/delete', 'internal'].filter(uniq);
+  // The placeholder stays, so the rerun resumes with it.
   delete ref.metadata;
   ref.tags = [...ref.tags.filter(t => t !== '_plugin/ai'), 'plugin/llm/request', ...pause ? ['_plugin/ai'] : []].filter(uniq);
   ref.plugins = { ...ref.plugins, 'plugin/llm/request': permissionRequest };
   delete ref.plugins['_plugin/ai'];
   if (pause) ref.plugins['_plugin/ai'] = pause;
-  console.log(JSON.stringify({ ref: [response, ref] }));
+  console.log(JSON.stringify({ ref: [ref] }));
   process.exit(0);
 }
 let { completion, files, usage, res } = generated;
