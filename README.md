@@ -162,7 +162,8 @@ act on the author's behalf with all of the author's permissions. Turn it off to 
 `+user/...` or `_user/...` account (`aiUserTag`) instead. Jasper grants the full permissions
 of the selected account. Leave both options unset to use restricted grants.
 Use a least-privileged account: tool results are sent to the provider and can appear in replies.
-Denied calls return the error and suggested permissions to the model. It can skip asking
+`request_auth` is available alongside `jasper` from the first model call. Denied calls
+return the error and suggested permissions to the model. It can skip asking
 or call `request_auth` with the suggested permissions or a narrower subset. Only that call
 adds `plugin/llm/request` to the original prompt; it never grants access. Set
 `plugin/llm.config.askPermission` to `false` to return only the error and disable `request_auth`.

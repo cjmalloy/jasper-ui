@@ -85,7 +85,7 @@ describe('Navi Jasper tools', () => {
   it('does not modify the prompt when the model skips asking or exceeds the recommendation', async () => {
     const skipped = await run({});
     expect(skipped.refs).toHaveLength(1);
-    expect(skipped.create.mock.calls[1][0].tools).toContainEqual(expect.objectContaining({ name: 'request_auth' }));
+    expect(skipped.create.mock.calls[0][0].tools).toContainEqual(expect.objectContaining({ name: 'request_auth' }));
     const excessive = await run({}, {}, { request: { role: 'ROLE_ADMIN' } });
     expect(excessive.refs).toHaveLength(1);
     expect(JSON.parse(excessive.create.mock.calls[2][0].input[0].output).error).toBeTruthy();
@@ -120,6 +120,7 @@ describe('Navi Jasper tools', () => {
     const { refs, create, axios } = await run({}, admin, { askPermission: false });
     expect(axios.request.mock.calls[0][0].headers).toEqual({ 'Local-Origin': '@test', 'User-Tag': '+user/navi' });
     expect(JSON.parse(create.mock.calls[1][0].input[0].output)).toEqual({ error: 'Cannot read notes', status: 403 });
+    expect(create.mock.calls[0][0].tools).not.toContainEqual(expect.objectContaining({ name: 'request_auth' }));
     expect(create.mock.calls[1][0].tools).not.toContainEqual(expect.objectContaining({ name: 'request_auth' }));
     expect(refs).toHaveLength(1);
     expect(refs[0].url).toBe('ai:reply');

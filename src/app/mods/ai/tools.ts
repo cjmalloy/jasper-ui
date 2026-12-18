@@ -98,7 +98,8 @@ const mergePermissions = (target, grants) => {
   }
 };
 let recommendation, permissionRequest;
-const jasperFunctions = () => recommendation ? [jasper, requestAuth] : [jasper];
+const askPermission = enabled && (await pluginConfig('plugin/llm'))?.askPermission !== false;
+const jasperFunctions = askPermission ? [jasper, requestAuth] : [jasper];
 const recordRequest = grants => {
   if (!recommendation || !grants || typeof grants !== 'object' || Array.isArray(grants) ||
       !Object.keys(grants).length || !Object.entries(grants).every(([key, value]) => {
@@ -114,7 +115,7 @@ const recordRequest = grants => {
   return JSON.stringify({ requested, granted: false });
 };
 const recommendPermission = async (url, method, data) => {
-  if ((await pluginConfig('plugin/llm'))?.askPermission === false) return;
+  if (!askPermission) return;
   const needed = {};
   const add = (key, tag) => {
     if (typeof tag !== 'string' || !tagPattern.test(tag) || tag === 'public') return;
@@ -215,7 +216,7 @@ const callJasper = async (name, args) => {
 const chatCompletion = async (client, options) => {
   if (!enabled) return client.chat.completions.create(options);
   while (true) {
-    const tools = jasperFunctions().map(fn => ({ type: 'function', function: fn }));
+    const tools = jasperFunctions.map(fn => ({ type: 'function', function: fn }));
     const res = await client.chat.completions.create({ ...options, tools });
     const message = res.choices[0]?.message;
     if (!message?.tool_calls?.length) return res;
@@ -230,7 +231,7 @@ const responses = async (client, options) => {
   if (!enabled) return client.responses.create(options);
   if (previousResponseId) options.previous_response_id = previousResponseId;
   while (true) {
-    const tools = [...options.tools || [], ...jasperFunctions().map(fn => ({ type: 'function', ...fn, strict: false }))];
+    const tools = [...options.tools || [], ...jasperFunctions.map(fn => ({ type: 'function', ...fn, strict: false }))];
     const res = await client.responses.create({ ...options, tools });
     const calls = (res.output || []).filter(item => item.type === 'function_call');
     if (!calls.length) return res;

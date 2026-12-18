@@ -829,7 +829,7 @@ const providers = {
       };
       const generate = () => anthropic.messages.create({
         ...options,
-        tools: [...options.tools, ...enabled ? jasperFunctions().map(fn => ({
+        tools: [...options.tools, ...enabled ? jasperFunctions.map(fn => ({
           name: fn.name, description: fn.description, input_schema: fn.parameters,
         })) : []],
       });
@@ -955,7 +955,7 @@ const providers = {
         ...options,
         config: {
           ...options.config,
-          tools: [...options.config.tools, ...enabled ? [{ functionDeclarations: jasperFunctions().map(fn => ({
+          tools: [...options.config.tools, ...enabled ? [{ functionDeclarations: jasperFunctions.map(fn => ({
             name: fn.name, description: fn.description, parametersJsonSchema: fn.parameters,
           })) }] : []],
         },
