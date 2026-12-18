@@ -100,10 +100,17 @@ test.describe.serial('Sheet Music Plugin', () => {
     const row = sheet.locator('.sheet-score svg').nth(1);
     const fonts = new URL('/assets/soundfonts/', page.url()).href;
     const sample = page.waitForResponse(r => r.url().startsWith(fonts) && r.ok());
-    await row.click({ position: { x: 200, y: 3 } });
+    const position = { x: 200, y: 3 };
+    await row.hover({ position });
+    const preview = row.locator('.sheet-preview');
+    await expect(preview).toHaveAttribute('x1', /\d/);
+    const start = await preview.getAttribute('x1');
+    await row.click({ position });
+    await expect(preview).toHaveCount(0);
     await sample;
     await expect(sheet).toHaveClass(/sheet-playing/);
     await expect(row.locator('.sheet-cursor')).toHaveAttribute('x1', /\d/);
+    expect(Number(await row.locator('.sheet-cursor').getAttribute('x1'))).toBeGreaterThanOrEqual(Number(start));
     await expect(row.locator('.abcjs-note').first()).toHaveClass(/sheet-note-playing/);
     await page.mouse.click(2, 2);
     await expect(sheet).not.toHaveClass(/sheet-playing/);
@@ -115,6 +122,8 @@ test.describe.serial('Sheet Music Plugin', () => {
     await page.goto(`/ref/e/${encodeURIComponent(lilyUrl)}?debug=USER`, { waitUntil: 'networkidle' });
     const sheet = page.locator('.sheet-music');
     const title = sheet.locator('.sheet-score svg').first();
+    await title.hover();
+    await expect(sheet.locator('.sheet-preview')).toHaveCount(0);
     await title.click();
     await expect(sheet.locator('.sheet-score')).toHaveAttribute('aria-label', 'Play');
     const staves = sheet.locator('.abcjs-staff');
@@ -168,7 +177,13 @@ test.describe.serial('Sheet Music Plugin', () => {
     const note = sheet.locator('.sheet-score svg .abcjs-note.abcjs-v0.abcjs-m3').first();
     const before = Number(await cursor.getAttribute('x1'));
     const box = (await note.boundingBox())!;
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    const preview = sheet.locator('.sheet-preview');
+    await expect(preview).toHaveAttribute('x1', /\d/);
+    expect(Number(await preview.getAttribute('x1'))).toBeGreaterThan(before);
+    expect(await preview.evaluate(el => getComputedStyle(el).stroke)).toBe(await cursor.evaluate(el => getComputedStyle(el).stroke));
     await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    await expect(preview).toHaveCount(0);
     await expect(note).toHaveClass(/sheet-note-playing/);
     expect(Number(await cursor.getAttribute('x1'))).toBeGreaterThan(before);
     // Clicking the gap before a note plays the note on the left, not the nearest one on the right

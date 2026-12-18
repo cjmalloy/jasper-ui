@@ -119,7 +119,7 @@ Then write the notes, such as C D E F | G2 A2 |].
         }
       }
       .sheet-music svg {
-        .sheet-cursor {
+        .sheet-cursor, .sheet-preview {
           stroke: var(--tag) !important;
           stroke-width: 3px;
           stroke-opacity: 0.5;
@@ -134,10 +134,13 @@ Then write the notes, such as C D E F | G2 A2 |].
           stroke: var(--tag) !important;
         }
       }
-      body.dark-theme .sheet-music svg .sheet-cursor {
+      body.dark-theme .sheet-music svg :is(.sheet-cursor, .sheet-preview) {
         filter: drop-shadow(0 0 0.5px white) drop-shadow(1px 1px 0.5px black);
       }
       @media print {
+        .sheet-preview {
+          display: none;
+        }
         /* abcjs makes the score an inline-block, which cannot break across pages */
         .sheet-music .sheet-score {
           display: block !important;
@@ -1842,6 +1845,7 @@ Then write the notes, such as C D E F | G2 A2 |].
             }
             p.timing?.stop();
             p.cursor?.remove();
+            p.score.querySelector('.sheet-preview')?.remove();
             clearNotes(p.el);
             p.score.setAttribute('aria-label', p.score.dataset.play);
             document.removeEventListener('click', outside, true);
@@ -1884,7 +1888,7 @@ Then write the notes, such as C D E F | G2 A2 |].
             active = activeNotes(state.timing.noteTimings);
             state.events = state.timing.noteTimings.filter(ev => ev.type === 'event' && ev.left != null);
             state.end = state.timing.noteTimings[state.timing.noteTimings.length - 1]?.milliseconds || 0;
-            const first = state.events.find(ev => ev.elements?.some(set => set.length && state.row.contains(set[0])));
+            const first = rowStart(state.events, state.row);
             const sec = first ? first.milliseconds / 1000 : 0;
             if (sec) state.synth.seek(sec, 'seconds');
             state.timing.start(sec, 'seconds');
@@ -1927,18 +1931,26 @@ Then write the notes, such as C D E F | G2 A2 |].
             const ev = events[i];
             const next = i + 1 < events.length ? events[i + 1].milliseconds : state.end;
             const progress = next > ev.milliseconds ? Math.min(1, (ms - ev.milliseconds) / (next - ev.milliseconds)) : 0;
-            // Each line is its own svg, so move the cursor to the line being played
-            const svg = ev.elements?.flat()[0]?.closest('svg');
-            if (svg && state.cursor.parentNode !== svg) svg.appendChild(state.cursor);
-            const x = ev.left - 2 + ((ev.endX ?? ev.left) - ev.left) * progress;
-            state.cursor.setAttribute('x1', x);
-            state.cursor.setAttribute('x2', x);
-            state.cursor.setAttribute('y1', ev.top);
-            state.cursor.setAttribute('y2', ev.top + ev.height);
+            positionCursor(state.cursor, ev, progress);
             if (state.line !== ev.line) {
               state.line = ev.line;
               scrollToCursor(state.cursor);
             }
+          }
+
+          function positionCursor(cursor, ev, progress = 0) {
+            const svg = ev.elements?.flat()[0]?.closest('svg');
+            if (svg && cursor.parentNode !== svg) svg.appendChild(cursor);
+            const x = ev.left - 2 + ((ev.endX ?? ev.left) - ev.left) * progress;
+            cursor.setAttribute('x1', x);
+            cursor.setAttribute('x2', x);
+            cursor.setAttribute('y1', ev.top);
+            cursor.setAttribute('y2', ev.top + ev.height);
+          }
+
+          function rowStart(events, row) {
+            return events.find(ev => ev.type === 'event' && ev.left != null &&
+              ev.elements?.some(set => set.length && row.contains(set[0])));
           }
 
           /**
@@ -2049,6 +2061,7 @@ Then write the notes, such as C D E F | G2 A2 |].
               if (playing !== state) return;
               if (!el.isConnected) return stop();
               state.duration = primed?.duration || 0;
+              score.querySelector('.sheet-preview')?.remove();
               follow(state, tune);
               synth.start();
               el.classList.add('sheet-playing');
@@ -2130,24 +2143,43 @@ Then write the notes, such as C D E F | G2 A2 |].
             score.tabIndex = 0;
             score.setAttribute('role', 'button');
             score.setAttribute('aria-label', score.dataset.play);
-            el.addEventListener('click', event => {
-              if (!event.target.closest('.abcjs-note, .abcjs-rest')) {
-                const staves = [...score.querySelectorAll('.abcjs-staff')]
-                  .map(staff => staff.getBoundingClientRect())
-                  .filter(box => event.clientX >= box.left && event.clientX <= box.right);
-                if (!staves.some(box => event.clientY >= box.top) || !staves.some(box => event.clientY <= box.bottom)) {
-                  return stop();
-                }
-              }
-              if (playing?.el === el && playing.timing) return seek(playing, event);
+            function playable(event) {
+              if (event.target.closest('.abcjs-note, .abcjs-rest')) return true;
+              const staves = [...score.querySelectorAll('.abcjs-staff')]
+                .map(staff => staff.getBoundingClientRect())
+                .filter(box => event.clientX >= box.left && event.clientX <= box.right);
+              return staves.some(box => event.clientY >= box.top) && staves.some(box => event.clientY <= box.bottom);
+            }
+            function rowAt(event) {
+              const row = event.target.closest('svg');
+              if (row) return row;
               const rows = [...score.querySelectorAll('svg')];
-              const row = event.target.closest('svg') || rows.find(svg => svg.getBoundingClientRect().bottom >= event.clientY) || rows.at(-1);
+              return rows.find(svg => svg.getBoundingClientRect().bottom >= event.clientY) || rows.at(-1);
+            }
+            const preview = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+            preview.setAttribute('class', 'sheet-preview');
+            el.addEventListener('pointermove', event => {
+              if (event.pointerType === 'touch' || !playable(event)) return preview.remove();
+              const tune = el.sheetTune;
+              const ev = playing?.el === el && playing.timing
+                ? clickedEvent(playing, event)
+                : rowStart(tune.noteTimings || tune.setTiming(), rowAt(event));
+              if (ev) positionCursor(preview, ev);
+              else preview.remove();
+            });
+            el.addEventListener('pointerleave', () => preview.remove());
+            el.addEventListener('click', event => {
+              preview.remove();
+              if (!playable(event)) return stop();
+              if (playing?.el === el && playing.timing) return seek(playing, event);
+              const row = rowAt(event);
               if (playing?.el === el) playing.row = row;
               else playScore(el, score, row);
             });
             score.addEventListener('keydown', event => {
               if (event.key !== 'Enter' && event.key !== ' ') return;
               event.preventDefault();
+              preview.remove();
               if (playing?.el === el) stop();
               else playScore(el, score, score.querySelector('svg'));
             });
