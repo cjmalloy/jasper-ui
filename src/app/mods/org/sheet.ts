@@ -1852,7 +1852,28 @@ Then write the notes, such as C D E F | G2 A2 |].
             p.el.classList.remove('sheet-playing');
           }
 
+          // A drag can still produce a click, even outside the score or back at its starting point.
+          let press = null;
+          let dragged = false;
+          document.addEventListener('pointerdown', event => {
+            if (!event.isPrimary) return;
+            dragged = false;
+            press = playing || event.target.closest('.sheet-audio')
+              ? { id: event.pointerId, x: event.clientX, y: event.clientY } : null;
+          }, true);
+          function trackDrag(event) {
+            if (!press || press.id !== event.pointerId) return;
+            if (event.type === 'pointercancel' || Math.hypot(event.clientX - press.x, event.clientY - press.y) > 5) {
+              dragged = true;
+            }
+            if (dragged || event.type !== 'pointermove') press = null;
+          }
+          document.addEventListener('pointermove', trackDrag, true);
+          document.addEventListener('pointerup', trackDrag, true);
+          document.addEventListener('pointercancel', trackDrag, true);
+
           function outside(event) {
+            if (dragged && event.detail) return;
             if (playing && !playing.el.contains(event.target)) stop();
           }
 
@@ -2159,7 +2180,7 @@ Then write the notes, such as C D E F | G2 A2 |].
             const preview = document.createElementNS('http://www.w3.org/2000/svg', 'line');
             preview.setAttribute('class', 'sheet-preview');
             el.addEventListener('pointermove', event => {
-              if (event.pointerType === 'touch' || !playable(event)) return preview.remove();
+              if (event.buttons || event.pointerType === 'touch' || !playable(event)) return preview.remove();
               const tune = el.sheetTune;
               const ev = playing?.el === el && playing.timing
                 ? clickedEvent(playing, event)
@@ -2170,6 +2191,7 @@ Then write the notes, such as C D E F | G2 A2 |].
             el.addEventListener('pointerleave', () => preview.remove());
             el.addEventListener('click', event => {
               preview.remove();
+              if (dragged && event.detail) return;
               if (!playable(event)) return stop();
               if (playing?.el === el && playing.timing) return seek(playing, event);
               const row = rowAt(event);

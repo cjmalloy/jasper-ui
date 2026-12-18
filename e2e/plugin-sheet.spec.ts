@@ -136,6 +136,38 @@ test.describe.serial('Sheet Music Plugin', () => {
     await expect(sheet.locator('.sheet-cursor')).toHaveCount(0);
   });
 
+  test('ignores drags without starting, seeking or stopping playback', async ({ page }) => {
+    await page.goto(`/ref/e/${encodeURIComponent(lilyUrl)}?debug=USER`, { waitUntil: 'networkidle' });
+    const sheet = page.locator('.sheet-music');
+    const score = sheet.locator('.sheet-score');
+    const staves = sheet.locator('.abcjs-staff');
+    const upper = (await staves.first().boundingBox())!;
+    const lower = (await staves.last().boundingBox())!;
+    const y = (upper.y + upper.height + lower.y) / 2;
+    const left = upper.x + upper.width * 0.2;
+    const right = upper.x + upper.width * 0.9;
+    await page.mouse.move(left, y);
+    await page.mouse.down();
+    await page.mouse.move(right, y);
+    await page.mouse.move(left, y);
+    await page.mouse.up();
+    await expect(score).toHaveAttribute('aria-label', 'Play');
+
+    await page.mouse.click(left, y);
+    const cursor = sheet.locator('.sheet-cursor');
+    await expect(cursor).toHaveAttribute('x1', /\d/);
+    await page.mouse.down();
+    await page.mouse.move(right, y);
+    await page.mouse.up();
+    expect((await cursor.boundingBox())!.x).toBeLessThan(upper.x + upper.width / 2);
+    await page.mouse.down();
+    await page.mouse.move(2, 2);
+    await page.mouse.up();
+    await expect(sheet).toHaveClass(/sheet-playing/);
+    await page.mouse.click(2, 2);
+    await expect(sheet).not.toHaveClass(/sheet-playing/);
+  });
+
   test('keeps a long note highlighted while the other staff moves on', async ({ page }) => {
     await page.goto(`/ref/e/${encodeURIComponent(lilyUrl)}?debug=USER`, { waitUntil: 'networkidle' });
     const sheet = page.locator('.sheet-music');
