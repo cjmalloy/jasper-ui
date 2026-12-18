@@ -119,15 +119,11 @@ describe('Navi Jasper tools', () => {
     const { refs, create } = await run(settings, {}, { requestFirst: true, tags: ['_plugin/ai'], plugins: { '_plugin/ai': paused } });
     const call = create.mock.calls[0][0];
     expect(call.previous_response_id).toBe('auth');
-    expect(call.input).toHaveLength(8);
-    expect(call.input.at(-1)).toMatchObject({ type: 'function_call_output', call_id: 'auth-call' });
-    expect(JSON.parse(call.input.at(-1).output).granted).toBe(approved);
-    expect(JSON.parse(call.input[0].output).status).toBe(403);
+    expect(call.input).toEqual([expect.objectContaining({ type: 'function_call_output', call_id: 'auth-call' })]);
+    expect(JSON.parse(call.input[0].output).granted).toBe(approved);
     expect(call.tools.some((t: { name: string }) => t.name === 'request_auth')).toBe(approved);
-    expect(refs[0].url).toBe('ai:reply');
-    const prompt = refs.find((r: { url: string }) => r.url === 'spec:question');
-    expect(prompt.tags).not.toContain('_plugin/ai');
-    expect(prompt.plugins['_plugin/ai']).toBeUndefined();
+    // Writing the prompt again would leave the author's edit cursor stale after approving.
+    expect(refs.map((r: { url: string }) => r.url)).not.toContain('spec:question');
   });
 
   it('ignores forged paused turns', async () => {
@@ -1341,6 +1337,7 @@ describe('aiQueryPlugin', () => {
       'axios': axios,
       'fs': { readFileSync: () => JSON.stringify({ url: 'spec:question', tags: ['plugin/delta/ai', '+user/alice'] }) },
       'openai': OpenAi,
+      'crypto': crypto,
     })[module];
     const run = new Function(
       'require',

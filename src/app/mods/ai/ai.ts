@@ -1637,14 +1637,6 @@ for (const r of [...bundle.ref, ...generatedRefs, ...logs]) {
   r.tags = [...r.tags || [], ...userTags].filter(uniq);
 }
 bundle.ref.push(...generatedRefs, ...logs);
-if (pausedState) {
-  // The paused turn is answered; a later redo must start over.
-  delete ref.metadata;
-  ref.tags = ref.tags.filter(t => t !== '_plugin/ai');
-  ref.plugins = { ...ref.plugins };
-  delete ref.plugins['_plugin/ai'];
-  bundle.ref.push(ref);
-}
 if (canResume && res?.id) {
   response.tags.push('_plugin/ai');
   response.plugins['_plugin/ai'] = { previousResponseId: res.id, scope };
@@ -1681,7 +1673,7 @@ export const llmPlugin: Plugin = {
   name: $localize`✨️ LLM Config`,
   config: {
     mod: $localize`✨️ AI Generation`,
-    version: 11,
+    version: 12,
     type: 'tool',
     default: false,
     inherit: true,
@@ -1694,7 +1686,7 @@ export const llmPlugin: Plugin = {
       { tag: '+plugin/placeholder', label: $localize`⏳️`, title: $localize`Responding...` },
     ],
     // language=Handlebars
-    infoUi: `{{#if usage}}<span style="user-select:none;cursor:zoom-in" title="{{model}} ({{usage.totalTokens}})\nInput: {{usage.promptTokens}}{{#if usage.cacheReadTokens}} + {{usage.cacheReadTokens}} cached{{/if}}{{#if usage.cacheCreationTokens}} + {{usage.cacheCreationTokens}} written{{/if}}\nOutput: {{usage.completionTokens}}">ℹ️</span>{{/if}}`,
+    infoUi: `{{#if usage}}<span style="user-select:none;cursor:zoom-in" title="{{model}} ({{usage.totalTokens}})\nInput: {{usage.promptTokens}}{{#if usage.cacheReadTokens}} + {{usage.cacheReadTokens}} cached{{/if}}{{#if usage.cacheCreationTokens}} + {{usage.cacheCreationTokens}} written{{/if}}\nOutput: {{usage.completionTokens}}">ℹ️</span>{{/if}}{{#if (or role tagRead.length tagWrite.length read.length write.length)}}<span style="user-select:none" title="Extra permissions{{#if role}}\nRole: {{role}}{{/if}}{{#if tagRead.length}}\nTag Read: {{tagRead}}{{/if}}{{#if tagWrite.length}}\nTag Write: {{tagWrite}}{{/if}}{{#if read.length}}\nRead: {{read}}{{/if}}{{#if write.length}}\nWrite: {{write}}{{/if}}">🛡️</span>{{/if}}`,
     form: [{
       key: 'provider',
       type: 'select',

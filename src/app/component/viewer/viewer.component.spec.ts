@@ -255,9 +255,9 @@ describe('ViewerComponent', () => {
         tags: ['+user/alice', 'plugin/llm'],
         plugins: {
           [plugin.tag]: null,
-          ...decision === 'approve' ? { 'plugin/llm': {
-            ...settings, read: ['_old', '_notes', '_books'], tagWrite: ['+reports'],
-          } } : {},
+          'plugin/llm': decision === 'approve'
+            ? { ...settings, read: ['_old', '_notes', '_books'], tagWrite: ['+reports'] }
+            : { ...settings, askPermission: false },
         },
       });
       req.flush('2026-01-01T00:00:00Z');
