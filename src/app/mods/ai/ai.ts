@@ -1269,6 +1269,13 @@ const generate = async () => {
     return await provider.generate(messages, config);
   }
 };
+const toolCallLog = (source, userTags) => toolLog.length ? {
+  url: 'log:' + uuid.v4(),
+  sources: [source.url],
+  title: 'Jasper tool calls',
+  comment: '\`\`\`json\\n' + JSON.stringify(toolLog, null, 2) + '\\n\`\`\`',
+  tags: ['internal', '+plugin/log', ...userTags].filter(uniq),
+} : undefined;
 let generated;
 try {
   generated = await generate();
@@ -1281,7 +1288,8 @@ try {
   ref.plugins = { ...ref.plugins, 'plugin/llm/request': permissionRequest };
   delete ref.plugins['_plugin/ai'];
   if (pause) ref.plugins['_plugin/ai'] = pause;
-  console.log(JSON.stringify({ ref: [ref] }));
+  const log = toolCallLog(ref, (ref.tags || []).filter(t => capturesDownwards('_user', t)).map(publicTag));
+  console.log(JSON.stringify({ ref: [ref, ...log ? [log] : []] }));
   process.exit(0);
 }
 let { completion, files, usage, res } = generated;
@@ -1652,6 +1660,8 @@ if (hasTag('+plugin/debug', ref)) {
     comment: debugLogs(),
     tags: ['internal', '+plugin/log', ...userTags].filter(uniq),
   });
+  const log = toolCallLog(response, userTags);
+  if (log) bundle.ref.push(log);
 }
 console.log(JSON.stringify(bundle));
     `,

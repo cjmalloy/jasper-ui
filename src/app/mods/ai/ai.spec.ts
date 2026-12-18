@@ -102,6 +102,22 @@ describe('Navi Jasper tools', () => {
     expect(refs).toContainEqual(expect.objectContaining({ comment: 'Answer' }));
   });
 
+  it.each([false, true])('logs each tool call in debug mode (paused: %s)', async paused => {
+    const { refs } = await run({}, {}, { tags: ['+plugin/debug'], ...paused ? { request: { read: ['_notes'] } } : {} });
+    const log = refs.find((r: { title?: string }) => r.title === 'Jasper tool calls');
+    expect(log).toMatchObject({ sources: [paused ? 'spec:question' : 'ai:reply'], tags: expect.arrayContaining(['internal', '+plugin/log']) });
+    const calls = JSON.parse(log.comment.replace(/^```json\n|\n```$/g, ''));
+    expect(calls).toHaveLength(paused ? 8 : 7);
+    expect(calls[0]).toMatchObject({ name: 'jasper', args: JSON.stringify({ method: 'GET', path: '/api/v1/ref/page?query=_notes' }) });
+    expect(JSON.parse(calls[0].output)).toMatchObject({ status: 403 });
+    if (paused) expect(calls[7].name).toBe('request_auth');
+  });
+
+  it('does not log tool calls without debug', async () => {
+    const { refs } = await run({});
+    expect(refs.some((r: { title?: string }) => r.title === 'Jasper tool calls')).toBe(false);
+  });
+
   it('does not modify the prompt when the model skips asking', async () => {
     const skipped = await run({});
     expect(skipped.refs).toHaveLength(1);

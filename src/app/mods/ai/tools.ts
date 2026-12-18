@@ -195,7 +195,18 @@ const toolCallLimit = 12;
 let toolCalls = 0;
 // Once the limit is reached the next request disables tool calls so the model answers with what it has.
 const toolsExhausted = () => toolCalls >= toolCallLimit;
+const debugTools = hasTag('+plugin/debug', ref);
+const toolLog = [];
 const callJasper = async (name, args) => {
+  const output = await runJasper(name, args);
+  if (debugTools) {
+    const entry = { name, args, output: output.length > 4000 ? output.slice(0, 4000) + '…' : output };
+    toolLog.push(entry);
+    console.error('Jasper tool call: ' + JSON.stringify(entry));
+  }
+  return output;
+};
+const runJasper = async (name, args) => {
   if (++toolCalls > toolCallLimit) return '{"error":"Jasper tool call limit reached. Answer with the information you already have."}';
   let url, data, write, method;
   try {
