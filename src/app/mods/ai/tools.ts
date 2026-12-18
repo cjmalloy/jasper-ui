@@ -18,21 +18,27 @@ const optional = async promise => promise.catch(e => {
   if (e.response?.status !== 404) throw e;
 });
 const pluginConfig = async tag => (await get('plugin', { tag: tag + origin }, author)).config;
-const identity = navi && (await pluginConfig('plugin/delta/ai/navi'))?.inheritFrom || author;
+const adminConfig = enabled && await pluginConfig(navi ? 'plugin/delta/ai/navi' : 'plugin/delta/ai');
+const identity = adminConfig?.inheritUserTag ? author : adminConfig?.userTag || author;
 if (identity && !userPattern.test(identity)) throw new Error('Invalid AI user tag');
+// Defaults and prompts can veto inheritance, never authorize it.
+const allowInheritance = !!identity && adminConfig?.inheritUser !== false &&
+  (adminConfig?.inheritUser === true || adminConfig?.inheritUserTag === true || !!adminConfig?.userTag) &&
+  (await get('plugin', { tag: 'plugin/llm' + origin }, author)).defaults?.inheritUser !== false;
+const inheritUser = allowInheritance && config.inheritUser !== false;
 const roles = ${JSON.stringify(roles)};
 const headers = { ...local };
 const tagPattern = /^[_+]?[a-z0-9]+(?:[./][a-z0-9]+)*$/;
 if (identity) {
-  if (config.inheritUser === true) {
+  if (inheritUser && (adminConfig.inheritUserTag || adminConfig.userTag)) {
     headers['User-Tag'] = identity;
-  } else if (config.role || Object.keys(accessHeaders).some(k => config[k]?.length)) {
+  } else if (inheritUser || config.role || Object.keys(accessHeaders).some(k => config[k]?.length)) {
     // User-Tag would merge the entire account back into a restricted grant.
     const who = await get('user/whoami', {}, identity);
     if (who.banned || who.tag !== identity + origin) throw new Error('AI user not authorized');
     const ceiling = roles.findLastIndex(role => who[role.slice(5).toLowerCase()]);
-    headers['User-Role'] = roles[Math.max(0, Math.min(ceiling, roles.indexOf(config.role)))];
-    const requested = Object.keys(accessHeaders).filter(k => config[k]?.length);
+    headers['User-Role'] = roles[Math.max(0, inheritUser ? ceiling : Math.min(ceiling, roles.indexOf(config.role)))];
+    const requested = Object.keys(accessHeaders).filter(k => inheritUser || config[k]?.length);
     if (requested.length && ceiling > 0) {
       const user = who.mod || who.admin ? {} : await optional(get('user', { tag: identity + origin }, identity));
       for (const key of requested) {
@@ -40,7 +46,7 @@ if (identity) {
         if (key === 'tagRead') allowed.push(...user?.readAccess || []);
         if (key === 'tagWrite') allowed.push(...user?.writeAccess || []);
         if (key === 'read' || key === 'tagRead') allowed.push(identity);
-        const grants = config[key].filter(t => tagPattern.test(t) &&
+        const grants = (inheritUser ? allowed : config[key]).filter(t => tagPattern.test(t) &&
           (who.mod || who.admin || allowed.some(a => capturesDownwards(a, t))));
         if (grants.length) headers[accessHeaders[key]] = grants.map(t => t + (origin || '@')).join(',');
       }
@@ -159,7 +165,10 @@ const recommendPermission = async (url, method, data) => {
     if (tag) add('read', tag);
   }
   if (roles.indexOf(role) > roles.indexOf(headers['User-Role'] || 'ROLE_ANONYMOUS')) needed.role = role;
-  if (!Object.keys(needed).length) needed.inheritUser = true;
+  if (!Object.keys(needed).length) {
+    if (!allowInheritance || inheritUser) return;
+    needed.inheritUser = true;
+  }
   recommendation ||= {};
   mergePermissions(recommendation, needed);
   return needed;

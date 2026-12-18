@@ -151,12 +151,18 @@ source of this Ref is the URL to be reposted.
 30. **AI:** Send Refs to an AI for responses, including images, audio, video, and PDFs.
 Includes support for DALL·E and Neo Banana image generation, a Navi chat assistant,
 automatic summarization, and translation. Configurable LLM settings with optional web search
-context. Navi merges `plugin/llm` defaults, `plugin/delta/ai/navi` defaults, and the
-Ref's corresponding settings in that order. Navi and AI prompts with explicit permissions
+context. In **Settings → Setup → config**, edit a mod's admin settings alongside its default
+values. Navi merges `plugin/llm` defaults, the admin-only `plugin/delta/ai/navi.config.llm`
+overrides, and the Ref's `plugin/llm` settings in that order. Navi and AI prompts with explicit permissions
 can call Jasper via GET/HEAD under `/api/v1/` and JSON requests under `/pub/api/v1/`.
 By default tools have public access. Set `role`, `read`, `write`, `tagRead`, and `tagWrite`
-for narrower grants or `inheritUser` for the full account. The ceiling is the prompt
-author unless an admin sets `plugin/delta/ai/navi.config.inheritFrom` (e.g. `+user/navi`).
+for narrower grants. Only an admin can enable **Inherit user permissions** to copy the
+author's role and access lists. Setting `inheritUser` to `false` in `plugin/llm` defaults
+or on the prompt disables inheritance, including the `User-Tag` header. A prompt cannot
+override a disabled default. Only the AI and Navi admin forms control the identity sent
+to Jasper. **Inherit user tag** sends the author's `User-Tag`. Turn it off to select a fixed `+user/...` or
+`_user/...` account instead. Jasper includes the account's permissions whenever `User-Tag`
+is sent. Leave both tag options unset to use restricted grants capped at the author's permissions.
 Use a least-privileged account: tool results are sent to the provider and can appear in replies.
 Denied calls return the error and suggested permissions to the model. It can skip asking
 or call `request_auth` with the suggested permissions or a narrower subset. Only that call

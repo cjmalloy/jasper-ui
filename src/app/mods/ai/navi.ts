@@ -3,18 +3,14 @@ import { Plugin } from '../../model/plugin';
 import { Ref } from '../../model/ref';
 import { Mod } from '../../model/tag';
 import { Template } from '../../model/template';
-import { llmPlugin } from './ai';
+import { aiIdentityFields, llmPlugin } from './ai';
 
 export const naviQueryPlugin: Plugin = {
   tag: 'plugin/delta/ai/navi',
   name: $localize`👻️💭️ Ask Navi`,
-  schema: llmPlugin.schema,
-  defaults: {},
   config: {
     mod: $localize`👻️ Navi Chat`,
-    version: 10,
-    form: llmPlugin.config?.form,
-    advancedForm: llmPlugin.config?.advancedForm,
+    version: 11,
     type: 'tool',
     default: false,
     add: true,
@@ -35,10 +31,11 @@ export const naviQueryPlugin: Plugin = {
     timeoutMs: 300_000,
     language: 'javascript',
     subDiff: ['script'],
-    adminForm: [{
-      key: 'inheritFrom',
-      type: 'input',
-      props: { label: $localize`Inherit permissions from user tag:`, placeholder: '+user/navi' },
+    adminForm: [...aiIdentityFields, {
+      key: 'llm',
+      fieldGroup: [...llmPlugin.config?.form || [], ...llmPlugin.config?.advancedForm || []]
+        .filter(field => field.key !== 'inheritUser')
+        .map(field => ({ ...field, defaultValue: undefined })),
     }, {
       key: 'script',
       type: 'code',
@@ -56,18 +53,17 @@ const ref = JSON.parse(require('fs').readFileSync(0, 'utf-8'));
 const origin = ref.origin || ''
 const followup = ref.tags.includes('+plugin/delta/ai');
 const authors = ref.tags.filter(tag => tag === '+user' || tag === '_user' || tag.startsWith('+user/') || tag.startsWith('_user/'));
-const loadDefaults = async tag => (await axios.get(process.env.JASPER_API + '/api/v1/plugin', {
+const loadPlugin = async tag => (await axios.get(process.env.JASPER_API + '/api/v1/plugin', {
   headers: {
     'Local-Origin': origin || 'default',
     'User-Tag': authors[0] || '',
   },
   params: { tag: tag + origin },
-})).data.defaults;
+})).data;
 const config = {
-  ...await loadDefaults('plugin/llm'),
-  ...await loadDefaults('plugin/delta/ai/navi'),
+  ...(await loadPlugin('plugin/llm')).defaults,
+  ...(await loadPlugin('plugin/delta/ai/navi')).config?.llm,
   ...ref.plugins?.['plugin/llm'],
-  ...ref.plugins?.['plugin/delta/ai/navi'],
 };
 config.maxSources ||= 2000;
 config.maxContext ||= 7;
