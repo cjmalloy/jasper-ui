@@ -132,6 +132,9 @@
   </form>
 } @else {
   <app-viewer #viewer class="blog-body" [ref]="ref()" />
+  @if (ref().plugins?.['plugin/llm/request']) {
+    <app-ai-permission-request [ref]="ref()" />
+  }
   @for (e of serverError(); track e) {
     <div class="error">{{ e }}</div>
   }

@@ -2,6 +2,18 @@
 <xliff xmlns="urn:oasis:names:tc:xliff:document:1.2" version="1.2">
   <file source-language="en" target-language="ja" datatype="plaintext" original="ng2.template">
     <body>
+      <trans-unit id="28851266398372921" datatype="html">
+        <source>Requesting permissions:</source>
+        <target>リクエストされた権限:</target>
+      </trans-unit>
+      <trans-unit id="8998179362936748717" datatype="html">
+        <source>OK</source>
+        <target>OK</target>
+      </trans-unit>
+      <trans-unit id="2159130950882492111" datatype="html">
+        <source>Cancel</source>
+        <target>キャンセル</target>
+      </trans-unit>
       <trans-unit id="5167527060881543089" datatype="html">
         <source>Allow permission requests</source>
         <target>権限のリクエストを許可</target>

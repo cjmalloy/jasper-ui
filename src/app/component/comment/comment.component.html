@@ -114,6 +114,9 @@
         <app-viewer #viewer class="comment-body"
                     [expand]="false"
                     [ref]="ref()" />
+        @if (ref().plugins?.['plugin/llm/request']) {
+          <app-ai-permission-request [ref]="ref()" />
+        }
       }
       <div class="actions">
         <a [routerLink]="['/ref', ref().url, 'comments']"

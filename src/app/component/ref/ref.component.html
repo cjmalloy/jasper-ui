@@ -190,6 +190,9 @@
               (appLongPress)="unlockViewer($event)"
               (copied)="copied.emit($event)" />
 }
+@if (ref().plugins?.['plugin/llm/request'] && !editing() && !viewSource()) {
+  <app-ai-permission-request [ref]="ref()" />
+}
 <div class="actions"
      [class.expanded]="actionsExpanded()"
      [class.not-expanded]="actionsExpanded() === false">

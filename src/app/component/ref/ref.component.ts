@@ -92,6 +92,7 @@ import {
   top
 } from '../../util/tag';
 import { ActionListComponent } from '../action/action-list/action-list.component';
+import { AiPermissionRequestComponent } from '../action/ai-permission-request/ai-permission-request.component';
 import { ConfirmActionComponent } from '../action/confirm-action/confirm-action.component';
 import { InlineButtonComponent } from '../action/inline-button/inline-button.component';
 import { InlineTagComponent } from '../action/inline-tag/inline-tag.component';
@@ -146,6 +147,7 @@ import { ViewerComponent } from '../viewer/viewer.component';
     InlineButtonComponent,
     ConfirmActionComponent,
     ActionListComponent,
+    AiPermissionRequestComponent,
     CommentReplyComponent,
     ReactiveFormsModule,
     LoadingComponent,

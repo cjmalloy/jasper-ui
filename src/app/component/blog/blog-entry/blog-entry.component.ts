@@ -59,6 +59,7 @@ import { getScheme, printError } from '../../../util/http';
 import { printElement } from '../../../util/print';
 import { hasTag, isAuthorTag, pluginResponses, removeTag, tagOrigin } from '../../../util/tag';
 import { ActionListComponent } from '../../action/action-list/action-list.component';
+import { AiPermissionRequestComponent } from '../../action/ai-permission-request/ai-permission-request.component';
 import { InlineTagComponent } from '../../action/inline-tag/inline-tag.component';
 import { CommentReplyComponent } from '../../comment/comment-reply/comment-reply.component';
 import { ThreadSummaryComponent } from '../../comment/thread-summary/thread-summary.component';
@@ -83,6 +84,7 @@ import { ViewerComponent } from '../../viewer/viewer.component';
     TitleDirective,
     InlineTagComponent,
     ActionListComponent,
+    AiPermissionRequestComponent,
     ReactiveFormsModule,
     LoadingComponent,
   ],
