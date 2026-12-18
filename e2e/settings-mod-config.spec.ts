@@ -20,6 +20,7 @@ test.describe.serial('Mod Config', () => {
     await page.locator('.mod-row', { has: page.locator('#mod-aigeneration') }).locator('.mod-config-link').click();
     const panel = page.locator('.mod-config-panel');
     await expect(panel.locator('.mod-admin-form').getByText('Inherit user tag', { exact: true })).toBeVisible();
+    await expect(panel.locator('.mod-admin-form').getByText("The AI can act on the user's behalf and do anything the user can do.")).toBeVisible();
     await expect(panel.locator('.mod-config-form').getByText('Inherit user tag', { exact: true })).toHaveCount(0);
     await expect(panel.locator('.mod-config-form option[value="_user"]')).toHaveCount(0);
   });
@@ -55,7 +56,7 @@ test.describe.serial('Mod Config', () => {
     });
     expect(res.ok()).toBeTruthy();
     const plugin = await res.json();
-    expect(plugin.config.userTag).toBe('_user/helper');
+    expect(plugin.config.aiUserTag).toBe('_user/helper');
     expect(plugin.config.llm).toEqual({ model: 'custom-model' });
     expect(plugin.config.script).toBeTruthy();
     expect(plugin.defaults?.model).toBeUndefined();

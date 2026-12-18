@@ -10,7 +10,7 @@ const accessHeaders = {
 const local = { 'Local-Origin': origin || 'default' };
 const userPattern = /^[_+]user\/[a-z0-9]+(?:[./][a-z0-9]+)*$/;
 const author = authors.length === 1 && userPattern.test(authors[0]) ? authors[0] : '';
-const enabled = navi || !!author || ['inheritUser', 'role', ...Object.keys(accessHeaders)].some(k => k in config);
+const enabled = navi || !!author || ['role', ...Object.keys(accessHeaders)].some(k => k in config);
 const get = async (path, params, user) => (await axios.get(process.env.JASPER_API + '/api/v1/' + path, {
   params, headers: { ...local, 'User-Tag': user },
 })).data;
@@ -19,26 +19,22 @@ const optional = async promise => promise.catch(e => {
 });
 const pluginConfig = async tag => (await get('plugin', { tag: tag + origin }, author)).config;
 const adminConfig = enabled && await pluginConfig(navi ? 'plugin/delta/ai/navi' : 'plugin/delta/ai');
-const identity = adminConfig?.inheritUserTag ? author : adminConfig?.userTag || author;
+const aiUserTag = adminConfig?.inheritUserTag ? author : adminConfig?.aiUserTag;
+const identity = aiUserTag || author;
 if (identity && !userPattern.test(identity)) throw new Error('Invalid AI user tag');
-// Defaults and prompts can veto inheritance, never authorize it.
-const allowInheritance = !!identity && adminConfig?.inheritUser !== false &&
-  (adminConfig?.inheritUser === true || adminConfig?.inheritUserTag === true || !!adminConfig?.userTag) &&
-  (await get('plugin', { tag: 'plugin/llm' + origin }, author)).defaults?.inheritUser !== false;
-const inheritUser = allowInheritance && config.inheritUser !== false;
 const roles = ${JSON.stringify(roles)};
 const headers = { ...local };
 const tagPattern = /^[_+]?[a-z0-9]+(?:[./][a-z0-9]+)*$/;
 if (identity) {
-  if (inheritUser && (adminConfig.inheritUserTag || adminConfig.userTag)) {
+  if (aiUserTag) {
     headers['User-Tag'] = identity;
-  } else if (inheritUser || config.role || Object.keys(accessHeaders).some(k => config[k]?.length)) {
+  } else if (config.role || Object.keys(accessHeaders).some(k => config[k]?.length)) {
     // User-Tag would merge the entire account back into a restricted grant.
     const who = await get('user/whoami', {}, identity);
     if (who.banned || who.tag !== identity + origin) throw new Error('AI user not authorized');
     const ceiling = roles.findLastIndex(role => who[role.slice(5).toLowerCase()]);
-    headers['User-Role'] = roles[Math.max(0, inheritUser ? ceiling : Math.min(ceiling, roles.indexOf(config.role)))];
-    const requested = Object.keys(accessHeaders).filter(k => inheritUser || config[k]?.length);
+    headers['User-Role'] = roles[Math.max(0, Math.min(ceiling, roles.indexOf(config.role)))];
+    const requested = Object.keys(accessHeaders).filter(k => config[k]?.length);
     if (requested.length && ceiling > 0) {
       const user = who.mod || who.admin ? {} : await optional(get('user', { tag: identity + origin }, identity));
       for (const key of requested) {
@@ -46,7 +42,7 @@ if (identity) {
         if (key === 'tagRead') allowed.push(...user?.readAccess || []);
         if (key === 'tagWrite') allowed.push(...user?.writeAccess || []);
         if (key === 'read' || key === 'tagRead') allowed.push(identity);
-        const grants = (inheritUser ? allowed : config[key]).filter(t => tagPattern.test(t) &&
+        const grants = config[key].filter(t => tagPattern.test(t) &&
           (who.mod || who.admin || allowed.some(a => capturesDownwards(a, t))));
         if (grants.length) headers[accessHeaders[key]] = grants.map(t => t + (origin || '@')).join(',');
       }
@@ -91,7 +87,6 @@ const requestAuth = {
     type: 'object',
     properties: {
       role: { type: 'string', enum: roles },
-      inheritUser: { type: 'boolean' },
       ...Object.fromEntries(Object.keys(accessHeaders).map(key => [key, { type: 'array', items: { type: 'string' } }])),
     },
     additionalProperties: false,
@@ -99,7 +94,6 @@ const requestAuth = {
 };
 const mergePermissions = (target, grants) => {
   if (roles.indexOf(grants.role) > roles.indexOf(target.role)) target.role = grants.role;
-  if (grants.inheritUser) target.inheritUser = true;
   for (const key of Object.keys(accessHeaders)) {
     if (grants[key]?.length) target[key] = [...target[key] || [], ...grants[key]].filter(uniq);
   }
@@ -109,7 +103,6 @@ const jasperFunctions = () => recommendation ? [jasper, requestAuth] : [jasper];
 const recordRequest = grants => {
   if (!recommendation || !grants || typeof grants !== 'object' || Array.isArray(grants) ||
       !Object.keys(grants).length || !Object.entries(grants).every(([key, value]) => {
-        if (key === 'inheritUser') return value === true && recommendation.inheritUser;
         if (key === 'role') return roles.includes(value) && roles.indexOf(value) <= roles.indexOf(recommendation.role);
         return Object.hasOwn(accessHeaders, key) && Array.isArray(value) && value.every(tag =>
           typeof tag === 'string' && tagPattern.test(tag) && recommendation[key]?.some(t => capturesDownwards(t, tag)));
@@ -165,10 +158,7 @@ const recommendPermission = async (url, method, data) => {
     if (tag) add('read', tag);
   }
   if (roles.indexOf(role) > roles.indexOf(headers['User-Role'] || 'ROLE_ANONYMOUS')) needed.role = role;
-  if (!Object.keys(needed).length) {
-    if (!allowInheritance || inheritUser) return;
-    needed.inheritUser = true;
-  }
+  if (!Object.keys(needed).length) return;
   recommendation ||= {};
   mergePermissions(recommendation, needed);
   return needed;

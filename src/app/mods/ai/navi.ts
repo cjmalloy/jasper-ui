@@ -34,7 +34,6 @@ export const naviQueryPlugin: Plugin = {
     adminForm: [...aiIdentityFields, {
       key: 'llm',
       fieldGroup: [...llmPlugin.config?.form || [], ...llmPlugin.config?.advancedForm || []]
-        .filter(field => field.key !== 'inheritUser')
         .map(field => ({ ...field, defaultValue: undefined })),
     }, {
       key: 'script',

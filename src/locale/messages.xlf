@@ -7848,29 +7848,25 @@ Private tags start with an underscore.
           <context context-type="linenumber">9</context>
         </context-group>
       </trans-unit>
-      <trans-unit id="455734777442032081" datatype="html">
-        <source>Inherit user permissions</source>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/mods/ai/ai.ts</context>
-          <context context-type="linenumber">19</context>
-        </context-group>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/mods/ai/ai.ts</context>
-          <context context-type="linenumber">1702</context>
-        </context-group>
-      </trans-unit>
       <trans-unit id="4262842006462942076" datatype="html">
         <source>Inherit user tag</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mods/ai/ai.ts</context>
-          <context context-type="linenumber">23</context>
+          <context context-type="linenumber">19</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="5183797908247752689" datatype="html">
+        <source>The AI can act on the user&apos;s behalf and do anything the user can do.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mods/ai/ai.ts</context>
+          <context context-type="linenumber">20</context>
         </context-group>
       </trans-unit>
       <trans-unit id="967624324223461284" datatype="html">
         <source>User tag:</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mods/ai/ai.ts</context>
-          <context context-type="linenumber">28</context>
+          <context context-type="linenumber">26</context>
         </context-group>
       </trans-unit>
       <trans-unit id="135905666867447023" datatype="html">
@@ -8859,10 +8855,6 @@ Private tags start with an underscore.
         <source>Default</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mods/ai/ai.ts</context>
-          <context context-type="linenumber">1703</context>
-        </context-group>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/mods/ai/ai.ts</context>
           <context context-type="linenumber">1751</context>
         </context-group>
         <context-group purpose="location">
@@ -8896,10 +8888,6 @@ Private tags start with an underscore.
       </trans-unit>
       <trans-unit id="5769292297914455214" datatype="html">
         <source>Disabled</source>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/mods/ai/ai.ts</context>
-          <context context-type="linenumber">1704</context>
-        </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mods/ai/ai.ts</context>
           <context context-type="linenumber">1754</context>

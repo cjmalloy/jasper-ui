@@ -5,7 +5,6 @@ import { Mod } from '../../model/tag';
 import { jasperTools, roles } from './tools';
 
 const permissions: Record<string, Schema> = {
-  inheritUser: { type: 'boolean' },
   role: { enum: roles },
   tagRead: { elements: { type: 'string' } },
   tagWrite: { elements: { type: 'string' } },
@@ -14,15 +13,14 @@ const permissions: Record<string, Schema> = {
 };
 
 export const aiIdentityFields = [{
-  key: 'inheritUser',
-  type: 'boolean',
-  props: { label: $localize`Inherit user permissions` },
-}, {
   key: 'inheritUserTag',
   type: 'boolean',
-  props: { label: $localize`Inherit user tag` },
+  props: {
+    label: $localize`Inherit user tag`,
+    hint: $localize`The AI can act on the user's behalf and do anything the user can do.`,
+  },
 }, {
-  key: 'userTag',
+  key: 'aiUserTag',
   type: 'stencil',
   expressions: { hide: 'model.inheritUserTag' },
   props: { label: $localize`User tag:`, template: '+user,_user/<Name>' },
@@ -1696,14 +1694,6 @@ export const llmPlugin: Plugin = {
       },
     }],
     advancedForm: [{
-      key: 'inheritUser',
-      type: 'select',
-      props: {
-        label: $localize`Inherit user permissions`,
-        placeholder: $localize`Default`,
-        options: [{ value: false, label: $localize`Disabled` }],
-      },
-    }, {
       key: 'role', type: 'select',
       props: { label: $localize`Role:`, options: roles.map(value => ({ value, label: value })) },
     }, {

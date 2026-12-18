@@ -6,10 +6,6 @@
         <source>Allow permission requests</source>
         <target>権限のリクエストを許可</target>
       </trans-unit>
-      <trans-unit id="455734777442032081" datatype="html">
-        <source>Inherit user permissions</source>
-        <target>ユーザーの権限を継承</target>
-      </trans-unit>
       <trans-unit id="2799245165344376934" datatype="html">
         <source>AI permission request</source>
         <target>AI の権限リクエスト</target>
@@ -29,6 +25,10 @@
       <trans-unit id="4262842006462942076" datatype="html">
         <source>Inherit user tag</source>
         <target>ユーザータグを継承</target>
+      </trans-unit>
+      <trans-unit id="5183797908247752689" datatype="html">
+        <source>The AI can act on the user&apos;s behalf and do anything the user can do.</source>
+        <target>AI はユーザーに代わって、ユーザーができるすべての操作を実行できます。</target>
       </trans-unit>
       <trans-unit id="967624324223461284" datatype="html">
         <source>User tag:</source>

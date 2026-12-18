@@ -5,15 +5,15 @@ import { naviQueryPlugin } from './navi';
 
 describe('Navi Jasper tools', () => {
   const run = async (settings: object, adminConfig = {}, {
-    askPermission = true, state, request, tag = 'plugin/delta/ai/navi', defaults = {},
-  }: { askPermission?: boolean, state?: object, request?: object, tag?: string, defaults?: object } = {}) => {
+    askPermission = true, state, request, tag = 'plugin/delta/ai/navi',
+  }: { askPermission?: boolean, state?: object, request?: object, tag?: string } = {}) => {
     const prompt = {
       url: 'spec:question', origin: '@test', tags: ['+user/alice', tag],
       comment: 'Question', sources: ['ai:parent'], plugins: { 'plugin/llm': settings },
     };
     const axios = {
       get: vi.fn(async (url: string, { params }) => {
-        if (url.endsWith('/plugin')) return { data: { config: params.tag === tag + '@test' ? adminConfig : { askPermission }, defaults } };
+        if (url.endsWith('/plugin')) return { data: { config: params.tag === tag + '@test' ? adminConfig : { askPermission } } };
         if (url.endsWith('/user/whoami')) return { data: { tag: '+user/alice@test', viewer: true, user: true } };
         if (url.endsWith('/user')) return { data: { readAccess: ['_books'] } };
         if (url.endsWith('/template')) return { data: { config: { auth: ['+reports'], role: 'ROLE_EDITOR' } } };
@@ -58,7 +58,7 @@ describe('Navi Jasper tools', () => {
 
   it('caps grants, confines calls and records only the narrower permissions chosen by the model', async () => {
     const { axios, create, refs } = await run({
-      role: 'ROLE_ADMIN', read: ['_books/art', '_bookshelf', '_notes'], write: ['_books'], userTag: '+user/root',
+      role: 'ROLE_ADMIN', read: ['_books/art', '_bookshelf', '_notes'], write: ['_books'], aiUserTag: '+user/root',
     }, {}, { request: { read: ['_notes/art'] } });
     expect(axios.request).toHaveBeenCalledTimes(4);
     expect(axios.request.mock.calls[0][0].headers).toEqual({
@@ -92,35 +92,32 @@ describe('Navi Jasper tools', () => {
   });
 
   it('sets the selected User-Tag unless the admin enables author tag inheritance', async () => {
-    const selected = await run({}, { userTag: '_user/helper' });
+    const selected = await run({}, { aiUserTag: '_user/helper' });
     expect(selected.axios.request.mock.calls[0][0].headers['User-Tag']).toBe('_user/helper');
-    const inherited = await run({}, { userTag: '_user/helper', inheritUserTag: true });
+    const inherited = await run({}, { aiUserTag: '_user/helper', inheritUserTag: true });
     expect(inherited.axios.request.mock.calls[0][0].headers['User-Tag']).toBe('+user/alice');
-    await expect(run({}, { userTag: 'public' })).rejects.toThrow('Invalid AI user tag');
+    await expect(run({}, { aiUserTag: 'public' })).rejects.toThrow('Invalid AI user tag');
   });
 
   it('keeps direct AI tool identity out of prompt permissions', async () => {
-    const prompt = { userTag: '+user/root', inheritUserTag: true, inheritUser: true };
+    const prompt = { aiUserTag: '+user/root', inheritUserTag: true };
     const restricted = await run(prompt, {}, { tag: 'plugin/delta/ai' });
     const headers = restricted.axios.request.mock.calls[0][0].headers;
     expect(headers['User-Tag']).toBeUndefined();
     expect(headers['User-Role']).toBeUndefined();
-    const selected = await run(prompt, { userTag: '+user/helper' }, { tag: 'plugin/delta/ai' });
+    const selected = await run(prompt, { aiUserTag: '+user/helper' }, { tag: 'plugin/delta/ai' });
     expect(selected.axios.request.mock.calls[0][0].headers['User-Tag']).toBe('+user/helper');
   });
 
-  it.each(['plugin/delta/ai', 'plugin/delta/ai/navi'])('allows defaults to veto but never authorize inheritance for %s', async tag => {
-    const invoke = (admin: object, defaults: object) => run({ inheritUser: true }, admin, { tag, defaults })
-      .then(result => result.axios.request.mock.calls[0][0].headers);
-    expect(await invoke({}, { inheritUser: true })).toEqual({ 'Local-Origin': '@test' });
-    expect(await invoke({ inheritUser: false }, { inheritUser: true })).toEqual({ 'Local-Origin': '@test' });
-    expect(await invoke({ inheritUser: true }, {})).toMatchObject({ 'User-Role': 'ROLE_USER' });
-    expect(await invoke({ inheritUser: true, inheritUserTag: true }, { inheritUser: false })).toEqual({ 'Local-Origin': '@test' });
+  it('rejects requests for full user identity', async () => {
+    const { refs, create } = await run({}, {}, { request: { inheritUserTag: true } });
+    expect(refs).toHaveLength(2);
+    expect(JSON.parse(create.mock.calls[2][0].input[0].output).error).toBeTruthy();
   });
 
   it('inherits only the admin-selected identity, disables asking and resumes the author’s response', async () => {
-    const settings = { inheritUser: true };
-    const { refs, create, axios } = await run(settings, { userTag: '+user/navi' }, { askPermission: false });
+    const admin = { aiUserTag: '+user/navi' };
+    const { refs, create, axios } = await run({}, admin, { askPermission: false });
     expect(axios.request.mock.calls[0][0].headers).toEqual({ 'Local-Origin': '@test', 'User-Tag': '+user/navi' });
     expect(JSON.parse(create.mock.calls[1][0].input[0].output)).toEqual({ error: 'Cannot read notes', status: 403 });
     expect(create.mock.calls[1][0].tools).not.toContainEqual(expect.objectContaining({ name: 'request_auth' }));
@@ -128,10 +125,10 @@ describe('Navi Jasper tools', () => {
     expect(refs[1].url).toBe('tag:/user/alice?url=ai:reply');
     const state = refs[1].plugins['_plugin/user/ai'];
     expect(state.previousResponseId).toBe('last');
-    const resumed = await run(settings, { userTag: '+user/navi' }, { askPermission: false, state });
+    const resumed = await run({}, admin, { askPermission: false, state });
     expect(resumed.create.mock.calls[0][0].previous_response_id).toBe('last');
     expect(resumed.create.mock.calls[0][0].input).toHaveLength(1);
-    const changed = await run(settings, {}, { askPermission: false, state });
+    const changed = await run({}, {}, { askPermission: false, state });
     expect(changed.create.mock.calls[0][0].previous_response_id).toBeUndefined();
   });
 
