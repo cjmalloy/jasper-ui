@@ -8,7 +8,6 @@ import { Store } from '../store/store';
 import { clipboardPasteValues } from '../util/clipboard';
 import { hasLocation } from '../util/geo';
 import { getPath } from '../util/http';
-import { config } from '../service/config.service';
 import { JasperFieldArrayType } from './field-array.type';
 import { mergedField, typeChain } from './formly-schema';
 import { closedRings, locationLists, locationPicker } from './location-picker';
@@ -420,8 +419,10 @@ export class ListTypeComponent extends JasperFieldArrayType {
     let value = event.item.data;
     if (event.previousContainer.data.type === 'ref' && event.container.data.type === 'tag') {
       let path = getPath(value) || value;
-      if (value.startsWith(config().base)) {
-        path = value.substring(config().base.length);
+      // @ts-ignore
+      if (value.startsWith(window.configService.base)) {
+        // @ts-ignore
+        path = value.substring(window.configService.base.length);
         if (!path.startsWith('/')) path = '/' + path;
       }
       if (path.startsWith('/ref/')) path = path.substring('/ref/'.length);
@@ -448,8 +449,10 @@ export class ListTypeComponent extends JasperFieldArrayType {
       if (d?.type !== 'text/plain') continue;
       d.getAsString(url => {
         let path = getPath(url) || url;
-        if (url.startsWith(config().base)) {
-          path = url.substring(config().base.length);
+        // @ts-ignore
+        if (url.startsWith(window.configService.base)) {
+          // @ts-ignore
+          path = url.substring(window.configService.base.length);
           if (!path.startsWith('/')) path = '/' + path;
         }
         if (path.startsWith('/ref/')) path = path.substring('/ref/'.length);

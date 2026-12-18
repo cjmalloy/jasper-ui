@@ -70,8 +70,8 @@ describe('originPlugin connect', () => {
     const target = new EventTarget();
     const download = vi.fn();
     const store = { origins: { origins: () => origins } };
-    new Function('addEventListener', 'jasper', script)(
-      target.addEventListener.bind(target), { store, config: { api }, actions: { download } });
+    new Function('addEventListener', 'store', 'configService', 'actionService', script)(
+      target.addEventListener.bind(target), store, { api }, { download });
     target.dispatchEvent(new CustomEvent('origin/connect', { detail: { event: 'origin/connect', user } }));
     return downloadModel(download.mock.calls[0][0]);
   };

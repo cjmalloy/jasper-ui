@@ -38,6 +38,12 @@ export class ActionService {
   private bus = inject(BusService);
   private stomp = inject(StompService);
 
+  constructor() {
+    // @ts-ignore
+    window.actionService = this;
+  }
+
+
   wrap(ref?: Ref): PluginApi {
     let o: Subscription | undefined = undefined;
     return {
