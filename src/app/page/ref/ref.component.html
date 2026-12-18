@@ -66,6 +66,12 @@
        i18n-title title="Versions"
        i18n>versions</a>
   }
+  @if (store.hotkey() && !responses() && store.view.current() !== 'ref/responses') {
+    <a routerLink="responses" [queryParams]="internalResponsesParams()" routerLinkActive="current-tab"
+       (click)="internalResponses($event)"
+       i18n-title title="Responses"
+       i18n>responses</a>
+  }
 </app-tabs>
 <app-sidebar [ext]="store.view.viewExt()"
              [tag]="store.view.tag()"
