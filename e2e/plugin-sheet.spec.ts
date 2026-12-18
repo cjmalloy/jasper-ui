@@ -111,10 +111,26 @@ test.describe.serial('Sheet Music Plugin', () => {
     await expect(sheet.locator('.sheet-score svg .sheet-note-playing')).toHaveCount(0);
   });
 
+  test('plays between staves but stops above the first staff', async ({ page }) => {
+    await page.goto(`/ref/e/${encodeURIComponent(lilyUrl)}?debug=USER`, { waitUntil: 'networkidle' });
+    const sheet = page.locator('.sheet-music');
+    const title = sheet.locator('.sheet-score svg').first();
+    await title.click();
+    await expect(sheet.locator('.sheet-score')).toHaveAttribute('aria-label', 'Play');
+    const staves = sheet.locator('.abcjs-staff');
+    const upper = (await staves.first().boundingBox())!;
+    const lower = (await staves.last().boundingBox())!;
+    await page.mouse.click(upper.x + upper.width / 2, (upper.y + upper.height + lower.y) / 2);
+    await expect(sheet).toHaveClass(/sheet-playing/);
+    await title.click();
+    await expect(sheet).not.toHaveClass(/sheet-playing/);
+    await expect(sheet.locator('.sheet-cursor')).toHaveCount(0);
+  });
+
   test('keeps a long note highlighted while the other staff moves on', async ({ page }) => {
     await page.goto(`/ref/e/${encodeURIComponent(lilyUrl)}?debug=USER`, { waitUntil: 'networkidle' });
     const sheet = page.locator('.sheet-music');
-    await sheet.locator('.sheet-score svg').first().click();
+    await sheet.locator('.abcjs-staff').first().click({ force: true });
     // The bass whole note plays under all four quarter notes of the first bar
     await expect(sheet.locator('.sheet-score svg .abcjs-note.abcjs-v0.abcjs-m0.abcjs-n2')).toHaveClass(/sheet-note-playing/);
     await expect(sheet.locator('.sheet-score svg .abcjs-note.abcjs-v1.abcjs-m0.abcjs-n0')).toHaveClass(/sheet-note-playing/);
@@ -140,7 +156,7 @@ test.describe.serial('Sheet Music Plugin', () => {
     await page.goto(`/ref/e/${encodeURIComponent(lilyUrl)}?debug=USER`, { waitUntil: 'networkidle' });
     const sheet = page.locator('.sheet-music');
     const cursor = sheet.locator('.sheet-score svg .sheet-cursor');
-    await sheet.locator('.sheet-score svg').first().click();
+    await sheet.locator('.abcjs-staff').first().click({ force: true });
     await expect(cursor).toHaveAttribute('x1', /\d/);
     const positions = new Set<string>();
     for (let i = 0; i < 10; i++) {
@@ -171,7 +187,7 @@ test.describe.serial('Sheet Music Plugin', () => {
     await page.goto(`/ref/e/${encodeURIComponent(lilyUrl)}?debug=USER`, { waitUntil: 'networkidle' });
     const sheet = page.locator('.sheet-music');
     const cursor = sheet.locator('.sheet-score svg .sheet-cursor');
-    await sheet.locator('.sheet-score svg').first().click();
+    await sheet.locator('.abcjs-staff').first().click({ force: true });
     await expect(cursor).toHaveAttribute('y1', /\d/);
     const first = await cursor.getAttribute('y1');
     await expect(cursor).not.toHaveAttribute('y1', first!, { timeout: 15_000 });

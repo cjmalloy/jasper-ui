@@ -132,7 +132,10 @@ describe('sheet music', () => {
     doc.body.append(el);
     new Function('Handlebars', 'window', 'document', script)({ registerHelper() {} }, win, doc);
     await Promise.resolve();
-    el.querySelector<HTMLElement>('.sheet-score')!.click();
+    const note = doc.createElement('span');
+    note.className = 'abcjs-note';
+    el.querySelector('.sheet-score')!.append(note);
+    note.click();
     doc.body.click();
     const [first, second] = tracks[0];
     expect(first).toMatchObject({ pitch: 78, start: 3.25, duration: 0.25 });

@@ -2131,6 +2131,14 @@ Then write the notes, such as C D E F | G2 A2 |].
             score.setAttribute('role', 'button');
             score.setAttribute('aria-label', score.dataset.play);
             el.addEventListener('click', event => {
+              if (!event.target.closest('.abcjs-note, .abcjs-rest')) {
+                const staves = [...score.querySelectorAll('.abcjs-staff')]
+                  .map(staff => staff.getBoundingClientRect())
+                  .filter(box => event.clientX >= box.left && event.clientX <= box.right);
+                if (!staves.some(box => event.clientY >= box.top) || !staves.some(box => event.clientY <= box.bottom)) {
+                  return stop();
+                }
+              }
               if (playing?.el === el && playing.timing) return seek(playing, event);
               const rows = [...score.querySelectorAll('svg')];
               const row = event.target.closest('svg') || rows.find(svg => svg.getBoundingClientRect().bottom >= event.clientY) || rows.at(-1);
