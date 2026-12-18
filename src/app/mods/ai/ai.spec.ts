@@ -6,10 +6,10 @@ import { naviQueryPlugin } from './navi';
 
 describe('Navi Jasper tools', () => {
   const run = async (settings: object, adminConfig = {}, {
-    askPermission = true, state, request, requestFirst = false, tag = 'plugin/delta/ai/navi', tags = [], plugins = {},
+    askPermission = true, state, request, requestFirst = false, tag = 'plugin/delta/ai/navi', tags = [], plugins = {}, docs,
   }: {
     askPermission?: boolean, state?: object, request?: object, requestFirst?: boolean, tag?: string,
-    tags?: string[], plugins?: Record<string, unknown>,
+    tags?: string[], plugins?: Record<string, unknown>, docs?: object[],
   } = {}) => {
     const prompt = {
       url: 'spec:question', origin: '@test', tags: ['+user/alice', tag, ...tags],
@@ -50,6 +50,9 @@ describe('Navi Jasper tools', () => {
     if (request) create.mockResolvedValueOnce({
       id: 'auth', output: [{ type: 'function_call', call_id: 'auth-call', name: 'request_auth', arguments: JSON.stringify(request) }],
     });
+    if (docs) create.mockResolvedValueOnce({ id: 'docs', output: docs.map((args, i) => ({
+      type: 'function_call', call_id: 'docs' + i, name: 'jasper_docs', arguments: JSON.stringify(args),
+    })) });
     create.mockResolvedValueOnce({ id: 'last', output_text: 'Answer' });
     const require = (name: string) => ({
       buffer: { Buffer }, fs: { readFileSync: () => JSON.stringify(prompt) }, axios, crypto,
@@ -87,6 +90,23 @@ describe('Navi Jasper tools', () => {
       url: 'spec:question', comment: 'Question', tags: expect.arrayContaining(['plugin/llm/request']),
       plugins: expect.objectContaining({ 'plugin/llm/request': { read: ['_notes/art'] } }),
     })]);
+  });
+
+  it('serves the inlined API docs for callable endpoints', async () => {
+    const { create, axios } = await run({}, {}, {
+      requestFirst: true, docs: [{}, { path: '/api/v1/proxy/prefetch/a.png?url=x' }, { path: '/api/v1/fn/a/b' }, { path: '/api/v1/user/keygen' }],
+    });
+    expect(create.mock.calls[0][0].tools).toContainEqual(expect.objectContaining({ name: 'jasper_docs' }));
+    expect(axios.request).not.toHaveBeenCalled();
+    const [index, prefetch, fn, missing] = create.mock.calls[1][0].input.map((i: { output: string }) => JSON.parse(i.output));
+    expect(index).toContain('GET /api/v1/ref/page');
+    expect(index).toContain('POST /pub/api/v1/repl/ref');
+    expect(index).not.toContain('POST /api/v1/ref');
+    expect(prefetch).toMatchObject({ path: '/api/v1/proxy/prefetch/{filename}', get: expect.any(Object) });
+    expect(fn.path).toBe('/api/v1/fn/{tag}');
+    expect(Object.keys(fn)).toEqual(['path', 'get']);
+    expect(missing.error).toContain('No docs');
+    expect(JSON.stringify(prefetch)).not.toContain('$ref');
   });
 
   it.each([false, true])('logs each tool call in debug mode (paused: %s)', async paused => {

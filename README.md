@@ -155,6 +155,7 @@ context. In **Settings → Setup → config**, edit a mod's admin settings along
 values. Navi merges `plugin/llm` defaults, the admin-only `plugin/delta/ai/navi.config.llm`
 overrides, and the Ref's `plugin/llm` settings in that order. Navi and AI prompts with explicit permissions
 can call Jasper via GET/HEAD under `/api/v1/` and JSON requests under `/pub/api/v1/`.
+The `jasper_docs` tool returns an inlined copy of the Jasper OpenAPI docs for those endpoints.
 By default tools have public access. Set `role`, `read`, `write`, `tagRead`, and `tagWrite`
 for restricted grants capped at the author's permissions. Only the AI and Navi admin forms
 control the `User-Tag` sent to Jasper. **Inherit user tag** (`inheritUserTag`) lets the AI
