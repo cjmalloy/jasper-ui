@@ -207,13 +207,14 @@ test.describe.serial('Sheet Music Plugin', () => {
     // Only a couple of notes start in half a second, so the cursor moved between them
     expect(positions.size).toBeGreaterThan(3);
     const note = sheet.locator('.sheet-score svg .abcjs-note.abcjs-v0.abcjs-m3').first();
+    await sheet.evaluate(el => el.style.setProperty('--active', '#123456'));
     const before = Number(await cursor.getAttribute('x1'));
     const box = (await note.boundingBox())!;
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
     const preview = sheet.locator('.sheet-preview');
     await expect(preview).toHaveAttribute('x1', /\d/);
     expect(Number(await preview.getAttribute('x1'))).toBeGreaterThan(before);
-    expect(await preview.evaluate(el => getComputedStyle(el).stroke)).toBe(await cursor.evaluate(el => getComputedStyle(el).stroke));
+    await expect(preview).toHaveCSS('stroke', 'rgb(18, 52, 86)');
     await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
     await expect(preview).toHaveCount(0);
     await expect(note).toHaveClass(/sheet-note-playing/);
@@ -274,6 +275,28 @@ test.describe.serial('Sheet Music Plugin', () => {
 
   test('starts an ending after a wrapped line on the next line', async ({ page }) => {
     await expectEndingsStartLines(page, lilyEndingUrl);
+  });
+
+  test('seeks forward from the opening of the second volta', async ({ page }) => {
+    await page.goto(`/ref/e/${encodeURIComponent(lilyEndingUrl)}?debug=USER`, { waitUntil: 'networkidle' });
+    const sheet = page.locator('.sheet-music');
+    const cursor = sheet.locator('.sheet-cursor');
+    await sheet.locator('.abcjs-staff').first().click({ force: true });
+    await expect(cursor).toHaveAttribute('x1', /\d/);
+    const ending = sheet.locator('.abcjs-ending').last();
+    await ending.scrollIntoViewIfNeeded();
+    const box = (await ending.boundingBox())!;
+    await page.mouse.move(box.x + 1, box.y + 2);
+    const preview = sheet.locator('.sheet-preview');
+    await expect(preview).toHaveAttribute('x1', /\d/);
+    expect((await preview.boundingBox())!.x).toBeGreaterThan(box.x);
+    await page.mouse.down();
+    await page.mouse.up();
+    const start = (await cursor.boundingBox())!.x;
+    expect(start).toBeGreaterThan(box.x);
+    await page.waitForTimeout(250);
+    expect((await cursor.boundingBox())!.x).toBeGreaterThan(start);
+    await page.mouse.click(2, 2);
   });
 
   test('plays both endings of a moved ending', async ({ page }) => {

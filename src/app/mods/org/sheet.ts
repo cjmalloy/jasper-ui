@@ -120,11 +120,16 @@ Then write the notes, such as C D E F | G2 A2 |].
       }
       .sheet-music svg {
         .sheet-cursor, .sheet-preview {
-          stroke: var(--tag) !important;
           stroke-width: 3px;
           stroke-opacity: 0.5;
           pointer-events: none;
           scroll-margin-top: 80px;
+        }
+        .sheet-cursor {
+          stroke: var(--tag) !important;
+        }
+        .sheet-preview {
+          stroke: var(--active) !important;
         }
         .sheet-note-playing, .sheet-note-playing [fill]:not([fill="none"]) {
           color: var(--tag) !important;
@@ -1907,7 +1912,15 @@ Then write the notes, such as C D E F | G2 A2 |].
               },
             });
             active = activeNotes(state.timing.noteTimings);
-            state.events = state.timing.noteTimings.filter(ev => ev.type === 'event' && ev.left != null);
+            const events = state.timing.noteTimings.filter(ev => ev.type === 'event' && ev.left != null);
+            // abcjs can give the first note of a second ending the previous volta's bar as its end.
+            state.events = events.map((ev, i) => {
+              if (ev.endX == null || ev.endX >= ev.left) return ev;
+              const next = events[i + 1];
+              const endX = next?.line === ev.line && next.left > ev.left
+                ? next.left : tune.lines[ev.line].staffGroup.w;
+              return { ...ev, endX };
+            });
             state.end = state.timing.noteTimings[state.timing.noteTimings.length - 1]?.milliseconds || 0;
             const first = rowStart(state.events, state.row);
             const sec = first ? first.milliseconds / 1000 : 0;
@@ -2013,8 +2026,12 @@ Then write the notes, such as C D E F | G2 A2 |].
               const gap = ev => p.y < ev.top ? ev.top - p.y : Math.max(0, p.y - ev.top - ev.height);
               const line = events.reduce((best, ev) => !best || gap(ev) < gap(best) ? ev : best, null)?.line;
               const onLine = events.filter(ev => ev.line === line);
-              const left = onLine.filter(ev => ev.left <= p.x + 4).map(ev => ev.left);
-              const x = left.length ? Math.max(...left) : onLine[0]?.left;
+              // The space from a volta's opening bar to its first note belongs to the new ending.
+              const opening = [...svg.querySelectorAll('.abcjs-ending')].map(n => n.getBBox().x)
+                .filter(x => x <= p.x + 4);
+              const start = Math.max(...opening);
+              const left = onLine.filter(ev => ev.left >= start && ev.left <= p.x + 4).map(ev => ev.left);
+              const x = left.length ? Math.max(...left) : onLine.find(ev => ev.left >= start)?.left;
               found = onLine.filter(ev => ev.left === x);
             }
             // Repeated music is in the score once, so pick the time closest to now
@@ -2165,7 +2182,7 @@ Then write the notes, such as C D E F | G2 A2 |].
             score.setAttribute('role', 'button');
             score.setAttribute('aria-label', score.dataset.play);
             function playable(event) {
-              if (event.target.closest('.abcjs-note, .abcjs-rest')) return true;
+              if (event.target.closest('.abcjs-note, .abcjs-rest, .abcjs-ending')) return true;
               const staves = [...score.querySelectorAll('.abcjs-staff')]
                 .map(staff => staff.getBoundingClientRect())
                 .filter(box => event.clientX >= box.left && event.clientX <= box.right);
