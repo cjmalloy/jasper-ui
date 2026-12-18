@@ -81,7 +81,9 @@ const requestAuth = {
   name: 'request_auth',
   description: 'Ask the user for the minimum permissions needed for Jasper calls, before or after a denial. ' +
     'Suggested permissions are guidance. Skip this tool if you can answer without more access. ' +
-    'This only records a request on the original prompt. It never grants access or retries the operation.',
+    'This only records a request on the original prompt. It never grants access or retries the operation. ' +
+    'When you call this tool, do not write a response in the same turn or after it: ' +
+    'the prompt runs again once the user approves or declines, and any response prevents that.',
   parameters: {
     type: 'object',
     properties: {
