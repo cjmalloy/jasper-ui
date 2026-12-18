@@ -50,16 +50,15 @@ if (identity) {
   }
 }
 const canResume = author && !config.ignoreThread && ['openai', 'x', 'meta'].includes(config.provider);
-const stateUrl = url => 'tag:/' + publicTag(author) + '?url=' + url;
 const scope = JSON.stringify([config.provider, config.model, apiKeyTag, author, identity, headers, ref.tags.includes('public')]);
 let previousResponseId;
 const parent = ref.sources?.[0];
 if (canResume && parent?.startsWith('ai:')) {
-  // The private plugin is stripped from ordinary user reads. Only look up this author's exact response.
+  // Ordinary reads strip the private plugin. Only resume within the same author and permission scope.
   const saved = await optional(axios.get(process.env.JASPER_API + '/api/v1/ref', {
-    headers: { ...local, 'User-Role': 'ROLE_ADMIN' }, params: { origin, url: stateUrl(parent) },
+    headers: { ...local, 'User-Role': 'ROLE_ADMIN' }, params: { origin, url: parent },
   }));
-  const state = saved?.data?.plugins?.['_plugin/user/ai'];
+  const state = saved?.data?.plugins?.['_plugin/ai'];
   if (state?.scope === scope) previousResponseId = state.previousResponseId;
 }
 const jasper = {

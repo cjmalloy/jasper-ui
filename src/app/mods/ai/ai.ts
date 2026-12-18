@@ -1620,11 +1620,8 @@ if (permissionRequest) {
   bundle.ref.push(ref);
 }
 if (canResume && res?.id) {
-  bundle.ref.push({
-    origin, url: stateUrl(response.url), sources: [response.url],
-    tags: ['internal', '_plugin/user/ai'],
-    plugins: { '_plugin/user/ai': { previousResponseId: res.id, scope } },
-  });
+  response.tags.push('_plugin/ai');
+  response.plugins['_plugin/ai'] = { previousResponseId: res.id, scope };
 }
 if (hasTag('+plugin/debug', ref)) {
   // console.error('\`\`\`json\\n' + debugJson + '\\n\`\`\`');
@@ -1910,7 +1907,7 @@ export const aiMod: Mod = {
       schema: { optionalProperties: permissions },
     },
     {
-      tag: '_plugin/user/ai',
+      tag: '_plugin/ai',
       name: $localize`AI conversation`,
       config: { mod: llmPlugin.config?.mod, version: 1, type: 'tool', inherit: false },
       schema: { properties: { previousResponseId: { type: 'string' }, scope: { type: 'string' } } },

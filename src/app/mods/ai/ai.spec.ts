@@ -17,7 +17,7 @@ describe('Navi Jasper tools', () => {
         if (url.endsWith('/user/whoami')) return { data: { tag: '+user/alice@test', viewer: true, user: true } };
         if (url.endsWith('/user')) return { data: { readAccess: ['_books'] } };
         if (url.endsWith('/template')) return { data: { config: { auth: ['+reports'], role: 'ROLE_EDITOR' } } };
-        if (url.endsWith('/ref')) return { data: { plugins: { '_plugin/user/ai': state } } };
+        if (url.endsWith('/ref')) return { data: { plugins: { '_plugin/ai': state } } };
         if (params.query.startsWith('+plugin/placeholder')) return { data: { content: [{
           url: 'ai:reply', tags: ['+plugin/placeholder'], sources: ['spec:question', 'ai:parent'],
         }] } };
@@ -84,10 +84,10 @@ describe('Navi Jasper tools', () => {
 
   it('does not modify the prompt when the model skips asking or exceeds the recommendation', async () => {
     const skipped = await run({});
-    expect(skipped.refs).toHaveLength(2);
+    expect(skipped.refs).toHaveLength(1);
     expect(skipped.create.mock.calls[1][0].tools).toContainEqual(expect.objectContaining({ name: 'request_auth' }));
     const excessive = await run({}, {}, { request: { role: 'ROLE_ADMIN' } });
-    expect(excessive.refs).toHaveLength(2);
+    expect(excessive.refs).toHaveLength(1);
     expect(JSON.parse(excessive.create.mock.calls[2][0].input[0].output).error).toBeTruthy();
   });
 
@@ -111,7 +111,7 @@ describe('Navi Jasper tools', () => {
 
   it('rejects requests for full user identity', async () => {
     const { refs, create } = await run({}, {}, { request: { inheritUserTag: true } });
-    expect(refs).toHaveLength(2);
+    expect(refs).toHaveLength(1);
     expect(JSON.parse(create.mock.calls[2][0].input[0].output).error).toBeTruthy();
   });
 
@@ -121,11 +121,14 @@ describe('Navi Jasper tools', () => {
     expect(axios.request.mock.calls[0][0].headers).toEqual({ 'Local-Origin': '@test', 'User-Tag': '+user/navi' });
     expect(JSON.parse(create.mock.calls[1][0].input[0].output)).toEqual({ error: 'Cannot read notes', status: 403 });
     expect(create.mock.calls[1][0].tools).not.toContainEqual(expect.objectContaining({ name: 'request_auth' }));
-    expect(refs).toHaveLength(2);
-    expect(refs[1].url).toBe('tag:/user/alice?url=ai:reply');
-    const state = refs[1].plugins['_plugin/user/ai'];
+    expect(refs).toHaveLength(1);
+    expect(refs[0].url).toBe('ai:reply');
+    expect(refs[0].tags).toContain('_plugin/ai');
+    const state = refs[0].plugins['_plugin/ai'];
     expect(state.previousResponseId).toBe('last');
     const resumed = await run({}, admin, { askPermission: false, state });
+    expect(resumed.axios.get).toHaveBeenCalledWith('http://jasper.test/api/v1/ref',
+      expect.objectContaining({ params: { origin: '@test', url: 'ai:parent' } }));
     expect(resumed.create.mock.calls[0][0].previous_response_id).toBe('last');
     expect(resumed.create.mock.calls[0][0].input).toHaveLength(1);
     const changed = await run({}, {}, { askPermission: false, state });

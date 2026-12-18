@@ -166,7 +166,8 @@ Denied calls return the error and suggested permissions to the model. It can ski
 or call `request_auth` with the suggested permissions or a narrower subset. Only that call
 adds `plugin/llm/request` to the original prompt; it never grants access. Set
 `plugin/llm.config.askPermission` to `false` to return only the error and disable `request_auth`.
-Stored Responses conversations resume from the author's `_plugin/user/ai` on the parent reply.
+Stored Responses conversations resume from the private `_plugin/ai` on the parent reply
+only when the author, AI configuration, and permission scope match.
 31. **Delta:** Apply server-side scripts to transform Refs. Includes a scheduler for running
 scripts on configurable intervals.
 32. **RSS/Atom Feed:** Import entries from an RSS or Atom feed. The feed will be scraped on an
