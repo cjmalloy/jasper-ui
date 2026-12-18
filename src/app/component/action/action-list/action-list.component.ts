@@ -13,7 +13,7 @@ import {
   ViewContainerRef
 } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
-import { groupBy } from 'lodash-es';
+import { cloneDeep, groupBy } from 'lodash-es';
 import { catchError, filter, map, of, Subscription, tap, throwError } from 'rxjs';
 import { FakeLinkDirective } from '../../../directive/fake-link.directive';
 import { TitleDirective } from '../../../directive/title.directive';
@@ -117,7 +117,8 @@ export class ActionListComponent {
     const entity = this.entity();
     const type = this.type();
     if (!entity || !type) return [];
-    return uniqueConfigs(sortOrder(get(entity, type))).filter(a => !a.if || hasQuery(a.if, [entity.tag]));
+    return uniqueConfigs(sortOrder(get(entity, type))).filter(a =>
+      (!('response' in a) || this.store.account.user) && (!a.if || hasQuery(a.if, [entity.tag])));
   }
 
   private groupEntityActions(actions: Action[]) {
@@ -132,8 +133,9 @@ export class ActionListComponent {
     const entity = this.entity();
     const type = this.type();
     if (entity && type) {
-      return this.acts.applyEntity$(actions, type, entity, this.responseRef.value()).pipe(
+      return this.acts.applyEntity$(actions, type, entity, cloneDeep(this.responseRef.value())).pipe(
         tap(() => {
+          this.error.emit([]);
           if (actions.some(a => 'response' in a)) this.responseRef.reload();
         }),
         catchError((err: HttpErrorResponse) => {

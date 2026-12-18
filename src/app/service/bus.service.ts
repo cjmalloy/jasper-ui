@@ -65,7 +65,7 @@ export class BusService {
       const [type, e] = Object.entries({ ext, user, plugin, template }).find(([, e]) => e) || [];
       const params = ref ? { url: ref.url, refOrigin: ref.origin } : e && { type, tag: e.tag, tagOrigin: e.origin };
       // Injected lazily since FnService depends on Store through LoginService
-      return this.injector.get(FnService).run(fn[2], { method: fn[1].toUpperCase(), params });
+      return this.injector.get(FnService).run(fn[2], { method: fn[1].toUpperCase(), params, text: true });
     });
   }
 

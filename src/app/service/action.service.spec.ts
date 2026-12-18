@@ -242,7 +242,7 @@ describe('ActionService', () => {
 
     await firstValueFrom(service.apply$({ event: 'post:fn/origin/init', download: '{}' }, ref));
 
-    expect(run).toHaveBeenCalledWith('fn/origin/init', { method: 'POST', params: { url: 'https://example.com', refOrigin: '@main' } });
+    expect(run).toHaveBeenCalledWith('fn/origin/init', { method: 'POST', params: { url: 'https://example.com', refOrigin: '@main' }, text: true });
     expect(order).toEqual(['fn', 'download']);
   });
 
@@ -265,6 +265,6 @@ describe('ActionService', () => {
 
     await firstValueFrom(service.applyEntity$({ event: 'post:fn/origin/outbox' }, 'user', { tag: '+user/bob', origin: '@main.other' }));
 
-    expect(run).toHaveBeenCalledWith('fn/origin/outbox', { method: 'POST', params: { type: 'user', tag: '+user/bob', tagOrigin: '@main.other' } });
+    expect(run).toHaveBeenCalledWith('fn/origin/outbox', { method: 'POST', params: { type: 'user', tag: '+user/bob', tagOrigin: '@main.other' }, text: true });
   });
 });

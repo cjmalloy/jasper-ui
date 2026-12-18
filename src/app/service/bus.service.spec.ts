@@ -68,7 +68,8 @@ describe('BusService', () => {
     const req = TestBed.inject(HttpTestingController).expectOne(r => r.url.endsWith('/api/v1/fn/origin/init'));
     expect(req.request.method).toBe('POST');
     expect(req.request.params.get('url')).toBe('https://example.com');
-    req.flush(null);
+    expect(req.request.responseType).toBe('text');
+    req.flush('Initialized');
     expect(listener).toHaveBeenCalledWith(expect.objectContaining({ event: 'post:fn/origin/init', ref }));
   });
 

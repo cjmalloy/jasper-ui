@@ -3,7 +3,9 @@ import { provideHttpClient, withInterceptorsFromDi, withXhr } from '@angular/com
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
+import { of, throwError } from 'rxjs';
 import { AdminService } from '../../../service/admin.service';
+import { TaggingService } from '../../../service/api/tagging.service';
 import { Store } from '../../../store/store';
 import { ActionListComponent } from './action-list.component';
 import { BusService } from '../../../service/bus.service';
@@ -119,6 +121,45 @@ describe('ActionListComponent', () => {
       expect(req.request.params.get('origin')).toBe('@a');
       req.flush(null);
       expect(reload).toHaveBeenCalled();
+    });
+  });
+
+  describe('entity responses', () => {
+    const action = { response: 'plugin/user/star', labelOff: 'Star', labelOn: 'Unstar', _parent: { tag: 'fn/test' } } as const;
+
+    beforeEach(() => {
+      const admin = TestBed.inject(AdminService);
+      vi.spyOn(admin, 'getActions').mockReturnValue([action]);
+      vi.spyOn(admin, 'getAdvancedActions').mockReturnValue([action]);
+      fixture.componentRef.setInput('entity', { tag: '+user/bob' });
+      fixture.componentRef.setInput('type', 'user');
+    });
+
+    it('hides both lists of response actions and skips the lookup below ROLE_USER', () => {
+      store.account.user = false;
+      const lookup = vi.spyOn(TestBed.inject(TaggingService), 'getResponse');
+      fixture.detectChanges();
+      expect(component.visibleActions()).toEqual([]);
+      expect(component.visibleAdvancedActions()).toEqual([]);
+      expect(lookup).not.toHaveBeenCalled();
+    });
+
+    it('retries a failed add without toggling it off and clears the error on success', async () => {
+      store.account.user = true;
+      const tags = TestBed.inject(TaggingService);
+      vi.spyOn(tags, 'getResponse').mockReturnValue(of({ url: 'tag:/+user/bob', tags: [] }));
+      const respond = vi.spyOn(tags, 'respond').mockReturnValueOnce(throwError(() => new Error('Failed')))
+        .mockReturnValue(of(undefined));
+      const errors = vi.fn();
+      component.error.subscribe(errors);
+      fixture.detectChanges();
+      await fixture.whenStable();
+      const apply = component.apply$(component.visibleActions()[0].actions);
+      apply().subscribe({ error: vi.fn() });
+      expect(errors).toHaveBeenCalledWith(expect.arrayContaining([expect.any(String)]));
+      apply().subscribe();
+      expect(respond).toHaveBeenCalledTimes(2);
+      expect(errors).toHaveBeenLastCalledWith([]);
     });
   });
 
