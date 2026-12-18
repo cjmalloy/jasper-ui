@@ -1,3 +1,4 @@
+import { type AudioTrackNoteItem, parseOnly } from 'abcjs';
 import * as Handlebars from 'handlebars/dist/cjs/handlebars';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { sheetPlugin } from './sheet';
@@ -101,6 +102,44 @@ describe('sheet music', () => {
   it('should keep full bar rests in line with the other staves', () => {
     expect(body(toAbc("\\new PianoStaff << \\new Staff { \\time 3/4 R2. R2.*2 } \\new Staff { \\clef bass \\time 3/4 c2. c2. c2. } >>")))
       .toEqual(['V:1', 'z6 | z6 | z6 |]', 'V:2 clef=bass', 'C,6 | C,6 | C,6 |]']);
+  });
+
+  it('should keep the pianissimo treble entry audible over the piano chord after four bars of rests', async () => {
+    const el = render([
+      "upper = \\fixed c'' { \\clef treble \\time 3/4 \\key d \\major R2. | R2. | R2. | R2. | r4 fis\\pp( a | g fis cis) | a,4\\p b, c }",
+      "lower = \\fixed c { \\clef bass \\time 3/4 \\key d \\major " + "g,4 <b d' fis'>2 | ".repeat(7) + '}',
+      '\\score { \\new PianoStaff << \\new Staff \\upper \\new Staff \\lower >> }',
+    ].join('\n'));
+    const tunes = parseOnly(el.dataset['abc']!);
+    const tracks = tunes[0].setUpAudio({}).tracks.map(track => track.filter(n => n.cmd === 'note'));
+    class Synth {
+      init({ options }: { options: { sequenceCallback?: (tracks: AudioTrackNoteItem[][]) => void } }) {
+        options.sequenceCallback?.(tracks);
+        return { loaded: ['piano'] };
+      }
+      prime() { return { duration: 20 }; }
+      start() {}
+      stop() {}
+    }
+    const abc = { renderAbc: () => tunes, synth: { CreateSynth: Synth, supportsAudio: () => true } };
+    const win = {
+      addEventListener() {},
+      AudioContext: class { resume() {} },
+      jasper: { lib: async () => abc },
+    };
+    const script = sheetPlugin.config!.snippet!.match(/<script>([\s\S]*)<\/script>/i)![1];
+    new Function('Handlebars', 'window', 'document', script)({ registerHelper() {} }, win, { querySelectorAll: () => [el] });
+    await Promise.resolve();
+    const play = el.querySelector('button')!;
+    play.click();
+    play.click();
+    const [first, second] = tracks[0];
+    expect(first).toMatchObject({ pitch: 78, start: 3.25, duration: 0.25 });
+    expect(first.volume).toBeGreaterThan(0);
+    expect(first.volume).toBe(second.volume);
+    const chord = tracks[1].filter(n => n.start === first.start);
+    expect(chord.map(n => n.pitch)).toEqual([59, 62, 66]);
+    expect(chord.every(n => n.volume > 0 && n.volume < first.volume)).toBe(true);
   });
 
   it('should attach lyrics to a named voice', () => {

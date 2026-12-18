@@ -7,7 +7,7 @@ export const sheetPlugin: Plugin = {
   name: $localize`🎼️ Sheet Music`,
   config: {
     mod: $localize`🎼️ Sheet Music`,
-    version: 9,
+    version: 10,
     type: 'plugin',
     submitText: true,
     wakeLock: true,
@@ -2015,6 +2015,21 @@ Then write the notes, such as C D E F | G2 A2 |].
             moveCursor(state);
           }
 
+          // abcjs gives every chord tone the full volume. Share it across each hand's
+          // simultaneous notes so a chord doesn't mask a quiet melody in the other hand.
+          function balancePiano(tracks) {
+            for (const track of tracks.slice(0, 2)) {
+              const counts = new Map();
+              for (const note of track) {
+                if (note.volume) counts.set(note.start, (counts.get(note.start) || 0) + 1);
+              }
+              for (const note of track) {
+                const count = counts.get(note.start);
+                if (note.volume && count > 1) note.volume = Math.max(1, Math.round(note.volume / count));
+              }
+            }
+          }
+
           async function toggle(el, btn, tune) {
             const was = playing;
             stop();
@@ -2028,7 +2043,11 @@ Then write the notes, such as C D E F | G2 A2 |].
             btn.textContent = '⏹️';
             btn.title = btn.dataset.stop;
             try {
-              const loaded = await synth.init({ visualObj: tune, audioContext });
+              const staff = tune.lines.find(line => line.staff)?.staff;
+              const piano = staff?.length === 2 && staff[0].brace === 'start' && staff[1].brace === 'end'
+                && staff.every(s => s.voices.length === 1);
+              const options = piano ? { sequenceCallback: balancePiano } : {};
+              const loaded = await synth.init({ visualObj: tune, audioContext, options });
               if (!loaded?.loaded?.length && !loaded?.cached?.length) throw new Error('Could not load sounds');
               const primed = await synth.prime();
               if (primed?.status === 'empty') throw new Error('No sound');
