@@ -10,7 +10,7 @@ export const naviQueryPlugin: Plugin = {
   name: $localize`👻️💭️ Ask Navi`,
   config: {
     mod: $localize`👻️ Navi Chat`,
-    version: 10,
+    version: 11,
     type: 'tool',
     default: false,
     add: true,
@@ -49,6 +49,8 @@ const bundle = { ref: [] };
 const uuid = require('uuid');
 const axios = require('axios');
 const ref = JSON.parse(require('fs').readFileSync(0, 'utf-8'));
+// Wait for the user to approve or decline the permission request
+if (ref.tags.includes('plugin/llm/request')) process.exit(0);
 const origin = ref.origin || ''
 const followup = ref.tags.includes('+plugin/delta/ai');
 const authors = ref.tags.filter(tag => tag === '+user' || tag === '_user' || tag.startsWith('+user/') || tag.startsWith('_user/'));

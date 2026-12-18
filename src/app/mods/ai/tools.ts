@@ -51,9 +51,19 @@ if (identity) {
 }
 const canResume = author && !config.ignoreThread && ['openai', 'x', 'meta'].includes(config.provider);
 const scope = JSON.stringify([config.provider, config.model, apiKeyTag, author, identity, headers, ref.tags.includes('public')]);
+// Approving a permission request changes the headers, so a paused turn resumes under the same identity only.
+const pauseScope = JSON.stringify([config.provider, config.model, apiKeyTag, author, identity, ref.tags.includes('public')]);
 let previousResponseId;
+// Signed with the provider key so a prompt author cannot point the run at someone else's conversation.
+const signPause = state => require('crypto').createHmac('sha256', String(apiKey))
+  .update(JSON.stringify([state.previousResponseId, state.scope, state.pending.map(p => [p.callId, p.output ?? null])]))
+  .digest('hex');
+const pausedState = ref.plugins?.['_plugin/ai'];
+const paused = canResume && pausedState?.pending && pausedState.scope === pauseScope &&
+  pausedState.sig === signPause(pausedState) ? pausedState : undefined;
+if (paused) previousResponseId = paused.previousResponseId;
 const parent = ref.sources?.[0];
-if (canResume && parent?.startsWith('ai:')) {
+if (!paused && canResume && parent?.startsWith('ai:')) {
   // Ordinary reads strip the private plugin. Only resume within the same author and permission scope.
   const saved = await optional(axios.get(process.env.JASPER_API + '/api/v1/ref', {
     headers: { ...local, 'User-Role': 'ROLE_ADMIN' }, params: { origin, url: parent },
@@ -81,9 +91,8 @@ const requestAuth = {
   name: 'request_auth',
   description: 'Ask the user for the minimum permissions needed for Jasper calls, before or after a denial. ' +
     'Suggested permissions are guidance. Skip this tool if you can answer without more access. ' +
-    'This only records a request on the original prompt. It never grants access or retries the operation. ' +
-    'When you call this tool, do not write a response in the same turn or after it: ' +
-    'the prompt runs again once the user approves or declines, and any response prevents that.',
+    'This records a request on the original prompt and pauses until the user approves or declines. ' +
+    'Do not write a response alongside it. You will receive the outcome as the result of this call.',
   parameters: {
     type: 'object',
     properties: {
@@ -100,7 +109,13 @@ const mergePermissions = (target, grants) => {
   }
 };
 let permissionRequest;
-const askPermission = enabled && (await pluginConfig('plugin/llm'))?.askPermission !== false;
+let pause;
+// Thrown to end the run without a reply; a reply would stop the prompt from running again once answered.
+const permissionPending = new Error('Waiting for permission');
+const awaitPermission = () => {
+  if (permissionRequest) throw permissionPending;
+};
+const askPermission = enabled && config.askPermission !== false && (await pluginConfig('plugin/llm'))?.askPermission !== false;
 const jasperFunctions = askPermission ? [jasper, requestAuth] : [jasper];
 const recordRequest = grants => {
   if (!askPermission) return '{"error":"Permission requests are disabled"}';
@@ -225,12 +240,19 @@ const chatCompletion = async (client, options) => {
     for (const call of message.tool_calls) messages.push({
       role: 'tool', tool_call_id: call.id, content: await callJasper(call.function.name, call.function.arguments),
     });
+    awaitPermission();
     options = { ...options, messages };
   }
 };
 const responses = async (client, options) => {
   if (!enabled) return client.responses.create(options);
   if (previousResponseId) options.previous_response_id = previousResponseId;
+  if (paused) options.input = paused.pending.map(({ callId, output }) => ({
+    type: 'function_call_output', call_id: callId,
+    output: output ?? JSON.stringify(config.askPermission === false
+      ? { granted: false, message: 'The user declined. Answer without this access and do not ask again.' }
+      : { granted: true, message: 'The user approved. Retry the calls that needed this access.' }),
+  }));
   while (true) {
     const tools = [...options.tools || [], ...jasperFunctions.map(fn => ({ type: 'function', ...fn, strict: false }))];
     const res = await client.responses.create({ ...options, tools });
@@ -241,6 +263,15 @@ const responses = async (client, options) => {
       type: 'function_call_output', call_id: call.call_id,
       output: await callJasper(call.name, call.arguments),
     });
+    if (permissionRequest && canResume && options.store !== false && res.id) {
+      pause = {
+        previousResponseId: res.id, scope: pauseScope,
+        pending: outputs.map(o => calls.find(c => c.call_id === o.call_id).name === requestAuth.name
+          ? { callId: o.call_id } : { callId: o.call_id, output: o.output }),
+      };
+      pause.sig = signPause(pause);
+    }
+    awaitPermission();
     if (options.store !== false && res.id) {
       options = { ...options, previous_response_id: res.id, input: outputs };
     } else {

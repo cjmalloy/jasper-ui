@@ -86,6 +86,8 @@ if (!response) {
   // No placeholder, earlier stage failed
   process.exit(0);
 }
+// Wait for the user to approve or decline the permission request
+if (hasTag('plugin/llm/request', ref)) process.exit(0);
 const loadDefaults = async () => (await axios.get(process.env.JASPER_API + '/api/v1/plugin', {
   headers: {
     'Local-Origin': origin || 'default',
@@ -841,6 +843,7 @@ const providers = {
         for (const call of calls) content.push({
           type: 'tool_result', tool_use_id: call.id, content: await callJasper(call.name, call.input),
         });
+        awaitPermission();
         options.messages = [...options.messages, { role: 'assistant', content: res.content }, { role: 'user', content }];
         res = await generate();
       }
@@ -969,6 +972,7 @@ const providers = {
         for (const { functionCall: call } of calls) parts.push({ functionResponse: {
           id: call.id, name: call.name, response: JSON.parse(await callJasper(call.name, call.args)),
         } });
+        awaitPermission();
         options.contents = [...options.contents, content, { role: 'user', parts }];
         res = await generate();
       }
@@ -1242,21 +1246,40 @@ for (const c of sources) {
     ...provider.loadMessage(c, plugins),
   });
 }
+const generate = async () => {
+  try {
+    return await provider.generate(messages, config);
+  } catch (e) {
+    const status = e.status || e.response?.status;
+    if (e === permissionPending || toolCalls || !mediaMessages.length || ![400, 413, 415, 422].includes(status)) throw e;
+    console.error(e.response?.data || e.message);
+    for (const media of mediaMessages) {
+      messages[media.index] = {
+        role: hasTag('+plugin/delta/ai', media.source) ? 'assistant' : 'user',
+        ...provider.loadMessage(media.source),
+      };
+      attachLog(response, config.provider + ' (' + config.model + ') rejected the media input.');
+    }
+    return await provider.generate(messages, config);
+  }
+};
 let generated;
 try {
-  generated = await provider.generate(messages, config);
+  generated = await generate();
 } catch (e) {
-  const status = e.status || e.response?.status;
-  if (toolCalls || !mediaMessages.length || ![400, 413, 415, 422].includes(status)) throw e;
-  console.error(e.response?.data || e.message);
-  for (const media of mediaMessages) {
-    messages[media.index] = {
-      role: hasTag('+plugin/delta/ai', media.source) ? 'assistant' : 'user',
-      ...provider.loadMessage(media.source),
-    };
-    attachLog(response, config.provider + ' (' + config.model + ') rejected the media input.');
-  }
-  generated = await provider.generate(messages, config);
+  if (e !== permissionPending) throw e;
+  // Quit without a reply: a +plugin/delta response would stop the prompt from running again once answered.
+  await axios.delete(process.env.JASPER_API + '/api/v1/ref', {
+    headers: { 'Local-Origin': origin || 'default', 'User-Role': 'ROLE_ADMIN' },
+    params: { url: response.url, origin },
+  });
+  delete ref.metadata;
+  ref.tags = [...ref.tags.filter(t => t !== '_plugin/ai'), 'plugin/llm/request', ...pause ? ['_plugin/ai'] : []].filter(uniq);
+  ref.plugins = { ...ref.plugins, 'plugin/llm/request': permissionRequest };
+  delete ref.plugins['_plugin/ai'];
+  if (pause) ref.plugins['_plugin/ai'] = pause;
+  console.log(JSON.stringify({ ref: [ref] }));
+  process.exit(0);
 }
 let { completion, files, usage, res } = generated;
 usage = {
@@ -1613,10 +1636,12 @@ for (const r of [...bundle.ref, ...generatedRefs, ...logs]) {
   r.tags = [...r.tags || [], ...userTags].filter(uniq);
 }
 bundle.ref.push(...generatedRefs, ...logs);
-if (permissionRequest) {
+if (pausedState) {
+  // The paused turn is answered; a later redo must start over.
   delete ref.metadata;
-  ref.tags = [...ref.tags, 'plugin/llm/request'].filter(uniq);
-  ref.plugins = { ...ref.plugins, 'plugin/llm/request': permissionRequest };
+  ref.tags = ref.tags.filter(t => t !== '_plugin/ai');
+  ref.plugins = { ...ref.plugins };
+  delete ref.plugins['_plugin/ai'];
   bundle.ref.push(ref);
 }
 if (canResume && res?.id) {
@@ -1655,7 +1680,7 @@ export const llmPlugin: Plugin = {
   name: $localize`✨️ LLM Config`,
   config: {
     mod: $localize`✨️ AI Generation`,
-    version: 10,
+    version: 11,
     type: 'tool',
     default: false,
     inherit: true,
@@ -1834,6 +1859,7 @@ export const llmPlugin: Plugin = {
   schema: {
     optionalProperties: {
       ...permissions,
+      askPermission: { type: 'boolean' },
       provider: { type: 'string' },
       apiKeyTag: { type: 'string' },
       model: { type: 'string' },
@@ -1904,7 +1930,7 @@ export const aiMod: Mod = {
       tag: 'plugin/llm/request',
       name: $localize`AI permission request`,
       config: {
-        mod: llmPlugin.config?.mod, version: 1, type: 'tool', inherit: false,
+        mod: llmPlugin.config?.mod, version: 2, type: 'tool', inherit: false,
         // language=HTML
         snippet: `
           <script>
@@ -1942,7 +1968,7 @@ export const aiMod: Mod = {
                     plugins: { 'plugin/llm/request': null, 'plugin/llm': updated },
                   });
                   root.querySelector('.cancel').onclick = () => actions.patch({
-                    plugins: { 'plugin/llm/request': null },
+                    plugins: { 'plugin/llm/request': null, 'plugin/llm': { ...current, askPermission: false } },
                   });
                 },
               };
@@ -1966,8 +1992,14 @@ export const aiMod: Mod = {
     {
       tag: '_plugin/ai',
       name: $localize`AI conversation`,
-      config: { mod: llmPlugin.config?.mod, version: 1, type: 'tool', inherit: false },
-      schema: { properties: { previousResponseId: { type: 'string' }, scope: { type: 'string' } } },
+      config: { mod: llmPlugin.config?.mod, version: 2, type: 'tool', inherit: false },
+      schema: {
+        properties: { previousResponseId: { type: 'string' }, scope: { type: 'string' } },
+        optionalProperties: { pending: { elements: {
+          properties: { callId: { type: 'string' } },
+          optionalProperties: { output: { type: 'string' } },
+        } }, sig: { type: 'string' } },
+      },
     },
     llmSearchPlugin,
     aliasPlugin,

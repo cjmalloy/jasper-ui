@@ -9,7 +9,7 @@ export const summaryQueryPlugin: Plugin = {
   name: $localize`✂️️💭️ Summarize`,
   config: {
     mod: $localize`✂️ Summarize`,
-    version: 4,
+    version: 5,
     type: 'tool',
     default: false,
     add: true,
@@ -39,6 +39,8 @@ const bundle = { ref: [] };
 const uuid = require('uuid');
 const axios = require('axios');
 const ref = JSON.parse(require('fs').readFileSync(0, 'utf-8'));
+// Wait for the user to approve or decline the permission request
+if (ref.tags.includes('plugin/llm/request')) process.exit(0);
 const origin = ref.origin || '';
 const authors = ref.tags.filter(tag => tag === '+user' || tag === '_user' || tag.startsWith('+user/') || tag.startsWith('_user/'));
 const existingResponse = (await axios.get(process.env.JASPER_API + '/api/v1/ref/page', {
