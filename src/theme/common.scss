@@ -1395,22 +1395,25 @@ formly-field-geometries .geometry-item > formly-field > formly-group {
   max-width: 600px;
 }
 
-.form:has(.fill-editor > :is(textarea, ngx-monaco-editor)) {
+.form:has(.fill-editor > :is(textarea, ngx-monaco-editor, app-wysiwyg)) {
   min-width: min-content;
 }
 
-.form:has(.fill-editor > :is(textarea, ngx-monaco-editor):is([style^="width"], [style*=" width"], [style*=";width"])) {
+.form:has(.fill-editor > :is(textarea, ngx-monaco-editor, app-wysiwyg):is([style^="width"], [style*=" width"], [style*=";width"])) {
   width: fit-content;
   max-width: none;
 }
 
 .fill-editor {
   & > textarea,
-  & > ngx-monaco-editor {
+  & > ngx-monaco-editor,
+  & > app-wysiwyg,
+  & > .wysiwyg-placeholder {
     width: 100%;
     min-width: min(504px, 100vw - 32px);
   }
-  & > ngx-monaco-editor {
+  & > ngx-monaco-editor,
+  & > app-wysiwyg {
     contain: inline-size;
   }
 }
