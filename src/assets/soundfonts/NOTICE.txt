@@ -1,0 +1,8 @@
+FluidR3 GM acoustic grand piano by Frank Wen (Fluid SoundFont).
+Unmodified MP3 samples from the MIDI.js Soundfonts project, distributed
+under Creative Commons Attribution 3.0 US:
+https://creativecommons.org/licenses/by/3.0/us/
+
+Source and license information:
+https://github.com/paulrosen/midi-js-soundfonts/tree/cbd6b6f6d1af89ebfb69402860741288f08ff8b7/FluidR3_GM/acoustic_grand_piano-mp3
+https://github.com/paulrosen/midi-js-soundfonts/blob/cbd6b6f6d1af89ebfb69402860741288f08ff8b7/README.md
