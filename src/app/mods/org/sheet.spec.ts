@@ -128,18 +128,20 @@ describe('sheet music', () => {
       jasper: { lib: async () => abc },
     };
     const script = sheetPlugin.config!.snippet!.match(/<script>([\s\S]*)<\/script>/i)![1];
-    new Function('Handlebars', 'window', 'document', script)({ registerHelper() {} }, win, { querySelectorAll: () => [el] });
+    const doc = document.implementation.createHTMLDocument();
+    doc.body.append(el);
+    new Function('Handlebars', 'window', 'document', script)({ registerHelper() {} }, win, doc);
     await Promise.resolve();
-    const play = el.querySelector('button')!;
-    play.click();
-    play.click();
+    el.querySelector<HTMLElement>('.sheet-score')!.click();
+    doc.body.click();
     const [first, second] = tracks[0];
     expect(first).toMatchObject({ pitch: 78, start: 3.25, duration: 0.25 });
-    expect(first.volume).toBeGreaterThan(0);
+    const bass = tracks[1].find(n => n.start === 3)!;
+    expect(first.volume).toBeGreaterThan(bass.volume);
     expect(first.volume).toBe(second.volume);
     const chord = tracks[1].filter(n => n.start === first.start);
     expect(chord.map(n => n.pitch)).toEqual([59, 62, 66]);
-    expect(chord.every(n => n.volume > 0 && n.volume < first.volume)).toBe(true);
+    expect(chord.every(n => n.volume > bass.volume / 2 && n.volume < first.volume)).toBe(true);
   });
 
   it('should attach lyrics to a named voice', () => {
@@ -275,7 +277,7 @@ describe('sheet music', () => {
     expect(el.dataset['format']).toBe('notes');
     expect(el.dataset['abc']).toBe('X:1\nM:4/4\nL:1/8\nK:C\nC D E F |\nG A B c |]\n');
     expect(el.querySelector('.sheet-score')!.id).toBe(el.id + '-score');
-    expect(el.querySelector('.sheet-play')).toBeTruthy();
+    expect(el.querySelector('.sheet-play')).toBeNull();
     expect(el.querySelector('.sheet-text')!.textContent).toBe('C D E F |\n\nG A B c |]');
   });
 

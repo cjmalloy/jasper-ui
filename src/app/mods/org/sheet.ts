@@ -7,7 +7,7 @@ export const sheetPlugin: Plugin = {
   name: $localize`🎼️ Sheet Music`,
   config: {
     mod: $localize`🎼️ Sheet Music`,
-    version: 10,
+    version: 11,
     type: 'plugin',
     submitText: true,
     wakeLock: true,
@@ -87,15 +87,8 @@ Then write the notes, such as C D E F | G2 A2 |].
           white-space: pre-wrap;
           overflow-wrap: anywhere;
         }
-        .sheet-play {
-          display: none;
-          margin-bottom: 4px;
-        }
-        &.sheet-audio .sheet-play {
-          display: inline-block;
-        }
-        &.sheet-silent .sheet-play {
-          visibility: hidden;
+        &.sheet-audio {
+          cursor: pointer;
         }
         &.sheet-loading .sheet-text {
           visibility: hidden;
@@ -144,9 +137,6 @@ Then write the notes, such as C D E F | G2 A2 |].
       body.dark-theme .sheet-music svg .sheet-cursor {
         filter: drop-shadow(0 0 0.5px white) drop-shadow(1px 1px 0.5px black);
       }
-      .sheet-music.sheet-playing svg .abcjs-note, .sheet-music.sheet-playing svg .abcjs-rest {
-        cursor: pointer;
-      }
       @media print {
         /* abcjs makes the score an inline-block, which cannot break across pages */
         .sheet-music .sheet-score {
@@ -154,9 +144,6 @@ Then write the notes, such as C D E F | G2 A2 |].
         }
         .sheet-music .sheet-score svg {
           break-inside: avoid;
-        }
-        .sheet-music .sheet-play {
-          display: none !important;
         }
         .sheet-music, .sheet-music * {
           color: #000 !important;
@@ -1856,9 +1843,13 @@ Then write the notes, such as C D E F | G2 A2 |].
             p.timing?.stop();
             p.cursor?.remove();
             clearNotes(p.el);
-            p.btn.textContent = '▶️';
-            p.btn.title = p.btn.dataset.play;
+            p.score.setAttribute('aria-label', p.score.dataset.play);
+            document.removeEventListener('click', outside, true);
             p.el.classList.remove('sheet-playing');
+          }
+
+          function outside(event) {
+            if (playing && !playing.el.contains(event.target)) stop();
           }
 
           function clearNotes(el) {
@@ -1869,7 +1860,7 @@ Then write the notes, such as C D E F | G2 A2 |].
            * Highlight the notes being played.
            */
           function follow(state, tune) {
-            if (!state.el.querySelector('.sheet-score svg') || !ABCJS.TimingCallbacks) return;
+            if (!state.row || !ABCJS.TimingCallbacks) return stopLater(state, 0);
             const cursor = document.createElementNS('http://www.w3.org/2000/svg', 'line');
             cursor.setAttribute('class', 'sheet-cursor');
             state.cursor = cursor;
@@ -1893,7 +1884,11 @@ Then write the notes, such as C D E F | G2 A2 |].
             active = activeNotes(state.timing.noteTimings);
             state.events = state.timing.noteTimings.filter(ev => ev.type === 'event' && ev.left != null);
             state.end = state.timing.noteTimings[state.timing.noteTimings.length - 1]?.milliseconds || 0;
-            state.timing.start();
+            const first = state.events.find(ev => ev.elements?.some(set => set.length && state.row.contains(set[0])));
+            const sec = first ? first.milliseconds / 1000 : 0;
+            if (sec) state.synth.seek(sec, 'seconds');
+            state.timing.start(sec, 'seconds');
+            stopLater(state, sec);
           }
 
           /**
@@ -1973,11 +1968,10 @@ Then write the notes, such as C D E F | G2 A2 |].
           /**
            * Find the note that was clicked, by the music it came from or else by where it is on the score.
            */
-          function clickedEvent(state, abcelem, mouseEvent) {
+          function clickedEvent(state, mouseEvent) {
             const events = state.events || [];
-            // abcjs passes the nearest note for clicks on empty space, which may be the note to the right
-            const onNote = mouseEvent?.target?.closest?.('.abcjs-note, .abcjs-rest');
-            let found = !onNote || abcelem?.startChar == null ? [] : events.filter(ev => ev.startCharArray?.includes(abcelem.startChar));
+            const onNote = mouseEvent.target.closest('.abcjs-note, .abcjs-rest');
+            let found = onNote ? events.filter(ev => ev.elements?.some(set => set.some(n => onNote.contains(n)))) : [];
             // The line svgs share one coordinate space, so any of them can map the click
             const svg = mouseEvent?.target?.closest?.('svg') || state.el.querySelector('.sheet-score svg');
             const matrix = svg?.getScreenCTM?.();
@@ -1998,10 +1992,8 @@ Then write the notes, such as C D E F | G2 A2 |].
           /**
            * Jump to the clicked note while playing.
            */
-          function seek(el, abcelem, mouseEvent) {
-            const state = playing;
-            if (state?.el !== el || !state.timing) return;
-            const ev = clickedEvent(state, abcelem, mouseEvent);
+          function seek(state, mouseEvent) {
+            const ev = clickedEvent(state, mouseEvent);
             if (!ev) return;
             const sec = ev.milliseconds / 1000;
             try {
@@ -2015,54 +2007,55 @@ Then write the notes, such as C D E F | G2 A2 |].
             moveCursor(state);
           }
 
-          // abcjs gives every chord tone the full volume. Share it across each hand's
-          // simultaneous notes so a chord doesn't mask a quiet melody in the other hand.
+          // Equal-power chord mixing preserves fullness. The FluidR3 piano's upper
+          // register is softer than its bass, especially against a solo downbeat.
           function balancePiano(tracks) {
-            for (const track of tracks.slice(0, 2)) {
+            for (const [hand, track] of tracks.slice(0, 2).entries()) {
               const counts = new Map();
               for (const note of track) {
                 if (note.volume) counts.set(note.start, (counts.get(note.start) || 0) + 1);
               }
               for (const note of track) {
                 const count = counts.get(note.start);
-                if (note.volume && count > 1) note.volume = Math.max(1, Math.round(note.volume / count));
+                if (!note.volume) continue;
+                const gain = hand === 0 ? 1.6 : count === 1 ? 0.8 : 1;
+                note.volume = Math.min(127, Math.max(1, Math.round(note.volume * gain / Math.sqrt(count))));
               }
             }
           }
 
-          async function toggle(el, btn, tune) {
-            const was = playing;
+          async function playScore(el, score, row) {
             stop();
-            if (was?.el === el) return;
+            const tune = el.sheetTune;
             // Create the audio context during the click so the browser allows it
             audioContext = audioContext || new (window.AudioContext || window.webkitAudioContext)();
             audioContext.resume();
             const synth = new ABCJS.synth.CreateSynth();
-            const state = { el, btn, synth };
+            const state = { el, score, row, synth };
             playing = state;
-            btn.textContent = '⏹️';
-            btn.title = btn.dataset.stop;
+            document.addEventListener('click', outside, true);
+            score.setAttribute('aria-label', score.dataset.stop);
             try {
               const staff = tune.lines.find(line => line.staff)?.staff;
               const piano = staff?.length === 2 && staff[0].brace === 'start' && staff[1].brace === 'end'
                 && staff.every(s => s.voices.length === 1);
-              const options = piano ? { sequenceCallback: balancePiano } : {};
+              const options = el.sheetPiano ? { soundFontUrl: 'assets/soundfonts/', soundFontVolumeMultiplier: 3 } : {};
+              if (piano && el.sheetPiano) options.sequenceCallback = balancePiano;
               const loaded = await synth.init({ visualObj: tune, audioContext, options });
+              if (playing !== state) return;
               if (!loaded?.loaded?.length && !loaded?.cached?.length) throw new Error('Could not load sounds');
               const primed = await synth.prime();
               if (primed?.status === 'empty') throw new Error('No sound');
               if (playing !== state) return;
+              if (!el.isConnected) return stop();
+              state.duration = primed?.duration || 0;
+              follow(state, tune);
               synth.start();
               el.classList.add('sheet-playing');
-              follow(state, tune);
-              state.duration = primed?.duration || 0;
-              stopLater(state, 0);
               watchPlaying(state);
             } catch (e) {
               console.warn('Could not play sheet music', e);
               if (playing === state) stop();
-              // Hide the play button in place, so the score doesn't move under the pointer
-              el.classList.add('sheet-silent');
             }
           }
 
@@ -2093,7 +2086,6 @@ Then write the notes, such as C D E F | G2 A2 |].
               // One svg per line so printing can break the page between lines
               oneSvgPerLine: true,
               afterParsing: moveEndings,
-              clickListener: (abcelem, tuneNumber, classes, analysis, drag, mouseEvent) => seek(el, abcelem, mouseEvent),
             };
             const width = el.clientWidth - 46;
             const narrow = !print && width > 0 && width < 600;
@@ -2113,29 +2105,44 @@ Then write the notes, such as C D E F | G2 A2 |].
             el.sheetPrint = print;
           }
 
-          function hasSound(tune) {
-            try {
-              return tune.setUpAudio().tracks.some(track => track.some(ev => ev.pitch !== undefined));
-            } catch (e) {
-              return false;
-            }
-          }
-
           function render(el) {
             if (el.sheetRendered || !ABCJS || !el.dataset.abc) return;
             el.sheetRendered = true;
             try {
               engrave(el, false);
-              const btn = el.querySelector('.sheet-play');
-              if (btn && ABCJS.synth?.supportsAudio?.() && hasSound(el.sheetTune)) {
-                el.classList.add('sheet-audio');
-                btn.addEventListener('click', () => toggle(el, btn, el.sheetTune));
-              }
             } catch (e) {
               el.querySelector('.sheet-score').innerHTML = '';
               el.classList.remove('sheet-ready');
+              console.warn('Could not render sheet music', e);
             }
             el.classList.remove('sheet-loading');
+            if (!el.sheetTune || !ABCJS.synth?.supportsAudio?.()) return;
+            try {
+              const tracks = el.sheetTune.setUpAudio().tracks;
+              if (!tracks.some(track => track.some(ev => ev.pitch !== undefined))) return;
+              el.sheetPiano = tracks.every(track => track.every(ev => !ev.instrument));
+            } catch (e) {
+              console.warn('Could not prepare sheet audio', e);
+              return;
+            }
+            const score = el.querySelector('.sheet-score');
+            el.classList.add('sheet-audio');
+            score.tabIndex = 0;
+            score.setAttribute('role', 'button');
+            score.setAttribute('aria-label', score.dataset.play);
+            el.addEventListener('click', event => {
+              if (playing?.el === el && playing.timing) return seek(playing, event);
+              const rows = [...score.querySelectorAll('svg')];
+              const row = event.target.closest('svg') || rows.find(svg => svg.getBoundingClientRect().bottom >= event.clientY) || rows.at(-1);
+              if (playing?.el === el) playing.row = row;
+              else playScore(el, score, row);
+            });
+            score.addEventListener('keydown', event => {
+              if (event.key !== 'Enter' && event.key !== ' ') return;
+              event.preventDefault();
+              if (playing?.el === el) stop();
+              else playScore(el, score, score.querySelector('svg'));
+            });
           }
 
           /**
@@ -2190,8 +2197,7 @@ Then write the notes, such as C D E F | G2 A2 |].
               html += ' data-format="' + format + '" data-abc="' + escape(abc) + '"';
               if (format === 'lilypond' || format === 'jianpu') html += ' data-wrap="true"';
               html += '>';
-              html += '<button type="button" class="sheet-play" title="' + escape(play) + '" data-play="' + escape(play) + '" data-stop="' + escape(stop) + '">▶️</button>';
-              html += '<div class="sheet-score" id="' + id + '-score"></div>';
+              html += '<div class="sheet-score" id="' + id + '-score" data-play="' + escape(play) + '" data-stop="' + escape(stop) + '"></div>';
               schedule(id);
             } else {
               html += '>';
