@@ -376,7 +376,7 @@ test.describe.serial('Ref Actions', () => {
   });
 });
 
-test('comments page without comments stops loading', async ({ page }) => {
+test('empty comments page stops loading and the hotkey reveals internal replies', async ({ page }) => {
   await page.goto('/submit/text?debug=ADMIN', { waitUntil: 'networkidle' });
   await page.locator('[name=title]').fill('No Comments Yet');
   await page.locator('button[type=submit]', { hasText: 'Submit' }).click();
@@ -395,4 +395,18 @@ test('comments page without comments stops loading', async ({ page }) => {
   await page.locator('.comment-reply-submit').click();
   await published;
   await expect(page.locator('.comment', { hasText: 'First reply' })).toBeVisible();
+
+  const responses = page.locator('.tabs a[title="Responses"]');
+  await expect(responses).toHaveCount(0);
+  await page.keyboard.down('Control');
+  await expect(page.locator('.tabs > a').last()).toHaveText('responses');
+  const target = new URL(await responses.evaluate((a: HTMLAnchorElement) => a.href));
+  await page.keyboard.up('Control');
+  await expect(responses).toHaveCount(0);
+
+  target.searchParams.set('debug', 'ADMIN');
+  await page.goto(target.href);
+  await expect(responses).toHaveClass(/current-tab/);
+  expect(new URL(page.url()).searchParams.get('filter')).toBe('query/internal');
+  await expect(page.locator('.ref-list .ref', { hasText: 'First reply' })).toBeVisible();
 });
