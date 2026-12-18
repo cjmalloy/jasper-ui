@@ -376,7 +376,7 @@ test.describe.serial('Ref Actions', () => {
   });
 });
 
-test('empty comments page stops loading and the hotkey reveals internal replies', async ({ page }) => {
+test('comments page without comments stops loading', async ({ page }) => {
   await page.goto('/submit/text?debug=ADMIN', { waitUntil: 'networkidle' });
   await page.locator('[name=title]').fill('No Comments Yet');
   await page.locator('button[type=submit]', { hasText: 'Submit' }).click();
@@ -395,18 +395,40 @@ test('empty comments page stops loading and the hotkey reveals internal replies'
   await page.locator('.comment-reply-submit').click();
   await published;
   await expect(page.locator('.comment', { hasText: 'First reply' })).toBeVisible();
+});
+
+test('hotkey reveals the Responses tab for internal replies', async ({ page }) => {
+  await page.goto('/submit/text?debug=ADMIN', { waitUntil: 'networkidle' });
+  await page.locator('[name=title]').fill('Hidden Responses');
+  await page.locator('button[type=submit]', { hasText: 'Submit' }).click();
+  const top = page.locator('.full-page.ref');
+  await expect(top.locator('.link a')).toHaveText('Hidden Responses');
+  const url = await top.getAttribute('data-ref-url');
+
+  await page.goto(`/ref/e/${encodeURIComponent(url!)}/comments?debug=ADMIN`);
+  await page.locator('.comment-reply textarea').fill('Internal reply');
+  const published = page.waitForResponse(res => res.url().includes('/api/v1/ref') && res.request().method() === 'POST');
+  await page.locator('.comment-reply-submit').click();
+  await published;
+  await expect(page.locator('.comment', { hasText: 'Internal reply' })).toBeVisible();
 
   const responses = page.locator('.tabs a[title="Responses"]');
   await expect(responses).toHaveCount(0);
-  await page.keyboard.down('Control');
+  await page.keyboard.down('ControlOrMeta');
   await expect(page.locator('.tabs > a').last()).toHaveText('responses');
-  const target = new URL(await responses.evaluate((a: HTMLAnchorElement) => a.href));
-  await page.keyboard.up('Control');
+  // The new tab loses ?debug=ADMIN, so authenticate its API requests directly
+  await page.context().route('**/api/v1/**', route => route.continue({
+    headers: { authorization: 'Bearer ' + adminHeaders.jwt, ...route.request().headers() },
+  }));
+  const popup = page.context().waitForEvent('page');
+  await responses.click();
+  await page.keyboard.up('ControlOrMeta');
   await expect(responses).toHaveCount(0);
 
-  target.searchParams.set('debug', 'ADMIN');
-  await page.goto(target.href);
-  await expect(responses).toHaveClass(/current-tab/);
-  expect(new URL(page.url()).searchParams.get('filter')).toBe('query/internal');
-  await expect(page.locator('.ref-list .ref', { hasText: 'First reply' })).toBeVisible();
+  const tab = await popup;
+  await tab.waitForURL(/\/ref\/responses\//);
+  expect(new URL(tab.url()).searchParams.get('filter')).toBe('query/internal');
+  await expect(tab.locator('.tabs a[title="Responses"]')).toHaveClass(/current-tab/);
+  await expect(tab.locator('.ref-list .ref', { hasText: 'Internal reply' })).toBeVisible();
+  await tab.close();
 });
