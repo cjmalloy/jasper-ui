@@ -184,6 +184,12 @@ describe('FnService', () => {
       expect(response).toEqual(expect.objectContaining({ statusCode: 200, body: '<span>📞️ Alice &lt;3 is calling</span>' }));
     });
 
+    it('escapes Handlebars in caller names', async () => {
+      const { response } = await run({ url: 'comment:1' }, [{ url: 'tag:/user/eve?url=comment:1', origin: '' }], { name: '{{ref.url}} <b>' });
+      expect(response.body).toBe('<span>📞️ &#123;&#123;ref.url&#125;&#125; &lt;b&gt; is calling</span>');
+      expect(Handlebars.compile(response.body)({ ref: { url: 'https://example.com/room2' } })).toBe(response.body);
+    });
+
     it('falls back to the user tag without an Ext', async () => {
       const { response } = await run({ url: 'comment:1' }, [{ url: 'tag:/user/bob?url=comment:1', origin: '' }]);
       expect(response.body).toBe('<span>📞️ bob is calling</span>');
