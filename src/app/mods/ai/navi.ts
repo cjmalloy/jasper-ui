@@ -3,13 +3,18 @@ import { Plugin } from '../../model/plugin';
 import { Ref } from '../../model/ref';
 import { Mod } from '../../model/tag';
 import { Template } from '../../model/template';
+import { llmPlugin } from './ai';
 
 export const naviQueryPlugin: Plugin = {
   tag: 'plugin/delta/ai/navi',
   name: $localize`👻️💭️ Ask Navi`,
+  schema: llmPlugin.schema,
+  defaults: {},
   config: {
     mod: $localize`👻️ Navi Chat`,
-    version: 9,
+    version: 10,
+    form: llmPlugin.config?.form,
+    advancedForm: llmPlugin.config?.advancedForm,
     type: 'tool',
     default: false,
     add: true,
@@ -31,6 +36,10 @@ export const naviQueryPlugin: Plugin = {
     language: 'javascript',
     subDiff: ['script'],
     adminForm: [{
+      key: 'inheritFrom',
+      type: 'input',
+      props: { label: $localize`Inherit permissions from user tag:`, placeholder: '+user/navi' },
+    }, {
       key: 'script',
       type: 'code',
       props: {
@@ -47,17 +56,19 @@ const ref = JSON.parse(require('fs').readFileSync(0, 'utf-8'));
 const origin = ref.origin || ''
 const followup = ref.tags.includes('+plugin/delta/ai');
 const authors = ref.tags.filter(tag => tag === '+user' || tag === '_user' || tag.startsWith('+user/') || tag.startsWith('_user/'));
-const loadDefaults = async () => (await axios.get(process.env.JASPER_API + '/api/v1/plugin', {
+const loadDefaults = async tag => (await axios.get(process.env.JASPER_API + '/api/v1/plugin', {
   headers: {
     'Local-Origin': origin || 'default',
     'User-Tag': authors[0] || '',
   },
-  params: { tag: 'plugin/llm' + origin },
-}).catch(e => {
-  console.error('Could not load plugin/llm defaults', e.response?.status || e.message);
-  return { data: {} };
-})).data?.defaults || {};
-const config = { ...ref.plugins?.['plugin/llm'] || await loadDefaults() };
+  params: { tag: tag + origin },
+})).data.defaults;
+const config = {
+  ...await loadDefaults('plugin/llm'),
+  ...await loadDefaults('plugin/delta/ai/navi'),
+  ...ref.plugins?.['plugin/llm'],
+  ...ref.plugins?.['plugin/delta/ai/navi'],
+};
 config.maxSources ||= 2000;
 config.maxContext ||= 7;
 const existingResponse = (await axios.get(process.env.JASPER_API + '/api/v1/ref/page', {
@@ -178,7 +189,7 @@ const response = {
   plugins: {
     'plugin/llm': {
       ...config,
-      json: true,
+      json: config.json ?? true,
     }
   }
 };

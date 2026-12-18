@@ -151,7 +151,18 @@ source of this Ref is the URL to be reposted.
 30. **AI:** Send Refs to an AI for responses, including images, audio, video, and PDFs.
 Includes support for DALL·E and Neo Banana image generation, a Navi chat assistant,
 automatic summarization, and translation. Configurable LLM settings with optional web search
-context.
+context. Navi merges `plugin/llm` defaults, `plugin/delta/ai/navi` defaults, and the
+Ref's corresponding settings in that order. Navi and AI prompts with explicit permissions
+can call Jasper via GET/HEAD under `/api/v1/` and JSON requests under `/pub/api/v1/`.
+By default tools have public access. Set `role`, `read`, `write`, `tagRead`, and `tagWrite`
+for narrower grants or `inheritUser` for the full account. The ceiling is the prompt
+author unless an admin sets `plugin/delta/ai/navi.config.inheritFrom` (e.g. `+user/navi`).
+Use a least-privileged account: tool results are sent to the provider and can appear in replies.
+Denied calls return the error and suggested permissions to the model. It can skip asking
+or call `request_auth` with the suggested permissions or a narrower subset. Only that call
+adds `plugin/llm/request` to the original prompt; it never grants access. Set
+`plugin/llm.config.askPermission` to `false` to return only the error and disable `request_auth`.
+Stored Responses conversations resume from the author's `_plugin/user/ai` on the parent reply.
 31. **Delta:** Apply server-side scripts to transform Refs. Includes a scheduler for running
 scripts on configurable intervals.
 32. **RSS/Atom Feed:** Import entries from an RSS or Atom feed. The feed will be scraped on an
