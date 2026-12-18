@@ -1269,16 +1269,16 @@ try {
 } catch (e) {
   if (e !== permissionPending) throw e;
   // Quit without a reply: a +plugin/delta response would stop the prompt from running again once answered.
-  await axios.delete(process.env.JASPER_API + '/api/v1/ref', {
-    headers: { 'Local-Origin': origin || 'default', 'User-Role': 'ROLE_ADMIN' },
-    params: { url: response.url, origin },
-  });
+  // Retire the placeholder so the rerun creates a fresh one.
+  delete response.metadata;
+  response.comment = '';
+  response.tags = [...response.tags.filter(t => t !== '+plugin/placeholder'), 'plugin/delete', 'internal'].filter(uniq);
   delete ref.metadata;
   ref.tags = [...ref.tags.filter(t => t !== '_plugin/ai'), 'plugin/llm/request', ...pause ? ['_plugin/ai'] : []].filter(uniq);
   ref.plugins = { ...ref.plugins, 'plugin/llm/request': permissionRequest };
   delete ref.plugins['_plugin/ai'];
   if (pause) ref.plugins['_plugin/ai'] = pause;
-  console.log(JSON.stringify({ ref: [ref] }));
+  console.log(JSON.stringify({ ref: [response, ref] }));
   process.exit(0);
 }
 let { completion, files, usage, res } = generated;
