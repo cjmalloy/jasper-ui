@@ -191,10 +191,7 @@ const errorMessage = response => {
   const message = typeof body === 'string' ? body : body?.detail || body?.message || body?.error?.message || body?.title || body?.error;
   return (typeof message === 'string' && message.slice(0, 2000)) || response?.statusText || 'Jasper API request failed';
 };
-const toolCallLimit = 12;
 let toolCalls = 0;
-// Once the limit is reached the next request disables tool calls so the model answers with what it has.
-const toolsExhausted = () => toolCalls >= toolCallLimit;
 const debugTools = hasTag('+plugin/debug', ref);
 const toolLog = [];
 const callJasper = async (name, args) => {
@@ -207,7 +204,7 @@ const callJasper = async (name, args) => {
   return output;
 };
 const runJasper = async (name, args) => {
-  if (++toolCalls > toolCallLimit) return '{"error":"Jasper tool call limit reached. Answer with the information you already have."}';
+  toolCalls++;
   let url, data, write, method;
   try {
     const request = typeof args === 'string' ? JSON.parse(args) : args;
@@ -250,7 +247,7 @@ const chatCompletion = async (client, options) => {
   if (!enabled) return client.chat.completions.create(options);
   while (true) {
     const tools = jasperFunctions.map(fn => ({ type: 'function', function: fn }));
-    const res = await client.chat.completions.create({ ...options, tools, ...toolsExhausted() ? { tool_choice: 'none' } : {} });
+    const res = await client.chat.completions.create({ ...options, tools });
     const message = res.choices[0]?.message;
     if (!message?.tool_calls?.length) return res;
     const messages = [...options.messages, message];
@@ -272,7 +269,7 @@ const responses = async (client, options) => {
   }));
   while (true) {
     const tools = [...options.tools || [], ...jasperFunctions.map(fn => ({ type: 'function', ...fn, strict: false }))];
-    const res = await client.responses.create({ ...options, tools, ...toolsExhausted() ? { tool_choice: 'none' } : {} });
+    const res = await client.responses.create({ ...options, tools });
     const calls = (res.output || []).filter(item => item.type === 'function_call');
     if (!calls.length) return res;
     const outputs = [];

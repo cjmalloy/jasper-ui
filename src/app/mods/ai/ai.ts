@@ -838,7 +838,6 @@ const providers = {
         tools: [...options.tools, ...enabled ? jasperFunctions.map(fn => ({
           name: fn.name, description: fn.description, input_schema: fn.parameters,
         })) : []],
-        ...toolsExhausted() ? { tool_choice: { type: 'none' } } : {},
       });
       let res = await generate();
       while (enabled) {
@@ -966,7 +965,6 @@ const providers = {
           tools: [...options.config.tools, ...enabled ? [{ functionDeclarations: jasperFunctions.map(fn => ({
             name: fn.name, description: fn.description, parametersJsonSchema: fn.parameters,
           })) }] : []],
-          ...toolsExhausted() ? { toolConfig: { functionCallingConfig: { mode: 'NONE' } } } : {},
         },
       });
       let res = await generate();

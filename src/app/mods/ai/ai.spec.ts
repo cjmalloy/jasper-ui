@@ -6,10 +6,10 @@ import { naviQueryPlugin } from './navi';
 
 describe('Navi Jasper tools', () => {
   const run = async (settings: object, adminConfig = {}, {
-    askPermission = true, state, request, requestFirst = false, tag = 'plugin/delta/ai/navi', tags = [], plugins = {}, rounds = 0,
+    askPermission = true, state, request, requestFirst = false, tag = 'plugin/delta/ai/navi', tags = [], plugins = {},
   }: {
     askPermission?: boolean, state?: object, request?: object, requestFirst?: boolean, tag?: string,
-    tags?: string[], plugins?: Record<string, unknown>, rounds?: number,
+    tags?: string[], plugins?: Record<string, unknown>,
   } = {}) => {
     const prompt = {
       url: 'spec:question', origin: '@test', tags: ['+user/alice', tag, ...tags],
@@ -50,9 +50,6 @@ describe('Navi Jasper tools', () => {
     if (request) create.mockResolvedValueOnce({
       id: 'auth', output: [{ type: 'function_call', call_id: 'auth-call', name: 'request_auth', arguments: JSON.stringify(request) }],
     });
-    for (let i = 0; i < rounds; i++) create.mockResolvedValueOnce({ id: 'round' + i, output: [
-      { type: 'function_call', call_id: 'round' + i, name: 'jasper', arguments: '{"method":"GET","path":"/api/v1/plugin?tag=x"}' },
-    ] });
     create.mockResolvedValueOnce({ id: 'last', output_text: 'Answer' });
     const require = (name: string) => ({
       buffer: { Buffer }, fs: { readFileSync: () => JSON.stringify(prompt) }, axios, crypto,
@@ -90,16 +87,6 @@ describe('Navi Jasper tools', () => {
       url: 'spec:question', comment: 'Question', tags: expect.arrayContaining(['plugin/llm/request']),
       plugins: expect.objectContaining({ 'plugin/llm/request': { read: ['_notes/art'] } }),
     })]);
-  });
-
-  it('disables tool calls instead of failing once the tool call limit is reached', async () => {
-    const { create, refs } = await run({}, {}, { requestFirst: true, rounds: 13 });
-    expect(create).toHaveBeenCalledTimes(14);
-    expect(create.mock.calls[11][0].tool_choice).toBeUndefined();
-    expect(create.mock.calls[12][0].tool_choice).toBe('none');
-    expect(JSON.parse(create.mock.calls[13][0].input[0].output).error).toContain('limit reached');
-    expect(create.mock.calls[13][0].tool_choice).toBe('none');
-    expect(refs).toContainEqual(expect.objectContaining({ comment: 'Answer' }));
   });
 
   it.each([false, true])('logs each tool call in debug mode (paused: %s)', async paused => {
