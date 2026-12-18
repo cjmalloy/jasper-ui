@@ -416,7 +416,7 @@ test('hotkey reveals the Responses tab for internal replies', async ({ page }) =
   await expect(responses).toHaveCount(0);
   await page.keyboard.down('ControlOrMeta');
   await expect(page.locator('.tabs > a').last()).toHaveText('responses');
-  // The new tab loses ?debug=ADMIN, so authenticate its API requests directly
+  // Clicking while the hotkey is held opens a new tab, a fresh load without ?debug=ADMIN
   await page.context().route('**/api/v1/**', route => route.continue({
     headers: { authorization: 'Bearer ' + adminHeaders.jwt, ...route.request().headers() },
   }));
