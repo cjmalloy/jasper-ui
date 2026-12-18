@@ -7,7 +7,7 @@ export const sheetPlugin: Plugin = {
   name: $localize`🎼️ Sheet Music`,
   config: {
     mod: $localize`🎼️ Sheet Music`,
-    version: 11,
+    version: 10,
     type: 'plugin',
     submitText: true,
     wakeLock: true,
