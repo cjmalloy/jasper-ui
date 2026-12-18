@@ -67,7 +67,8 @@
        i18n>versions</a>
   }
   @if (store.hotkey() && !responses() && store.view.current() !== 'ref/responses') {
-    <a routerLink="responses" [queryParams]="{origin: store.view.origin(), filter: 'query/internal'}"
+    <a routerLink="responses" [queryParams]="internalResponsesParams()" routerLinkActive="current-tab"
+       (click)="internalResponses($event)"
        i18n-title title="Responses"
        i18n>responses</a>
   }

@@ -416,19 +416,18 @@ test('hotkey reveals the Responses tab for internal replies', async ({ page }) =
   await expect(responses).toHaveCount(0);
   await page.keyboard.down('ControlOrMeta');
   await expect(page.locator('.tabs > a').last()).toHaveText('responses');
-  // Clicking while the hotkey is held opens a new tab, a fresh load without ?debug=ADMIN
-  await page.context().route('**/api/v1/**', route => route.continue({
-    headers: { authorization: 'Bearer ' + adminHeaders.jwt, ...route.request().headers() },
-  }));
-  const popup = page.context().waitForEvent('page');
-  await responses.click();
   await page.keyboard.up('ControlOrMeta');
   await expect(responses).toHaveCount(0);
 
-  const tab = await popup;
-  await tab.waitForURL(/\/ref\/responses\//);
-  expect(new URL(tab.url()).searchParams.get('filter')).toBe('query/internal');
-  await expect(tab.locator('.tabs a[title="Responses"]')).toHaveClass(/current-tab/);
-  await expect(tab.locator('.ref-list .ref', { hasText: 'Internal reply' })).toBeVisible();
-  await tab.close();
+  await page.keyboard.down('ControlOrMeta');
+  let popups = 0;
+  page.context().on('page', () => popups++);
+  await responses.click();
+  await page.keyboard.up('ControlOrMeta');
+
+  await expect(page).toHaveURL(/\/ref\/responses\//);
+  expect(new URL(page.url()).searchParams.get('filter')).toBe('query/internal');
+  await expect(responses).toHaveClass(/current-tab/);
+  await expect(page.locator('.ref-list .ref', { hasText: 'Internal reply' })).toBeVisible();
+  expect(popups).toBe(0);
 });
