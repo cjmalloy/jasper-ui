@@ -105,7 +105,7 @@ export class BusService {
     this.setState('response', { ref: { url } as Ref });
   }
 
-    fireError(errors: string[], ref?: Ref) {
+  fireError(errors: string[], ref?: Ref) {
     this.setState('errors', { ref, errors: [...errors] });
   }
 
