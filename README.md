@@ -222,37 +222,12 @@ each row. Chord lines above and lyrics or other annotations below a staff stay a
 Chord sheets are supported too: chords stay above their lyrics as lines reflow, and section
 headers, chord fingerings and lines wrapped by copy and paste are recognized. Prints cleanly.
 
-### Mod Libraries
-Mods can share libraries without patching the client. Bundled libraries are loaded on demand from
-the client's own lazy chunks: `d3`, `hls.js`, `jsqr`, `jszip`, `katex`, `luxon`, `prismjs` and `xlsx`.
-Mods can also load their own scripts from a Ref (fetched through the API proxy, so no CSP changes are
-needed) or from a URL (which must be allowed by `CSP_CONNECT_SRC`). Scripts are run as CommonJS, where
-`require()` resolves libraries that have already loaded. A `name` can only be registered once, and
-bundled names cannot be replaced. Names cannot include a version (ex. `d3@7`).
-
-```js
-const d3 = await jasper.lib('d3@7'); // optional major version check
-const lodash = await jasper.lib({ ref: 'cache:...', integrity: 'sha384-...', name: 'lodash' });
-const chart = await jasper.lib([{ url: 'https://example.com/chart.js' }, { ref: 'cache:...' }]); // fallbacks
-jasper.libSync('d3'); // undefined if not loaded yet
-jasper.libs(); // { d3: '7.9.2', ... }
-```
-
-In Handlebars templates, `{{lib 'name'}}` starts loading a library and returns a
-stand-in that forwards to it once loaded. Use it inside `{{defer}}`, which waits for loading
-libraries. To use a library synchronously, list it in the Plugin or Template `config.libs` to load it
-before snippets run:
-
-```json
-{ "libs": ["d3@7", { "ref": "cache:...", "integrity": "sha384-...", "name": "lodash" }] }
-```
-
 ### Mod API
 Mod scripts can use the `window.jasper` global, which is set before mods load:
 
 | Field     | Description                                                                                         |
 |-----------|-----------------------------------------------------------------------------------------------------|
-| `lib`     | Load shared libraries (see [Mod Libraries](#mod-libraries)).                                        |
+| `lib`     | Load shared libraries (see [Libraries](#libraries)).                                                |
 | `libSync` | Get a library that has already loaded, or `undefined`.                                              |
 | `libs`    | Versions of the loaded libraries, by name.                                                          |
 | `config`  | Client config, such as the `api` URL.                                                               |
@@ -281,6 +256,31 @@ jasper.bus.fire('my-mod/hello', { url: 'https://example.com' });
 
 Events named `<method>:fn/<path>`, such as `post:fn/hello`, also call the `fn/<path>` server
 function. The function is skipped if a listener calls `preventDefault()`.
+
+#### Libraries
+Mods can share libraries without patching the client. Bundled libraries are loaded on demand from
+the client's own lazy chunks: `d3`, `hls.js`, `jsqr`, `jszip`, `katex`, `luxon`, `prismjs` and `xlsx`.
+Mods can also load their own scripts from a Ref (fetched through the API proxy, so no CSP changes are
+needed) or from a URL (which must be allowed by `CSP_CONNECT_SRC`). Scripts are run as CommonJS, where
+`require()` resolves libraries that have already loaded. A `name` can only be registered once, and
+bundled names cannot be replaced. Names cannot include a version (ex. `d3@7`).
+
+```js
+const d3 = await jasper.lib('d3@7'); // optional major version check
+const lodash = await jasper.lib({ ref: 'cache:...', integrity: 'sha384-...', name: 'lodash' });
+const chart = await jasper.lib([{ url: 'https://example.com/chart.js' }, { ref: 'cache:...' }]); // fallbacks
+jasper.libSync('d3'); // undefined if not loaded yet
+jasper.libs(); // { d3: '7.9.2', ... }
+```
+
+In Handlebars templates, `{{lib 'name'}}` starts loading a library and returns a
+stand-in that forwards to it once loaded. Use it inside `{{defer}}`, which waits for loading
+libraries. To use a library synchronously, list it in the Plugin or Template `config.libs` to load it
+before snippets run:
+
+```json
+{ "libs": ["d3@7", { "ref": "cache:...", "integrity": "sha384-...", "name": "lodash" }] }
+```
 
 ### Entity Actions
 Plugin and Template `actions` are shown on Refs by default. Set `type` to `ext`, `user`, `plugin` or
