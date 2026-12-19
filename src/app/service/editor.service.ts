@@ -293,6 +293,8 @@ export class EditorService {
   }
 
   getUrlType(url: string) {
+    if (url.startsWith('unsafe:')) url = url.substring('unsafe:'.length);
+    if (url.toLowerCase().startsWith('tag:/')) return 'tag';
     if (url.startsWith(this.config.base)) {
       url = url.substring(this.config.base.length);
     }
@@ -336,7 +338,7 @@ export class EditorService {
     if (url.startsWith('unsafe:')) url = url.substring('unsafe:'.length);
     const tagPrefix = this.config.base + 'tag/';
     let ending = '';
-    if (url.startsWith('tag:/')) {
+    if (url.toLowerCase().startsWith('tag:/')) {
       ending = url.substring('tag:/'.length);
     } else if (url.startsWith(tagPrefix)) {
       ending = url.substring(tagPrefix.length);
@@ -349,9 +351,12 @@ export class EditorService {
       }
     }
     if (!ending) return url;
-    if (ending.indexOf('?') < 0) return ending;
-    const query = ending.substring(0, ending.indexOf('?'))
-    return decodeURIComponent(query);
+    const query = ending.indexOf('?') < 0 ? ending : ending.substring(0, ending.indexOf('?'));
+    try {
+      return decodeURIComponent(query);
+    } catch {
+      return query;
+    }
   }
 
   /**

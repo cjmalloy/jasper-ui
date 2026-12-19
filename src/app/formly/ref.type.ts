@@ -152,7 +152,7 @@ export class FormlyFieldRefInput extends FieldType<FieldTypeConfig> {
       if (ref) {
         this.preview.set(getPageTitle(ref));
       } else if (value.toLowerCase().startsWith('tag:/')) {
-        this.editor.getTagPreview(value.substring('tag:/'.length)).subscribe(x => {
+        this.editor.getTagPreview(this.editor.getQuery(value)).subscribe(x => {
           this.preview.set(x?.name || x?.tag || '');
         });
       }
