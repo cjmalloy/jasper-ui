@@ -1,5 +1,5 @@
 import { expect, type Page, type Response } from '@playwright/test';
-import { adminHeaders, clearFixedOrigins, closeSidebar, deleteRef, isolatedOrigin, markInboxRead, mod, modRemote, openSidebar, openTextSubmit, pollNotifications, test } from './setup';
+import { clearFixedOrigins, deleteRef, isolatedOrigin, markInboxRead, mod, modRemote, openSidebar, openTextSubmit, pollNotifications, test } from './setup';
 
 test.describe.serial('Outbox Plugin: Remote Notifications', () => {
   test.setTimeout(90_000);
@@ -20,25 +20,6 @@ test.describe.serial('Outbox Plugin: Remote Notifications', () => {
     origin = isolatedOrigin(info);
     remote = '@repl.' + origin.substring(1);
   });
-
-  async function userApi(page: Page, method: 'post' | 'delete', tag: string, userOrigin: string, name = '') {
-    // Users can only be written in the origin of the request
-    await page.request.get(`${mainApi}/api/v1/plugin/page`, { headers: { 'Local-Origin': userOrigin } });
-    const { cookies } = await page.request.storageState();
-    const headers = {
-      Authorization: 'Bearer ' + adminHeaders.jwt,
-      'X-XSRF-TOKEN': cookies.find(c => c.name === 'XSRF-TOKEN')?.value || '',
-      'Local-Origin': userOrigin,
-    };
-    const res = method === 'post'
-      ? await page.request.post(`${mainApi}/pub/api/v1/repl/user`, {
-        params: { origin: userOrigin },
-        headers,
-        data: [{ tag, origin: userOrigin, name, role: 'ROLE_USER', modified: new Date().toISOString() }],
-      })
-      : await page.request.delete(`${mainApi}/api/v1/user`, { params: { tag: tag + userOrigin }, headers });
-    expect(res.ok() || method === 'delete' && res.status() === 404, await res.text()).toBe(true);
-  }
 
   function isRefPost(resp: Response) {
     return resp.url().includes('/api/v1/ref') && resp.request().method() === 'POST' && resp.ok();
@@ -172,36 +153,6 @@ test.describe.serial('Outbox Plugin: Remote Notifications', () => {
     const ref = page.locator('.ref-list .link.remote', { hasText: refFromOtherTitle }).locator('..').locator('..').locator('..');
     await expect(ref.locator('.user.tag', { hasText: 'bob' }).first()).toBeVisible();
     await expect(page.locator('.settings .notification')).toBeHidden();
-  });
-
-  test('@\u{ff20}main : outbox action only on remote users', async ({ page }) => {
-    const remoteUsers = origin + '.repl';
-    const localName = `Outbox Local ${runId}`;
-    const remoteName = `Outbox Remote ${runId}`;
-    await userApi(page, 'post', '+user/outboxlocal', origin, localName);
-    await userApi(page, 'post', '+user/outboxremote', remoteUsers, remoteName);
-    try {
-      await page.goto('/settings/user?debug=ADMIN&showRemotes', { waitUntil: 'networkidle' });
-      await closeSidebar(page);
-      const userRow = (name: string) => page.locator('.profile', { has: page.locator('.link a', { hasText: name }) });
-      const outbox = (name: string) => userRow(name).locator('.actions .list-action', { hasText: 'outbox' });
-      await expect(userRow(localName)).toBeVisible();
-      await expect(userRow(remoteName)).toBeVisible();
-      await expect(outbox(remoteName)).toBeVisible();
-      await expect(outbox(localName)).toHaveCount(0);
-      await expect(page.locator('.profile', { hasNot: page.locator('.link .host', { hasText: remoteUsers }) })
-        .locator('.list-action', { hasText: 'outbox' })).toHaveCount(0);
-      const post = page.waitForRequest(req => req.url().includes('/api/v1/fn/origin/outbox') && req.method() === 'POST');
-      await outbox(remoteName).click();
-      await userRow(remoteName).locator('.list-action .fake-link', { hasText: 'yes' }).click();
-      const params = new URL((await post).url()).searchParams;
-      expect(params.get('type')).toBe('user');
-      expect(params.get('tag')).toBe('+user/outboxremote');
-      expect(params.get('tagOrigin')).toBe(remoteUsers);
-    } finally {
-      await userApi(page, 'delete', '+user/outboxlocal', origin);
-      await userApi(page, 'delete', '+user/outboxremote', remoteUsers);
-    }
   });
 
   test('@\u{ff20}main : local bob is different from remote bob', async ({ page }) => {

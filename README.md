@@ -249,7 +249,7 @@ addEventListener('my-mod/hello', ({ detail: { ref, user } }) => console.log(ref?
 jasper.bus.fire('my-mod/hello', ref);
 ```
 
-Events named `<method>:fn/<path>`, such as `post:fn/origin/init`, also call the `fn/<path>` server
+Events named `<method>:fn/<path>`, such as `post:fn/hello`, also call the `fn/<path>` server
 function. The function is skipped if a listener calls `preventDefault()`.
 
 ## Coming Soon
