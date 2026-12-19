@@ -226,6 +226,8 @@ Mod scripts can use the `window.jasper` global, which is set before mods load:
 | Field     | Description                                                                                         |
 |-----------|-----------------------------------------------------------------------------------------------------|
 | `lib`     | Load shared libraries (see [Mod Libraries](#mod-libraries)).                                        |
+| `libSync` | Get a library that has already loaded, or `undefined`.                                              |
+| `libs`    | Versions of the loaded libraries, by name.                                                          |
 | `config`  | Client config, such as the `api` URL.                                                               |
 | `store`   | App state as Angular signals, such as `store.account` and `store.origins`.                          |
 | `bus`     | Fire app events.                                                                                    |
@@ -252,6 +254,21 @@ jasper.bus.fire('my-mod/hello', { url: 'https://example.com' });
 
 Events named `<method>:fn/<path>`, such as `post:fn/hello`, also call the `fn/<path>` server
 function. The function is skipped if a listener calls `preventDefault()`.
+
+### Entity Actions
+Plugin and Template `actions` are shown on Refs by default. Set `type` to `ext`, `user`, `plugin` or
+`template` to show the action on that entity instead. Add one action for each type to show it on.
+Event, response, emit and download actions support types; tag actions only apply to Refs.
+
+* **Event:** fires the event with the entity in `detail` under its type, such as `detail.user`.
+  `<method>:fn/<path>` events send it to the server function in the `type`, `tag` and `tagOrigin`
+  query params (Refs use `url` and `refOrigin`).
+* **Response:** responds to the `tag:/<tag>` URL of the entity, such as `tag:/+user/bob`.
+* **Emit** and **download:** the Handlebars template is given the entity instead of a Ref.
+
+```json
+{ "actions": [{ "type": "user", "event": "post:fn/invite", "label": "invite", "global": true }] }
+```
 
 ## Coming Soon
 1. **Voting:** Enables voting and sorting by vote when installed. Requires additions to the user

@@ -189,8 +189,9 @@ export class EditorComponent {
     this.router.events.pipe(
       filter(event => event instanceof NavigationEnd)
     ).subscribe(() => this.toggleFullscreen(false));
-    toObservable(this.editorButtons).pipe(
-      switchMap(buttons => merge(...[...new Set(buttons.flatMap(b => b.eventDone || []))].map(e => this.bus.on(e)))),
+    // Listen to all configured buttons so pending operations complete even if their button is hidden
+    toObservable(this.admin.editorButtons).pipe(
+      switchMap(configs => merge(...[...new Set(configs.flatMap(c => c.config!.editorButtons!.flatMap(b => b.eventDone || [])))].map(e => this.bus.on(e)))),
       takeUntilDestroyed(),
     ).subscribe(event => {
       this.loadingEvents.update(events => ({ ...events, [event.event]: false }));

@@ -96,6 +96,21 @@ describe('BusService', () => {
     req.flush(null);
   });
 
+  it('strips the fn/ prefix in any case', () => {
+    TestBed.inject(BusService).fire('POST:FN/hello');
+
+    TestBed.inject(HttpTestingController).expectOne(r => r.url.endsWith('/api/v1/fn/hello')).flush(null);
+  });
+
+  it('passes the empty default origin to the server function', () => {
+    TestBed.inject(BusService).fireEntity('post:fn/origin/outbox', { user: { tag: '+user/bob', origin: '' } as any });
+
+    const req = TestBed.inject(HttpTestingController).expectOne(r => r.url.endsWith('/api/v1/fn/origin/outbox'));
+    expect(req.request.params.has('tagOrigin')).toBe(true);
+    expect(req.request.params.get('tagOrigin')).toBe('');
+    req.flush(null);
+  });
+
   it.each([
     [403, 'Forbidden'],
     [404, 'Not Found'],

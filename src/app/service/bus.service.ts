@@ -1,4 +1,4 @@
-import { HttpErrorResponse } from '@angular/common/http';
+import { HttpErrorResponse, HttpParams } from '@angular/common/http';
 import { DestroyRef, inject, Injectable, Injector } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { catchError, defer, fromEvent, map, Observable, of, throwError } from 'rxjs';
@@ -22,7 +22,7 @@ export type BusEvent = {
   errors?: string[],
 };
 
-const fnEvent = /^(get|post|put|patch|delete):(fn\/.+)$/i;
+const fnEvent = /^(get|post|put|patch|delete):fn\/(.+)$/i;
 
 /**
  * Events are dispatched on window as a CustomEvent with the BusEvent as the
@@ -63,9 +63,11 @@ export class BusService {
       if (!fn) return of(null);
       const { ref, ext, user, plugin, template } = payload;
       const [type, e] = Object.entries({ ext, user, plugin, template }).find(([, e]) => e) || [];
-      const params = ref ? { url: ref.url, refOrigin: ref.origin } : e && { type, tag: e.tag, tagOrigin: e.origin };
+      // Built directly since params() drops the empty default origin
+      const params = ref ? new HttpParams().set('url', ref.url).set('refOrigin', ref.origin || '')
+        : e && new HttpParams().set('type', type!).set('tag', e.tag).set('tagOrigin', e.origin || '');
       // Injected lazily since FnService depends on Store through LoginService
-      return this.injector.get(FnService).run(fn[2], { method: fn[1].toUpperCase(), params, text: true });
+      return this.injector.get(FnService).run('fn/' + fn[2], { method: fn[1].toUpperCase(), params, text: true });
     });
   }
 
@@ -94,6 +96,13 @@ export class BusService {
   private ignoreMissingFn(o: Observable<any>) {
     // The server responds 403 (404 on older servers) without the fn/{path} Template
     return o.pipe(catchError(err => err.status === 403 || err.status === 404 ? of(null) : throwError(() => err)));
+  }
+
+  /**
+   * Notify that the user's responses to the tag:/{tag} url changed.
+   */
+  fireResponse(url: string) {
+    this.setState('response', { ref: { url } as Ref });
   }
 
   fireError(errors: string[], ref?: Ref) {

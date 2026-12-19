@@ -6,9 +6,9 @@ import { provideRouter } from '@angular/router';
 import { of, throwError } from 'rxjs';
 import { AdminService } from '../../../service/admin.service';
 import { TaggingService } from '../../../service/api/tagging.service';
+import { BusService } from '../../../service/bus.service';
 import { Store } from '../../../store/store';
 import { ActionListComponent } from './action-list.component';
-import { BusService } from '../../../service/bus.service';
 
 describe('ActionListComponent', () => {
   let component: ActionListComponent;
@@ -144,6 +144,34 @@ describe('ActionListComponent', () => {
       expect(lookup).not.toHaveBeenCalled();
     });
 
+    it('reloads the response state when the action fails', async () => {
+      store.account.user = true;
+      const tags = TestBed.inject(TaggingService);
+      const lookup = vi.spyOn(tags, 'getResponse').mockReturnValue(of({ url: 'tag:/+user/bob', tags: [] }));
+      vi.spyOn(tags, 'respond').mockReturnValue(throwError(() => new Error('Failed')));
+      fixture.detectChanges();
+      await fixture.whenStable();
+      const calls = lookup.mock.calls.length;
+      component.apply$(component.visibleActions()[0].actions)().subscribe({ error: vi.fn() });
+      fixture.detectChanges();
+      await fixture.whenStable();
+      expect(lookup.mock.calls.length).toBeGreaterThan(calls);
+    });
+
+    it('reloads the response state when another row responds to the same url', async () => {
+      store.account.user = true;
+      const lookup = vi.spyOn(TestBed.inject(TaggingService), 'getResponse').mockReturnValue(of({ url: 'tag:/+user/bob', tags: [] }));
+      fixture.detectChanges();
+      await fixture.whenStable();
+      const calls = lookup.mock.calls.length;
+      TestBed.inject(BusService).fireResponse('tag:/+user/alice');
+      await fixture.whenStable();
+      expect(lookup.mock.calls.length).toBe(calls);
+      TestBed.inject(BusService).fireResponse('tag:/+user/bob');
+      await fixture.whenStable();
+      expect(lookup.mock.calls.length).toBeGreaterThan(calls);
+    });
+
     it('retries a failed add without toggling it off and clears the error on success', async () => {
       store.account.user = true;
       const tags = TestBed.inject(TaggingService);
@@ -157,6 +185,7 @@ describe('ActionListComponent', () => {
       const apply = component.apply$(component.visibleActions()[0].actions);
       apply().subscribe({ error: vi.fn() });
       expect(errors).toHaveBeenCalledWith(expect.arrayContaining([expect.any(String)]));
+      await fixture.whenStable();
       apply().subscribe();
       expect(respond).toHaveBeenCalledTimes(2);
       expect(errors).toHaveBeenLastCalledWith([]);

@@ -1,21 +1,20 @@
-import { inject } from '@angular/core';
-import { ActionService } from './service/action.service';
-import { BackupService } from './service/api/backup.service';
-import { ExtService } from './service/api/ext.service';
-import { FnService } from './service/api/fn.service';
-import { GraphService } from './service/api/graph.service';
-import { OriginService } from './service/api/origin.service';
-import { PluginService } from './service/api/plugin.service';
-import { ProfileService } from './service/api/profile.service';
-import { ProxyService } from './service/api/proxy.service';
-import { RefService } from './service/api/ref.service';
-import { TaggingService } from './service/api/tagging.service';
-import { TemplateService } from './service/api/template.service';
-import { UserService } from './service/api/user.service';
-import { BusService } from './service/bus.service';
-import { ConfigService } from './service/config.service';
-import { Store } from './store/store';
-import { lib, libs, libSync } from './util/lib';
+import type { ActionService } from './service/action.service';
+import type { BackupService } from './service/api/backup.service';
+import type { ExtService } from './service/api/ext.service';
+import type { FnService } from './service/api/fn.service';
+import type { GraphService } from './service/api/graph.service';
+import type { OriginService } from './service/api/origin.service';
+import type { PluginService } from './service/api/plugin.service';
+import type { ProfileService } from './service/api/profile.service';
+import type { ProxyService } from './service/api/proxy.service';
+import type { RefService } from './service/api/ref.service';
+import type { TaggingService } from './service/api/tagging.service';
+import type { TemplateService } from './service/api/template.service';
+import type { UserService } from './service/api/user.service';
+import type { BusService } from './service/bus.service';
+import type { ConfigService } from './service/config.service';
+import type { Store } from './store/store';
+import type { lib, libs, libSync } from './util/lib';
 
 /**
  * The window.jasper modding API.
@@ -54,31 +53,4 @@ declare global {
   interface Window {
     jasper: Jasper;
   }
-}
-
-/**
- * Expose window.jasper. Must be called in an injection context before mods load.
- */
-export function initJasper() {
-  window.jasper = {
-    ...window.jasper,
-    config: inject(ConfigService),
-    store: inject(Store),
-    bus: inject(BusService),
-    actions: inject(ActionService),
-    api: {
-      refs: inject(RefService),
-      exts: inject(ExtService),
-      users: inject(UserService),
-      plugins: inject(PluginService),
-      templates: inject(TemplateService),
-      tagging: inject(TaggingService),
-      fn: inject(FnService),
-      origins: inject(OriginService),
-      proxy: inject(ProxyService),
-      graph: inject(GraphService),
-      backups: inject(BackupService),
-      profiles: inject(ProfileService),
-    },
-  };
 }

@@ -145,6 +145,7 @@ export class AdminService {
   constructor() {
     this.bus.on('install').subscribe(event => {
       const mod = event.ref?.plugins?.['plugin/mod'];
+      if (!mod) return;
       this.store.progress.clear(bundleSize(mod));
       this.install$(event.ref?.title || '', mod, (msg, p = 0) => this.store.progress.progress(msg, p))
         .subscribe(mod => {
@@ -1434,13 +1435,23 @@ const securityConfigAdminForm: FormlyFieldConfig[] = [
         { value: '', label: $localize`None` },
         { value: 'jwt', label: $localize`JWT` },
         { value: 'jwks', label: $localize`JWKS` },
+        { value: 'saml', label: $localize`SAML` },
       ],
     },
   },
-  { key: 'clientId', type: 'string', props: { label: $localize`Client ID:` } },
+  { key: 'clientId', type: 'string', props: { label: $localize`Client ID:`, hint: $localize`OAuth2/JWT Client ID, or the SAML Audience (SP entity ID).` } },
   { key: 'base64Secret', type: 'string', props: { label: $localize`Base64 Secret:`, type: 'password' } },
   { key: 'secret', type: 'string', props: { label: $localize`Secret:`, type: 'password' } },
   { key: 'jwksUri', type: 'url', props: { label: $localize`JWKS URI:` } },
+  {
+    key: 'samlCertificate',
+    type: 'textarea',
+    props: {
+      label: $localize`SAML Certificate:`,
+      hint: $localize`PEM encoded X.509 certificates of the SAML identity provider.`,
+      rows: 6,
+    },
+  },
   { key: 'tokenEndpoint', type: 'url', props: { label: $localize`Token Endpoint:` } },
   { key: 'scimEndpoint', type: 'url', props: { label: $localize`SCIM Endpoint:` } },
   { key: 'usernameClaim', type: 'string', props: { label: $localize`Username Claim:` } },
@@ -1604,7 +1615,7 @@ const serverConfigAdminForm: FormlyFieldConfig[] = [
  */
 function configAdminFallback(tag: string): FormlyFieldConfig[] | undefined {
   if (tag === '_config/index') return indexConfigAdminForm;
-  if (tag === '_config/security') return securityConfigAdminForm;
+  if (tag === '_config/security' || tag.startsWith('_config/security/')) return securityConfigAdminForm;
   if (tag === '_config/server' || tag.startsWith('_config/server/')) return serverConfigAdminForm;
   return undefined;
 }

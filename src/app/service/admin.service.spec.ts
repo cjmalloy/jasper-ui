@@ -3,6 +3,7 @@ import { provideHttpClient, withInterceptorsFromDi, withXhr } from '@angular/com
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
+import { config as rxConfig } from 'rxjs';
 import { llmPlugin } from '../mods/ai/ai';
 import { blogTemplate } from '../mods/blog';
 import { mods } from '../mods/bundle';
@@ -55,6 +56,18 @@ describe('AdminService', () => {
     expect(period.props?.hint).toContain('unlimited');
     expect(period.props?.datalist.map((o: any) => o.value)).toEqual(
       expect.arrayContaining(['PT0.0000005S', 'PT0.1S', 'PT1S', 'PT10S', 'PT1M', 'PT1H']));
+  });
+
+  it('ignores install events without a mod bundle', async () => {
+    const unhandled = vi.fn();
+    rxConfig.onUnhandledError = unhandled;
+    try {
+      TestBed.inject(BusService).fireEntity('install', { user: { tag: '+user/bob' } as any });
+      await new Promise(r => setTimeout(r));
+    } finally {
+      rxConfig.onUnhandledError = null;
+    }
+    expect(unhandled).not.toHaveBeenCalled();
   });
 
   it('should not install default mods when installDefaults is disabled', async () => {
@@ -321,6 +334,8 @@ describe('AdminService', () => {
       'ignored', 'cascade', 'regen', 'hotTags', 'hotPlugins', 'hotResponses', 'hotRemoteResponses',
     ]);
     expect(service.getTemplateAdminForm('_config/security').map(f => f.key)).toContain('minRole');
+    expect(service.getTemplateAdminForm('_config/security/saml').map(f => f.key)).toContain('samlCertificate');
+    expect(service.getTemplateAdminForm('_config/security').find(f => f.key === 'mode')?.props?.options).toContainEqual(expect.objectContaining({ value: 'saml' }));
     expect(service.getTemplateAdminForm('_config/server').map(f => f.key)).toContain('scriptSelectors');
     expect(service.getTemplateAdminForm('_config/server/worker').map(f => f.key)).toContain('scriptSelectors');
     expect(service.getTemplateAdminForm('_config/server', 'advancedAdminForm')).toEqual([]);

@@ -12,9 +12,9 @@ import {
   viewChild,
   ViewContainerRef
 } from '@angular/core';
-import { rxResource } from '@angular/core/rxjs-interop';
+import { rxResource, takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { cloneDeep, groupBy } from 'lodash-es';
-import { catchError, filter, map, of, retry, Subscription, tap, throwError, timer } from 'rxjs';
+import { catchError, filter, finalize, map, of, retry, Subscription, tap, throwError, timer } from 'rxjs';
 import { FakeLinkDirective } from '../../../directive/fake-link.directive';
 import { TitleDirective } from '../../../directive/title.directive';
 import { Ref } from '../../../model/ref';
@@ -23,6 +23,7 @@ import { ActionService } from '../../../service/action.service';
 import { AdminService } from '../../../service/admin.service';
 import { ProxyService } from '../../../service/api/proxy.service';
 import { TaggingService } from '../../../service/api/tagging.service';
+import { BusService } from '../../../service/bus.service';
 import { Store } from '../../../store/store';
 import { Type } from '../../../store/view';
 import { downloadUrl } from '../../../util/download';
@@ -46,6 +47,7 @@ export class ActionListComponent {
   private proxy = inject(ProxyService);
   private acts = inject(ActionService);
   private tags = inject(TaggingService);
+  private bus = inject(BusService);
   readonly store = inject(Store);
   private overlay = inject(Overlay);
   private viewContainerRef = inject(ViewContainerRef);
@@ -81,7 +83,14 @@ export class ActionListComponent {
     destroyRef.onDestroy(() => {
       this.closeAdvanced();
     });
+    // Rows for the same tag in different origins share a response url
+    this.bus.on('response').pipe(
+      filter(e => !!e.ref && e.ref.url === this.responseUrl()),
+      takeUntilDestroyed(),
+    ).subscribe(() => this.responseRef.reload());
   }
+
+  private readonly responseUrl = computed(() => this.entity() && 'tag:/' + this.entity()!.tag);
 
   private readonly remote = computed(() => {
     const origin = this.entity()?.origin;
@@ -99,7 +108,7 @@ export class ActionListComponent {
       const entity = this.entity();
       if (!entity) return undefined;
       if (![...this.allEntityActions(), ...this.allEntityAdvancedActions()].some(a => 'response' in a)) return undefined;
-      return 'tag:/' + entity.tag;
+      return this.responseUrl();
     },
     stream: ({ params: url }) => this.tags.getResponse(url).pipe(
       map(res => ({ url, metadata: { userUrls: res.tags || [] } } as Ref)),
@@ -139,13 +148,14 @@ export class ActionListComponent {
     if (entity && type) {
       if (actions.some(a => 'response' in a) && this.responseRef.isLoading()) return of(null);
       return this.acts.applyEntity$(actions, type, entity, cloneDeep(this.responseRef.value())).pipe(
-        tap(() => {
-          this.error.emit([]);
-          if (actions.some(a => 'response' in a)) this.responseRef.reload();
-        }),
+        tap(() => this.error.emit([])),
         catchError((err: HttpErrorResponse) => {
           this.error.emit(printError(err));
           return throwError(() => err);
+        }),
+        // A response may have been written before a later task failed
+        finalize(() => {
+          if (actions.some(a => 'response' in a)) this.bus.fireResponse(this.responseUrl()!);
         }),
       );
     }
