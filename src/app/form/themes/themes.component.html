@@ -8,7 +8,8 @@
 </fieldset>
 @for (theme of keys(); track theme) {
   @if (theme === selectedTheme() && themes(); as group) {
-    <app-code [group]="group"
+    <app-code class="fill-editor"
+              [group]="group"
               language="css"
               [fieldName]="theme"
               [readOnly]="disabled()" />

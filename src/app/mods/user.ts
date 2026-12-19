@@ -62,15 +62,6 @@ If you receive such a message, simply respond 'ACK', so that we can silently hid
         title: $localize`This theme will be used on every page. Tag page themes will be ignored.`,
       },
     }, {
-      key: 'theme',
-      type: 'theme',
-      props: {
-        label: $localize`Tag Page Theme:`,
-      },
-    }, {
-      key: 'themes',
-      type: 'themes',
-    }, {
       key: 'header',
       type: 'editor',
       className: 'header-editor',
@@ -146,6 +137,15 @@ If you receive such a message, simply respond 'ACK', so that we can silently hid
         addCommentLabel: $localize`+ Add sidebar`,
         bubble: true,
       },
+    }, {
+      key: 'theme',
+      type: 'theme',
+      props: {
+        label: $localize`Tag Page Theme:`,
+      },
+    }, {
+      key: 'themes',
+      type: 'themes',
     }],
     advancedForm: [{
       key: 'defaultSort',

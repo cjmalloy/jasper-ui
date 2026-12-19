@@ -4500,7 +4500,7 @@ Please Reload.</source>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mods/user.ts</context>
-          <context context-type="linenumber">120</context>
+          <context context-type="linenumber">111</context>
         </context-group>
       </trans-unit>
       <trans-unit id="3448945419033177287" datatype="html">
@@ -6467,7 +6467,7 @@ Private tags start with an underscore.
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mods/user.ts</context>
-          <context context-type="linenumber">109</context>
+          <context context-type="linenumber">100</context>
         </context-group>
       </trans-unit>
       <trans-unit id="4071222469431073252" datatype="html">
@@ -8304,7 +8304,7 @@ Private tags start with an underscore.
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mods/sync/feed.ts</context>
-          <context context-type="linenumber">224</context>
+          <context context-type="linenumber">232</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mods/sync/origin.ts</context>
@@ -11471,7 +11471,7 @@ Private tags start with an underscore.
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mods/user.ts</context>
-          <context context-type="linenumber">78</context>
+          <context context-type="linenumber">69</context>
         </context-group>
       </trans-unit>
       <trans-unit id="2179697481488400528" datatype="html">
@@ -11490,7 +11490,7 @@ Private tags start with an underscore.
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mods/user.ts</context>
-          <context context-type="linenumber">80</context>
+          <context context-type="linenumber">71</context>
         </context-group>
       </trans-unit>
       <trans-unit id="3996895427547978245" datatype="html">
@@ -11509,7 +11509,7 @@ Private tags start with an underscore.
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mods/user.ts</context>
-          <context context-type="linenumber">81</context>
+          <context context-type="linenumber">72</context>
         </context-group>
       </trans-unit>
       <trans-unit id="4399709765309091258" datatype="html">
@@ -11663,7 +11663,7 @@ Private tags start with an underscore.
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mods/user.ts</context>
-          <context context-type="linenumber">143</context>
+          <context context-type="linenumber">134</context>
         </context-group>
       </trans-unit>
       <trans-unit id="6167949687674321275" datatype="html">
@@ -11682,7 +11682,7 @@ Private tags start with an underscore.
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mods/user.ts</context>
-          <context context-type="linenumber">145</context>
+          <context context-type="linenumber">136</context>
         </context-group>
       </trans-unit>
       <trans-unit id="7444586930613414494" datatype="html">
@@ -11701,7 +11701,7 @@ Private tags start with an underscore.
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mods/user.ts</context>
-          <context context-type="linenumber">146</context>
+          <context context-type="linenumber">137</context>
         </context-group>
       </trans-unit>
       <trans-unit id="176203672608630030" datatype="html">
@@ -11735,7 +11735,7 @@ Private tags start with an underscore.
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mods/user.ts</context>
-          <context context-type="linenumber">68</context>
+          <context context-type="linenumber">144</context>
         </context-group>
       </trans-unit>
       <trans-unit id="6416158037803988884" datatype="html">
@@ -14360,7 +14360,7 @@ F: Fullscreen toggle
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mods/user.ts</context>
-          <context context-type="linenumber">89</context>
+          <context context-type="linenumber">80</context>
         </context-group>
       </trans-unit>
       <trans-unit id="624985221969734974" datatype="html">
@@ -14375,7 +14375,7 @@ F: Fullscreen toggle
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mods/user.ts</context>
-          <context context-type="linenumber">91</context>
+          <context context-type="linenumber">82</context>
         </context-group>
       </trans-unit>
       <trans-unit id="3323213499746840529" datatype="html">
@@ -14390,7 +14390,7 @@ F: Fullscreen toggle
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mods/user.ts</context>
-          <context context-type="linenumber">92</context>
+          <context context-type="linenumber">83</context>
         </context-group>
       </trans-unit>
       <trans-unit id="7770003186900240476" datatype="html">
@@ -15991,7 +15991,7 @@ F: Fullscreen toggle
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mods/sync/feed.ts</context>
-          <context context-type="linenumber">221</context>
+          <context context-type="linenumber">229</context>
         </context-group>
       </trans-unit>
       <trans-unit id="2961355041214692718" datatype="html">
@@ -19175,56 +19175,56 @@ Each response contains the converted Markdown from a specific source format.</so
         <source>Live Search:</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mods/user.ts</context>
-          <context context-type="linenumber">98</context>
+          <context context-type="linenumber">89</context>
         </context-group>
       </trans-unit>
       <trans-unit id="6542928108080254289" datatype="html">
         <source>Search as you type.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mods/user.ts</context>
-          <context context-type="linenumber">99</context>
+          <context context-type="linenumber">90</context>
         </context-group>
       </trans-unit>
       <trans-unit id="7047469197810235512" datatype="html">
         <source>Bookmarks:</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mods/user.ts</context>
-          <context context-type="linenumber">108</context>
+          <context context-type="linenumber">99</context>
         </context-group>
       </trans-unit>
       <trans-unit id="6925138568670660886" datatype="html">
         <source>Alarms:</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mods/user.ts</context>
-          <context context-type="linenumber">115</context>
+          <context context-type="linenumber">106</context>
         </context-group>
       </trans-unit>
       <trans-unit id="8009643082350120491" datatype="html">
         <source>+ Add another alarm</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mods/user.ts</context>
-          <context context-type="linenumber">116</context>
+          <context context-type="linenumber">107</context>
         </context-group>
       </trans-unit>
       <trans-unit id="5940569838716045530" datatype="html">
         <source>Subscriptions:</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mods/user.ts</context>
-          <context context-type="linenumber">130</context>
+          <context context-type="linenumber">121</context>
         </context-group>
       </trans-unit>
       <trans-unit id="2316159141550352174" datatype="html">
         <source>+ Add another subscription</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mods/user.ts</context>
-          <context context-type="linenumber">131</context>
+          <context context-type="linenumber">122</context>
         </context-group>
       </trans-unit>
       <trans-unit id="5716402182902697397" datatype="html">
         <source>🏡</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mods/user.ts</context>
-          <context context-type="linenumber">135</context>
+          <context context-type="linenumber">126</context>
         </context-group>
       </trans-unit>
       <trans-unit id="6966652226564449052" datatype="html">
