@@ -351,9 +351,12 @@ export class EditorService {
       }
     }
     if (!ending) return url;
-    if (ending.indexOf('?') < 0) return ending;
-    const query = ending.substring(0, ending.indexOf('?'))
-    return decodeURIComponent(query);
+    const query = ending.indexOf('?') < 0 ? ending : ending.substring(0, ending.indexOf('?'));
+    try {
+      return decodeURIComponent(query);
+    } catch {
+      return query;
+    }
   }
 
   /**

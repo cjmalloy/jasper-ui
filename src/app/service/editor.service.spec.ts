@@ -82,6 +82,7 @@ describe('EditorService', () => {
     expect(service.getUrlType('/ref/x')).toBe('ref');
     expect(service.getQuery('tag:/science?view=kanban')).toBe('science');
     expect(service.getQuery('/tag/science?view=kanban')).toBe('science');
+    expect(service.getQuery('tag:/science%7Cmath')).toBe('science|math');
   });
 
   describe('HTML to Markdown', () => {
