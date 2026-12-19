@@ -157,16 +157,20 @@ if (request.httpMethod !== 'GET') return respond(405, 'Method Not Allowed', { Al
 const query = request.queryStringParameters || {};
 const url = query.url;
 if (!url) return respond(400, 'Missing url');
-const headers = { 'Local-Origin': query.refOrigin || 'default' };
+const refOrigin = query.refOrigin || '';
 const api = process.env.JASPER_API + '/api/v1';
-const lobby = (await axios.get(api + '/ref/page', {
-  headers,
-  params: { query: 'plugin/user/lobby', responses: url, size: 1 },
-})).data?.content?.[0];
-if (!lobby?.url?.startsWith('tag:/')) return respond(404, 'Nobody is calling');
+// Lobby counts include responses from the room's origin and its parent origins
+const inScope = origin => !origin || refOrigin === origin || refOrigin.startsWith(origin + '.');
+const lobby = ((await axios.get(api + '/ref/page', {
+  headers: { 'Local-Origin': 'default' },
+  params: { query: 'plugin/user/lobby', responses: url, sort: 'modified,DESC', size: 50 },
+})).data?.content || [])
+  .filter(r => r.url?.startsWith('tag:/') && inScope(r.origin || ''))
+  .sort((a, b) => (b.origin || '').length - (a.origin || '').length)[0];
+if (!lobby) return respond(404, 'Nobody is calling');
 const userTag = lobby.url.substring('tag:/'.length).split('?')[0].replace(/^[+_]/, '');
 const ext = (await axios.get(api + '/ext', {
-  headers,
+  headers: { 'Local-Origin': lobby.origin || 'default' },
   params: { tag: '+' + userTag + (lobby.origin || '') },
 }).catch(() => ({ data: null }))).data;
 const name = (ext?.name || userTag.replace(/^user\\//, ''))
