@@ -339,7 +339,7 @@ const recommendPermission = async (url, method, data) => {
   const add = (key, tag) => {
     if (typeof tag !== 'string' || !tagPattern.test(tag) || tag === 'public') return;
     const current = headers[accessHeaders[key]]?.split(',') || [];
-    if (current.some(t => capturesDownwards(t.split('@')[0], tag))) return;
+  if (current.some(t => grantCaptures(t, tag))) return;
     needed[key] = [...needed[key] || [], tag].filter(uniq);
   };
   const tags = url.searchParams.getAll('tag');
