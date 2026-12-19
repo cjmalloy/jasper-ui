@@ -14,7 +14,7 @@ import {
 } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { cloneDeep, groupBy } from 'lodash-es';
-import { catchError, filter, map, of, Subscription, tap, throwError } from 'rxjs';
+import { catchError, filter, map, of, retry, Subscription, tap, throwError, timer } from 'rxjs';
 import { FakeLinkDirective } from '../../../directive/fake-link.directive';
 import { TitleDirective } from '../../../directive/title.directive';
 import { Ref } from '../../../model/ref';
@@ -103,6 +103,7 @@ export class ActionListComponent {
     },
     stream: ({ params: url }) => this.tags.getResponse(url).pipe(
       map(res => ({ url, metadata: { userUrls: res.tags || [] } } as Ref)),
+      retry({ count: 3, delay: (err: HttpErrorResponse, n) => err.status && err.status < 500 ? throwError(() => err) : timer(1000 * 2 ** n) }),
       catchError((err: HttpErrorResponse) => {
         this.error.emit(printError(err));
         return of(undefined);
