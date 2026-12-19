@@ -30,31 +30,6 @@ test.describe.serial('Sheet Music Plugin', () => {
     '>>',
   ].join('\n');
 
-  // Silent stand-in for the abcjs soundfont notes, so playback doesn't depend on the soundfont host
-  const silence = (() => {
-    const samples = 800;
-    const wav = Buffer.alloc(44 + samples * 2);
-    wav.write('RIFF', 0);
-    wav.writeUInt32LE(36 + samples * 2, 4);
-    wav.write('WAVEfmt ', 8);
-    wav.writeUInt32LE(16, 16);
-    wav.writeUInt16LE(1, 20);
-    wav.writeUInt16LE(1, 22);
-    wav.writeUInt32LE(8000, 24);
-    wav.writeUInt32LE(16000, 28);
-    wav.writeUInt16LE(2, 32);
-    wav.writeUInt16LE(16, 34);
-    wav.write('data', 36);
-    wav.writeUInt32LE(samples * 2, 40);
-    return wav;
-  })();
-
-  test.beforeEach(async ({ context }) => {
-    await context.route('https://paulrosen.github.io/midi-js-soundfonts/**', route => route.fulfill({
-      body: silence, contentType: 'audio/wav', headers: { 'Access-Control-Allow-Origin': '*' },
-    }));
-  });
-
   async function headers(request: APIRequestContext) {
     await request.get(`${api}/plugin/page`);
     const { cookies } = await request.storageState();
@@ -85,7 +60,8 @@ test.describe.serial('Sheet Music Plugin', () => {
     await expect(sheet.locator('.sheet-score')).toContainText('Twinkle');
     await expect(sheet.locator('.sheet-score svg .abcjs-staff')).toHaveCount(2);
     await expect(sheet.locator('.sheet-text')).toBeHidden();
-    await expect(sheet.locator('.sheet-play')).toBeVisible();
+    await expect(sheet.locator('.sheet-play')).toHaveCount(0);
+    await expect(sheet).toHaveClass(/sheet-audio/);
   });
 
   test('fits the score to a narrow screen', async ({ page }) => {
@@ -118,31 +94,89 @@ test.describe.serial('Sheet Music Plugin', () => {
     expect(await scale()).toBeGreaterThan(1.2);
   });
 
-  test('toggles playback', async ({ page }) => {
-    await page.goto(`/ref/e/${encodeURIComponent(lilyUrl)}?debug=USER`, { waitUntil: 'networkidle' });
+  test('starts at the clicked row and stops outside the score', async ({ page }) => {
+    await page.goto(`/ref/e/${encodeURIComponent(longUrl)}?debug=USER`, { waitUntil: 'networkidle' });
     const sheet = page.locator('.sheet-music');
-    const play = sheet.locator('.sheet-play');
-    await play.click();
+    const row = sheet.locator('.sheet-score svg').nth(1);
+    const fonts = new URL('/assets/soundfonts/', page.url()).href;
+    const sample = page.waitForResponse(r => r.url().startsWith(fonts) && r.ok());
+    const position = { x: 200, y: 3 };
+    await row.hover({ position });
+    const preview = row.locator('.sheet-preview');
+    await expect(preview).toHaveAttribute('x1', /\d/);
+    const start = await preview.getAttribute('x1');
+    await row.click({ position });
+    await expect(preview).toHaveCount(0);
+    await sample;
     await expect(sheet).toHaveClass(/sheet-playing/);
-    await expect(play).toHaveAttribute('title', 'Stop');
-    await expect(sheet.locator('.sheet-score svg .sheet-cursor')).toHaveAttribute('x1', /\d/);
-    await expect(sheet.locator('.sheet-score svg .sheet-note-playing').first()).toBeAttached();
-    await play.click();
+    await expect(row.locator('.sheet-cursor')).toHaveAttribute('x1', /\d/);
+    expect(Number(await row.locator('.sheet-cursor').getAttribute('x1'))).toBeGreaterThanOrEqual(Number(start));
+    await expect(row.locator('.abcjs-note').first()).toHaveClass(/sheet-note-playing/);
+    await page.mouse.click(2, 2);
     await expect(sheet).not.toHaveClass(/sheet-playing/);
-    await expect(play).toHaveAttribute('title', 'Play');
     await expect(sheet.locator('.sheet-score svg .sheet-cursor')).toHaveCount(0);
     await expect(sheet.locator('.sheet-score svg .sheet-note-playing')).toHaveCount(0);
+  });
+
+  test('plays between staves but stops above the first staff', async ({ page }) => {
+    await page.goto(`/ref/e/${encodeURIComponent(lilyUrl)}?debug=USER`, { waitUntil: 'networkidle' });
+    const sheet = page.locator('.sheet-music');
+    const title = sheet.locator('.sheet-score svg').first();
+    await title.hover();
+    await expect(sheet.locator('.sheet-preview')).toHaveCount(0);
+    await title.click();
+    await expect(sheet.locator('.sheet-score')).toHaveAttribute('aria-label', 'Play');
+    const staves = sheet.locator('.abcjs-staff');
+    const upper = (await staves.first().boundingBox())!;
+    const lower = (await staves.last().boundingBox())!;
+    await page.mouse.click(upper.x + upper.width / 2, (upper.y + upper.height + lower.y) / 2);
+    await expect(sheet).toHaveClass(/sheet-playing/);
+    await title.click();
+    await expect(sheet).not.toHaveClass(/sheet-playing/);
+    await expect(sheet.locator('.sheet-cursor')).toHaveCount(0);
+  });
+
+  test('ignores drags without starting, seeking or stopping playback', async ({ page }) => {
+    await page.goto(`/ref/e/${encodeURIComponent(lilyUrl)}?debug=USER`, { waitUntil: 'networkidle' });
+    const sheet = page.locator('.sheet-music');
+    const score = sheet.locator('.sheet-score');
+    const staves = sheet.locator('.abcjs-staff');
+    const upper = (await staves.first().boundingBox())!;
+    const lower = (await staves.last().boundingBox())!;
+    const y = (upper.y + upper.height + lower.y) / 2;
+    const left = upper.x + upper.width * 0.2;
+    const right = upper.x + upper.width * 0.9;
+    await page.mouse.move(left, y);
+    await page.mouse.down();
+    await page.mouse.move(right, y);
+    await page.mouse.move(left, y);
+    await page.mouse.up();
+    await expect(score).toHaveAttribute('aria-label', 'Play');
+
+    await page.mouse.click(left, y);
+    const cursor = sheet.locator('.sheet-cursor');
+    await expect(cursor).toHaveAttribute('x1', /\d/);
+    await page.mouse.down();
+    await page.mouse.move(right, y);
+    await page.mouse.up();
+    expect((await cursor.boundingBox())!.x).toBeLessThan(upper.x + upper.width / 2);
+    await page.mouse.down();
+    await page.mouse.move(2, 2);
+    await page.mouse.up();
+    await expect(sheet).toHaveClass(/sheet-playing/);
+    await page.mouse.click(2, 2);
+    await expect(sheet).not.toHaveClass(/sheet-playing/);
   });
 
   test('keeps a long note highlighted while the other staff moves on', async ({ page }) => {
     await page.goto(`/ref/e/${encodeURIComponent(lilyUrl)}?debug=USER`, { waitUntil: 'networkidle' });
     const sheet = page.locator('.sheet-music');
-    await sheet.locator('.sheet-play').click();
+    await sheet.locator('.abcjs-staff').first().click({ force: true });
     // The bass whole note plays under all four quarter notes of the first bar
     await expect(sheet.locator('.sheet-score svg .abcjs-note.abcjs-v0.abcjs-m0.abcjs-n2')).toHaveClass(/sheet-note-playing/);
     await expect(sheet.locator('.sheet-score svg .abcjs-note.abcjs-v1.abcjs-m0.abcjs-n0')).toHaveClass(/sheet-note-playing/);
     await expect(sheet.locator('.sheet-score svg .abcjs-note.abcjs-v0.abcjs-m0.abcjs-n1')).not.toHaveClass(/sheet-note-playing/);
-    await sheet.locator('.sheet-play').click();
+    await page.mouse.click(2, 2);
   });
 
   test('splits a long score into lines so printing can break pages', async ({ page }) => {
@@ -163,7 +197,7 @@ test.describe.serial('Sheet Music Plugin', () => {
     await page.goto(`/ref/e/${encodeURIComponent(lilyUrl)}?debug=USER`, { waitUntil: 'networkidle' });
     const sheet = page.locator('.sheet-music');
     const cursor = sheet.locator('.sheet-score svg .sheet-cursor');
-    await sheet.locator('.sheet-play').click();
+    await sheet.locator('.abcjs-staff').first().click({ force: true });
     await expect(cursor).toHaveAttribute('x1', /\d/);
     const positions = new Set<string>();
     for (let i = 0; i < 10; i++) {
@@ -173,9 +207,16 @@ test.describe.serial('Sheet Music Plugin', () => {
     // Only a couple of notes start in half a second, so the cursor moved between them
     expect(positions.size).toBeGreaterThan(3);
     const note = sheet.locator('.sheet-score svg .abcjs-note.abcjs-v0.abcjs-m3').first();
+    await sheet.evaluate(el => el.style.setProperty('--active', '#123456'));
     const before = Number(await cursor.getAttribute('x1'));
     const box = (await note.boundingBox())!;
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    const preview = sheet.locator('.sheet-preview');
+    await expect(preview).toHaveAttribute('x1', /\d/);
+    expect(Number(await preview.getAttribute('x1'))).toBeGreaterThan(before);
+    await expect(preview).toHaveCSS('stroke', 'rgb(18, 52, 86)');
     await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    await expect(preview).toHaveCount(0);
     await expect(note).toHaveClass(/sheet-note-playing/);
     expect(Number(await cursor.getAttribute('x1'))).toBeGreaterThan(before);
     // Clicking the gap before a note plays the note on the left, not the nearest one on the right
@@ -185,7 +226,7 @@ test.describe.serial('Sheet Music Plugin', () => {
     expect(rightBox.x - 8).toBeGreaterThan(leftBox.x + leftBox.width);
     await page.mouse.click(rightBox.x - 8, rightBox.y + rightBox.height / 2);
     await expect(left).toHaveClass(/sheet-note-playing/);
-    await sheet.locator('.sheet-play').click();
+    await page.mouse.click(2, 2);
     await expect(sheet).not.toHaveClass(/sheet-playing/);
   });
 
@@ -194,7 +235,7 @@ test.describe.serial('Sheet Music Plugin', () => {
     await page.goto(`/ref/e/${encodeURIComponent(lilyUrl)}?debug=USER`, { waitUntil: 'networkidle' });
     const sheet = page.locator('.sheet-music');
     const cursor = sheet.locator('.sheet-score svg .sheet-cursor');
-    await sheet.locator('.sheet-play').click();
+    await sheet.locator('.abcjs-staff').first().click({ force: true });
     await expect(cursor).toHaveAttribute('y1', /\d/);
     const first = await cursor.getAttribute('y1');
     await expect(cursor).not.toHaveAttribute('y1', first!, { timeout: 15_000 });
@@ -203,7 +244,7 @@ test.describe.serial('Sheet Music Plugin', () => {
       return box.y >= 0 && box.y + box.height <= 300;
     }).toBe(true);
     expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
-    await sheet.locator('.sheet-play').click();
+    await page.mouse.click(2, 2);
   });
 
   async function expectEndingsStartLines(page: Page, url: string) {
@@ -236,6 +277,28 @@ test.describe.serial('Sheet Music Plugin', () => {
     await expectEndingsStartLines(page, lilyEndingUrl);
   });
 
+  test('seeks forward from the opening of the second volta', async ({ page }) => {
+    await page.goto(`/ref/e/${encodeURIComponent(lilyEndingUrl)}?debug=USER`, { waitUntil: 'networkidle' });
+    const sheet = page.locator('.sheet-music');
+    const cursor = sheet.locator('.sheet-cursor');
+    await sheet.locator('.abcjs-staff').first().click({ force: true });
+    await expect(cursor).toHaveAttribute('x1', /\d/);
+    const ending = sheet.locator('.abcjs-ending').last();
+    await ending.scrollIntoViewIfNeeded();
+    const box = (await ending.boundingBox())!;
+    await page.mouse.move(box.x + 1, box.y + 2);
+    const preview = sheet.locator('.sheet-preview');
+    await expect(preview).toHaveAttribute('x1', /\d/);
+    expect((await preview.boundingBox())!.x).toBeGreaterThan(box.x);
+    await page.mouse.down();
+    await page.mouse.up();
+    const start = (await cursor.boundingBox())!.x;
+    expect(start).toBeGreaterThan(box.x);
+    await page.waitForTimeout(250);
+    expect((await cursor.boundingBox())!.x).toBeGreaterThan(start);
+    await page.mouse.click(2, 2);
+  });
+
   test('plays both endings of a moved ending', async ({ page }) => {
     await page.goto(`/ref/e/${encodeURIComponent(abcEndingUrl)}?debug=USER`, { waitUntil: 'networkidle' });
     const sheet = page.locator('.sheet-music');
@@ -254,14 +317,14 @@ test.describe.serial('Sheet Music Plugin', () => {
         }
       }).observe(score, { subtree: true, attributeFilter: ['class'] });
     });
-    await sheet.locator('.sheet-play').click();
+    await sheet.locator('.sheet-score svg').first().click();
     await expect(sheet).toHaveClass(/sheet-playing/);
     const played = () => page.evaluate(() => (window as any).played as string[]);
     await expect.poll(played, { timeout: 30_000 }).toContain('1:4');
     const start = ['0:0', '0:1', '0:2', '0:3', '0:4', '0:5', '0:6', '0:7'];
     // Ending 1, back to the start, then ending 2
     expect(await played()).toEqual([...start, '1:0', '1:1', '1:2', '1:3', ...start, '1:4']);
-    await sheet.locator('.sheet-play').click();
+    await page.mouse.click(2, 2);
   });
 
   test('renders Jianpu', async ({ page }) => {
@@ -271,12 +334,12 @@ test.describe.serial('Sheet Music Plugin', () => {
     await expect(sheet.locator('.sheet-score svg .abcjs-note')).toHaveCount(14);
   });
 
-  test('hides the play button for a score without sound', async ({ page }) => {
+  test('does not enable playback for a score without sound', async ({ page }) => {
     await page.goto(`/ref/e/${encodeURIComponent(restUrl)}?debug=USER`, { waitUntil: 'networkidle' });
     const sheet = page.locator('.sheet-music');
     await expect(sheet).toHaveClass(/sheet-ready/);
     await expect(sheet.locator('.sheet-score svg .abcjs-rest').first()).toBeVisible();
-    await expect(sheet.locator('.sheet-play')).toBeHidden();
+    await expect(sheet).not.toHaveClass(/sheet-audio/);
   });
 
   test('shows text that is not music', async ({ page }) => {

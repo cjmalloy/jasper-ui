@@ -1654,6 +1654,25 @@ formly-list-section .form-array:not(:nth-child(2)) > formly-field > formly-group
   }
 }
 
+formly-field-theme > select {
+  justify-self: start;
+}
+
+// Custom Themes toggle on the same line as the theme select before it
+formly-field:has(> formly-wrapper-form-field > formly-field-theme) + formly-field > formly-wrapper-form-field:has(> formly-field-themes) {
+  & > label {
+    display: none;
+  }
+  details.mini {
+    grid-column: 2;
+  }
+  details.mini:not([open]) {
+    justify-self: end;
+    float: none;
+    margin-top: -32px !important;
+  }
+}
+
 formly-field-radio, formly-field-multicheckbox {
   margin: 0;
   display: grid;

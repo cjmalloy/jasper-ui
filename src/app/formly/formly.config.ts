@@ -22,6 +22,7 @@ import { FormlyFieldChildPlugin } from './child-plugin.type';
 import { FormlyFieldCode } from './code.type';
 import { FormlyFieldDuration } from './duration.type';
 import { FormlyFieldEditor } from './editor.type';
+import { FormlyFieldFilters } from './filters.type';
 import { FormlyWrapperFormField } from './form-field.wrapper';
 import { FormlyWrapperFormGroup } from './form-group.wrapper';
 import { formlyType } from './formly.type';
@@ -30,16 +31,19 @@ import { FormlyFieldGeometries } from './geometries.type';
 import { FormlyFieldInput } from './input.type';
 import { ListTypeComponent } from './list.type';
 import { FormlyFieldLocation } from './location.type';
+import { FormlyFieldModmail } from './modmail.type';
 import { FormlyFieldMultiCheckbox } from './multicheckbox.type';
 import { FormlyFieldQueryInput } from './query.type';
 import { FormlyFieldRadio } from './radio.type';
 import { FormlyFieldRange } from './range.type';
 import { FormlyFieldRefInput } from './ref.type';
 import { FormlyFieldSelect } from './select.type';
+import { FormlyFieldSorts } from './sorts.type';
 import { matchesInputTag, parseInputTag } from '../util/input-tag';
 import { FormlyFieldStencil } from './stencil.type';
 import { FormlyFieldTagInput } from './tag.type';
 import { FormlyFieldTextArea } from './textarea.type';
+import { FormlyFieldTheme, FormlyFieldThemes } from './theme.type';
 import { FormlyFieldMap } from './map.type';
 import { FormlyFieldUserMap } from './user-map.type';
 
@@ -847,6 +851,41 @@ Private tags start with an underscore.
           label: $localize`Bounds: `,
         },
       },
+    }, {
+      name: 'sorts',
+      component: FormlyFieldSorts,
+      wrappers: ['form-field'],
+      defaultOptions: {
+        props: {
+          label: $localize`Sorts:`,
+        },
+      },
+    }, {
+      name: 'filters',
+      component: FormlyFieldFilters,
+      wrappers: ['form-field'],
+      defaultOptions: {
+        props: {
+          label: $localize`Filters:`,
+        },
+      },
+    }, {
+      name: 'theme',
+      component: FormlyFieldTheme,
+      wrappers: ['form-field'],
+      defaultOptions: {
+        props: {
+          label: $localize`Theme:`,
+        },
+      },
+    }, {
+      name: 'themes',
+      component: FormlyFieldThemes,
+      wrappers: ['form-field'],
+    }, {
+      name: 'modmail',
+      extends: 'checkbox',
+      component: FormlyFieldModmail,
     }],
   };
   return provideFormlyCore([config, {

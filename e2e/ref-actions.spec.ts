@@ -396,3 +396,38 @@ test('comments page without comments stops loading', async ({ page }) => {
   await published;
   await expect(page.locator('.comment', { hasText: 'First reply' })).toBeVisible();
 });
+
+test('hotkey reveals the Responses tab for internal replies', async ({ page }) => {
+  await page.goto('/submit/text?debug=ADMIN', { waitUntil: 'networkidle' });
+  await page.locator('[name=title]').fill('Hidden Responses');
+  await page.locator('button[type=submit]', { hasText: 'Submit' }).click();
+  const top = page.locator('.full-page.ref');
+  await expect(top.locator('.link a')).toHaveText('Hidden Responses');
+  const url = await top.getAttribute('data-ref-url');
+
+  await page.goto(`/ref/e/${encodeURIComponent(url!)}/comments?debug=ADMIN`);
+  await page.locator('.comment-reply textarea').fill('Internal reply');
+  const published = page.waitForResponse(res => res.url().includes('/api/v1/ref') && res.request().method() === 'POST');
+  await page.locator('.comment-reply-submit').click();
+  await published;
+  await expect(page.locator('.comment', { hasText: 'Internal reply' })).toBeVisible();
+
+  const responses = page.locator('.tabs a[title="Responses"]');
+  await expect(responses).toHaveCount(0);
+  await page.keyboard.down('ControlOrMeta');
+  await expect(page.locator('.tabs > a').last()).toHaveText('responses');
+  await page.keyboard.up('ControlOrMeta');
+  await expect(responses).toHaveCount(0);
+
+  await page.keyboard.down('ControlOrMeta');
+  let popups = 0;
+  page.context().on('page', () => popups++);
+  await responses.click();
+  await page.keyboard.up('ControlOrMeta');
+
+  await expect(page).toHaveURL(/\/ref\/responses\//);
+  expect(new URL(page.url()).searchParams.get('filter')).toBe('query/internal');
+  await expect(responses).toHaveClass(/current-tab/);
+  await expect(page.locator('.ref-list .ref', { hasText: 'Internal reply' })).toBeVisible();
+  expect(popups).toBe(0);
+});

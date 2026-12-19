@@ -6,6 +6,7 @@ import { Resource } from '../../model/resource';
 import { catchAll } from '../../mods/sync/scrape';
 import { Store } from '../../store/store';
 import { getSearchParams, params, sanitizePath } from '../../util/http';
+import { BusService } from '../bus.service';
 import { ConfigService } from '../config.service';
 import { LoginService } from '../login.service';
 import { RefService } from './ref.service';
@@ -17,6 +18,7 @@ export class ProxyService {
   private http = inject(HttpClient);
   private config = inject(ConfigService);
   private store = inject(Store);
+  private bus = inject(BusService);
   private refs = inject(RefService);
   private login = inject(LoginService);
 
@@ -28,10 +30,8 @@ export class ProxyService {
   constructor() {
     const store = this.store;
 
-    store.eventBus.events.subscribe(event => {
-      if (event.event === '_plugin/cache:clear-cache') {
-        this.clearDeleted(store.account.origin()).subscribe();
-      }
+    this.bus.on('_plugin/cache:clear-cache').subscribe(() => {
+      this.clearDeleted(store.account.origin()).subscribe();
     });
   }
 

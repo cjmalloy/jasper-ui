@@ -36,6 +36,7 @@ import { controlState, scrollToFirstInvalid } from '../../util/form';
 import { tagLink } from '../../util/format';
 import { printError } from '../../util/http';
 import { hasPrefix, parentTag } from '../../util/tag';
+import { ActionListComponent } from '../action/action-list/action-list.component';
 import { ConfirmActionComponent } from '../action/confirm-action/confirm-action.component';
 
 @Component({
@@ -50,7 +51,7 @@ import { ConfirmActionComponent } from '../action/confirm-action/confirm-action.
     '[class.upload]': "uploadedFile()",
     '[class.exists]': "existsFile()",
   },
-  imports: [FloatingDirective, 
+  imports: [ActionListComponent, FloatingDirective, 
     RelativePipe,
     FakeLinkDirective,
     forwardRef(() => ExtFormComponent),
@@ -155,7 +156,7 @@ export class ExtComponent implements HasChanges {
 
   init() {
     if (this.ext()) {
-      const editForm = extForm(this.fb, this.ext(), this.admin, true);
+      const editForm = extForm(this.fb, true);
       editForm.patchValue(this.ext());
       this.editForm.set(editForm);
       this.formKey.set(this.extKey());

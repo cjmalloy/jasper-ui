@@ -7,7 +7,7 @@ import { afterNextRender, Component, computed, DestroyRef, inject, Injector, sig
 import { FormControl, FormGroup, ReactiveFormsModule, UntypedFormBuilder, UntypedFormGroup } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { FormlyConfig, FormlyFieldConfig, FormlyFormBuilder } from '@ngx-formly/core';
-import { forOwn, sortBy, uniq } from 'lodash-es';
+import { cloneDeep, forOwn, sortBy, uniq } from 'lodash-es';
 import { catchError, concat, EMPTY, last, Observable, of, Subscription, switchMap, tap, throwError } from 'rxjs';
 import { LoadingComponent } from '../../../component/loading/loading.component';
 import { FakeLinkDirective } from '../../../directive/fake-link.directive';
@@ -41,7 +41,8 @@ interface ModConfigEntry {
   type: 'plugin' | 'template';
   entity: Plugin | Template;
   fields: FormlyFieldConfig[];
-  group: FormGroup<{ defaults: FormControl<string> }>;
+  adminFields: FormlyFieldConfig[];
+  group: FormGroup<{ defaults: FormControl<string>, config: FormControl<string> }>;
 }
 
 interface ModConfigState {
@@ -414,22 +415,30 @@ export class SettingsSetupPage {
   private modConfigEntries(mod: string): ModConfigEntry[] {
     const installed = this.admin.getInstalledMod(mod);
     if (!installed) return [];
-    const entry = (type: 'plugin' | 'template', entity: Plugin | Template, fields: FormlyFieldConfig[]): ModConfigEntry => ({
-      type,
-      entity,
-      fields,
-      group: new FormGroup({
-        defaults: new FormControl(JSON.stringify(entity.defaults || {}, null, 2), { nonNullable: true }),
-      }),
-    });
     return [
       ...(installed.plugin || []).map(p => ['plugin', p] as const),
       ...(installed.template || []).map(t => ['template', t] as const),
     ]
       .filter(([, e]) => e.origin === this.store.account.origin())
-      .map(([type, e]) => ({ type, e, fields: this.defaultsFields(e) }))
-      .filter(({ fields }) => fields.length)
-      .map(({ type, e, fields }) => entry(type, e, fields));
+      .map(([type, entity]) => ({
+        type, entity, fields: this.defaultsFields(entity),
+        adminFields: cloneDeep(this.adminFields(type, entity.tag)),
+      }))
+      .filter(e => e.fields.length || e.adminFields.length)
+      .map(e => ({
+        ...e,
+        group: new FormGroup({
+          defaults: new FormControl(JSON.stringify(e.entity.defaults || {}, null, 2), { nonNullable: true }),
+          config: new FormControl(JSON.stringify(e.entity.config || {}, null, 2), { nonNullable: true }),
+        }),
+      }));
+  }
+
+  private adminFields(type: 'plugin' | 'template', tag: string) {
+    const admin = this.admin;
+    return type === 'plugin'
+      ? [...admin.getPluginAdminForm(tag), ...admin.getPluginAdminForm(tag, 'advancedAdminForm')]
+      : [...admin.getTemplateAdminForm(tag), ...admin.getTemplateAdminForm(tag, 'advancedAdminForm')];
   }
 
   /**
@@ -439,11 +448,11 @@ export class SettingsSetupPage {
     return optionalFields(this.formlyConfig, configFormFields(entity.config));
   }
 
-  hasDefaultsForm(config: Config) {
+  hasConfigForm(config: Config) {
     const installed = this.admin.getInstalledMod(modId(config));
     if (!installed) return false;
-    return [...installed.plugin || [], ...installed.template || []]
-      .some(e => e.origin === this.store.account.origin() && this.defaultsFields(e).length);
+    return (['plugin', 'template'] as const).some(type => installed[type]?.some(e =>
+      e.origin === this.store.account.origin() && (this.adminFields(type, e.tag).length || this.defaultsFields(e).length)));
   }
 
   /**
@@ -483,20 +492,22 @@ export class SettingsSetupPage {
     let saved = false;
     for (const e of state.entries) {
       if (!e.group.dirty) continue;
-      let defaults: any;
+      const entity = { ...e.entity };
       try {
-        defaults = JSON.parse(e.group.controls.defaults.value);
-      } catch (err: any) {
-        this.configErrors.update(errors => [...errors, err.message]);
+        const { defaults, config } = e.group.controls;
+        if (defaults.dirty) entity.defaults = JSON.parse(defaults.value);
+        if (config.dirty) entity.config = JSON.parse(config.value);
+      } catch (err) {
+        this.configErrors.update(errors => [...errors, err instanceof Error ? err.message : String(err)]);
         continue;
       }
       const update$ = e.type === 'plugin'
-        ? this.plugins.update({ ...e.entity as Plugin, defaults })
-        : this.templates.update({ ...e.entity as Template, defaults });
+        ? this.plugins.update(entity as Plugin)
+        : this.templates.update(entity as Template);
       updates.push(update$.pipe(tap(cursor => {
         saved = true;
         // Keep the new cursor so re-saving this entry after a partial failure passes the optimistic update check
-        e.entity = { ...e.entity, defaults, modifiedString: cursor };
+        e.entity = { ...entity, modifiedString: cursor };
         e.group.markAsPristine();
       })));
     }

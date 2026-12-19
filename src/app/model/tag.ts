@@ -5,6 +5,7 @@ import { cloneDeep, defer, isEmpty, isEqual, isPlainObject, omitBy, uniqWith } f
 import { DateTime, Duration } from 'luxon';
 import { v4 as uuid } from 'uuid';
 import { dedent, formatDuration, interestingTags } from '../util/format';
+import type { Type } from '../store/view';
 import { LibSpec, libProxy, libsReady } from '../util/lib';
 import { hasAnyResponse, hasQuery, hasResponse, hasTag, hasPrefix, prefix, remotePlugins, subOrigin } from '../util/tag';
 import { filterModels } from '../util/zip';
@@ -170,11 +171,13 @@ export interface Config extends Tag {
      */
     filters?: FilterConfig[],
     /**
-     * Add an action to the Ref actions bar.
+     * Add an action to the actions bar of the Ref, Ext, User, Plugin or
+     * Template set in the action type.
      */
     actions?: Action[],
     /**
-     * Add an action to the Ref actions overflow bar.
+     * Add an action to the actions overflow bar of the Ref, Ext, User, Plugin
+     * or Template set in the action type.
      */
     advancedActions?: Action[],
     /**
@@ -504,7 +507,19 @@ export type Action = (TagAction | ResponseAction | EmitAction | DownloadAction |
    * runs the hotkey variant while the hotkey is held.
    */
   hotkey?: boolean;
+  /**
+   * Only show on Exts, Users, Plugins or Templates in a sub-origin of the
+   * local origin, such as Users pulled from a remote origin.
+   */
+  remote?: boolean;
 };
+
+/**
+ * The type of entity an action is shown on.
+ */
+export function actionType(a: Action): Type {
+  return ('type' in a && a.type) || 'ref';
+}
 
 export interface ActionGroup {
   label: string;
@@ -547,7 +562,13 @@ export interface TagAction extends Visibility {
 
 export interface ResponseAction extends Visibility {
   /**
-   * Add a tag response to the Ref.
+   * Show this action on a Ref, Ext, User, Plugin or Template.
+   * Defaults to 'ref'. Add one action for each type to show it on.
+   */
+  type?: Type;
+  /**
+   * Add a tag response to the Ref. For other action types, responds to the
+   * tag:/{tag} URL of the entity.
    */
   response: `plugin/user/${string}` | `+plugin/user/${string}` | `_plugin/user/${string}` | `!plugin/user/${string}` | `!+plugin/user/${string}` | `!_plugin/user/${string}`;
   /**
@@ -568,7 +589,18 @@ export interface ResponseAction extends Visibility {
 
 export interface EventAction extends Visibility {
   /**
+   * Show this action on a Ref, Ext, User, Plugin or Template.
+   * Defaults to 'ref'. Add one action for each type to show it on.
+   */
+  type?: Type;
+  /**
    * Fire an event when action is triggered.
+   * Events named `{method}:fn/{path}` (ex. `post:fn/hello`) also call
+   * the server function enabled by the fn/{path} Template, unless a listener
+   * calls preventDefault(). A Ref is sent in the url and refOrigin query
+   * params, and an Ext, User, Plugin or Template in the type, tag and
+   * tagOrigin query params. Runs before a download in the same action, so the
+   * file is only downloaded if the function succeeds.
    */
   event: string;
   /**
@@ -583,7 +615,13 @@ export interface EventAction extends Visibility {
 
 export interface EmitAction extends Visibility {
   /**
-   * Emit the templated json models.
+   * Show this action on a Ref, Ext, User, Plugin or Template.
+   * Defaults to 'ref'. Add one action for each type to show it on.
+   */
+  type?: Type;
+  /**
+   * Emit the templated json models. The template is given the ref, or the
+   * entity for other action types.
    */
   emit: string;
   /**
@@ -594,7 +632,13 @@ export interface EmitAction extends Visibility {
 
 export interface DownloadAction extends Visibility {
   /**
-   * Download the templated json as a file.
+   * Show this action on a Ref, Ext, User, Plugin or Template.
+   * Defaults to 'ref'. Add one action for each type to show it on.
+   */
+  type?: Type;
+  /**
+   * Download the templated json as a file. The template is given the ref, or
+   * the entity for other action types.
    */
   download: string;
   /**
@@ -705,19 +749,21 @@ export function hydrate(config: any, field: string, model: any): string {
   }
 }
 
-export function emitModels(action: EmitAction, ref?: Ref, user?: string) {
+export function emitModels(action: EmitAction, ref?: Ref, user?: string, entity?: Tag) {
   const hydrated = hydrate(action, 'emit', {
     action: cloneDeep(action),
     ref: cloneDeep(ref),
+    entity: cloneDeep(entity),
     user: user,
   });
   return filterModels(JSON.parse(hydrated));
 }
 
-export function downloadModel(action: DownloadAction, ref?: Ref, user?: string) {
+export function downloadModel(action: DownloadAction, ref?: Ref, user?: string, entity?: Tag) {
   return JSON.parse(hydrate(action, 'download', {
     action: cloneDeep(action),
     ref: cloneDeep(ref),
+    entity: cloneDeep(entity),
     user: user,
   }));
 }

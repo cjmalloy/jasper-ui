@@ -3,13 +3,14 @@ import { Plugin } from '../../model/plugin';
 import { Ref } from '../../model/ref';
 import { Mod } from '../../model/tag';
 import { Template } from '../../model/template';
+import { aiIdentityFields, llmPlugin } from './ai';
 
 export const naviQueryPlugin: Plugin = {
   tag: 'plugin/delta/ai/navi',
   name: $localize`👻️💭️ Ask Navi`,
   config: {
     mod: $localize`👻️ Navi Chat`,
-    version: 9,
+    version: 10,
     type: 'tool',
     default: false,
     add: true,
@@ -30,7 +31,11 @@ export const naviQueryPlugin: Plugin = {
     timeoutMs: 300_000,
     language: 'javascript',
     subDiff: ['script'],
-    adminForm: [{
+    adminForm: [...aiIdentityFields, {
+      key: 'llm',
+      fieldGroup: [...llmPlugin.config?.form || [], ...llmPlugin.config?.advancedForm || []]
+        .map(field => ({ ...field, defaultValue: undefined })),
+    }, {
       key: 'script',
       type: 'code',
       props: {
@@ -47,17 +52,32 @@ const ref = JSON.parse(require('fs').readFileSync(0, 'utf-8'));
 const origin = ref.origin || ''
 const followup = ref.tags.includes('+plugin/delta/ai');
 const authors = ref.tags.filter(tag => tag === '+user' || tag === '_user' || tag.startsWith('+user/') || tag.startsWith('_user/'));
-const loadDefaults = async () => (await axios.get(process.env.JASPER_API + '/api/v1/plugin', {
+const loadPlugin = async tag => (await axios.get(process.env.JASPER_API + '/api/v1/plugin', {
   headers: {
     'Local-Origin': origin || 'default',
     'User-Tag': authors[0] || '',
   },
-  params: { tag: 'plugin/llm' + origin },
+  params: { tag: tag + origin },
 }).catch(e => {
-  console.error('Could not load plugin/llm defaults', e.response?.status || e.message);
-  return { data: {} };
-})).data?.defaults || {};
-const config = { ...ref.plugins?.['plugin/llm'] || await loadDefaults() };
+  // The AI Generation mod may not be installed
+  if (e.response?.status !== 404) throw e;
+  console.error('Could not load ' + tag, 404);
+  return {};
+})).data;
+// Switching providers drops the model and keys chosen for the lower layer's provider.
+const layer = (config, overrides = {}) => {
+  if (overrides.provider && overrides.provider !== config.provider) {
+    for (const key of ['model', 'apiKeyTag', 'region']) delete config[key];
+  }
+  if ('imageProvider' in overrides && overrides.imageProvider !== config.imageProvider) {
+    for (const key of ['imageModel', 'imageApiKeyTag']) delete config[key];
+  }
+  return Object.assign(config, overrides);
+};
+const config = [
+  (await loadPlugin('plugin/delta/ai/navi'))?.config?.llm,
+  ref.plugins?.['plugin/llm'],
+].reduce(layer, { ...(await loadPlugin('plugin/llm'))?.defaults });
 config.maxSources ||= 2000;
 config.maxContext ||= 7;
 const existingResponse = (await axios.get(process.env.JASPER_API + '/api/v1/ref/page', {
@@ -178,7 +198,7 @@ const response = {
   plugins: {
     'plugin/llm': {
       ...config,
-      json: true,
+      json: config.json ?? true,
     }
   }
 };
@@ -975,6 +995,7 @@ It supports the following configuration options:
 | \`JASPER_OVERRIDE_SECURITY_BASE64_SECRET\`            | Override the security base64Secret for all origins.                                                                            |                                                                                                                                                                                                               |
 | \`JASPER_OVERRIDE_SECURITY_SECRET\`                   | Override the security secret for all origins.                                                                                  |                                                                                                                                                                                                               |
 | \`JASPER_OVERRIDE_SECURITY_JWKS_URI\`                 | Override the security jwksUri for all origins.                                                                                 |                                                                                                                                                                                                               |
+| \`JASPER_OVERRIDE_SECURITY_SAML_CERTIFICATE\`         | Override the security samlCertificate for all origins.                                                                         |                                                                                                                                                                                                               |
 | \`JASPER_OVERRIDE_SECURITY_USERNAME_CLAIM\`           | Override the security usernameClaim for all origins.                                                                           |                                                                                                                                                                                                               |
 | \`JASPER_OVERRIDE_SECURITY_VERIFIED_EMAIL_CLAIM\`     | Override the security verifiedEmailClaim for all origins.                                                                      | \`unset\`                                                                                                                                                                                                       |
 | \`JASPER_OVERRIDE_SECURITY_DEFAULT_USER\`             | Override the security defaultUser for all origins.                                                                             |                                                                                                                                                                                                               |
@@ -1035,13 +1056,22 @@ The \`_config/security\` template is installed per-origin to configure authentic
 settings. Each tenant can have their own security configuration. It is automatically used with default
 values if it does not exist. Security settings are inherited from parent origins if not set.
 
+Additional identity providers can be installed to \`_config/security/*\` templates in the same origin, such as
+\`_config/security/saml\` and \`_config/security/okta\`. Each is layered on top of the \`_config/security\` settings,
+so it only needs the fields that differ (\`mode\`, credentials, \`clientId\`, claims, ...). Identity providers without a
+\`mode\` are skipped. Tokens are checked against \`_config/security\` first (if it has a \`mode\`), then each
+\`_config/security/*\` identity provider in tag order, and the first one that validates the token is used for its
+claims. Sub-origins use the identity providers of the nearest origin with any security templates.
+\`JASPER_OVERRIDE_SECURITY_*\` overrides apply to \`_config/security\`, fields set in a \`_config/security/*\` template win.
+
 | Field                    | Description                                                                                      | Default Value                             |
 |--------------------------|--------------------------------------------------------------------------------------------------|-------------------------------------------|
-| \`mode\`                   | Authentication mode (\`jwt\` or \`jwks\`).                                                           | \`""\` (none)                               |
-| \`clientId\`               | Client ID for OAuth2/JWT authentication.                                                         | \`""\`                                      |
+| \`mode\`                   | Authentication mode (\`jwt\`, \`jwks\` or \`saml\`).                                                   | \`""\` (none)                               |
+| \`clientId\`               | Client ID for OAuth2/JWT authentication, or the SAML Audience (SP entity ID).                    | \`""\`                                      |
 | \`base64Secret\`           | Base64 encoded secret for JWT validation.                                                        | \`""\`                                      |
 | \`secret\`                 | Plain text secret for JWT validation (alternative to base64Secret).                              | \`""\`                                      |
 | \`jwksUri\`                | URI to JWKS endpoint for token validation.                                                       | \`""\`                                      |
+| \`samlCertificate\`        | PEM encoded X.509 certificates of the SAML identity provider.                                    | \`""\`                                      |
 | \`tokenEndpoint\`          | OAuth2 token endpoint.                                                                           | \`""\`                                      |
 | \`scimEndpoint\`           | SCIM endpoint for user management.                                                               | \`""\`                                      |
 | \`usernameClaim\`          | JWT claim to use as the username.                                                                | \`sub\`                                     |
@@ -1133,6 +1163,25 @@ or set the environment variable overrides:
 - Set \`JASPER_OVERRIDE_SECURITY_CLIENT_ID\`
 - For \`jwt\` set \`JASPER_OVERRIDE_SECURITY_BASE64_SECRET\`
 - For \`jwks\` set \`JASPER_OVERRIDE_SECURITY_JWKS_URI\`
+
+To enable SAML Authentication activate the \`saml\` profile and set the \`_config/security\` template:
+\`\`\`json
+{
+  "mode": "saml",
+  "samlCertificate": "-----BEGIN CERTIFICATE-----\\n...\\n-----END CERTIFICATE-----",
+  "clientId": "",
+  "verifiedEmailClaim": ""
+}
+\`\`\`
+or set \`JASPER_OVERRIDE_SECURITY_MODE\` to \`saml\` and \`JASPER_OVERRIDE_SECURITY_SAML_CERTIFICATE\`.
+Send the base64 encoded SAML 2.0 Response or Assertion from the identity provider as the \`Bearer\` token.
+The Response or Assertion must be signed by one of the \`samlCertificate\` certificates, and encrypted
+assertions are not supported. SAML reuses the same fields as JWT: \`clientId\` is the required Audience
+(SP entity ID, when blank the assertion must have no Audience), and SAML attributes are read as claims by
+\`usernameClaim\`, \`verifiedEmailClaim\`, \`authoritiesClaim\` and the \`*AccessClaim\` fields. The subject NameID
+is the \`sub\` claim, so the default \`usernameClaim\` uses it. Multiple attribute values are joined with commas
+and the AuthnInstant is the login time. Activate both the \`jwt\` and \`saml\` profiles to use \`jwt\`, \`jwks\` and \`saml\`
+identity providers in the same origin, for example \`_config/security\` with \`jwks\` and \`_config/security/saml\` with \`saml\`.
 
 If your user management server supports SCIM, you can enable the \`scim\` profile to manage users.
 Requires the \`_config/security\` clientId, secret, and scimEndpoint set. Or
@@ -1716,7 +1765,8 @@ You could respond:
     }],
     "ext": []
 }
-Also include any other entities (refs, exts) in your response and they will be created.
+Also include any other entities (refs, exts) in your response and they will be created
+with the same permissions as your Jasper tool calls. Failed writes are logged, not reported as created.
 However, the first Ref should be considered your response and is the only required response.
 When asked to create a Ref, do not use the first Ref to fulfil the request. Always use the first
 Ref to reply to the request, acknowledging it and providing links so the user can find what you have created.

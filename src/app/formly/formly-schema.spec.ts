@@ -76,6 +76,40 @@ describe('formly schema', () => {
     });
   });
 
+  it('generates schemas for tag page fields', () => {
+    const fields: FormlyFieldConfig[] = [
+      { key: 'defaultSort', type: 'sorts' },
+      { key: 'defaultFilter', type: 'filters' },
+      { key: 'modmail', type: 'modmail' },
+      { key: 'theme', type: 'theme' },
+      { key: 'themes', type: 'themes' },
+    ];
+    const schema = formlySchema(config, fields);
+    expect(isValidSchema(schema)).toBe(true);
+    expect(schema).toEqual({
+      optionalProperties: {
+        defaultSort: { elements: { type: 'string' } },
+        defaultFilter: { elements: { type: 'string' } },
+        modmail: { type: 'boolean' },
+        theme: { type: 'string' },
+        themes: { values: { type: 'string' } },
+      },
+    });
+    const value = {
+      defaultSort: ['published', 'tag:len,desc'],
+      defaultFilter: ['query/public', 'modified/after/PT15M'],
+      modmail: true,
+      theme: 'dark',
+      themes: { dark: 'body {}' },
+    };
+    expect(validate(schema, value)).toEqual([]);
+    expect(validate(schema, { defaultSort: 'published' })).not.toEqual([]);
+    expect(validate(schema, { defaultFilter: [1] })).not.toEqual([]);
+    expect(validate(schema, { themes: ['body {}'] })).not.toEqual([]);
+    expect(validate(schema, { themes: { dark: 1 } })).not.toEqual([]);
+    expect(formlyDefaults(config, builder, fields, value)).toEqual(value);
+  });
+
   it('generates schemas for lists of groups, nested groups and dotted keys', () => {
     const fields: FormlyFieldConfig[] = [{
       key: 'filters',
