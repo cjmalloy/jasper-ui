@@ -48,7 +48,7 @@ export class SettingsMePage implements HasChanges {
   constructor() {
     const fb = this.fb;
 
-    this.editForm = extForm(fb, this.ext, this.admin, true);
+    this.editForm = extForm(fb, true);
     this.editForm.patchValue(this.ext || {});
   }
 
