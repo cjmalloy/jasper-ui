@@ -1,0 +1,58 @@
+diff --git a/node_modules/@toast-ui/editor/dist/esm/index.js b/node_modules/@toast-ui/editor/dist/esm/index.js
+index 0123324..ca7abe8 100644
+--- a/node_modules/@toast-ui/editor/dist/esm/index.js
++++ b/node_modules/@toast-ui/editor/dist/esm/index.js
+@@ -18955,7 +18955,7 @@ var Image = /** @class */ (function (_super) {
+                     {
+                         tag: 'img[src]',
+                         getAttrs: function (dom) {
+-                            var sanitizedDOM = sanitizeHTML(dom, { RETURN_DOM_FRAGMENT: true })
++                            var sanitizedDOM = sanitizeHTML(dom, { RETURN_DOM_FRAGMENT: true, RETURN_DOM_IMPORT: false })
+                                 .firstChild;
+                             var imageUrl = sanitizedDOM.getAttribute('src') || '';
+                             var rawHTML = sanitizedDOM.getAttribute('data-raw-html');
+@@ -19235,7 +19235,7 @@ var Link = /** @class */ (function (_super) {
+                     {
+                         tag: 'a[href]',
+                         getAttrs: function (dom) {
+-                            var sanitizedDOM = sanitizeHTML(dom, { RETURN_DOM_FRAGMENT: true })
++                            var sanitizedDOM = sanitizeHTML(dom, { RETURN_DOM_FRAGMENT: true, RETURN_DOM_IMPORT: false })
+                                 .firstChild;
+                             var href = sanitizedDOM.getAttribute('href') || '';
+                             var title = sanitizedDOM.getAttribute('title') || '';
+@@ -20100,12 +20100,16 @@ function getListItemAttrs(_a) {
+     var checked = /data-task-checked/.test(literal);
+     return { task: task, checked: checked };
+ }
++// Parse markdown HTML in an inert document, so it doesn't load images or other resources
++function createInertElement(tagName) {
++    return document.implementation.createHTMLDocument('').createElement(tagName);
++}
+ function getMatchedAttributeValue(rawHTML) {
+     var attrNames = [];
+     for (var _i = 1; _i < arguments.length; _i++) {
+         attrNames[_i - 1] = arguments[_i];
+     }
+-    var wrapper = document.createElement('div');
++    var wrapper = createInertElement('div');
+     wrapper.innerHTML = sanitizeHTML(rawHTML);
+     var el = wrapper.firstChild;
+     return attrNames.map(function (attrName) { return el.getAttribute(attrName) || ''; });
+@@ -20216,7 +20220,7 @@ var convertors = {
+     },
+     pre: function (state, node, openTagName) {
+         var _a, _b;
+-        var container = document.createElement('div');
++        var container = createInertElement('div');
+         container.innerHTML = node.literal;
+         var literal = (_b = (_a = container.firstChild) === null || _a === void 0 ? void 0 : _a.firstChild) === null || _b === void 0 ? void 0 : _b.textContent;
+         state.openNode(state.schema.nodes.codeBlock, { rawHTML: openTagName });
+@@ -20537,7 +20541,7 @@ var toWwConvertors = {
+     },
+     htmlBlock: function (state, node) {
+         var html = node.literal;
+-        var container = document.createElement('div');
++        var container = createInertElement('div');
+         var isHTMLComment = reHTMLComment.test(html);
+         if (isHTMLComment) {
+             state.openNode(state.schema.nodes.htmlComment);

@@ -8,6 +8,14 @@ app-wysiwyg {
   .wysiwyg-container {
     height: 100%;
   }
+  // Toast UI's 100% height plus its border would overflow the host
+  .toastui-editor-defaultUI {
+    box-sizing: border-box;
+  }
+  // Keep the grip above Toast UI's scrolling content (z-index: 20), but below its popups
+  &.resize-handle:before {
+    z-index: 25;
+  }
   .wysiwyg-image {
     display: inline-block;
     padding: 0 4px;

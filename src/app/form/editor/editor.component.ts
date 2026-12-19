@@ -69,7 +69,7 @@ export interface EditorUpload {
     '[class.stacked]': 'stacked()',
     '[class.fullscreen]': 'fullscreen()',
     '[class.help]': 'help()',
-    '[class.md-preview]': 'preview()',
+    '[class.md-preview]': 'mdPreview()',
     '[class.add-button]': 'addButtonClass()',
     '[class.editing]': 'editing()',
     '[style.padding.px]': 'padding()',
@@ -331,6 +331,8 @@ export class EditorComponent {
     editor.addHook('addImageBlobHook', (blob, callback) => {
       if (this.admin.getPlugin('plugin/code') || this.admin.getPlugin('plugin/file')) {
         this.upload([blob as File]);
+        // The upload inserts the image itself, so the callback that would close the popup is never called
+        editor.eventEmitter.emit('closePopup');
       } else {
         readFileAsDataURL(blob as File).subscribe(url => callback(url, (blob as File).name || ''));
       }
@@ -585,7 +587,9 @@ export class EditorComponent {
   });
 
   readonly uiPreview = computed(() => this.admin.hasPluginUi(this.allTags()));
-  readonly showPreview = computed(() => this.preview() && (this.fullscreen() || !!this.currentText() || this.uiPreview()));
+  // The WYSIWYG editor is already a preview
+  readonly mdPreview = computed(() => this.preview() && !this.wysiwyg());
+  readonly showPreview = computed(() => this.mdPreview() && (this.fullscreen() || !!this.currentText() || this.uiPreview()));
 
   updateTags(tags: string[]) {
     if (!this.tags()) {

@@ -13,7 +13,7 @@ import {
   ViewEncapsulation
 } from '@angular/core';
 import { ControlValueAccessor, NG_VALUE_ACCESSOR } from '@angular/forms';
-import Editor, { type HTMLConvertor, type ImageNode } from '@toast-ui/editor';
+import Editor, { type ImageNode } from '@toast-ui/editor';
 
 /**
  * Markdown WYSIWYG editor form control, used by the plugin/wysiwyg editor toggle.
@@ -36,6 +36,7 @@ import Editor, { type HTMLConvertor, type ImageNode } from '@toast-ui/editor';
 })
 export class WysiwygComponent implements ControlValueAccessor {
   private el = inject<ElementRef<HTMLElement>>(ElementRef);
+  private destroyRef = inject(DestroyRef);
   private readonly container = viewChild.required<ElementRef<HTMLDivElement>>('container');
 
   readonly dark = input(false);
@@ -69,11 +70,11 @@ export class WysiwygComponent implements ControlValueAccessor {
         theme: this.dark() ? 'dark' : 'light',
         usageStatistics: false,
         // Only changes how images are displayed, the markdown keeps the original URL
-        plugins: [() => ({
-          wysiwygNodeViews: { image: node => ({ dom: this.renderImage(node), stopEvent: () => true }) },
-          // The hidden markdown preview renders images too, so it must not load the original URL either
-          toHTMLRenderers: { image: this.renderPreviewImage },
-        })],
+        plugins: [({ eventEmitter }) => {
+          // The markdown preview is never shown, but would still load every image and raw HTML source
+          eventEmitter.listen('beforePreviewRender', () => '');
+          return { wysiwygNodeViews: { image: node => ({ dom: this.renderImage(node), stopEvent: () => true }) } };
+        }],
       });
       editor.on('change', () => {
         if (this.writing) return;
@@ -81,6 +82,7 @@ export class WysiwygComponent implements ControlValueAccessor {
         this.onChange(this.value);
       });
       editor.on('blur', () => this.onTouched());
+      this.fixLanguageEditorPosition();
       this.editor.set(editor);
       this.init.emit(editor);
     });
@@ -89,7 +91,30 @@ export class WysiwygComponent implements ControlValueAccessor {
       if (!this.editor()) return;
       this.el.nativeElement.querySelector('.toastui-editor-defaultUI')?.classList.toggle('toastui-editor-dark', dark);
     });
-    inject(DestroyRef).onDestroy(() => this.editor()?.destroy());
+    this.destroyRef.onDestroy(() => this.editor()?.destroy());
+  }
+
+  /**
+   * Toast UI places the code block language input with position: fixed and viewport coordinates,
+   * which are off when an ancestor (such as a backdrop-filter) becomes its containing block.
+   */
+  private fixLanguageEditorPosition() {
+    const root = this.container().nativeElement.querySelector('.toastui-editor-ww-container .ProseMirror')?.parentElement;
+    if (!root) return;
+    const observer = new MutationObserver(records => {
+      for (const { addedNodes } of records) {
+        for (const el of addedNodes) {
+          if (!(el instanceof HTMLElement) || !el.classList.contains('toastui-editor-ww-code-block-language')) continue;
+          const top = parseFloat(el.style.top), left = parseFloat(el.style.left);
+          if (isNaN(top) || isNaN(left)) continue;
+          const rect = el.getBoundingClientRect();
+          el.style.top = 2 * top - rect.top + 'px';
+          el.style.left = 2 * left - rect.left + 'px';
+        }
+      }
+    });
+    observer.observe(root, { childList: true });
+    this.destroyRef.onDestroy(() => observer.disconnect());
   }
 
   private renderImage({ attrs }: ImageNode) {
@@ -106,25 +131,6 @@ export class WysiwygComponent implements ControlValueAccessor {
     if (attrs.altText) image.alt = attrs.altText;
     return image;
   }
-
-  private readonly renderPreviewImage: HTMLConvertor = (node, { getChildrenText, skipChildren }) => {
-    const { destination, title } = node;
-    const url = destination || '';
-    const alt = getChildrenText(node);
-    skipChildren();
-    const src = this.resolveImage()(url);
-    if (!src) return [
-      { type: 'openTag', tagName: 'span', classNames: ['wysiwyg-image'], attributes: { title: escapeAttr(url) } },
-      { type: 'text', content: alt || url },
-      { type: 'closeTag', tagName: 'span' },
-    ];
-    return {
-      type: 'openTag',
-      tagName: 'img',
-      selfClose: true,
-      attributes: { src: escapeAttr(src), alt: escapeAttr(alt), ...(title && { title: escapeAttr(title) }) },
-    };
-  };
 
   writeValue(value?: string | null) {
     this.value = value || '';
@@ -152,7 +158,3 @@ export class WysiwygComponent implements ControlValueAccessor {
   }
 }
 
-// Toast UI writes HTML attribute values without escaping them
-function escapeAttr(value: string) {
-  return value.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-}

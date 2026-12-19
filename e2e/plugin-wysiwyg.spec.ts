@@ -65,6 +65,12 @@ test.describe.serial('WYSIWYG Editor', () => {
     const fullscreen = page.locator('.editor.fullscreen .text-wrapper > app-wysiwyg');
     await expect(fullscreen).toBeVisible();
     await expect.poll(async () => (await fullscreen.boundingBox())?.height || 0).toBeGreaterThan(300);
+    // WYSIWYG is already a preview, and fullscreen can't be resized
+    await expect(page.locator('.editor.fullscreen .preview')).toHaveCount(0);
+    await expect(page.locator('.editor.fullscreen').getByTitle('Show preview')).toHaveCount(0);
+    await expect(fullscreen).not.toHaveClass(/resize-handle/);
+    // Only Toast UI's content scrolls
+    expect(await fullscreen.evaluate(el => [el.scrollHeight - el.clientHeight, el.scrollWidth - el.clientWidth])).toEqual([0, 0]);
     await page.keyboard.type(' typing');
     await page.keyboard.press('Escape');
     await expect(page.locator('.editor.fullscreen')).toHaveCount(0);
@@ -114,6 +120,7 @@ test.describe.serial('WYSIWYG Editor', () => {
     await wysiwyg.locator('.toastui-editor-ok-button').click();
     // cache: URLs are displayed through the proxy
     await expect(content.locator('img[src]')).toHaveAttribute('src', /\/api\/v1\/proxy.*url=cache%3A/);
+    await expect(wysiwyg.locator('.toastui-editor-popup')).toBeHidden();
     await editor.locator('.editor-toggle label[title="WYSIWYG Editor"]').click();
     const textarea = editor.locator('.text-wrapper > textarea');
     await expect(textarea).toHaveValue(/\]\(cache:/);
@@ -155,19 +162,60 @@ test.describe.serial('WYSIWYG Editor', () => {
     const direct: string[] = [];
     await page.route('https://example.com/**', route => {
       direct.push(route.request().url());
-      return route.abort();
+      return route.fulfill({ contentType: 'image/png', body: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=', 'base64') });
     });
     await page.goto('/submit/text?debug=ADMIN', { waitUntil: 'networkidle' });
     const editor = page.locator('.fill-editor .editor');
-    await editor.locator('.text-wrapper > textarea').fill('![external](https://example.com/external.png)');
+    await editor.locator('.text-wrapper > textarea').fill([
+      '![external](https://example.com/external.png)',
+      'inline <img src="https://example.com/inline.png"> html',
+      '<img src="https://example.com/block.png">',
+      '<div><img src="https://example.com/div.png" srcset="https://example.com/div2.png 2x"></div>',
+      '<picture><source srcset="https://example.com/source.png"><img src="https://example.com/picture.png"></picture>',
+      '<pre><img src="https://example.com/pre.png"></pre>',
+    ].join('\n\n'));
     await editor.locator('.editor-toggle label[title="WYSIWYG Editor"]').click();
     const wysiwyg = editor.locator('.text-wrapper > app-wysiwyg');
-    await expect(wysiwyg.locator('.toastui-editor-ww-container img[src]'))
+    await expect(wysiwyg.locator('.toastui-editor-ww-container img[src]').first())
       .toHaveAttribute('src', /\/api\/v1\/proxy.*url=https%3A%2F%2Fexample\.com%2Fexternal\.png/);
-    // The hidden markdown preview must not load the original URL either
-    await expect(wysiwyg.locator('.toastui-editor-md-preview img[src]'))
-      .toHaveAttribute('src', /\/api\/v1\/proxy.*url=https%3A%2F%2Fexample\.com%2Fexternal\.png/);
+    await expect(wysiwyg.locator('.toastui-editor-ww-container img[src*="block.png"]'))
+      .toHaveAttribute('src', /\/api\/v1\/proxy/);
+    // The hidden markdown preview is not rendered
+    await expect(wysiwyg.locator('.toastui-editor-md-preview .toastui-editor-contents')).toBeEmpty();
     await page.waitForLoadState('networkidle');
     expect(direct).toEqual([]);
+  });
+
+  test('edits the code block language next to the code block', async ({ page }) => {
+    await page.goto('/submit/text?debug=ADMIN', { waitUntil: 'networkidle' });
+    const editor = page.locator('.fill-editor .editor');
+    await editor.locator('.text-wrapper > textarea').fill('Code\n\n```js\nconst a = 1;\n```');
+    await editor.locator('.editor-toggle label[title="WYSIWYG Editor"]').click();
+    const codeBlock = editor.locator('.text-wrapper > app-wysiwyg .toastui-editor-ww-container .toastui-editor-ww-code-block');
+    // The language badge is a pseudo element, Toast UI handles clicks on the code block
+    await codeBlock.dispatchEvent('click');
+    const language = page.locator('.toastui-editor-ww-code-block-language');
+    await expect(language).toBeVisible();
+    const block = (await codeBlock.boundingBox())!;
+    const input = (await language.boundingBox())!;
+    expect(input.y).toBeGreaterThanOrEqual(block.y);
+    expect(input.y + input.height).toBeLessThanOrEqual(block.y + block.height);
+    expect(input.x + input.width).toBeLessThanOrEqual(block.x + block.width);
+    expect(input.x).toBeGreaterThanOrEqual(block.x);
+    await language.locator('input').fill('ts');
+    await page.keyboard.press('Enter');
+    await expect(codeBlock).toHaveAttribute('data-language', 'ts');
+  });
+
+  test('keeps the resize handle above scrolling content', async ({ page }) => {
+    await page.goto('/submit/text?debug=ADMIN', { waitUntil: 'networkidle' });
+    const editor = page.locator('.fill-editor .editor');
+    await editor.locator('.text-wrapper > textarea').fill(Array.from({ length: 40 }, (_, i) => 'Line ' + i).join('\n\n'));
+    await editor.locator('.editor-toggle label[title="WYSIWYG Editor"]').click();
+    const wysiwyg = editor.locator('.text-wrapper > app-wysiwyg');
+    await expect(wysiwyg.locator('.toastui-editor-ww-container')).toContainText('Line 39');
+    const box = (await wysiwyg.boundingBox())!;
+    expect(await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.tagName, [box.x + box.width - 6, box.y + box.height - 6]))
+      .toBe('APP-WYSIWYG');
   });
 });

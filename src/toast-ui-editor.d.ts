@@ -9,26 +9,17 @@ declare module '@toast-ui/editor' {
     stopEvent?: () => boolean;
   }
 
-  export interface ImageMdNode {
-    destination: string | null;
-    title: string | null;
+  export interface Emitter {
+    listen(type: string, handler: (...args: any[]) => any): void;
+    emit(type: string, ...args: any[]): any[];
   }
 
-  export type HTMLToken =
-    | { type: 'openTag'; tagName: string; classNames?: string[]; attributes?: Record<string, string>; selfClose?: boolean }
-    | { type: 'closeTag'; tagName: string }
-    | { type: 'text' | 'html'; content: string };
-
-  export interface HTMLContext {
-    getChildrenText(node: ImageMdNode): string;
-    skipChildren(): void;
+  export interface PluginContext {
+    eventEmitter: Emitter;
   }
-
-  export type HTMLConvertor = (node: ImageMdNode, context: HTMLContext) => HTMLToken | HTMLToken[] | null;
 
   export interface PluginInfo {
     wysiwygNodeViews?: { image?: (node: ImageNode) => NodeView };
-    toHTMLRenderers?: { image?: HTMLConvertor };
   }
 
   export interface EditorOptions {
@@ -41,10 +32,11 @@ declare module '@toast-ui/editor' {
     autofocus?: boolean;
     theme?: string;
     usageStatistics?: boolean;
-    plugins?: (() => PluginInfo)[];
+    plugins?: ((context: PluginContext) => PluginInfo)[];
   }
 
   export default class Editor {
+    eventEmitter: Emitter;
     constructor(options: EditorOptions);
     on(type: 'change' | 'caretChange' | 'focus' | 'blur', handler: () => void): void;
     addHook(type: 'addImageBlobHook', handler: (blob: Blob | File, callback: (url: string, text?: string) => void) => void): void;

@@ -16,13 +16,13 @@
                 i18n-title title="Help"
                 i18n>❓️</button>
       }
-      @if (fullscreen()) {
+      @if (fullscreen() && !wysiwyg()) {
         <button type="button"
                 (click)="toggleStacked()"
                 i18n-title title="Stacked or side by side layout toggle"
                 i18n>/</button>
       }
-      @if (fullscreen() || currentText() || uiPreview()) {
+      @if (!wysiwyg() && (fullscreen() || currentText() || uiPreview())) {
         <button type="button"
                 (click)="togglePreview()"
                 i18n-title title="Show preview"
@@ -131,7 +131,7 @@
                          (dragover)="dragOver($event)"
                          (drop)="drop($event, $event.dataTransfer?.items)"
                          [style.height]="'min(200px, 90vh)'"
-                         appResizeHandle
+                         [appResizeHandle]="!fullscreen()"
                          [hitArea]="config.mobile() ? 48 : 20" />
     } @else if (wysiwyg()) {
       @defer (on immediate) {
@@ -146,7 +146,7 @@
                      (dragleave)="dragLeave($any($event.currentTarget), $any($event.target))"
                      (dragover)="dragOver($event)"
                      [style.height]="'min(300px, 90vh)'"
-                     appResizeHandle
+                     [appResizeHandle]="!fullscreen()"
                      [hitArea]="config.mobile() ? 48 : 20" />
       } @placeholder {
         <div class="wysiwyg-placeholder" [style.height]="'min(300px, 90vh)'"></div>
