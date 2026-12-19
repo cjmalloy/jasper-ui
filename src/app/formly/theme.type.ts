@@ -51,7 +51,7 @@ export class FormlyFieldTheme extends FieldType<FieldTypeConfig<ThemeProps>> {
   template: `
     <details class="advanced mini" [id]="field.id">
       <summary i18n-title title="Custom Themes"><span><span class="summary-open" i18n>Custom Themes</span></span></summary>
-      <app-themes [group]="group()" fieldName="themes" />
+      <app-themes [group]="group()" fieldName="themes" [disabled]="formControl.disabled" />
     </details>
   `,
   imports: [ThemesFormComponent],
@@ -79,6 +79,7 @@ export class FormlyFieldThemes extends FieldType<FieldTypeConfig<FormlyFieldProp
       switchMap(group => group.valueChanges),
       takeUntilDestroyed(),
     ).subscribe(value => {
+      if (this.formControl.disabled) return;
       this.written = { ...value.themes };
       this.formControl.setValue(this.written);
       this.formControl.markAsDirty();

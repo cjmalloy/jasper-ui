@@ -27,8 +27,10 @@ export class CodeComponent {
     language: this.language(),
     automaticLayout: true,
     theme: this.store.darkTheme() ? 'vs-dark' : 'vs',
+    readOnly: this.readOnly(),
   }), { equal: isEqual });
 
   readonly language = input('css');
+  readonly readOnly = input(false);
 
 }

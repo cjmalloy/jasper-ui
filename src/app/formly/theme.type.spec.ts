@@ -40,4 +40,24 @@ describe('theme type', () => {
     await fixture.whenStable();
     expect([...select.options].map(o => o.textContent)).toEqual(['default', 'custom', 'other', 'installed']);
   });
+
+  it('ignores theme edits while disabled', async () => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideJasperFormly(),
+        { provide: AdminService, useValue: { themes: signal([]) } },
+      ],
+    });
+    const fixture = TestBed.createComponent(FormlyHost);
+    fixture.componentInstance.model = { themes: { custom: 'body {}' } };
+    await fixture.whenStable();
+    const themes = fixture.componentInstance.form.get('themes')!;
+    themes.disable();
+    await fixture.whenStable();
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector<HTMLFieldSetElement>('.themes-field fieldset')!.disabled).toBe(true);
+    [...el.querySelectorAll<HTMLButtonElement>('.themes-field app-list-editor button')].pop()!.click();
+    await fixture.whenStable();
+    expect(themes.value).toEqual({ custom: 'body {}' });
+  });
 });

@@ -11,11 +11,16 @@ import { controlValue } from '../util/form';
  */
 @Component({
   selector: 'formly-field-modmail',
-  host: { 'class': 'field modmail-field' },
+  host: { 'class': 'block-form modmail-field' },
   template: `
     <input type="checkbox" [formControl]="formControl" [formlyAttributes]="field">
     @if (inbox(); as inbox) {
       <a class="tag modmail-inbox" [routerLink]="['/tag', inbox]">{{ inbox }}</a>
+    }
+  `,
+  styles: `
+    :host {
+      gap: 8px;
     }
   `,
   imports: [ReactiveFormsModule, FormlyAttributes, RouterLink],

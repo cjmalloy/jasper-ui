@@ -69,13 +69,15 @@ export function filterDateValue(filter: UrlFilter) {
             }
             <button type="button" [disabled]="formControl.disabled" (click)="removeFilter(i)" i18n>&ndash;</button>
           </span>
-          @if (filterIsDate(filter)) {
-            <app-relative-date class="default-filter-date-range"
-                               [value]="filterDateValue(filter)"
-                               (changed)="setFilterDatePreset(i, filter, $event)" />
-          } @else if (parseValueFilter(filter)) {
-            <app-value-filter [filter]="filter" [query]="tag() || ''" (changed)="setFilterValue(i, filter, $event)" />
-          }
+          <fieldset [disabled]="formControl.disabled">
+            @if (filterIsDate(filter)) {
+              <app-relative-date class="default-filter-date-range"
+                                 [value]="filterDateValue(filter)"
+                                 (changed)="setFilterDatePreset(i, filter, $event)" />
+            } @else if (parseValueFilter(filter)) {
+              <app-value-filter [filter]="filter" [query]="tag() || ''" (changed)="setFilterValue(i, filter, $event)" />
+            }
+          </fieldset>
         </div>
       }
     </div>
@@ -100,6 +102,10 @@ export function filterDateValue(filter: UrlFilter) {
       display: flex;
       flex-direction: column;
       gap: 8px;
+
+      > fieldset {
+        display: contents;
+      }
     }
   `,
   imports: [
@@ -133,6 +139,7 @@ export class FormlyFieldFilters extends FieldType<FieldTypeConfig<FormlyFieldPro
   }
 
   private edit(value: UrlFilter[]) {
+    if (this.formControl.disabled) return;
     this.formControl.setValue(value);
     this.formControl.markAsDirty();
   }

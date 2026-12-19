@@ -115,4 +115,17 @@ describe('filters type', () => {
     expect(dropdown.value).toBe('query/!(missing)');
     expect(dropdown.selectedOptions[0].textContent).toBe('query/!(missing)');
   });
+
+  it('ignores the date editor while disabled', async () => {
+    const { fixture, el, form } = await setup({ defaultFilter: ['published/before/PT15M'] });
+    form.get('defaultFilter')!.disable();
+    await fixture.whenStable();
+    const range = el.querySelector<HTMLInputElement>('.default-filter-date-range input[type="range"]')!;
+    expect(range.matches(':disabled')).toBe(true);
+    range.value = '3';
+    range.dispatchEvent(new Event('input'));
+    range.dispatchEvent(new Event('change'));
+    await fixture.whenStable();
+    expect(form.get('defaultFilter')!.value).toEqual(['published/before/PT15M']);
+  });
 });
