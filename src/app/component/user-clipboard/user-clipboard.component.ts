@@ -791,6 +791,7 @@ export class UserClipboardComponent {
    */
   private normalizeDroppedUrl(url?: string) {
     if (!url) return undefined;
+    if (this.isTagUrl(url)) return url;
     const type = this.editor.getUrlType(url);
     if (type === 'tag') {
       try {
