@@ -2,7 +2,9 @@
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { FormGroup } from '@angular/forms';
+import { By } from '@angular/platform-browser';
 import { FormlyFieldConfig, FormlyForm } from '@ngx-formly/core';
+import { ThemesFormComponent } from '../form/themes/themes.component';
 import { AdminService } from '../service/admin.service';
 import { provideJasperFormly } from './formly.config';
 
@@ -59,5 +61,36 @@ describe('theme type', () => {
     [...el.querySelectorAll<HTMLButtonElement>('.themes-field app-list-editor button')].pop()!.click();
     await fixture.whenStable();
     expect(themes.value).toEqual({ custom: 'body {}' });
+  });
+
+  it('writes theme edits back to the form', async () => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideJasperFormly(),
+        { provide: AdminService, useValue: { themes: signal([]) } },
+      ],
+    });
+    const fixture = TestBed.createComponent(FormlyHost);
+    fixture.componentInstance.model = { themes: { custom: 'body {}' } };
+    await fixture.whenStable();
+    const host = fixture.componentInstance;
+    const editor = fixture.debugElement.query(By.directive(ThemesFormComponent)).componentInstance as ThemesFormComponent;
+
+    editor.addTheme('other', '');
+    await fixture.whenStable();
+    expect(Object.keys(host.model.themes)).toEqual(['custom', 'other']);
+    expect(host.form.dirty).toBe(true);
+
+    editor.themes()!.get('custom')!.setValue('a {}');
+    await fixture.whenStable();
+    expect(host.model.themes.custom).toBe('a {}');
+
+    editor.removeTheme('other');
+    await fixture.whenStable();
+    expect(host.model.themes).toEqual({ custom: 'a {}' });
+
+    editor.themes()!.get('custom')!.setValue('b {}');
+    await fixture.whenStable();
+    expect(host.model.themes).toEqual({ custom: 'b {}' });
   });
 });
