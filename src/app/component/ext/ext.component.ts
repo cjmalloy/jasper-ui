@@ -155,7 +155,7 @@ export class ExtComponent implements HasChanges {
 
   init() {
     if (this.ext()) {
-      const editForm = extForm(this.fb, this.ext(), this.admin, true);
+      const editForm = extForm(this.fb, true);
       editForm.patchValue(this.ext());
       this.editForm.set(editForm);
       this.formKey.set(this.extKey());
