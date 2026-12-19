@@ -117,8 +117,8 @@ export class AppComponent {
     });
     this.bus.on('pip').subscribe(({ ref }) => {
       const pipPlugin = this.pipPlugin();
-      if (!pipPlugin) return;
-      createPip(this.vc, ref!, pipPlugin.config?.windowConfig);
+      if (!pipPlugin || !ref) return;
+      createPip(this.vc, ref, pipPlugin.config?.windowConfig);
     });
     window.visualViewport?.addEventListener('resize', event => {
       const vv = event?.target as VisualViewport;

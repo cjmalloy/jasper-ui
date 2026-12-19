@@ -145,6 +145,7 @@ export class AdminService {
   constructor() {
     this.bus.on('install').subscribe(event => {
       const mod = event.ref?.plugins?.['plugin/mod'];
+      if (!mod) return;
       this.store.progress.clear(bundleSize(mod));
       this.install$(event.ref?.title || '', mod, (msg, p = 0) => this.store.progress.progress(msg, p))
         .subscribe(mod => {
