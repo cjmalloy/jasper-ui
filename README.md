@@ -233,10 +233,11 @@ Mod scripts can use the `window.jasper` global, which is set before mods load:
 | `api`     | Raw server API: `refs`, `exts`, `users`, `plugins`, `templates`, `tagging`, `fn`, `origins`, `proxy`, `graph`, `backups` and `profiles`. |
 
 Prefer `actions` so the UI stays up to date. Use `api` for anything else. Its requests go through the
-client, so auth and CSRF are handled. Methods return RxJS Observables:
+client, so auth and CSRF are handled. Methods return RxJS Observables. In plugin UI templates, use the
+template's own `actions` instead, which is bound to the Ref and stays local in editor previews:
 
 ```js
-jasper.actions.tag('plugin/thumbnail', ref);
+const thumbnail = ref => jasper.actions.tag('plugin/thumbnail', ref);
 jasper.api.refs.page({ query: 'science', size: 5 }).subscribe(page => console.log(page.content));
 jasper.api.fn.run('fn/hello', { method: 'POST', body: { name: 'world' } }).subscribe(console.log);
 ```
@@ -246,7 +247,7 @@ and `jasper.bus.fire()` dispatch the same events. Call `preventDefault()` to han
 
 ```js
 addEventListener('my-mod/hello', ({ detail: { ref, user } }) => console.log(ref?.url || user?.tag));
-jasper.bus.fire('my-mod/hello', ref);
+jasper.bus.fire('my-mod/hello', { url: 'https://example.com' });
 ```
 
 Events named `<method>:fn/<path>`, such as `post:fn/hello`, also call the `fn/<path>` server

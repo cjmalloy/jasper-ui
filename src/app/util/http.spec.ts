@@ -307,5 +307,14 @@ describe('HTTP Utils', () => {
       expect(printError(err({ fieldErrors: [{ objectName: 'ref', field: 'url', message: 'invalid' }] }))).toEqual(['Error: ref url invalid']);
       expect(printError(err({ violations: [{ field: 'url', message: 'invalid' }] }))).toEqual(['Error: url invalid']);
     });
+
+    it('parses JSON problem text bodies', () => {
+      expect(printError(err('{"detail":"Bad thing"}'))).toEqual(['Bad thing']);
+      expect(printError(err('{"violations":[{"field":"url","message":"invalid"}]}'))).toEqual(['Error: url invalid']);
+    });
+
+    it('hides HTML error pages', () => {
+      expect(printError(err('<html><body>502 Bad Gateway</body></html>'))).toEqual([err('').message]);
+    });
   });
 });
