@@ -1164,6 +1164,10 @@ const sources = (await axios.get(process.env.JASPER_API + '/api/v1/ref/page', {
     console.error(e.response.data);
     throw new Error(e);
   })).data.content;
+if (paused && paused.sources !== sourcesFingerprint()) {
+  paused = undefined;
+  previousResponseId = undefined;
+}
 // Sources already in the saved conversation are not resent when resuming.
 const resumed = new Map();
 const inConversation = c => previousResponseId && c.url !== ref.url &&
@@ -1683,7 +1687,8 @@ for (const r of [...bundle.ref, ...generatedRefs, ...logs]) {
 bundle.ref.push(...generatedRefs, ...logs);
 if (canResume && res?.id) {
   response.tags.push('_plugin/ai');
-  response.plugins['_plugin/ai'] = { previousResponseId: res.id, scope };
+  response.plugins['_plugin/ai'] = { previousResponseId: res.id, scope,
+    content: require('crypto').createHash('sha256').update(JSON.stringify([response.title || '', response.comment || ''])).digest('hex') };
 }
 if (hasTag('+plugin/debug', ref)) {
   // console.error('\`\`\`json\\n' + debugJson + '\\n\`\`\`');
@@ -2034,7 +2039,7 @@ export const aiMod: Mod = {
       config: { mod: llmPlugin.config?.mod, version: 2, type: 'tool', inherit: false },
       schema: {
         properties: { previousResponseId: { type: 'string' }, scope: { type: 'string' } },
-        optionalProperties: { pending: { elements: {
+        optionalProperties: { content: { type: 'string' }, sources: { type: 'string' }, images: { elements: { type: 'string' } }, pending: { elements: {
           properties: { callId: { type: 'string' } },
           optionalProperties: { output: { type: 'string' } },
         } }, sig: { type: 'string' } },

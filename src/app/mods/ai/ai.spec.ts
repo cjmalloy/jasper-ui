@@ -7,9 +7,9 @@ import { naviQueryPlugin } from './navi';
 describe('Navi Jasper tools', () => {
   const run = async (settings: object, adminConfig = {}, {
     askPermission = true, state, request, requestFirst = false, tag = 'plugin/delta/ai/navi', tags = [], plugins = {}, docs,
-    calls, answer = 'Answer', expired, who = {},
+    calls, answer = 'Answer', expired, who = {}, parent, sourceModified, image,
   }: {
-    askPermission?: boolean, state?: object, request?: object, requestFirst?: boolean, tag?: string,
+    askPermission?: boolean, state?: object, parent?: object, sourceModified?: string, image?: boolean, request?: object, requestFirst?: boolean, tag?: string,
     tags?: string[], plugins?: Record<string, unknown>, docs?: object[], calls?: { name: string, args: object }[],
     answer?: string, expired?: boolean, who?: object,
   } = {}) => {
@@ -24,13 +24,14 @@ describe('Navi Jasper tools', () => {
         if (url.endsWith('/user')) return { data: params.tag.startsWith('_')
           ? { readAccess: ['_notes/art@test', '_other@elsewhere', '_exact@', '_all@*'] } : { readAccess: ['_books'] } };
         if (url.endsWith('/template')) return { data: { config: { auth: ['+reports'], role: 'ROLE_EDITOR' } } };
-        if (url.endsWith('/ref')) return { data: { plugins: { '_plugin/ai': state } } };
+        if (url.endsWith('/ref')) return { data: parent || { plugins: { '_plugin/ai': state } } };
         if (params.query.startsWith('+plugin/placeholder')) return { data: { content: [{
           url: 'ai:reply', tags: ['+plugin/placeholder'], sources: ['spec:question', 'ai:parent'],
         }] } };
         if (params.query.startsWith('+plugin/secret')) return { data: { content: [{ comment: 'test-key' }] } };
-        return { data: { content: params.query === '!+system/prompt' ? [{ url: 'ai:parent', comment: 'Old' }, prompt] : [] } };
+        return { data: { content: params.query === '!+system/prompt' ? [{ url: 'ai:parent', comment: 'Old', modified: sourceModified }, prompt] : [] } };
       }),
+      post: vi.fn(async () => ({ data: { url: 'cache:image', tags: [] } })),
       request: vi.fn().mockRejectedValueOnce({ response: {
         status: 403, data: Buffer.from(JSON.stringify({ detail: 'Cannot read notes' })),
       } })
@@ -38,6 +39,7 @@ describe('Navi Jasper tools', () => {
         .mockRejectedValueOnce({ response: { status: 403 } }),
     };
     const create = vi.fn();
+    const retrieve = vi.fn(async (id: string) => ({ id, output: [{ type: 'image_generation_call', result: 'png' }] }));
     if (!requestFirst) create.mockResolvedValueOnce({
       id: 'intermediate',
       output: [
@@ -51,7 +53,8 @@ describe('Navi Jasper tools', () => {
       ].map((args, i) => ({ type: 'function_call', call_id: String(i), name: 'jasper', arguments: JSON.stringify(args) })),
     });
     if (request) create.mockResolvedValueOnce({
-      id: 'auth', output: [{ type: 'function_call', call_id: 'auth-call', name: 'request_auth', arguments: JSON.stringify(request) }],
+      id: 'auth', output: [{ type: 'function_call', call_id: 'auth-call', name: 'request_auth', arguments: JSON.stringify(request) },
+        ...image ? [{ type: 'image_generation_call', result: 'png' }] : []],
     });
     if (docs) create.mockResolvedValueOnce({ id: 'docs', output: docs.map((args, i) => ({
       type: 'function_call', call_id: 'docs' + i, name: 'jasper_docs', arguments: JSON.stringify(args),
@@ -63,7 +66,7 @@ describe('Navi Jasper tools', () => {
     create.mockResolvedValueOnce({ id: 'last', output_text: answer });
     const require = (name: string) => ({
       buffer: { Buffer }, fs: { readFileSync: () => JSON.stringify(prompt) }, axios, crypto,
-      uuid: { v4: () => 'test-id' }, openai: class { responses = { create }; },
+      uuid: { v4: () => 'test-id' }, openai: class { responses = { create, retrieve }; },
     })[name];
     const log = vi.fn();
     const exit = new Error('exit');
@@ -71,7 +74,7 @@ describe('Navi Jasper tools', () => {
       require, { env: { JASPER_API: 'http://jasper.test' }, exit: () => { throw exit; } }, { log, error: vi.fn() })
       .catch((e: unknown) => { if (e !== exit) throw e; });
     const bundle = log.mock.calls.length ? JSON.parse(log.mock.calls[0][0]) : {};
-    return { axios, create, bundle, refs: bundle.ref || [] };
+    return { axios, create, retrieve, bundle, refs: bundle.ref || [] };
   };
 
   it('caps grants, confines calls and records only the narrower permissions chosen by the model', async () => {
@@ -171,6 +174,16 @@ describe('Navi Jasper tools', () => {
     expect(refs.map((r: { url: string }) => r.url)).not.toContain('spec:question');
   });
 
+  it('keeps images generated before a pause', async () => {
+    const paused = (await run({}, {}, { request: { read: ['_notes'] }, image: true })).refs[0].plugins['_plugin/ai'];
+    expect(paused.images).toEqual(['auth']);
+    const { retrieve, axios } = await run({ read: ['_notes'] }, {}, {
+      requestFirst: true, tags: ['_plugin/ai'], plugins: { '_plugin/ai': paused }, answer: '![Art](ai:part1)',
+    });
+    expect(retrieve).toHaveBeenCalledWith('auth');
+    expect(axios.post).toHaveBeenCalledWith('http://jasper.test/pub/api/v1/repl/cache', Buffer.from('png', 'base64'), expect.anything());
+  });
+
   it('ignores forged paused turns', async () => {
     const paused = (await run({}, {}, { request: { read: ['_notes'] } })).refs[0].plugins['_plugin/ai'];
     const forged = { ...paused, previousResponseId: 'someone-else' };
@@ -184,6 +197,24 @@ describe('Navi Jasper tools', () => {
       requestFirst: true, tags: ['_plugin/ai'], plugins: { '_plugin/ai': paused }, who: { user: false },
     });
     expect(create.mock.calls[0][0].previous_response_id).not.toBe('auth');
+  });
+
+  it('does not resume a paused turn after an attachment changes', async () => {
+    const paused = (await run({}, {}, { request: { read: ['_notes'] } })).refs[0].plugins['_plugin/ai'];
+    const { create } = await run({ read: ['_notes'] }, {}, {
+      requestFirst: true, tags: ['_plugin/ai'], plugins: { '_plugin/ai': paused }, sourceModified: '2026-02-01T00:00:00Z',
+    });
+    expect(create.mock.calls[0][0].previous_response_id).toBeUndefined();
+    expect(create.mock.calls[0][0].input.some((i: { type?: string }) => i.type === 'function_call_output')).toBe(false);
+  });
+
+  it('treats webhook GETs as writes for the replay guard', async () => {
+    const { create } = await run({ provider: 'bedrock' }, {}, { requestFirst: true, calls: [
+      { name: 'jasper', args: { method: 'GET', path: '/api/v1/ref/page?query=_notes' } },
+      { name: 'jasper', args: { method: 'GET', path: '/api/v1/webhook/mail' } },
+      { name: 'request_auth', args: { read: ['_notes'] } },
+    ] });
+    expect(JSON.parse(create.mock.calls[1][0].input.at(-1).output).error).toContain('Cannot request permissions after a write');
   });
 
   it('refuses permission requests after a write when the provider cannot resume the turn', async () => {
@@ -200,11 +231,13 @@ describe('Navi Jasper tools', () => {
     const { axios, create } = await run({}, {}, { requestFirst: true, calls: [
       { name: 'jasper', args: { method: 'PATCH', path: '/api/v1/ref?url=spec:question', body: '{"plugins":{"plugin/llm":{"role":"ROLE_ADMIN"}}}' } },
       { name: 'jasper', args: { method: 'PUT', path: '/api/v1/ref', body: '{"url":"ai:reply"}' } },
+      { name: 'jasper', args: { method: 'PATCH', path: '/api/v1/ref?url=spec:note', body: '[{"op":"replace","path":"/url","value":"spec:question"}]' } },
+      { name: 'jasper', args: { method: 'PATCH', path: '/api/v1/ref?url=spec:note', body: '[{"op":"move","from":"/title","path":""}]' } },
     ] });
     expect(axios.request).not.toHaveBeenCalled();
-    for (const { output } of create.mock.calls[1][0].input) {
-      expect(JSON.parse(output).error).toBe('Tools cannot modify the prompt or its response');
-    }
+    const errors = create.mock.calls[1][0].input.map(({ output }: { output: string }) => JSON.parse(output).error);
+    expect(errors).toEqual([...Array(2).fill('Tools cannot modify the prompt or its response'),
+      ...Array(2).fill('JSON Patch cannot change the url or origin')]);
   });
 
   it('rejects proactive requests when the admin disables them', async () => {
@@ -249,13 +282,15 @@ describe('Navi Jasper tools', () => {
     expect(refs[0].tags).toContain('_plugin/ai');
     const state = refs[0].plugins['_plugin/ai'];
     expect(state.previousResponseId).toBe('last');
-    const resumed = await run({}, admin, { askPermission: false, state });
+    const resumed = await run({}, admin, { askPermission: false, parent: refs[0] });
     expect(resumed.axios.get).toHaveBeenCalledWith('http://jasper.test/api/v1/ref',
       expect.objectContaining({ params: { origin: '@test', url: 'ai:parent' } }));
     expect(resumed.create.mock.calls[0][0].previous_response_id).toBe('last');
     expect(resumed.create.mock.calls[0][0].input).toHaveLength(1);
-    const changed = await run({}, {}, { askPermission: false, state });
+    const changed = await run({}, {}, { askPermission: false, parent: refs[0] });
     expect(changed.create.mock.calls[0][0].previous_response_id).toBeUndefined();
+    const edited = await run({}, admin, { askPermission: false, parent: { ...refs[0], comment: 'Corrected' } });
+    expect(edited.create.mock.calls[0][0].previous_response_id).toBeUndefined();
   });
 
   it('skips other calls once permission is requested in the same batch', async () => {
@@ -286,8 +321,7 @@ describe('Navi Jasper tools', () => {
   it('restarts with the full context when the saved conversation is gone', async () => {
     const admin = { aiUserTag: '+user/navi' };
     const { refs } = await run({ systemPrompt: 'Be brief' }, admin, { requestFirst: true });
-    const state = refs[0].plugins['_plugin/ai'];
-    const { create } = await run({ systemPrompt: 'Be brief' }, admin, { requestFirst: true, state, expired: true });
+    const { create } = await run({ systemPrompt: 'Be brief' }, admin, { requestFirst: true, parent: refs[0], expired: true });
     expect(create.mock.calls[0][0].previous_response_id).toBe('last');
     expect(create.mock.calls[1][0].previous_response_id).toBeUndefined();
     expect(create.mock.calls[1][0].input.length).toBeGreaterThan(create.mock.calls[0][0].input.length);

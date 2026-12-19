@@ -233,12 +233,16 @@ const scope = JSON.stringify([config.provider, config.model, apiKeyTag, author, 
 const pauseScope = canResume && JSON.stringify([config.provider, config.model, apiKeyTag, author, identity, permissions, ref.tags.includes('public'),
   require('crypto').createHash('sha256').update(JSON.stringify([ref.url, ref.title, ref.comment, ref.sources])).digest('hex')]);
 let previousResponseId;
+// Attachments edited while a turn is paused invalidate the saved tool results.
+const sourcesFingerprint = () => require('crypto').createHash('sha256')
+  .update(JSON.stringify(sources.map(c => [c.url, c.origin, c.modified || c.created]))).digest('hex');
 // Signed with the provider key so a prompt author cannot point the run at someone else's conversation.
 const signPause = state => require('crypto').createHmac('sha256', String(apiKey))
-  .update(JSON.stringify([state.previousResponseId, state.scope, state.pending.map(p => [p.callId, p.output ?? null])]))
+  .update(JSON.stringify([state.previousResponseId, state.scope, state.pending.map(p => [p.callId, p.output ?? null]),
+    state.sources ?? null, state.images ?? null]))
   .digest('hex');
 const pausedState = ref.plugins?.['_plugin/ai'];
-const paused = canResume && pausedState?.pending && pausedState.scope === pauseScope &&
+let paused = canResume && pausedState?.pending && pausedState.scope === pauseScope &&
   pausedState.sig === signPause(pausedState) ? pausedState : undefined;
 if (paused) previousResponseId = paused.previousResponseId;
 const parent = ref.sources?.[0];
@@ -251,7 +255,9 @@ if (!paused && canResume && parent?.startsWith('ai:')) {
     headers: { ...local, 'User-Role': 'ROLE_ADMIN' }, params: { origin, url: parent },
   }));
   const state = saved?.data?.plugins?.['_plugin/ai'];
-  if (state?.scope === scope) {
+  const content = readable && require('crypto').createHash('sha256').update(JSON.stringify([readable.title || '', readable.comment || ''])).digest('hex');
+  // An edited reply is resent instead of resuming the original answer.
+  if (state?.scope === scope && state.content === content) {
     previousResponseId = state.previousResponseId;
     parentCreated = readable.created;
   }
@@ -368,7 +374,8 @@ const recommendPermission = async (url, method, data) => {
   const fn = url.pathname.match(/^\/(?:pub\/)?api\/v1\/((?:fn|webhook)\/[a-z0-9./]+)$/);
   if (fn) {
     // The endpoint serves both the public and private template.
-    const templates = await Promise.all([fn[1], '_' + fn[1]].map(t => optional(get('template', { tag: t + origin }, author))));
+    const fnOrigin = url.searchParams.has('origin') ? url.searchParams.get('origin') : origin;
+    const templates = await Promise.all([fn[1], '_' + fn[1]].map(t => optional(get('template', { tag: t + fnOrigin }, author))));
     const required = templates.map(t => t?.config?.role).filter(r => roles.includes(r));
     if (required.length) role = roles[Math.max(...required.map(r => roles.indexOf(r)))];
     for (const template of templates) for (const tag of template?.config?.auth || []) add('tagWrite', tag);
@@ -452,9 +459,15 @@ const runJasper = async (name, args) => {
     return '{"error":"Invalid Jasper API request"}';
   }
   // Permissions on the prompt and its response only change through request_auth and the user's approval.
-  const reserved = [ref.url, response?.url].filter(Boolean);
-  if (write && (reserved.includes(url.searchParams.get('url')) || [data].flat().some(e => reserved.includes(e?.url)))) {
+  // Jasper stores +user and _user tag URLs under the bare user tag.
+  const canonical = u => typeof u === 'string' ? u.replace(/^tag:\/[+_]/, 'tag:/') : u;
+  const reserved = [ref.url, response?.url].filter(Boolean).map(canonical);
+  if (write && (reserved.includes(canonical(url.searchParams.get('url'))) || [data].flat().some(e => reserved.includes(canonical(e?.url))))) {
     return '{"error":"Tools cannot modify the prompt or its response"}';
+  }
+  // A JSON Patch could move a Ref onto another URL or origin.
+  if (Array.isArray(data) && data.some(op => [op?.path, op?.from].some(p => typeof p === 'string' && /^(?:\/(?:url|origin)(?:\/.*)?)?$/.test(p)))) {
+    return '{"error":"JSON Patch cannot change the url or origin"}';
   }
   try {
     const requestHeaders = { ...headers };
@@ -470,7 +483,8 @@ const runJasper = async (name, args) => {
       method, url: url.href, headers: requestHeaders, data,
       maxRedirects: 0, maxContentLength: 1024 * 1024, timeout: 15000, responseType: 'arraybuffer',
     });
-    if (write) wrote = true;
+    // Functions and webhooks run scripts for any method.
+    if (write || /^\/(?:pub\/)?api\/v1\/(?:fn|webhook)\//.test(url.pathname)) wrote = true;
     const contentType = result.headers?.['content-type'];
     const encoding = /json|text|xml/i.test(contentType) ? 'utf8' : 'base64';
     return JSON.stringify({ status: result.status, contentType, length: result.headers?.['content-length'],
@@ -526,6 +540,11 @@ const responses = async (client, options) => {
   }));
   let usage;
   const images = [];
+  // Generated images are kept in the stored responses and fetched again after a pause.
+  const imageResponses = [...paused?.images || []];
+  for (const id of imageResponses) {
+    images.push(...((await client.responses.retrieve(id)).output || []).filter(item => item.type === 'image_generation_call'));
+  }
   while (true) {
     const tools = [...options.tools || [], ...jasperFunctions.map(fn => ({ type: 'function', ...fn, strict: false }))];
     const res = await client.responses.create({ ...options, tools });
@@ -535,7 +554,9 @@ const responses = async (client, options) => {
       if (images.length) res.output = [...images, ...res.output || []];
       return res;
     }
-    images.push(...res.output.filter(item => item.type === 'image_generation_call'));
+    const generatedImages = res.output.filter(item => item.type === 'image_generation_call');
+    images.push(...generatedImages);
+    if (generatedImages.length && res.id) imageResponses.push(res.id);
     const outputs = [];
     for (const call of calls) outputs.push({
       type: 'function_call_output', call_id: call.call_id,
@@ -543,7 +564,7 @@ const responses = async (client, options) => {
     });
     if (permissionRequest && canResume && options.store !== false && res.id) {
       pause = {
-        previousResponseId: res.id, scope: pauseScope,
+        previousResponseId: res.id, scope: pauseScope, sources: sourcesFingerprint(), images: imageResponses,
         pending: outputs.map(o => calls.find(c => c.call_id === o.call_id).name === requestAuth.name
           ? { callId: o.call_id } : { callId: o.call_id, output: o.output }),
       };
