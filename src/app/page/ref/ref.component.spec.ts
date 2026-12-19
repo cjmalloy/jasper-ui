@@ -46,7 +46,7 @@ describe('RefPage', () => {
     vi.spyOn(component['refs'], 'count').mockReturnValue(EMPTY);
     vi.spyOn(component['stomp'], 'watchRef').mockReturnValue(updates);
     vi.spyOn(component['stomp'], 'watchResponse').mockReturnValue(EMPTY);
-    const refresh = vi.spyOn(component.store.eventBus, 'refresh');
+    const refresh = vi.spyOn(component.bus, 'refresh');
 
     component.reload(url);
     updates.next({

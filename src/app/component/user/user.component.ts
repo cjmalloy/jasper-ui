@@ -16,7 +16,6 @@ import { getRole, Profile } from '../../model/profile';
 import { Ref } from '../../model/ref';
 import { Role, User } from '../../model/user';
 import { isDeletorTag, tagDeleteNotice } from '../../mods/delete';
-import { cronPlugin } from '../../mods/system/script';
 import { AdminService } from '../../service/admin.service';
 import { ExtService } from '../../service/api/ext.service';
 import { ProfileService } from '../../service/api/profile.service';
@@ -24,10 +23,11 @@ import { UserService } from '../../service/api/user.service';
 import { AuthzService } from '../../service/authz.service';
 import { ConfigService } from '../../service/config.service';
 import { Store } from '../../store/store';
-import { downloadRef, downloadTag } from '../../util/download';
+import { downloadTag } from '../../util/download';
 import { controlState, scrollToFirstInvalid } from '../../util/form';
 import { printError } from '../../util/http';
-import { localTag, subOrigin, tagOrigin } from '../../util/tag';
+import { localTag, tagOrigin } from '../../util/tag';
+import { ActionListComponent } from '../action/action-list/action-list.component';
 import { ConfirmActionComponent } from '../action/confirm-action/confirm-action.component';
 import { InlineButtonComponent } from '../action/inline-button/inline-button.component';
 import { InlinePasswordComponent } from '../action/inline-password/inline-password.component';
@@ -43,7 +43,7 @@ import { InlineSelectComponent } from '../action/inline-select/inline-select.com
     '[class.deleted]': 'deleted()',
     '[class.editing]': 'editing()',
   },
-  imports: [FloatingDirective, FakeLinkDirective, RouterLink, TitleDirective, ConfirmActionComponent, InlineButtonComponent, InlinePasswordComponent, InlineSelectComponent, ReactiveFormsModule, UserFormComponent]
+  imports: [ActionListComponent, FloatingDirective, FakeLinkDirective, RouterLink, TitleDirective, ConfirmActionComponent, InlineButtonComponent, InlinePasswordComponent, InlineSelectComponent, ReactiveFormsModule, UserFormComponent]
 })
 export class UserComponent implements HasChanges {
   admin = inject(AdminService);
@@ -149,13 +149,10 @@ export class UserComponent implements HasChanges {
     return tagOrigin(this.profile()?.tag) || this.user()?.origin || '';
   });
 
-  readonly recommendedAlias = computed(() => {
-    const api = new URL(this.config.api, location.href);
-    const firstPath = api.pathname.split('/').filter(Boolean)[0];
-    return firstPath?.startsWith('~') && firstPath.length > 1
-      ? '@' + firstPath.substring(1)
-      : '@' + api.hostname;
-  });
+  /**
+   * The User, or the tag and origin of a profile without a User.
+   */
+  readonly entity = computed(() => this.user() || { tag: this.localTag(), origin: this.origin() });
 
   readonly local = computed(() => {
     return this.profile()?.tag || (!this.user() || this.user()?.origin === this.store.account.origin());
@@ -188,26 +185,6 @@ export class UserComponent implements HasChanges {
     delete user.type;
     delete user.modifiedString;
     downloadTag(user);
-  }
-
-  readonly connectionRef = computed((): Ref => {
-    const template = this.store.origins.origins().find(ref =>
-      subOrigin(ref.origin, ref.plugins?.['+plugin/origin']?.local) === this.origin());
-    const local = template?.plugins?.['+plugin/origin']?.remote || this.origin() || this.recommendedAlias();
-    return {
-      url: template?.url || new URL(this.config.api, document.baseURI).href,
-      title: template?.title || local,
-      tags: ['public', 'internal', '+plugin/cron', '+plugin/origin/pull', '+plugin/origin/tunnel'],
-      plugins: {
-        '+plugin/cron': { ...cronPlugin.defaults },
-        '+plugin/origin': { remote: this.origin(), local },
-        '+plugin/origin/tunnel': { remoteUser: this.qualifiedTag() },
-      },
-    };
-  });
-
-  connect() {
-    downloadRef(this.connectionRef());
   }
 
   setPassword$ = (password: string) => {

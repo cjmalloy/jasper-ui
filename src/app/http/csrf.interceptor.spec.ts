@@ -99,6 +99,14 @@ describe('csrfInterceptor', () => {
     ctrl.verify();
   });
 
+  it('retries a CSRF error from a text response', () => {
+    let result: any;
+    http.post('/api/v1/fn/test', null, { responseType: 'text' }).subscribe(r => result = r);
+    httpMock.expectOne('/api/v1/fn/test').flush(JSON.stringify({ detail: 'Invalid CSRF token' }), { status: 403, statusText: 'Forbidden' });
+    httpMock.expectOne('/api/v1/fn/test').flush('ok');
+    expect(result).toBe('ok');
+  });
+
   it('does not retry other 403s', () => {
     let error: any;
     http.post('/api/v1/ref', 'data').pipe(catchError(err => { error = err; return EMPTY; })).subscribe();

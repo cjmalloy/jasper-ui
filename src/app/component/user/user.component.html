@@ -21,7 +21,6 @@
     <a class="fake-link" (click)="toggleViewSource()" i18n>source</a>
   }
   <a class="fake-link" (click)="download()" i18n>download</a>
-  <a class="fake-link connect-action" (click)="connect()" i18n>connect</a>
   @if (store.account.root() && store.account.mod && config.scim && !profile()) {
     <app-inline-button [action]="activate$" i18n>sync</app-inline-button>
   }
@@ -61,6 +60,9 @@
       <app-confirm-action [action]="keygen$" i18n>keygen</app-confirm-action>
     }
   }
+  @if (created() || profile()) {
+    <app-action-list [entity]="entity()" type="user" (error)="serverError.set($event)" />
+  }
 </div>
 
 @if (editing()) {
@@ -81,6 +83,9 @@
     </span>
   </form>
 } @else if (viewSource()) {
+  @for (e of serverError(); track e) {
+    <div class="error">{{ e }}</div>
+  }
   <form class="form" [formGroup]="editForm">
     <app-user-form [group]="editForm" />
   </form>

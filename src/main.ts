@@ -26,7 +26,6 @@ import { rateLimitInterceptor } from './app/http/rate-limit.interceptor';
 import { AccountService } from './app/service/account.service';
 import { AdminService } from './app/service/admin.service';
 import { ExtService } from './app/service/api/ext.service';
-import { FnService } from './app/service/api/fn.service';
 import { StompService } from './app/service/api/stomp.service';
 import { ConfigService } from './app/service/config.service';
 import { DebugService } from './app/service/debug.service';
@@ -44,8 +43,6 @@ function load() {
   const mods = inject(ModService);
   const exts = inject(ExtService);
   const stomp = inject(StompService);
-  // Listen for post:fn/... events
-  inject(FnService);
   return config.load$.pipe(
     tap(() => stomp.initialize()),
     tap(() => console.log('-{1}- Loading Jasper')),

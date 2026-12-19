@@ -2,7 +2,7 @@
 import { Ref } from '../../model/ref';
 import { DownloadAction, downloadModel } from '../../model/tag';
 import { cronPlugin } from '../system/script';
-import { isReplicating, originInitPlugin, originPushPlugin } from './origin';
+import { isReplicating, originInitPlugin, originPlugin, originPushPlugin } from './origin';
 
 describe('OriginPlugin', () => {
   const ref = (url: string, origin: string, target: string, source = ''): Ref => ({
@@ -106,5 +106,51 @@ describe('originInitPlugin', () => {
         '+plugin/origin/tunnel': { remoteUser: '+user/chris@main.sub' },
       },
     });
+  });
+});
+
+describe('originPlugin connect', () => {
+  const script = originPlugin.config!.snippet!.match(/<script>([\s\S]*)<\/script>/)![1];
+  const connect = (api: string, user: { tag: string, origin?: string }, origins: Ref[] = []) => {
+    const target = new EventTarget();
+    const download = vi.fn();
+    const store = { origins: { origins: () => origins } };
+    new Function('addEventListener', 'jasper', script)(
+      target.addEventListener.bind(target), { store, config: { api }, actions: { download } });
+    target.dispatchEvent(new CustomEvent('origin/connect', { detail: { event: 'origin/connect', user } }));
+    return downloadModel(download.mock.calls[0][0]);
+  };
+
+  it('downloads a connection ref for the user and origin', () => {
+    expect(connect('https://remote.example/api', { tag: '+user/test', origin: '@example' })).toEqual({
+      url: 'https://remote.example/api',
+      title: '@example',
+      tags: ['public', 'internal', '+plugin/cron', '+plugin/origin/pull', '+plugin/origin/tunnel'],
+      plugins: {
+        '+plugin/cron': cronPlugin.defaults,
+        '+plugin/origin': { remote: '@example', local: '@example' },
+        '+plugin/origin/tunnel': { remoteUser: '+user/test@example' },
+      },
+    });
+  });
+
+  it.each([
+    ['https://jasper.example/api', '@jasper.example'],
+    ['https://jasper.example/~test/api', '@test'],
+  ])('recommends a local alias from %s for the default origin', (api, local) => {
+    expect(connect(api, { tag: '+user/test', origin: '' }).plugins['+plugin/origin']).toEqual({ remote: '', local });
+  });
+
+  it('templates a connection from an existing origin Ref', () => {
+    expect(connect('https://jasper.example/api', { tag: '+user/test', origin: '@example' }, [{
+      url: 'https://origin.example/custom-api',
+      origin: '',
+      title: 'Example origin',
+      plugins: { '+plugin/origin': { local: '@example', remote: '@jasper' } },
+    }])).toEqual(expect.objectContaining({
+      url: 'https://origin.example/custom-api',
+      title: 'Example origin',
+      plugins: expect.objectContaining({ '+plugin/origin': { remote: '@example', local: '@jasper' } }),
+    }));
   });
 });

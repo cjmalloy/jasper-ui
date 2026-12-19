@@ -21,6 +21,42 @@ export const originPlugin: Plugin = {
      If the remote is also set up to replicate from this instance, you may
      communicate with remote users.
      You may configure if metadata is generated or plugins are validated. `,
+    actions: [{
+      type: 'user',
+      event: 'origin/connect',
+      label: $localize`connect`,
+      title: $localize`Download an origin Ref that pulls from this user's origin.`,
+      global: true,
+    }],
+    // language=HTML
+    snippet: `
+      <script>
+        addEventListener('origin/connect', ({ detail: { user } }) => {
+          if (!user) return;
+          const origin = user.origin || '';
+          const subOrigin = (local, name) => !name ? local || '' : (local ? local + '.' : '@') + name.replace(/^@/, '');
+          const template = jasper.store.origins.origins().find(ref =>
+            subOrigin(ref.origin, ref.plugins?.['+plugin/origin']?.local) === origin);
+          const api = new URL(jasper.config.api, document.baseURI);
+          const firstPath = api.pathname.split('/').filter(Boolean)[0];
+          const alias = firstPath?.startsWith('~') && firstPath.length > 1 ? '@' + firstPath.substring(1) : '@' + api.hostname;
+          const local = template?.plugins?.['+plugin/origin']?.remote || origin || alias;
+          jasper.actions.download({
+            download: '{{{json action.connection}}}',
+            connection: {
+              url: template?.url || api.href,
+              title: template?.title || local,
+              tags: ['public', 'internal', '+plugin/cron', '+plugin/origin/pull', '+plugin/origin/tunnel'],
+              plugins: {
+                '+plugin/cron': ${JSON.stringify(cronPlugin.defaults)},
+                '+plugin/origin': { remote: origin, local },
+                '+plugin/origin/tunnel': { remoteUser: user.tag + origin },
+              },
+            },
+          });
+        });
+      </script>
+    `,
     sorts: [
       { sort: 'origin', label: $localize`🏛️ origin` },
       { sort: 'origin:len', label: $localize`🪆 nesting` },

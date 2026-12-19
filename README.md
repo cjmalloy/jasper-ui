@@ -220,6 +220,56 @@ before snippets run:
 { "libs": ["d3@7", { "ref": "cache:...", "integrity": "sha384-...", "name": "lodash" }] }
 ```
 
+### Mod API
+Mod scripts can use the `window.jasper` global, which is set before mods load:
+
+| Field     | Description                                                                                         |
+|-----------|-----------------------------------------------------------------------------------------------------|
+| `lib`     | Load shared libraries (see [Mod Libraries](#mod-libraries)).                                        |
+| `libSync` | Get a library that has already loaded, or `undefined`.                                              |
+| `libs`    | Versions of the loaded libraries, by name.                                                          |
+| `config`  | Client config, such as the `api` URL.                                                               |
+| `store`   | App state as Angular signals, such as `store.account` and `store.origins`.                          |
+| `bus`     | Fire app events.                                                                                    |
+| `actions` | UI operations which fire events and refresh views, such as `event`, `tag`, `respond` and `download`. |
+| `api`     | Raw server API: `refs`, `exts`, `users`, `plugins`, `templates`, `tagging`, `fn`, `origins`, `proxy`, `graph`, `backups` and `profiles`. |
+
+Prefer `actions` so the UI stays up to date. Use `api` for anything else. Its requests go through the
+client, so auth and CSRF are handled. Methods return RxJS Observables. In plugin UI templates, use the
+template's own `actions` instead, which is bound to the Ref and stays local in editor previews:
+
+```js
+const thumbnail = ref => jasper.actions.tag('plugin/thumbnail', ref);
+jasper.api.refs.page({ query: 'science', size: 5 }).subscribe(page => console.log(page.content));
+jasper.api.fn.run('fn/hello', { method: 'POST', body: { name: 'world' } }).subscribe(console.log);
+```
+
+App events are dispatched on `window` as `CustomEvent`s, with the event in `detail`. Event actions
+and `jasper.bus.fire()` dispatch the same events. Call `preventDefault()` to handle an event yourself:
+
+```js
+addEventListener('my-mod/hello', ({ detail: { ref, user } }) => console.log(ref?.url || user?.tag));
+jasper.bus.fire('my-mod/hello', { url: 'https://example.com' });
+```
+
+Events named `<method>:fn/<path>`, such as `post:fn/hello`, also call the `fn/<path>` server
+function. The function is skipped if a listener calls `preventDefault()`.
+
+### Entity Actions
+Plugin and Template `actions` are shown on Refs by default. Set `type` to `ext`, `user`, `plugin` or
+`template` to show the action on that entity instead. Add one action for each type to show it on.
+Event, response, emit and download actions support types; tag actions only apply to Refs.
+
+* **Event:** fires the event with the entity in `detail` under its type, such as `detail.user`.
+  `<method>:fn/<path>` events send it to the server function in the `type`, `tag` and `tagOrigin`
+  query params (Refs use `url` and `refOrigin`).
+* **Response:** responds to the `tag:/<tag>` URL of the entity, such as `tag:/+user/bob`.
+* **Emit** and **download:** the Handlebars template is given the entity instead of a Ref.
+
+```json
+{ "actions": [{ "type": "user", "event": "post:fn/invite", "label": "invite", "global": true }] }
+```
+
 ## Coming Soon
 1. **Voting:** Enables voting and sorting by vote when installed. Requires additions to the user
 template to hold votes. This adds two new sort fields to the UI: Top and Hot. Top sorts by vote
