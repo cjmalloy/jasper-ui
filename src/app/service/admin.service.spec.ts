@@ -321,6 +321,8 @@ describe('AdminService', () => {
       'ignored', 'cascade', 'regen', 'hotTags', 'hotPlugins', 'hotResponses', 'hotRemoteResponses',
     ]);
     expect(service.getTemplateAdminForm('_config/security').map(f => f.key)).toContain('minRole');
+    expect(service.getTemplateAdminForm('_config/security/saml').map(f => f.key)).toContain('samlCertificate');
+    expect(service.getTemplateAdminForm('_config/security').find(f => f.key === 'mode')?.props?.options).toContainEqual(expect.objectContaining({ value: 'saml' }));
     expect(service.getTemplateAdminForm('_config/server').map(f => f.key)).toContain('scriptSelectors');
     expect(service.getTemplateAdminForm('_config/server/worker').map(f => f.key)).toContain('scriptSelectors');
     expect(service.getTemplateAdminForm('_config/server', 'advancedAdminForm')).toEqual([]);
