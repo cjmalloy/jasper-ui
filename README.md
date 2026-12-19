@@ -236,67 +236,6 @@ Mod scripts can use the `window.jasper` global, which is set before mods load:
 | `actions` | UI operations which fire events and refresh views, such as `event`, `tag`, `respond` and `download`. |
 | `api`     | Raw server API: `refs`, `exts`, `users`, `plugins`, `templates`, `tagging`, `fn`, `origins`, `proxy`, `graph`, `backups` and `profiles`. |
 
-Prefer `actions` so the UI stays up to date. Use `api` for anything else. Its requests go through the
-client, so auth and CSRF are handled. Methods return RxJS Observables. In plugin UI templates, use the
-template's own `actions` instead, which is bound to the Ref and stays local in editor previews:
-
-```js
-const thumbnail = ref => jasper.actions.tag('plugin/thumbnail', ref);
-jasper.api.refs.page({ query: 'science', size: 5 }).subscribe(page => console.log(page.content));
-jasper.api.fn.run('fn/hello', { method: 'POST', body: { name: 'world' } }).subscribe(console.log);
-```
-
-App events are dispatched on `window` as `CustomEvent`s, with the event in `detail`. Event actions
-and `jasper.bus.fire()` dispatch the same events. Call `preventDefault()` to handle an event yourself:
-
-```js
-addEventListener('my-mod/hello', ({ detail: { ref, user } }) => console.log(ref?.url || user?.tag));
-jasper.bus.fire('my-mod/hello', { url: 'https://example.com' });
-```
-
-Events named `<method>:fn/<path>`, such as `post:fn/hello`, also call the `fn/<path>` server
-function. The function is skipped if a listener calls `preventDefault()`.
-
-#### Libraries
-Mods can share libraries without patching the client. Bundled libraries are loaded on demand from
-the client's own lazy chunks: `d3`, `hls.js`, `jsqr`, `jszip`, `katex`, `luxon`, `prismjs` and `xlsx`.
-Mods can also load their own scripts from a Ref (fetched through the API proxy, so no CSP changes are
-needed) or from a URL (which must be allowed by `CSP_CONNECT_SRC`). Scripts are run as CommonJS, where
-`require()` resolves libraries that have already loaded. A `name` can only be registered once, and
-bundled names cannot be replaced. Names cannot include a version (ex. `d3@7`).
-
-```js
-const d3 = await jasper.lib('d3@7'); // optional major version check
-const lodash = await jasper.lib({ ref: 'cache:...', integrity: 'sha384-...', name: 'lodash' });
-const chart = await jasper.lib([{ url: 'https://example.com/chart.js' }, { ref: 'cache:...' }]); // fallbacks
-jasper.libSync('d3'); // undefined if not loaded yet
-jasper.libs(); // { d3: '7.9.2', ... }
-```
-
-In Handlebars templates, `{{lib 'name'}}` starts loading a library and returns a
-stand-in that forwards to it once loaded. Use it inside `{{defer}}`, which waits for loading
-libraries. To use a library synchronously, list it in the Plugin or Template `config.libs` to load it
-before snippets run:
-
-```json
-{ "libs": ["d3@7", { "ref": "cache:...", "integrity": "sha384-...", "name": "lodash" }] }
-```
-
-### Entity Actions
-Plugin and Template `actions` are shown on Refs by default. Set `type` to `ext`, `user`, `plugin` or
-`template` to show the action on that entity instead. Add one action for each type to show it on.
-Event, response, emit and download actions support types; tag actions only apply to Refs.
-
-* **Event:** fires the event with the entity in `detail` under its type, such as `detail.user`.
-  `<method>:fn/<path>` events send it to the server function in the `type`, `tag` and `tagOrigin`
-  query params (Refs use `url` and `refOrigin`).
-* **Response:** responds to the `tag:/<tag>` URL of the entity, such as `tag:/+user/bob`.
-* **Emit** and **download:** the Handlebars template is given the entity instead of a Ref.
-
-```json
-{ "actions": [{ "type": "user", "event": "post:fn/invite", "label": "invite", "global": true }] }
-```
-
 ## Coming Soon
 1. **Voting:** Enables voting and sorting by vote when installed. Requires additions to the user
 template to hold votes. This adds two new sort fields to the UI: Top and Hot. Top sorts by vote
