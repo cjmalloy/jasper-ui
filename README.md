@@ -154,7 +154,8 @@ automatic summarization, and translation. Configurable LLM settings with optiona
 context. In **Settings → Setup → config**, edit a mod's admin settings alongside its default
 values. Navi merges `plugin/llm` defaults, the admin-only `plugin/delta/ai/navi.config.llm`
 overrides, and the Ref's `plugin/llm` settings in that order. Navi and AI prompts with explicit permissions
-can call Jasper via GET/HEAD under `/api/v1/` and JSON requests under `/pub/api/v1/`.
+can call Jasper under `/api/v1/` and `/pub/api/v1/`. Writes under `/api/v1/` send a
+matching CSRF cookie and header, since the script is not a browser.
 The `jasper_docs` tool returns condensed YAML docs for those endpoints, inlined in `tools.ts`.
 By default tools have public access. Set `role`, `read`, `write`, `tagRead`, and `tagWrite`
 for restricted grants capped at the author's permissions. Only the AI and Navi admin forms

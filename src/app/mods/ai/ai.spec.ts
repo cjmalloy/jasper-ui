@@ -31,7 +31,7 @@ describe('Navi Jasper tools', () => {
       request: vi.fn().mockRejectedValueOnce({ response: {
         status: 403, data: Buffer.from(JSON.stringify({ detail: 'Cannot read notes' })),
       } })
-        .mockResolvedValueOnce({ status: 200 }).mockResolvedValueOnce({ status: 200 })
+        .mockResolvedValueOnce({ status: 200 }).mockResolvedValueOnce({ status: 200 }).mockResolvedValueOnce({ status: 200 })
         .mockRejectedValueOnce({ response: { status: 403 } }),
     };
     const create = vi.fn();
@@ -39,7 +39,7 @@ describe('Navi Jasper tools', () => {
       id: 'intermediate',
       output: [
         { method: 'GET', path: '/api/v1/ref/page?query=_notes' },
-        { method: 'POST', path: '/api/v1/ref' },
+        { method: 'PATCH', path: '/api/v1/ref?url=spec:note&cursor=2026-01-01T00:00:00Z', body: '[{"op":"add","path":"/title","value":"x"}]' },
         { method: 'POST', path: '/pub/api/v1/../../../api/v1/ref' },
         { method: 'HEAD', path: 'https://outside.test/' },
         { method: 'POST', path: '/pub/api/v1/repl/ref', body: '[]' },
@@ -70,13 +70,19 @@ describe('Navi Jasper tools', () => {
     const { axios, create, refs } = await run({
       role: 'ROLE_ADMIN', read: ['_books/art', '_bookshelf', '_notes'], write: ['_books'], aiUserTag: '+user/root',
     }, {}, { request: { read: ['_notes/art'] } });
-    expect(axios.request).toHaveBeenCalledTimes(4);
+    expect(axios.request).toHaveBeenCalledTimes(5);
     expect(axios.request.mock.calls[0][0].headers).toEqual({
       'Local-Origin': '@test', 'User-Role': 'ROLE_USER', 'Read-Access': '_books/art@test',
     });
     expect(axios.get).toHaveBeenCalledWith('http://jasper.test/api/v1/user/whoami',
       expect.objectContaining({ headers: expect.objectContaining({ 'User-Tag': '+user/alice' }) }));
-    expect(axios.request.mock.calls[1][0]).toMatchObject({ method: 'POST', data: [], maxRedirects: 0 });
+    const patch = axios.request.mock.calls[1][0];
+    expect(patch).toMatchObject({ method: 'PATCH', data: [{ op: 'add', path: '/title', value: 'x' }] });
+    expect(patch.headers['Content-Type']).toBe('application/json-patch+json');
+    expect(patch.headers.Cookie).toBe('XSRF-TOKEN=' + patch.headers['X-XSRF-TOKEN']);
+    expect(patch.headers['X-XSRF-TOKEN']).toMatch(/^[0-9a-f-]{36}$/);
+    expect(axios.request.mock.calls[2][0]).toMatchObject({ method: 'POST', data: [], maxRedirects: 0 });
+    expect(axios.request.mock.calls[2][0].headers.Cookie).toBeUndefined();
     expect(create.mock.calls[1][0].previous_response_id).toBe('intermediate');
     expect(create.mock.calls[1][0].tools).toContainEqual(expect.objectContaining({ name: 'request_auth' }));
     expect(JSON.parse(create.mock.calls[1][0].input[0].output)).toEqual({
