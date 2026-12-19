@@ -39,4 +39,11 @@ describe('CodeComponent', () => {
   it('should create', () => {
     expect(component).toBeTruthy();
   });
+
+  it('finds controls with dots in their name', () => {
+    const control = new UntypedFormControl('');
+    fixture.componentRef.setInput('group', new UntypedFormGroup({ 'solarized.dark': control }));
+    fixture.componentRef.setInput('fieldName', 'solarized.dark');
+    expect(component.control()).toBe(control);
+  });
 });

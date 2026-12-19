@@ -26,7 +26,7 @@ export class CodeComponent {
   /**
    * Bound with [formControl] so switching fields keeps the same editor, and its size.
    */
-  readonly control = computed(() => this.group().get(this.fieldName()) as UntypedFormControl | null);
+  readonly control = computed(() => this.group().get([this.fieldName()]) as UntypedFormControl | null);
 
   readonly options = computed(() => ({
     language: this.language(),
