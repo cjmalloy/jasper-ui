@@ -9804,6 +9804,38 @@ Each response contains the converted Markdown from a specific source format.</so
         <source>PostgreSQL text search configuration. Changing it rewrites and locks the ref table.</source>
         <target>PostgreSQLのテキスト検索設定です。変更するとrefテーブルが再書き込みされ、ロックされます。</target>
       </trans-unit>
+      <trans-unit id="1472335438556244898" datatype="html">
+        <source>Tag Page</source>
+        <target>タグページ</target>
+      </trans-unit>
+      <trans-unit id="4163272119298020373" datatype="html">
+        <source>Filters</source>
+        <target>フィルター</target>
+      </trans-unit>
+      <trans-unit id="4420427051099612817" datatype="html">
+        <source>Filters:</source>
+        <target>フィルター:</target>
+      </trans-unit>
+      <trans-unit id="4452868369739065019" datatype="html">
+        <source>Modmail</source>
+        <target>モデレーターメール</target>
+      </trans-unit>
+      <trans-unit id="5654346214096598640" datatype="html">
+        <source>Theme:</source>
+        <target>テーマ:</target>
+      </trans-unit>
+      <trans-unit id="6138772065875358012" datatype="html">
+        <source>Sorts:</source>
+        <target>並べ替え:</target>
+      </trans-unit>
+      <trans-unit id="7103588127254721505" datatype="html">
+        <source>Theme</source>
+        <target>テーマ</target>
+      </trans-unit>
+      <trans-unit id="8152525054773620996" datatype="html">
+        <source>Sorts</source>
+        <target>並べ替え</target>
+      </trans-unit>
       <trans-unit id="1209444174563732863" datatype="html">
         <source>SAML Certificate:</source>
         <target>SAML証明書:</target>

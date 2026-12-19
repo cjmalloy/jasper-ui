@@ -1,5 +1,5 @@
 import { expect, type Page, type Response } from '@playwright/test';
-import { adminHeaders, clearFixedOrigins, closeSidebar, deleteRef, isolatedOrigin, markInboxRead, mod, modRemote, openSidebar, openTextSubmit, pollNotifications, test } from './setup';
+import { adminHeaders, clearFixedOrigins, closeSidebar, deleteRef, isolatedOrigin, markInboxRead, mod, modRemote, openSidebar, openTextSubmit, pollNotifications, test, waitForCronToggleResponse } from './setup';
 
 test.describe.serial('Outbox Plugin: Remote Notifications', () => {
   test.setTimeout(90_000);
@@ -103,7 +103,10 @@ test.describe.serial('Outbox Plugin: Remote Notifications', () => {
     await page.locator('button', { hasText: 'Submit' }).click();
     await submitPromise;
     await expect(page.locator('.full-page.ref .link a')).toHaveText('Testing Remote @repl');
+    const enablePromise = waitForCronToggleResponse(page);
     await page.locator('.full-page.ref .actions .fake-link', { hasText: 'enable' }).first().click();
+    await enablePromise;
+    await expect(page.locator('.full-page.ref .actions .fake-link', { hasText: 'disable' }).first()).toBeVisible();
   });
 
   test('@\u{ff20}repl : create users', async ({ page }) => {
@@ -134,7 +137,10 @@ test.describe.serial('Outbox Plugin: Remote Notifications', () => {
     await page.locator('button', { hasText: 'Submit' }).click();
     await submitPromise;
     await expect(page.locator('.full-page.ref .link a')).toHaveText('Testing Remote @main');
+    const enablePromise = waitForCronToggleResponse(page);
     await page.locator('.full-page.ref .actions .fake-link', { hasText: 'enable' }).first().click();
+    await enablePromise;
+    await expect(page.locator('.full-page.ref .actions .fake-link', { hasText: 'disable' }).first()).toBeVisible();
   });
 
   test('@\u{ff20}main : initialize Alice remote cursor', async ({ page }) => {

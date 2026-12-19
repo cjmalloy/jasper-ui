@@ -565,6 +565,13 @@ export class AdminService {
     return !!this.home();
   }
 
+  /**
+   * Plain value for formly string expressions, which cannot call functions.
+   */
+  get hasInbox() {
+    return !!this.getPlugin('plugin/inbox');
+  }
+
   get defaultPlugins() {
     return Object.values(this.def.plugins).filter(p => p?.config?.default) as Plugin[];
   }
