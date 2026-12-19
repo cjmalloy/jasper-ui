@@ -14,7 +14,7 @@ import {
 } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
-import { catchError, firstValueFrom, of } from 'rxjs';
+import { catchError, firstValueFrom, forkJoin, of } from 'rxjs';
 import { HasChanges } from '../../guard/pending-changes.guard';
 import { Ext } from '../../model/ext';
 import { Page } from '../../model/page';
@@ -90,6 +90,8 @@ export class LensComponent implements HasChanges {
   readonly pageControls = input(true);
   readonly showAlarm = input(true);
   readonly showVotes = input(false);
+  /** Pinned Ref URLs, if different from the {@link ext} pins (e.g. a global view of a tag). */
+  readonly pinned = input<string[] | undefined>();
 
   /** Embedded lenses only show targets from their own args, never from the page's {@link QueryStore}. */
   private readonly embedTargets = computed(() => {
@@ -129,6 +131,21 @@ export class LensComponent implements HasChanges {
   });
   /** One entry per hydration, so the markdown host is recreated even if the HTML is unchanged. */
   readonly uiHosts = computed(() => this.ui() ? [this.ui()!] : []);
+
+  /** Pins the selected view does not show itself. Ref lists, notebooks and blogs show their own {@link ext} pins. */
+  private readonly lensPinUrls = computed(() => {
+    const own = this.ext()?.config?.pinned as string[] | undefined;
+    if (own?.length && !this.uiTemplates().length && !['grid', 'kanban', 'chat', 'map', 'folder'].some(t => this.isTemplate(t))) return undefined;
+    const pins = this.pinned() ?? own;
+    return pins?.length ? pins : undefined;
+  }, { equal: (a, b) => a?.join('\n') === b?.join('\n') });
+  private readonly lensPinRefs = rxResource({
+    params: () => this.lensPinUrls(),
+    stream: ({ params }) => forkJoin(params.map(url => this.refs.getCurrent(url).pipe(
+      catchError(() => of({ url } as Ref)),
+    ))),
+  });
+  readonly lensPins = computed(() => this.lensPinRefs.hasValue() && this.lensPinRefs.value()?.length ? Page.of(this.lensPinRefs.value()!) : undefined);
 
   readonly list = viewChildren<HasChanges>('lens');
   private mounted = new Set<ComponentRef<unknown>>();

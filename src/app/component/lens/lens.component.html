@@ -1,6 +1,15 @@
 @if (header()) {
   <app-viewer class="lens-header" [text]="header()" />
 }
+@if (lensPins(); as pins) {
+  <app-ref-list #lens
+                class="lens-pins"
+                [page]="pins"
+                [pins]="true"
+                [plugins]="plugins()"
+                [pageControls]="false"
+                [emptyMessage]="''" />
+}
 @if (responseOf() || sourcesOf()) {
   <div class="lens-targets">
     @if (responseOf()) {
