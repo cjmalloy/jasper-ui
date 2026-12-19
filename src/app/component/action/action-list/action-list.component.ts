@@ -14,7 +14,7 @@ import {
 } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { cloneDeep, groupBy } from 'lodash-es';
-import { catchError, filter, map, of, retry, Subscription, tap, throwError, timer } from 'rxjs';
+import { catchError, filter, finalize, map, of, retry, Subscription, tap, throwError, timer } from 'rxjs';
 import { FakeLinkDirective } from '../../../directive/fake-link.directive';
 import { TitleDirective } from '../../../directive/title.directive';
 import { Ref } from '../../../model/ref';
@@ -139,13 +139,14 @@ export class ActionListComponent {
     if (entity && type) {
       if (actions.some(a => 'response' in a) && this.responseRef.isLoading()) return of(null);
       return this.acts.applyEntity$(actions, type, entity, cloneDeep(this.responseRef.value())).pipe(
-        tap(() => {
-          this.error.emit([]);
-          if (actions.some(a => 'response' in a)) this.responseRef.reload();
-        }),
+        tap(() => this.error.emit([])),
         catchError((err: HttpErrorResponse) => {
           this.error.emit(printError(err));
           return throwError(() => err);
+        }),
+        // A response may have been written before a later task failed
+        finalize(() => {
+          if (actions.some(a => 'response' in a)) this.responseRef.reload();
         }),
       );
     }

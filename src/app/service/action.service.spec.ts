@@ -242,7 +242,8 @@ describe('ActionService', () => {
 
     await firstValueFrom(service.apply$({ event: 'post:fn/origin/init', download: '{}' }, ref));
 
-    expect(run).toHaveBeenCalledWith('fn/origin/init', { method: 'POST', params: { url: 'https://example.com', refOrigin: '@main' }, text: true });
+    expect(run).toHaveBeenCalledWith('fn/origin/init', expect.objectContaining({ method: 'POST', text: true }));
+    expect(run.mock.calls[0][1]!.params!.toString()).toBe('url=https://example.com&refOrigin=@main');
     expect(order).toEqual(['fn', 'download']);
   });
 
@@ -265,6 +266,7 @@ describe('ActionService', () => {
 
     await firstValueFrom(service.applyEntity$({ event: 'post:fn/origin/outbox' }, 'user', { tag: '+user/bob', origin: '@main.other' }));
 
-    expect(run).toHaveBeenCalledWith('fn/origin/outbox', { method: 'POST', params: { type: 'user', tag: '+user/bob', tagOrigin: '@main.other' }, text: true });
+    expect(run).toHaveBeenCalledWith('fn/origin/outbox', expect.objectContaining({ method: 'POST', text: true }));
+    expect(run.mock.calls[0][1]!.params!.toString()).toBe('type=user&tag=%2Buser/bob&tagOrigin=@main.other');
   });
 });

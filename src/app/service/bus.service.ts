@@ -1,4 +1,4 @@
-import { HttpErrorResponse } from '@angular/common/http';
+import { HttpErrorResponse, HttpParams } from '@angular/common/http';
 import { DestroyRef, inject, Injectable, Injector } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { catchError, defer, fromEvent, map, Observable, of, throwError } from 'rxjs';
@@ -63,7 +63,9 @@ export class BusService {
       if (!fn) return of(null);
       const { ref, ext, user, plugin, template } = payload;
       const [type, e] = Object.entries({ ext, user, plugin, template }).find(([, e]) => e) || [];
-      const params = ref ? { url: ref.url, refOrigin: ref.origin } : e && { type, tag: e.tag, tagOrigin: e.origin };
+      // Built directly since params() drops the empty default origin
+      const params = ref ? new HttpParams().set('url', ref.url).set('refOrigin', ref.origin || '')
+        : e && new HttpParams().set('type', type!).set('tag', e.tag).set('tagOrigin', e.origin || '');
       // Injected lazily since FnService depends on Store through LoginService
       return this.injector.get(FnService).run(fn[2], { method: fn[1].toUpperCase(), params, text: true });
     });
