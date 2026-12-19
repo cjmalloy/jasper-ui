@@ -159,16 +159,16 @@ const accessHeaders = {
   tagRead: 'Tag-Read-Access', tagWrite: 'Tag-Write-Access',
 };
 const local = { 'Local-Origin': origin || 'default' };
-const userPattern = /^[_+]user\/[a-z0-9]+(?:[./][a-z0-9]+)*$/;
+const userPattern = /^[_+]user(?:\/[a-z0-9]+(?:[./][a-z0-9]+)*)?$/;
 const author = authors.length === 1 && userPattern.test(authors[0]) ? authors[0] : '';
 const enabled = navi || !!author || ['role', ...Object.keys(accessHeaders)].some(k => k in config);
 const get = async (path, params, user) => (await axios.get(process.env.JASPER_API + '/api/v1/' + path, {
   params, headers: { ...local, 'User-Tag': user },
 })).data;
 const optional = async promise => promise.catch(e => {
-  if (e.response?.status !== 404) throw e;
+  if (![401, 403, 404].includes(e.response?.status)) throw e;
 });
-const pluginConfig = async tag => (await get('plugin', { tag: tag + origin }, author)).config;
+const pluginConfig = async tag => (await optional(get('plugin', { tag: tag + origin }, author)))?.config;
 const adminConfig = enabled && await pluginConfig(navi ? 'plugin/delta/ai/navi' : 'plugin/delta/ai');
 const aiUserTag = adminConfig?.inheritUserTag ? author : adminConfig?.aiUserTag;
 const identity = aiUserTag || author;
@@ -176,9 +176,27 @@ if (identity && !userPattern.test(identity)) throw new Error('Invalid AI user ta
 const roles = ${JSON.stringify(roles)};
 const headers = { ...local };
 const tagPattern = /^[_+]?[a-z0-9]+(?:[./][a-z0-9]+)*$/;
+// Jasper merges the protected and private variants of a user, and owns both.
+const owned = identity ? ['+', '_'].map(p => p + identity.slice(1)) : [];
+const loadUsers = () => Promise.all(owned.map(t => optional(get('user', { tag: t + origin }, identity))));
+// Unqualified grants apply to the user's origin and sub-origins, qualified grants to theirs.
+const grantCaptures = (grant, tag) => {
+  const at = grant.indexOf('@');
+  if (at < 0) return capturesDownwards(grant, tag);
+  const o = grant.slice(at);
+  return (o === '@' ? !origin : origin === o || origin.startsWith(o + '.')) && capturesDownwards(grant.slice(0, at), tag);
+};
+const canResume = author && !config.ignoreThread && ['openai', 'x', 'meta'].includes(config.provider);
+let permissions = '';
 if (identity) {
   if (aiUserTag) {
     headers['User-Tag'] = identity;
+    if (canResume) {
+      // Saved conversations are only resumed while the account keeps the same permissions.
+      const who = await get('user/whoami', {}, identity);
+      permissions = require('crypto').createHash('sha256').update(JSON.stringify([who, (await loadUsers())
+        .map(u => u && [u.role, u.readAccess, u.writeAccess, u.tagReadAccess, u.tagWriteAccess])])).digest('hex');
+    }
   } else if (config.role || Object.keys(accessHeaders).some(k => config[k]?.length)) {
     // User-Tag would merge the entire account back into a restricted grant.
     const who = await get('user/whoami', {}, identity);
@@ -187,21 +205,21 @@ if (identity) {
     headers['User-Role'] = roles[Math.max(0, Math.min(ceiling, roles.indexOf(config.role)))];
     const requested = Object.keys(accessHeaders).filter(k => config[k]?.length);
     if (requested.length && ceiling > 0) {
-      const user = who.mod || who.admin ? {} : await optional(get('user', { tag: identity + origin }, identity));
+      const users = who.mod || who.admin ? [] : await loadUsers();
+      const access = key => users.flatMap(u => u?.[key + 'Access'] || []);
       for (const key of requested) {
-        const allowed = [...user?.[key + 'Access'] || []];
-        if (key === 'tagRead') allowed.push(...user?.readAccess || []);
-        if (key === 'tagWrite') allowed.push(...user?.writeAccess || []);
+        const allowed = access(key);
+        if (key === 'tagRead') allowed.push(...access('read'));
+        if (key === 'tagWrite') allowed.push(...access('write'));
         if (key === 'read' || key === 'tagRead') allowed.push(identity);
         const grants = config[key].filter(t => tagPattern.test(t) &&
-          (who.mod || who.admin || allowed.some(a => capturesDownwards(a, t))));
+          (who.mod || who.admin || owned.includes(t) || allowed.some(a => grantCaptures(a, t))));
         if (grants.length) headers[accessHeaders[key]] = grants.map(t => t + (origin || '@')).join(',');
       }
     }
   }
 }
-const canResume = author && !config.ignoreThread && ['openai', 'x', 'meta'].includes(config.provider);
-const scope = JSON.stringify([config.provider, config.model, apiKeyTag, author, identity, headers, ref.tags.includes('public')]);
+const scope = JSON.stringify([config.provider, config.model, apiKeyTag, author, identity, headers, permissions, ref.tags.includes('public')]);
 // Approving a permission request changes the headers, so a paused turn resumes under the same identity only.
 // The prompt text is included so editing the prompt starts over instead of resuming the old turn.
 const pauseScope = canResume && JSON.stringify([config.provider, config.model, apiKeyTag, author, identity, ref.tags.includes('public'),
@@ -216,13 +234,19 @@ const paused = canResume && pausedState?.pending && pausedState.scope === pauseS
   pausedState.sig === signPause(pausedState) ? pausedState : undefined;
 if (paused) previousResponseId = paused.previousResponseId;
 const parent = ref.sources?.[0];
+let parentCreated;
 if (!paused && canResume && parent?.startsWith('ai:')) {
+  // Only resume a conversation the author can still read.
+  const readable = await optional(get('ref', { origin, url: parent }, author));
   // Ordinary reads strip the private plugin. Only resume within the same author and permission scope.
-  const saved = await optional(axios.get(process.env.JASPER_API + '/api/v1/ref', {
+  const saved = readable && await optional(axios.get(process.env.JASPER_API + '/api/v1/ref', {
     headers: { ...local, 'User-Role': 'ROLE_ADMIN' }, params: { origin, url: parent },
   }));
   const state = saved?.data?.plugins?.['_plugin/ai'];
-  if (state?.scope === scope) previousResponseId = state.previousResponseId;
+  if (state?.scope === scope) {
+    previousResponseId = state.previousResponseId;
+    parentCreated = readable.created;
+  }
 }
 const apiDocs = ${JSON.stringify(apiDocs)};
 const jasper = {
@@ -284,7 +308,8 @@ const permissionPending = new Error('Waiting for permission');
 const awaitPermission = () => {
   if (permissionRequest) throw permissionPending;
 };
-const askPermission = enabled && config.askPermission !== false && (await pluginConfig('plugin/llm'))?.askPermission !== false;
+// A fixed or inherited identity ignores granted permissions, so there is nothing to ask for.
+const askPermission = enabled && !aiUserTag && config.askPermission !== false && (await pluginConfig('plugin/llm'))?.askPermission !== false;
 const jasperFunctions = askPermission ? [jasper, jasperDocs, requestAuth] : [jasper, jasperDocs];
 const recordRequest = grants => {
   if (!askPermission) return '{"error":"Permission requests are disabled"}';
@@ -331,9 +356,11 @@ const recommendPermission = async (url, method, data) => {
   let role = write ? 'ROLE_USER' : 'ROLE_VIEWER';
   const fn = url.pathname.match(/^\/(?:pub\/)?api\/v1\/((?:fn|webhook)\/[a-z0-9./]+)$/);
   if (fn) {
-    const template = await optional(get('template', { tag: fn[1] + origin }, author));
-    if (roles.includes(template?.config?.role)) role = template.config.role;
-    for (const tag of template?.config?.auth || []) add('tagWrite', tag);
+    // The endpoint serves both the public and private template.
+    const templates = await Promise.all([fn[1], '_' + fn[1]].map(t => optional(get('template', { tag: t + origin }, author))));
+    const required = templates.map(t => t?.config?.role).filter(r => roles.includes(r));
+    if (required.length) role = roles[Math.max(...required.map(r => roles.indexOf(r)))];
+    for (const template of templates) for (const tag of template?.config?.auth || []) add('tagWrite', tag);
   } else if (url.pathname.startsWith('/api/v1/backup') || write && /\/(plugin|template)$/.test(url.pathname)) role = 'ROLE_ADMIN';
   else if (url.pathname.startsWith('/api/v1/profile') || method === 'PUT' && url.pathname.endsWith('/repl/cache')) role = 'ROLE_MOD';
   else if (refs && target && !target.startsWith('tag:/') && !tags.length && author === identity && !ref.tags.includes('public')) {
@@ -376,6 +403,23 @@ const callJasper = async (name, args) => {
   }
   return output;
 };
+// Gemini function responses must be objects.
+const toolObject = output => {
+  try {
+    const value = JSON.parse(output);
+    if (value && typeof value === 'object' && !Array.isArray(value)) return value;
+  } catch { /* Plain text such as the YAML docs. */ }
+  return { result: output };
+};
+const addUsage = (a, b) => {
+  if (!a || !b || typeof a !== 'object' || Array.isArray(b)) return b ?? a;
+  const sum = { ...a };
+  for (const [k, v] of Object.entries(b)) {
+    sum[k] = typeof v === 'number' ? (typeof a[k] === 'number' ? a[k] : 0) + v
+      : v && typeof v === 'object' ? addUsage(a[k], v) : v ?? a[k];
+  }
+  return sum;
+};
 let csrfToken;
 const runJasper = async (name, args) => {
   toolCalls++;
@@ -384,6 +428,7 @@ const runJasper = async (name, args) => {
     const request = typeof args === 'string' ? JSON.parse(args) : args;
     if (name === requestAuth.name) return recordRequest(request);
     if (name === jasperDocs.name) return readDocs(request || {});
+    if (permissionRequest) return '{"error":"Skipped while waiting for permission. Retry after the user answers."}';
     const { path, body } = request;
     method = request.method;
     if (name !== jasper.name || !jasper.parameters.properties.method.enum.includes(method) ||
@@ -428,9 +473,11 @@ const runJasper = async (name, args) => {
 };
 const chatCompletion = async (client, options) => {
   if (!enabled) return client.chat.completions.create(options);
+  let usage;
   while (true) {
     const tools = jasperFunctions.map(fn => ({ type: 'function', function: fn }));
     const res = await client.chat.completions.create({ ...options, tools });
+    usage = res.usage = addUsage(usage, res.usage);
     const message = res.choices[0]?.message;
     if (!message?.tool_calls?.length) return res;
     const messages = [...options.messages, message];
@@ -443,18 +490,35 @@ const chatCompletion = async (client, options) => {
 };
 const responses = async (client, options) => {
   if (!enabled) return client.responses.create(options);
-  if (previousResponseId) options.previous_response_id = previousResponseId;
+  if (previousResponseId) {
+    options.previous_response_id = previousResponseId;
+    // Instructions are not saved with the response, so resumed turns do not repeat system prompts.
+    const system = (options.input || []).filter(m => m.role === 'system');
+    if (system.length) options = {
+      ...options,
+      instructions: [options.instructions, ...system.map(m => m.content.map(c => c.text).filter(Boolean).join('\n\n'))]
+        .filter(Boolean).join('\n\n'),
+      input: options.input.filter(m => m.role !== 'system'),
+    };
+  }
   if (paused) options.input = paused.pending.map(({ callId, output }) => ({
     type: 'function_call_output', call_id: callId,
     output: output ?? JSON.stringify(config.askPermission === false
       ? { granted: false, message: 'The user declined. Answer without this access and do not ask again.' }
       : { granted: true, message: 'The user approved. Retry the calls that needed this access.' }),
   }));
+  let usage;
+  const images = [];
   while (true) {
     const tools = [...options.tools || [], ...jasperFunctions.map(fn => ({ type: 'function', ...fn, strict: false }))];
     const res = await client.responses.create({ ...options, tools });
+    usage = res.usage = addUsage(usage, res.usage);
     const calls = (res.output || []).filter(item => item.type === 'function_call');
-    if (!calls.length) return res;
+    if (!calls.length) {
+      if (images.length) res.output = [...images, ...res.output || []];
+      return res;
+    }
+    images.push(...res.output.filter(item => item.type === 'image_generation_call'));
     const outputs = [];
     for (const call of calls) outputs.push({
       type: 'function_call_output', call_id: call.call_id,

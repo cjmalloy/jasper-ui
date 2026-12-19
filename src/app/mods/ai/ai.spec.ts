@@ -7,9 +7,11 @@ import { naviQueryPlugin } from './navi';
 describe('Navi Jasper tools', () => {
   const run = async (settings: object, adminConfig = {}, {
     askPermission = true, state, request, requestFirst = false, tag = 'plugin/delta/ai/navi', tags = [], plugins = {}, docs,
+    calls, answer = 'Answer', expired,
   }: {
     askPermission?: boolean, state?: object, request?: object, requestFirst?: boolean, tag?: string,
-    tags?: string[], plugins?: Record<string, unknown>, docs?: object[],
+    tags?: string[], plugins?: Record<string, unknown>, docs?: object[], calls?: { name: string, args: object }[],
+    answer?: string, expired?: boolean,
   } = {}) => {
     const prompt = {
       url: 'spec:question', origin: '@test', tags: ['+user/alice', tag, ...tags],
@@ -19,7 +21,8 @@ describe('Navi Jasper tools', () => {
       get: vi.fn(async (url: string, { params }) => {
         if (url.endsWith('/plugin')) return { data: { config: params.tag === tag + '@test' ? adminConfig : { askPermission } } };
         if (url.endsWith('/user/whoami')) return { data: { tag: '+user/alice@test', viewer: true, user: true } };
-        if (url.endsWith('/user')) return { data: { readAccess: ['_books'] } };
+        if (url.endsWith('/user')) return { data: params.tag.startsWith('_')
+          ? { readAccess: ['_notes/art@test', '_other@elsewhere'] } : { readAccess: ['_books'] } };
         if (url.endsWith('/template')) return { data: { config: { auth: ['+reports'], role: 'ROLE_EDITOR' } } };
         if (url.endsWith('/ref')) return { data: { plugins: { '_plugin/ai': state } } };
         if (params.query.startsWith('+plugin/placeholder')) return { data: { content: [{
@@ -53,7 +56,11 @@ describe('Navi Jasper tools', () => {
     if (docs) create.mockResolvedValueOnce({ id: 'docs', output: docs.map((args, i) => ({
       type: 'function_call', call_id: 'docs' + i, name: 'jasper_docs', arguments: JSON.stringify(args),
     })) });
-    create.mockResolvedValueOnce({ id: 'last', output_text: 'Answer' });
+    if (calls) create.mockResolvedValueOnce({ id: 'calls', output: calls.map(({ name, args }, i) => ({
+      type: 'function_call', call_id: 'call' + i, name, arguments: JSON.stringify(args),
+    })) });
+    if (expired) create.mockRejectedValueOnce(Object.assign(new Error('Previous response with id last not found.'), { status: 400 }));
+    create.mockResolvedValueOnce({ id: 'last', output_text: answer });
     const require = (name: string) => ({
       buffer: { Buffer }, fs: { readFileSync: () => JSON.stringify(prompt) }, axios, crypto,
       uuid: { v4: () => 'test-id' }, openai: class { responses = { create }; },
@@ -63,7 +70,8 @@ describe('Navi Jasper tools', () => {
     await new Function('require', 'process', 'console', `return (async () => {${aiQueryPlugin.config?.script}})()`)(
       require, { env: { JASPER_API: 'http://jasper.test' }, exit: () => { throw exit; } }, { log, error: vi.fn() })
       .catch((e: unknown) => { if (e !== exit) throw e; });
-    return { axios, create, refs: log.mock.calls.length ? JSON.parse(log.mock.calls[0][0]).ref : [] };
+    const bundle = log.mock.calls.length ? JSON.parse(log.mock.calls[0][0]) : {};
+    return { axios, create, bundle, refs: bundle.ref || [] };
   };
 
   it('caps grants, confines calls and records only the narrower permissions chosen by the model', async () => {
@@ -221,6 +229,50 @@ describe('Navi Jasper tools', () => {
     expect(changed.create.mock.calls[0][0].previous_response_id).toBeUndefined();
   });
 
+  it('skips other calls once permission is requested in the same batch', async () => {
+    const { axios, refs } = await run({}, {}, { requestFirst: true, tags: ['+plugin/debug'], calls: [
+      { name: 'request_auth', args: { read: ['_notes'] } },
+      { name: 'jasper', args: { method: 'DELETE', path: '/api/v1/ref?url=spec:note' } },
+    ] });
+    expect(axios.request).not.toHaveBeenCalled();
+    const log = refs.find((r: { title?: string }) => r.title === 'Jasper tool calls');
+    expect(JSON.parse(log.comment.replace(/^```json\n|\n```$/g, ''))[1].output).toContain('Skipped while waiting for permission');
+  });
+
+  it('saves bundle Exts and existing Refs through the capped jasper tool', async () => {
+    const { axios, bundle, refs } = await run({ json: true }, {}, { requestFirst: true, answer: JSON.stringify({
+      ref: [{ title: 'Re: Question', comment: 'Done' }, { url: 'https://example.com', title: 'Bookmark' }],
+      ext: [{ tag: 'books', name: 'Books' }],
+    }) });
+    expect(bundle.ext).toBeUndefined();
+    expect(refs.map((r: { url: string }) => r.url)).not.toContain('https://example.com');
+    expect(axios.request.mock.calls.map(([c]) => [c.method, c.url, c.data])).toEqual([
+      ['POST', 'http://jasper.test/api/v1/ref', expect.objectContaining({ url: 'https://example.com', tags: ['user/alice'] })],
+      ['POST', 'http://jasper.test/api/v1/ext', { tag: 'books', name: 'Books' }],
+    ]);
+    expect(axios.request.mock.calls[0][0].headers['X-XSRF-TOKEN']).toBeTruthy();
+    expect(refs).toContainEqual(expect.objectContaining({ comment: 'Could not save https://example.com: Cannot read notes' }));
+  });
+
+  it('restarts with the full context when the saved conversation is gone', async () => {
+    const admin = { aiUserTag: '+user/navi' };
+    const { refs } = await run({ systemPrompt: 'Be brief' }, admin, { requestFirst: true });
+    const state = refs[0].plugins['_plugin/ai'];
+    const { create } = await run({ systemPrompt: 'Be brief' }, admin, { requestFirst: true, state, expired: true });
+    expect(create.mock.calls[0][0].previous_response_id).toBe('last');
+    expect(create.mock.calls[1][0].previous_response_id).toBeUndefined();
+    expect(create.mock.calls[1][0].input.length).toBeGreaterThan(create.mock.calls[0][0].input.length);
+    expect(create.mock.calls[0][0].input.some((m: { role: string }) => m.role === 'system')).toBe(false);
+    expect(create.mock.calls[0][0].instructions).toContain('Be brief');
+  });
+
+  it('merges user variants and origin-qualified grants into the ceiling', async () => {
+    const { axios } = await run({ read: ['_notes/art', '_books', '_other', '_user/alice'] }, {}, { requestFirst: true, calls: [
+      { name: 'jasper', args: { method: 'GET', path: '/api/v1/ref/page?query=_notes' } },
+    ] });
+    expect(axios.request.mock.calls[0][0].headers['Read-Access']).toBe('_notes/art@test,_books@test,_user/alice@test');
+  });
+
   it('uses admin Navi overrides, not Navi defaults or per-Ref Navi fields', async () => {
     const get = vi.fn(async (url: string, { params }) => {
       if (url.endsWith('/plugin')) return { data: params.tag === 'plugin/llm'
@@ -241,6 +293,29 @@ describe('Navi Jasper tools', () => {
     expect(JSON.parse(log.mock.calls[0][0]).ref[0].plugins['plugin/llm']).toMatchObject({
       role: 'ROLE_VIEWER', provider: 'openai', model: 'navi', maxTokens: 50,
     });
+  });
+
+  it('ignores a missing plugin/llm and drops lower layer provider settings when switching providers', async () => {
+    const get = vi.fn(async (url: string, { params }) => {
+      if (url.endsWith('/plugin')) {
+        if (params.tag === 'plugin/llm') throw { response: { status: 404 } };
+        return { data: { config: { llm: { provider: 'anthropic', model: 'claude', apiKeyTag: '+plugin/secret/claude' } } } };
+      }
+      return { data: { content: [] } };
+    });
+    const require = (name: string) => ({
+      fs: { readFileSync: () => JSON.stringify({
+        url: 'spec:test', tags: ['plugin/delta/ai/navi'], plugins: { 'plugin/llm': { provider: 'openai' } },
+      }) },
+      axios: { get }, uuid: { v4: () => 'test-id' },
+    })[name];
+    const log = vi.fn();
+    await new Function('require', 'process', 'console', `return (async () => {${naviQueryPlugin.config?.script}})()`)(
+      require, { env: { JASPER_API: 'http://jasper.test' } }, { log, error: vi.fn() });
+    const config = JSON.parse(log.mock.calls[0][0]).ref[0].plugins['plugin/llm'];
+    expect(config.provider).toBe('openai');
+    expect(config.model).toBeUndefined();
+    expect(config.apiKeyTag).toBeUndefined();
   });
 });
 

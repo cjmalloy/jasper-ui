@@ -840,16 +840,20 @@ const providers = {
         })) : []],
       });
       let res = await generate();
+      let anthropicUsage = res.usage;
       while (enabled) {
         const calls = res.content.filter(t => t.type === 'tool_use' && t.name !== 'bundle');
         if (!calls.length) break;
         const content = [];
-        for (const call of calls) content.push({
-          type: 'tool_result', tool_use_id: call.id, content: await callJasper(call.name, call.input),
+        for (const call of res.content.filter(t => t.type === 'tool_use')) content.push({
+          type: 'tool_result', tool_use_id: call.id, content: call.name === 'bundle'
+            ? '{"error":"Return the bundle again after the other tool calls."}'
+            : await callJasper(call.name, call.input),
         });
         awaitPermission();
         options.messages = [...options.messages, { role: 'assistant', content: res.content }, { role: 'user', content }];
         res = await generate();
+        anthropicUsage = res.usage = addUsage(anthropicUsage, res.usage);
       }
       const text = res.content.filter(t => t.type === 'text').map(t => t.text).join('');
       const tools = res.content.filter(t => t.type === 'tool_use' && t.name === 'bundle');
@@ -974,11 +978,13 @@ const providers = {
         if (!calls.length) break;
         const parts = [];
         for (const { functionCall: call } of calls) parts.push({ functionResponse: {
-          id: call.id, name: call.name, response: JSON.parse(await callJasper(call.name, call.args)),
+          id: call.id, name: call.name, response: toolObject(await callJasper(call.name, call.args)),
         } });
         awaitPermission();
         options.contents = [...options.contents, content, { role: 'user', parts }];
+        const usageMetadata = res.usageMetadata;
         res = await generate();
+        res.usageMetadata = addUsage(usageMetadata, res.usageMetadata);
       }
       const parts = res.candidates?.[0]?.content?.parts || [];
       const completion = parts
@@ -1157,8 +1163,12 @@ const sources = (await axios.get(process.env.JASPER_API + '/api/v1/ref/page', {
 }).catch(e => {
     console.error(e.response.data);
     throw new Error(e);
-  })).data.content.filter(c => !previousResponseId || c.url === ref.url ||
-    c.url !== parent && ref.sources?.includes(c.url) && (!hasTag('plugin/thread', ref) || c.url !== ref.sources[1]));
+  })).data.content;
+// Sources already in the saved conversation are not resent when resuming.
+const resumed = new Set();
+const inConversation = c => previousResponseId && c.url !== ref.url &&
+  !(c.url !== parent && ref.sources?.includes(c.url) && (!hasTag('plugin/thread', ref) || c.url !== ref.sources[1])) &&
+  (c.url === parent || !parentCreated || !c.created || new Date(c.created) <= new Date(parentCreated));
 const logs = [];
 const attachLog = (source, comment) => {
   const tags = ['internal', '+plugin/log'];
@@ -1204,6 +1214,7 @@ if (config.imagePlaceholders) {
 }
 for (const c of sources) {
   if (config.ignoreThread && ref.sources && c.url === ref.sources[1] && ref.sources[0] !== ref.sources[1]) continue;
+  const seen = inConversation(c);
   const plugins = {};
   if (config.embed && hasTag('plugin/embed', c)) {
     plugins['plugin/embed'] = c.plugins?.['plugin/embed']?.url || c.url;
@@ -1211,9 +1222,10 @@ for (const c of sources) {
   let imageInput;
   for (const media of mediaTypes) {
     if (!hasTag(media.plugin, c)) continue;
-    const supported = media.config && config[media.config];
+    const supported = !seen && media.config && config[media.config];
     const editInput = media.plugin === 'plugin/image' && config.imagePlaceholders;
-    if (!supported) {
+    if (seen && !editInput) continue;
+    if (!supported && !seen) {
       attachLog(response, config.provider + ' (' + config.model + ') does not support ' + media.plugin + ' input.');
       if (!editInput) continue;
     }
@@ -1245,16 +1257,24 @@ for (const c of sources) {
   if (Object.keys(plugins).some(plugin => plugin !== 'plugin/embed')) {
     mediaMessages.push({ index: messages.length, source: c });
   }
-  messages.push({
+  const message = {
     role: hasTag('+plugin/delta/ai', c) ? 'assistant' : 'user',
     ...provider.loadMessage(c, plugins),
-  });
+  };
+  if (seen) resumed.add(message);
+  messages.push(message);
 }
 const generate = async () => {
   try {
-    return await provider.generate(messages, config);
+    return await provider.generate(messages.filter(m => !previousResponseId || !resumed.has(m)), config);
   } catch (e) {
     const status = e.status || e.response?.status;
+    if (previousResponseId && !paused && !toolCalls && [400, 404].includes(status) && /previous.?response/i.test(e.message)) {
+      // The saved conversation expired or belongs to another account, start over with the full context.
+      console.error(e.message);
+      previousResponseId = undefined;
+      return await generate();
+    }
     if (e === permissionPending || toolCalls || !mediaMessages.length || ![400, 413, 415, 422].includes(status)) throw e;
     console.error(e.response?.data || e.message);
     for (const media of mediaMessages) {
@@ -1264,7 +1284,7 @@ const generate = async () => {
       };
       attachLog(response, config.provider + ' (' + config.model + ') rejected the media input.');
     }
-    return await provider.generate(messages, config);
+    return await provider.generate(messages.filter(m => !previousResponseId || !resumed.has(m)), config);
   }
 };
 let generated;
@@ -1352,10 +1372,12 @@ if (config.json) {
   };
 }
 // A generated bundle cannot change admin policy or bypass request_auth by editing the prompt.
+// Other writes go through the jasper tool with the same permissions as tool calls.
+const cappedRefs = [];
+const cappedExts = enabled ? bundle.ext || [] : [];
 if (enabled) {
   bundle = {
     ref: bundle.ref.filter((r, i) => !i || r.url !== ref.url),
-    ...config.bundle && !toolCalls && bundle.ext ? { ext: bundle.ext } : {},
   };
   for (const r of bundle.ref) {
     if (r.plugins) delete r.plugins['plugin/llm/request'];
@@ -1608,7 +1630,10 @@ for (let i = 0; i < bundle.ref.length; i++) {
     if (part || oldUrl === 'ai:part') {
       attachLog(r, 'AI response referenced unavailable media asset ' + oldUrl);
     }
-    if (i !== 0 && oldUrl && !oldUrl.startsWith('add:')) continue;
+    if (i !== 0 && oldUrl && !oldUrl.startsWith('add:')) {
+      if (enabled) cappedRefs.push(r);
+      continue;
+    }
     newUrl = i === 0 ? r.url : r.url = 'ai:' + uuid.v4();
   }
   if (!oldUrl) continue;
@@ -1633,6 +1658,18 @@ for (const cache of uploadedFiles.values()) {
   generatedRefs.push(cache);
 }
 const userTags = (ref.tags || []).filter(t => capturesDownwards('_user', t)).map(publicTag);
+const cappedWrite = async (path, entity, name) => {
+  const result = JSON.parse(await callJasper(jasper.name, {
+    method: entity.modified ? 'PUT' : 'POST', path, body: JSON.stringify(entity),
+  }));
+  if (result.error) attachLog(response, 'Could not save ' + name + ': ' + result.error);
+};
+for (const r of cappedRefs) {
+  bundle.ref.splice(bundle.ref.indexOf(r), 1);
+  if (!r.tags.includes('public')) r.tags = [...r.tags, ...userTags].filter(uniq);
+  await cappedWrite('/api/v1/ref', r, r.url);
+}
+for (const ext of cappedExts) await cappedWrite('/api/v1/ext', ext, ext.tag);
 for (const r of [...bundle.ref, ...generatedRefs, ...logs]) {
   if (r.tags?.includes('public')) continue;
   r.tags = [...r.tags || [], ...userTags].filter(uniq);

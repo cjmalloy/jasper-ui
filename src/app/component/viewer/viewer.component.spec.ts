@@ -221,7 +221,7 @@ describe('ViewerComponent', () => {
     const settings = { model: 'custom', role: 'ROLE_EDITOR', read: ['_old', '_notes'] };
 
     beforeAll(() => {
-      const script = plugin.config!.snippet!.match(/<script>([\s\S]*)<\/script>/)![1];
+      const script = plugin.config!.snippet!.match(/<script>([\s\S]*)<\/script>/i)![1];
       new Function('Handlebars', script)(Handlebars);
     });
 

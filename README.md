@@ -157,13 +157,19 @@ overrides, and the Ref's `plugin/llm` settings in that order. Navi and AI prompt
 can call Jasper under `/api/v1/` and `/pub/api/v1/`. Writes under `/api/v1/` send a
 matching CSRF cookie and header, since the script is not a browser.
 The `jasper_docs` tool returns condensed YAML docs for those endpoints, inlined in `tools.ts`.
-By default tools have public access. Set `role`, `read`, `write`, `tagRead`, and `tagWrite`
+By default tools have the access of an anonymous request, so the server's
+`JASPER_DEFAULT_ROLE` and default access lists are the floor for every tool call; the
+development Compose files set `ROLE_ADMIN` and should not be used with tools. Set `role`, `read`, `write`, `tagRead`, and `tagWrite`
 for restricted grants capped at the author's permissions. Only the AI and Navi admin forms
 control the `User-Tag` sent to Jasper. **Inherit user tag** (`inheritUserTag`) lets the AI
 act on the author's behalf with all of the author's permissions. Turn it off to select a fixed
 `+user/...` or `_user/...` account (`aiUserTag`) instead. Jasper grants the full permissions
-of the selected account. Leave both options unset to use restricted grants.
+of the selected account, and permission requests are disabled. Since anyone who can add
+the author's user tag to a Ref can prompt as that author, only inherit the user tag when user tags
+are not shared. Leave both options unset to use restricted grants.
 Use a least-privileged account: tool results are sent to the provider and can appear in replies.
+Extra Refs and Exts returned in the AI bundle are saved through the same
+capped `jasper` tool, and failures are attached as logs.
 The model can call `request_auth` before making a Jasper call or after a denial.
 Denied calls return the error and suggested permissions, but the model decides
 which permissions to request, if any. Only `request_auth`

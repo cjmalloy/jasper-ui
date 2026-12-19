@@ -58,12 +58,26 @@ const loadPlugin = async tag => (await axios.get(process.env.JASPER_API + '/api/
     'User-Tag': authors[0] || '',
   },
   params: { tag: tag + origin },
+}).catch(e => {
+  // The AI Generation mod may not be installed
+  if (e.response?.status !== 404) throw e;
+  console.error('Could not load ' + tag, 404);
+  return {};
 })).data;
-const config = {
-  ...(await loadPlugin('plugin/llm')).defaults,
-  ...(await loadPlugin('plugin/delta/ai/navi')).config?.llm,
-  ...ref.plugins?.['plugin/llm'],
+// Switching providers drops the model and keys chosen for the lower layer's provider.
+const layer = (config, overrides = {}) => {
+  if (overrides.provider && overrides.provider !== config.provider) {
+    for (const key of ['model', 'apiKeyTag', 'region']) delete config[key];
+  }
+  if ('imageProvider' in overrides && overrides.imageProvider !== config.imageProvider) {
+    for (const key of ['imageModel', 'imageApiKeyTag']) delete config[key];
+  }
+  return Object.assign(config, overrides);
 };
+const config = [
+  (await loadPlugin('plugin/delta/ai/navi'))?.config?.llm,
+  ref.plugins?.['plugin/llm'],
+].reduce(layer, { ...(await loadPlugin('plugin/llm'))?.defaults });
 config.maxSources ||= 2000;
 config.maxContext ||= 7;
 const existingResponse = (await axios.get(process.env.JASPER_API + '/api/v1/ref/page', {
@@ -1751,7 +1765,8 @@ You could respond:
     }],
     "ext": []
 }
-Also include any other entities (refs, exts) in your response and they will be created.
+Also include any other entities (refs, exts) in your response and they will be created
+with the same permissions as your Jasper tool calls. Failed writes are logged, not reported as created.
 However, the first Ref should be considered your response and is the only required response.
 When asked to create a Ref, do not use the first Ref to fulfil the request. Always use the first
 Ref to reply to the request, acknowledging it and providing links so the user can find what you have created.
