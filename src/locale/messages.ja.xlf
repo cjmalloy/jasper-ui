@@ -3411,6 +3411,14 @@ Refのみが削除されたファイルはまだ回復できますが、この�
         <source>Don't use the ETag to check if a feed is updated.</source>
         <target>フィードが更新されたかチェックするためにETagを使用しません。</target>
       </trans-unit>
+      <trans-unit id="2213016171688646502" datatype="html">
+        <source>Follow Redirects:</source>
+        <target>リダイレクトに従う:</target>
+      </trans-unit>
+      <trans-unit id="355433537058086749" datatype="html">
+        <source>Follow HTTP redirects when fetching the feed.</source>
+        <target>フィードを取得するときにHTTPリダイレクトに従います。</target>
+      </trans-unit>
       <trans-unit id="8416603823401465286" datatype="html">
         <source>💾️️ File</source>
         <target>💾️️ ファイル</target>
