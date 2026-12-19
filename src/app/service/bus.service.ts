@@ -22,7 +22,7 @@ export type BusEvent = {
   errors?: string[],
 };
 
-const fnEvent = /^(get|post|put|patch|delete):(fn\/.+)$/i;
+const fnEvent = /^(get|post|put|patch|delete):fn\/(.+)$/i;
 
 /**
  * Events are dispatched on window as a CustomEvent with the BusEvent as the
@@ -67,7 +67,7 @@ export class BusService {
       const params = ref ? new HttpParams().set('url', ref.url).set('refOrigin', ref.origin || '')
         : e && new HttpParams().set('type', type!).set('tag', e.tag).set('tagOrigin', e.origin || '');
       // Injected lazily since FnService depends on Store through LoginService
-      return this.injector.get(FnService).run(fn[2], { method: fn[1].toUpperCase(), params, text: true });
+      return this.injector.get(FnService).run('fn/' + fn[2], { method: fn[1].toUpperCase(), params, text: true });
     });
   }
 
@@ -98,7 +98,14 @@ export class BusService {
     return o.pipe(catchError(err => err.status === 403 || err.status === 404 ? of(null) : throwError(() => err)));
   }
 
-  fireError(errors: string[], ref?: Ref) {
+  /**
+   * Notify that the user's responses to the tag:/{tag} url changed.
+   */
+  fireResponse(url: string) {
+    this.setState('response', { ref: { url } as Ref });
+  }
+
+    fireError(errors: string[], ref?: Ref) {
     this.setState('errors', { ref, errors: [...errors] });
   }
 

@@ -96,6 +96,12 @@ describe('BusService', () => {
     req.flush(null);
   });
 
+  it('strips the fn/ prefix in any case', () => {
+    TestBed.inject(BusService).fire('POST:FN/hello');
+
+    TestBed.inject(HttpTestingController).expectOne(r => r.url.endsWith('/api/v1/fn/hello')).flush(null);
+  });
+
   it('passes the empty default origin to the server function', () => {
     TestBed.inject(BusService).fireEntity('post:fn/origin/outbox', { user: { tag: '+user/bob', origin: '' } as any });
 
