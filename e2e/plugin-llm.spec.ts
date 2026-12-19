@@ -10,6 +10,7 @@ test.describe.serial('LLM Config Plugin', () => {
     await page.goto('/submit/text?debug=ADMIN&tag=plugin/llm', { waitUntil: 'networkidle' });
     const advanced = page.locator('details.advanced.plugin_llm');
     await advanced.locator('summary').click();
+    await advanced.getByRole('combobox', { name: 'Role:', exact: true }).selectOption({ label: 'ROLE_VIEWER' });
     const field = advanced.locator('.stencil-field').first();
     const name = field.locator('input.tag-input');
     await expect(name).toHaveAttribute('placeholder', 'Name');
@@ -23,6 +24,7 @@ test.describe.serial('LLM Config Plugin', () => {
     const created = page.waitForRequest(req => req.url().includes('/api/v1/ref') && req.method() === 'POST');
     await page.getByRole('button', { name: 'Submit', exact: true }).click();
     const ref = (await created).postDataJSON();
+    expect(ref.plugins['plugin/llm'].role).toBe('ROLE_VIEWER');
     expect(ref.plugins['plugin/llm'].apiKeyTag).toBe('_plugin/secret/openai');
     expect(ref.plugins['plugin/llm'].imageProvider).toBe('gemini');
     expect(ref.plugins['plugin/llm'].imageApiKeyTag).toBe('_plugin/secret/gemini');

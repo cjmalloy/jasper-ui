@@ -373,7 +373,7 @@ Angular i18n with XLIFF. The base file is `src/locale/messages.xlf`. Translation
    - Keep real newlines when the source has them. Never write `\n` escapes.
    - If the text is identical in every language (emoji, symbols, `LaTeX`), add a source-only `<trans-unit>` with no `<target>` so the build doesn't warn.
 4. **Verify** with `npm run build`. Your change must not add `No translation found` warnings. The baseline already has 6 (the `⚠️ Ref/Ext/User/Plugin/Template {$PH} already exists...` messages and `Playlist`).
-5. **Bump the version** of any versioned plugin or template whose strings changed.
+5. **Bump the version** of each versioned plugin or template whose strings changed by one increment per PR. Compare with the PR's base branch first. If the PR already sets or bumps that version, keep it unchanged in follow-up commits.
 
 ## Troubleshooting Quick Reference
 

@@ -316,11 +316,18 @@ export class ActionService {
   }
 
   patch(patch: Partial<Ref>, ref: Ref) {
+    if (Object.values(patch.plugins || {}).includes(null)) {
+      this.bus.runAndReload(this.patch$(patch, ref), ref);
+      return;
+    }
     this.bus.runAndRefresh(this.patch$(patch, ref), ref);
   }
 
   patch$(patch: Partial<Ref>, ref: Ref): Observable<string> {
-    const pluginTags = Object.keys(patch.plugins || {});
+    const entries = Object.entries(patch.plugins || {});
+    const removed = entries.filter(([, value]) => value === null).map(([tag]) => tag);
+    const pluginTags = entries.filter(([, value]) => value !== null).map(([tag]) => tag);
+    if (removed.length) patch = { ...patch, tags: without(patch.tags || ref.tags || [], ...removed) };
     const save = (target: Ref) => {
       const tags = patch.tags || target.tags;
       const missingTags = pluginTags.filter(t => !hasTag(t, tags));
@@ -329,13 +336,15 @@ export class ActionService {
     };
     return save(ref).pipe(
       catchError(err => {
-        if (err.status === 409) {
+        // Do not replay a removal against a newer version the user hasn't reviewed.
+        if (err.status === 409 && !removed.length) {
           return this.refs.get(ref.url, this.store.account.origin()).pipe(switchMap(save));
         }
         return throwError(() => err);
       }),
       tap(cursor => {
         const plugins = patch.plugins ? { ...ref.plugins, ...patch.plugins } : ref.plugins;
+        if (plugins) for (const tag of removed) delete plugins[tag];
         Object.assign(ref, patch);
         if (patch.plugins) ref.plugins = plugins;
         const newTags = pluginTags.filter(t => !hasTag(t, ref));

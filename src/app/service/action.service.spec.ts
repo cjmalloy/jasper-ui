@@ -7,6 +7,7 @@ import { defer, firstValueFrom, of, throwError } from 'rxjs';
 
 import { Store } from '../store/store';
 import { ActionService } from './action.service';
+import { RefService } from './api/ref.service';
 import { BusService } from './bus.service';
 import { FnService } from './api/fn.service';
 
@@ -50,6 +51,31 @@ describe('ActionService', () => {
       tags: ['plugin/score'],
       plugins: { 'plugin/score': 42 },
     });
+  });
+
+  it('removes a plugin and adds its parent in one patch without retaining the removed tag', async () => {
+    const ref = {
+      url: 'spec:prompt', origin: '', modifiedString: 'cursor',
+      tags: ['+user/alice', 'plugin/llm/request'],
+      plugins: { 'plugin/llm/request': { read: ['_notes'] } },
+    };
+    const merge = vi.spyOn(TestBed.inject(RefService), 'merge').mockReturnValue(of('2026-01-01T00:00:01Z'));
+    const plugins = { 'plugin/llm/request': null, 'plugin/llm': { read: ['_notes'] } };
+    await firstValueFrom(service.patch$({ plugins }, ref));
+    expect(merge).toHaveBeenCalledWith(ref.url, '', 'cursor', { tags: ['+user/alice', 'plugin/llm'], plugins });
+    expect(ref.tags).toEqual(['+user/alice', 'plugin/llm']);
+    expect(ref.plugins).toEqual({ 'plugin/llm': { read: ['_notes'] } });
+  });
+
+  it('does not retry a plugin removal against an unseen revision', async () => {
+    const refs = TestBed.inject(RefService);
+    const get = vi.spyOn(refs, 'get');
+    vi.spyOn(refs, 'merge').mockReturnValue(throwError(() => ({ status: 409 })));
+    const ref = { url: 'spec:prompt', modifiedString: 'cursor', tags: ['plugin/llm/request'] };
+    await expect(firstValueFrom(service.patch$({ plugins: { 'plugin/llm/request': null } }, ref)))
+      .rejects.toMatchObject({ status: 409 });
+    expect(get).not.toHaveBeenCalled();
+    expect(ref.tags).toEqual(['plugin/llm/request']);
   });
 
   it('should not add a tag when the tag is already present', async () => {
