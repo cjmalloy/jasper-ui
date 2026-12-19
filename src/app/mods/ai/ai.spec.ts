@@ -7,11 +7,11 @@ import { naviQueryPlugin } from './navi';
 describe('Navi Jasper tools', () => {
   const run = async (settings: object, adminConfig = {}, {
     askPermission = true, state, request, requestFirst = false, tag = 'plugin/delta/ai/navi', tags = [], plugins = {}, docs,
-    calls, answer = 'Answer', expired,
+    calls, answer = 'Answer', expired, who = {},
   }: {
     askPermission?: boolean, state?: object, request?: object, requestFirst?: boolean, tag?: string,
     tags?: string[], plugins?: Record<string, unknown>, docs?: object[], calls?: { name: string, args: object }[],
-    answer?: string, expired?: boolean,
+    answer?: string, expired?: boolean, who?: object,
   } = {}) => {
     const prompt = {
       url: 'spec:question', origin: '@test', tags: ['+user/alice', tag, ...tags],
@@ -20,9 +20,9 @@ describe('Navi Jasper tools', () => {
     const axios = {
       get: vi.fn(async (url: string, { params }) => {
         if (url.endsWith('/plugin')) return { data: { config: params.tag === tag + '@test' ? adminConfig : { askPermission } } };
-        if (url.endsWith('/user/whoami')) return { data: { tag: '+user/alice@test', viewer: true, user: true } };
+        if (url.endsWith('/user/whoami')) return { data: { tag: '+user/alice@test', viewer: true, user: true, ...who } };
         if (url.endsWith('/user')) return { data: params.tag.startsWith('_')
-          ? { readAccess: ['_notes/art@test', '_other@elsewhere'] } : { readAccess: ['_books'] } };
+          ? { readAccess: ['_notes/art@test', '_other@elsewhere', '_exact@', '_all@*'] } : { readAccess: ['_books'] } };
         if (url.endsWith('/template')) return { data: { config: { auth: ['+reports'], role: 'ROLE_EDITOR' } } };
         if (url.endsWith('/ref')) return { data: { plugins: { '_plugin/ai': state } } };
         if (params.query.startsWith('+plugin/placeholder')) return { data: { content: [{
@@ -178,6 +178,25 @@ describe('Navi Jasper tools', () => {
     expect(create.mock.calls[0][0].previous_response_id).not.toBe('someone-else');
   });
 
+  it('does not resume a paused turn after the author loses permissions', async () => {
+    const paused = (await run({}, {}, { request: { read: ['_notes'] } })).refs[0].plugins['_plugin/ai'];
+    const { create } = await run({ read: ['_notes'] }, {}, {
+      requestFirst: true, tags: ['_plugin/ai'], plugins: { '_plugin/ai': paused }, who: { user: false },
+    });
+    expect(create.mock.calls[0][0].previous_response_id).not.toBe('auth');
+  });
+
+  it('rejects tool writes to the prompt and its response', async () => {
+    const { axios, create } = await run({}, {}, { requestFirst: true, calls: [
+      { name: 'jasper', args: { method: 'PATCH', path: '/api/v1/ref?url=spec:question', body: '{"plugins":{"plugin/llm":{"role":"ROLE_ADMIN"}}}' } },
+      { name: 'jasper', args: { method: 'PUT', path: '/api/v1/ref', body: '{"url":"ai:reply"}' } },
+    ] });
+    expect(axios.request).not.toHaveBeenCalled();
+    for (const { output } of create.mock.calls[1][0].input) {
+      expect(JSON.parse(output).error).toBe('Tools cannot modify the prompt or its response');
+    }
+  });
+
   it('rejects proactive requests when the admin disables them', async () => {
     const { refs, create } = await run({}, {}, { askPermission: false, requestFirst: true, request: { read: ['_notes'] } });
     expect(refs).toHaveLength(1);
@@ -267,10 +286,10 @@ describe('Navi Jasper tools', () => {
   });
 
   it('merges user variants and origin-qualified grants into the ceiling', async () => {
-    const { axios } = await run({ read: ['_notes/art', '_books', '_other', '_user/alice'] }, {}, { requestFirst: true, calls: [
+    const { axios } = await run({ read: ['_notes/art', '_books', '_other', '_exact', '_all/x', '_user/alice'] }, {}, { requestFirst: true, calls: [
       { name: 'jasper', args: { method: 'GET', path: '/api/v1/ref/page?query=_notes' } },
     ] });
-    expect(axios.request.mock.calls[0][0].headers['Read-Access']).toBe('_notes/art@test,_books@test,_user/alice@test');
+    expect(axios.request.mock.calls[0][0].headers['Read-Access']).toBe('_notes/art@test,_books@test,_all/x@test,_user/alice@test');
   });
 
   it('uses admin Navi overrides, not Navi defaults or per-Ref Navi fields', async () => {

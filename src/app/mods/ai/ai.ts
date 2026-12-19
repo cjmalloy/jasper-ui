@@ -1165,10 +1165,10 @@ const sources = (await axios.get(process.env.JASPER_API + '/api/v1/ref/page', {
     throw new Error(e);
   })).data.content;
 // Sources already in the saved conversation are not resent when resuming.
-const resumed = new Set();
+const resumed = new Map();
 const inConversation = c => previousResponseId && c.url !== ref.url &&
   !(c.url !== parent && ref.sources?.includes(c.url) && (!hasTag('plugin/thread', ref) || c.url !== ref.sources[1])) &&
-  (c.url === parent || !parentCreated || !c.created || new Date(c.created) <= new Date(parentCreated));
+  (c.url === parent || !parentCreated || !(c.modified || c.created) || new Date(c.modified || c.created) <= new Date(parentCreated));
 const logs = [];
 const attachLog = (source, comment) => {
   const tags = ['internal', '+plugin/log'];
@@ -1212,9 +1212,7 @@ if (config.imagePlaceholders) {
     }),
   });
 }
-for (const c of sources) {
-  if (config.ignoreThread && ref.sources && c.url === ref.sources[1] && ref.sources[0] !== ref.sources[1]) continue;
-  const seen = inConversation(c);
+const loadSource = async (c, seen, index) => {
   const plugins = {};
   if (config.embed && hasTag('plugin/embed', c)) {
     plugins['plugin/embed'] = c.plugins?.['plugin/embed']?.url || c.url;
@@ -1255,14 +1253,18 @@ for (const c of sources) {
     sourceImages.set(c.url, image);
   }
   if (Object.keys(plugins).some(plugin => plugin !== 'plugin/embed')) {
-    mediaMessages.push({ index: messages.length, source: c });
+    mediaMessages.push({ index, source: c });
   }
   const message = {
     role: hasTag('+plugin/delta/ai', c) ? 'assistant' : 'user',
     ...provider.loadMessage(c, plugins),
   };
-  if (seen) resumed.add(message);
-  messages.push(message);
+  if (seen) resumed.set(message, c);
+  return message;
+};
+for (const c of sources) {
+  if (config.ignoreThread && ref.sources && c.url === ref.sources[1] && ref.sources[0] !== ref.sources[1]) continue;
+  messages.push(await loadSource(c, inConversation(c), messages.length));
 }
 const generate = async () => {
   try {
@@ -1273,6 +1275,10 @@ const generate = async () => {
       // The saved conversation expired or belongs to another account, start over with the full context.
       console.error(e.message);
       previousResponseId = undefined;
+      // Reload the media skipped because it was in the saved conversation.
+      for (let i = 0; i < messages.length; i++) {
+        if (resumed.has(messages[i])) messages[i] = await loadSource(resumed.get(messages[i]), false, i);
+      }
       return await generate();
     }
     if (e === permissionPending || toolCalls || !mediaMessages.length || ![400, 413, 415, 422].includes(status)) throw e;

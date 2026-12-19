@@ -179,33 +179,34 @@ const tagPattern = /^[_+]?[a-z0-9]+(?:[./][a-z0-9]+)*$/;
 // Jasper merges the protected and private variants of a user, and owns both.
 const owned = identity ? ['+', '_'].map(p => p + identity.slice(1)) : [];
 const loadUsers = () => Promise.all(owned.map(t => optional(get('user', { tag: t + origin }, identity))));
-// Unqualified grants apply to the user's origin and sub-origins, qualified grants to theirs.
+// Unqualified grants apply to the user's origin and sub-origins, qualified grants only to the exact
+// origin unless they end in .*
 const grantCaptures = (grant, tag) => {
   const at = grant.indexOf('@');
   if (at < 0) return capturesDownwards(grant, tag);
   const o = grant.slice(at);
-  return (o === '@' ? !origin : origin === o || origin.startsWith(o + '.')) && capturesDownwards(grant.slice(0, at), tag);
+  const base = o.endsWith('.*') ? o.slice(0, -2) : o;
+  const local = origin || '@';
+  return (o === '@*' || local === base || base !== o && local.startsWith(base + '.')) && capturesDownwards(grant.slice(0, at), tag);
 };
 const canResume = author && !config.ignoreThread && ['openai', 'x', 'meta'].includes(config.provider);
 let permissions = '';
+let who, users;
+const loadAccount = async () => {
+  who ||= await get('user/whoami', {}, identity);
+  users ||= who.mod || who.admin ? [] : await loadUsers();
+};
 if (identity) {
   if (aiUserTag) {
     headers['User-Tag'] = identity;
-    if (canResume) {
-      // Saved conversations are only resumed while the account keeps the same permissions.
-      const who = await get('user/whoami', {}, identity);
-      permissions = require('crypto').createHash('sha256').update(JSON.stringify([who, (await loadUsers())
-        .map(u => u && [u.role, u.readAccess, u.writeAccess, u.tagReadAccess, u.tagWriteAccess])])).digest('hex');
-    }
   } else if (config.role || Object.keys(accessHeaders).some(k => config[k]?.length)) {
     // User-Tag would merge the entire account back into a restricted grant.
-    const who = await get('user/whoami', {}, identity);
+    await loadAccount();
     if (who.banned || who.tag !== identity + origin) throw new Error('AI user not authorized');
     const ceiling = roles.findLastIndex(role => who[role.slice(5).toLowerCase()]);
     headers['User-Role'] = roles[Math.max(0, Math.min(ceiling, roles.indexOf(config.role)))];
     const requested = Object.keys(accessHeaders).filter(k => config[k]?.length);
     if (requested.length && ceiling > 0) {
-      const users = who.mod || who.admin ? [] : await loadUsers();
       const access = key => users.flatMap(u => u?.[key + 'Access'] || []);
       for (const key of requested) {
         const allowed = access(key);
@@ -218,11 +219,17 @@ if (identity) {
       }
     }
   }
+  if (canResume) {
+    // Saved and paused conversations are only resumed while the account keeps the same permissions.
+    await loadAccount();
+    permissions = require('crypto').createHash('sha256').update(JSON.stringify([who, users
+      .map(u => u && [u.role, u.readAccess, u.writeAccess, u.tagReadAccess, u.tagWriteAccess])])).digest('hex');
+  }
 }
 const scope = JSON.stringify([config.provider, config.model, apiKeyTag, author, identity, headers, permissions, ref.tags.includes('public')]);
 // Approving a permission request changes the headers, so a paused turn resumes under the same identity only.
 // The prompt text and sources are included so editing the prompt starts over instead of resuming the old turn.
-const pauseScope = canResume && JSON.stringify([config.provider, config.model, apiKeyTag, author, identity, ref.tags.includes('public'),
+const pauseScope = canResume && JSON.stringify([config.provider, config.model, apiKeyTag, author, identity, permissions, ref.tags.includes('public'),
   require('crypto').createHash('sha256').update(JSON.stringify([ref.url, ref.title, ref.comment, ref.sources])).digest('hex')]);
 let previousResponseId;
 // Signed with the provider key so a prompt author cannot point the run at someone else's conversation.
@@ -439,6 +446,11 @@ const runJasper = async (name, args) => {
     if (write && body) data = /^\/api\/v1\/proxy$|\/repl\/cache$/.test(url.pathname) ? Buffer.from(body, 'base64') : JSON.parse(body);
   } catch {
     return '{"error":"Invalid Jasper API request"}';
+  }
+  // Permissions on the prompt and its response only change through request_auth and the user's approval.
+  const reserved = [ref.url, response?.url].filter(Boolean);
+  if (write && (reserved.includes(url.searchParams.get('url')) || [data].flat().some(e => reserved.includes(e?.url)))) {
+    return '{"error":"Tools cannot modify the prompt or its response"}';
   }
   try {
     const requestHeaders = { ...headers };
