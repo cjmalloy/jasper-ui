@@ -83,6 +83,9 @@
     </span>
   </form>
 } @else if (viewSource()) {
+  @for (e of serverError(); track e) {
+    <div class="error">{{ e }}</div>
+  }
   <form class="form" [formGroup]="editForm">
     <app-user-form [group]="editForm" />
   </form>

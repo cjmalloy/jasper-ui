@@ -103,7 +103,10 @@ export class ActionListComponent {
     },
     stream: ({ params: url }) => this.tags.getResponse(url).pipe(
       map(res => ({ url, metadata: { userUrls: res.tags || [] } } as Ref)),
-      catchError(() => of({ url } as Ref)),
+      catchError((err: HttpErrorResponse) => {
+        this.error.emit(printError(err));
+        return of(undefined);
+      }),
     ),
   });
   private readonly entityActions = computed(() => this.groupEntityActions(this.allEntityActions()));
@@ -118,13 +121,13 @@ export class ActionListComponent {
     const type = this.type();
     if (!entity || !type) return [];
     return uniqueConfigs(sortOrder(get(entity, type))).filter(a =>
-      (!('response' in a) || this.store.account.user) && (!a.if || hasQuery(a.if, [entity.tag])));
+      !a.visible && (!('response' in a) || this.store.account.user) && (!a.if || hasQuery(a.if, [entity.tag])));
   }
 
   private groupEntityActions(actions: Action[]) {
     if (!this.entity()) return undefined;
     const ref = this.responseRef.value();
-    const label = (a: Action) => 'response' in a ? (hasResponse(a.response, ref) ? a.labelOn : a.labelOff) : 'label' in a ? a.label : undefined;
+    const label = (a: Action) => 'response' in a ? (ref && (hasResponse(a.response, ref) ? a.labelOn : a.labelOff)) : 'label' in a ? a.label : undefined;
     return groupBy(actions.filter(a => label(a)), a => label(a)!);
   }
 
@@ -133,6 +136,7 @@ export class ActionListComponent {
     const entity = this.entity();
     const type = this.type();
     if (entity && type) {
+      if (actions.some(a => 'response' in a) && this.responseRef.isLoading()) return of(null);
       return this.acts.applyEntity$(actions, type, entity, cloneDeep(this.responseRef.value())).pipe(
         tap(() => {
           this.error.emit([]);

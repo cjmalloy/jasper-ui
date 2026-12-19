@@ -160,16 +160,22 @@ export class ActionService {
   }
 
   emit(a: EmitAction, ref?: Ref) {
-    this.emit$(a, ref).subscribe();
+    if (ref) {
+      this.bus.runAndReload(this.emit$(a, ref), ref);
+    } else {
+      this.emit$(a).subscribe();
+    }
   }
 
   emit$(a: EmitAction, ref?: Ref, entity?: Tag) {
-    const models = emitModels(a, ref, this.store.account.localTag(), entity);
-    const uploads = [
-      ...models.ref.map(ref => this.refs.create(ref)),
-      ...models.ext.map(ext => this.exts.create(ext)),
-    ];
-    return concat(...uploads).pipe(last());
+    return defer(() => {
+      const models = emitModels(a, ref, this.store.account.localTag(), entity);
+      const uploads = [
+        ...models.ref.map(ref => this.refs.create(ref)),
+        ...models.ext.map(ext => this.exts.create(ext)),
+      ];
+      return concat(...uploads).pipe(last());
+    });
   }
 
   download(a: DownloadAction, ref?: Ref) {
