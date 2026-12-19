@@ -221,9 +221,9 @@ if (identity) {
 }
 const scope = JSON.stringify([config.provider, config.model, apiKeyTag, author, identity, headers, permissions, ref.tags.includes('public')]);
 // Approving a permission request changes the headers, so a paused turn resumes under the same identity only.
-// The prompt text is included so editing the prompt starts over instead of resuming the old turn.
+// The prompt text and sources are included so editing the prompt starts over instead of resuming the old turn.
 const pauseScope = canResume && JSON.stringify([config.provider, config.model, apiKeyTag, author, identity, ref.tags.includes('public'),
-  require('crypto').createHash('sha256').update(JSON.stringify([ref.title, ref.comment])).digest('hex')]);
+  require('crypto').createHash('sha256').update(JSON.stringify([ref.url, ref.title, ref.comment, ref.sources])).digest('hex')]);
 let previousResponseId;
 // Signed with the provider key so a prompt author cannot point the run at someone else's conversation.
 const signPause = state => require('crypto').createHmac('sha256', String(apiKey))
