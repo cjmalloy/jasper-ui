@@ -10,7 +10,6 @@ import { pdfPlugin, pdfUrl } from './mods/media/pdf';
 import { pipPlugin } from './mods/system/pip';
 import { archivePlugin, archiveUrl } from './mods/tools/archive';
 import { AdminService } from './service/admin.service';
-import { FnService } from './service/api/fn.service';
 import { OriginService } from './service/api/origin.service';
 import { ProxyService } from './service/api/proxy.service';
 import { ConfigService } from './service/config.service';
@@ -68,8 +67,6 @@ export class AppComponent {
 
   constructor() {
     document.body.style.height = '';
-    // Registers the fn Handlebars helper
-    inject(FnService);
     inject(DestroyRef).onDestroy(trackTextareaResize());
     inject(DestroyRef).onDestroy(trackAndroidKeyboard());
     window.addEventListener('keyup', event => {
