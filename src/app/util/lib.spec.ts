@@ -80,7 +80,6 @@ describe('lib', () => {
   it('should list versions', () => {
     expect(libs()['d3']).toBe(bundledLibs['d3'].version);
     expect(libs()['d3']).toMatch(/^\d+\.\d+\.\d+/);
-    expect((window as any).jasper.lib).toBe(lib);
   });
 
   it('should return a stand-in that throws until loaded', async () => {

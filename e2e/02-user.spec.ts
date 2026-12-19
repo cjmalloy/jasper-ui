@@ -6,7 +6,7 @@ const api = (process.env.MAIN_API || 'http://localhost:8081') + '/api/v1';
 test.describe.serial('User Page', () => {
 
   test('clear mods', async ({ page }) => {
-    await mod(page, '#mod-user');
+    await mod(page, '#mod-user', '#mod-origin');
   });
 
   test('displays inbox and outbox navigation buttons on user page', async ({ page }) => {
@@ -63,7 +63,7 @@ test.describe.serial('User Page', () => {
       has: page.getByRole('link', { name: '+user', exact: true }),
     });
     const downloadPromise = page.waitForEvent('download');
-    await profile.locator('.connect-action').click();
+    await profile.locator('.list-action', { hasText: 'connect' }).click();
     const download = await downloadPromise;
     expect(download.suggestedFilename()).toBe(`${origin}.json`);
     const stream = await download.createReadStream();

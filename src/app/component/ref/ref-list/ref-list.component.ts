@@ -35,6 +35,7 @@ import { hasPrefix } from '../../../util/tag';
 import { LoadingComponent } from '../../loading/loading.component';
 import { PageControlsComponent } from '../../page-controls/page-controls.component';
 import { RefComponent } from '../ref.component';
+import { BusService } from '../../../service/bus.service';
 
 interface MorePages {
   base?: Page<Ref>;
@@ -65,6 +66,7 @@ export class RefListComponent implements HasChanges {
   private admin = inject(AdminService);
   private router = inject(Router);
   private store = inject(Store);
+  private bus = inject(BusService);
   private refs = inject(RefService);
   private query = inject(QueryStore);
 
@@ -353,6 +355,6 @@ export class RefListComponent implements HasChanges {
         return;
       }
     }
-    this.store.eventBus.refresh(ref);
+    this.bus.refresh(ref);
   }
 }
