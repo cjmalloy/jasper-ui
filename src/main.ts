@@ -32,6 +32,7 @@ import { ConfigService } from './app/service/config.service';
 import { DebugService } from './app/service/debug.service';
 import { ModService } from './app/service/mod.service';
 import { OriginMapService } from './app/service/origin-map.service';
+import { initJasper } from './app/jasper';
 import { IdlePreloading } from './app/util/preloading';
 import { environment } from './environments/environment';
 
@@ -46,6 +47,7 @@ function load() {
   const stomp = inject(StompService);
   // Listen for post:fn/... events
   inject(FnService);
+  initJasper();
   return config.load$.pipe(
     tap(() => stomp.initialize()),
     tap(() => console.log('-{1}- Loading Jasper')),
