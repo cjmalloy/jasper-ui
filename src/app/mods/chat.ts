@@ -170,7 +170,8 @@ const ext = (await axios.get(api + '/ext', {
   params: { tag: '+' + userTag + (lobby.origin || '') },
 }).catch(() => ({ data: null }))).data;
 const name = (ext?.name || userTag.replace(/^user\\//, ''))
-  .replace(/[&<>"'{}]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;', '{': '&#123;', '}': '&#125;' })[c]);
+  // Encode all ASCII punctuation so HTML, Markdown and Handlebars render the name literally
+  .replace(/[\\x21-\\x2f\\x3a-\\x40\\x5b-\\x60\\x7b-\\x7e]/g, c => '&#' + c.charCodeAt(0) + ';');
 return respond(200, '<span>📞️ ' + ${JSON.stringify($localize`{name} is calling`)}.replace('{name}', () => name) + '</span>');
 `,
   },

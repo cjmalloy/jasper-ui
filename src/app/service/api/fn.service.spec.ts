@@ -77,6 +77,36 @@ describe('FnService', () => {
       expect(rendered()).toBe('fallback');
     });
 
+    it('sends empty strings and zeros', async () => {
+      Handlebars.compile(`{{#fn 'test' origin='' count=0 missing=nope}}{{/fn}}`)({});
+      await tick();
+      const req = httpMock.expectOne(fnUrl);
+      expect(req.request.params.get('origin')).toBe('');
+      expect(req.request.params.get('count')).toBe('0');
+      expect(req.request.params.has('missing')).toBe(false);
+      req.flush('');
+    });
+
+    it('retries failed functions after a while', () => {
+      vi.useFakeTimers();
+      try {
+        const template = Handlebars.compile(`{{#fn 'test'}}fallback{{/fn}}`);
+        template({});
+        vi.advanceTimersByTime(0);
+        httpMock.expectOne(fnUrl).flush('', { status: 503, statusText: 'Unavailable' });
+        template({});
+        vi.advanceTimersByTime(0);
+        httpMock.expectNone(fnUrl);
+        vi.advanceTimersByTime(30_000);
+        expect(template({})).toBe('fallback');
+        vi.advanceTimersByTime(0);
+        httpMock.expectOne(fnUrl).flush('ok');
+        expect(template({})).toBe('ok');
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
     it('renders recursive function calls', async () => {
       const template = Handlebars.compile(`{{#fn 'test'}}a{{/fn}}`);
       const rendered = computed(() => template({}));
@@ -181,12 +211,12 @@ describe('FnService', () => {
         params: { query: 'plugin/user/lobby', responses: 'comment:1', size: 1 },
       }));
       expect(axios.get).toHaveBeenCalledWith('http://jasper.test/api/v1/ext', expect.objectContaining({ params: { tag: '+user/alice@a' } }));
-      expect(response).toEqual(expect.objectContaining({ statusCode: 200, body: '<span>📞️ Alice &lt;3 is calling</span>' }));
+      expect(response).toEqual(expect.objectContaining({ statusCode: 200, body: '<span>📞️ Alice &#60;3 is calling</span>' }));
     });
 
-    it('escapes Handlebars in caller names', async () => {
-      const { response } = await run({ url: 'comment:1' }, [{ url: 'tag:/user/eve?url=comment:1', origin: '' }], { name: '{{ref.url}} <b>' });
-      expect(response.body).toBe('<span>📞️ &#123;&#123;ref.url&#125;&#125; &lt;b&gt; is calling</span>');
+    it('escapes HTML, Markdown and Handlebars in caller names', async () => {
+      const { response } = await run({ url: 'comment:1' }, [{ url: 'tag:/user/eve?url=comment:1', origin: '' }], { name: '{{ref.url}} <b> [x](https://e.test) ![](https://e.test/p)' });
+      expect(response.body).toBe('<span>📞️ &#123;&#123;ref&#46;url&#125;&#125; &#60;b&#62; &#91;x&#93;&#40;https&#58;&#47;&#47;e&#46;test&#41; &#33;&#91;&#93;&#40;https&#58;&#47;&#47;e&#46;test&#47;p&#41; is calling</span>');
       expect(Handlebars.compile(response.body)({ ref: { url: 'https://example.com/room2' } })).toBe(response.body);
     });
 

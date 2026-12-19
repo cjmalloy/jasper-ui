@@ -17,6 +17,8 @@ export interface FnOptions {
 /** Levels of nested `fn` helper calls without a `delay` before warning. */
 export const FN_RECURSION_WARNING = 100;
 const FN_CACHE_SIZE = 1000;
+/** Failed results are retried on the next render after this many ms. */
+const FN_RETRY_MS = 30_000;
 
 interface FnResult {
   /** Response text, undefined while loading, null on error. */
@@ -81,9 +83,19 @@ export class FnService {
       const text = signal<string | null | undefined>(undefined);
       result = { text };
       this.cache.set(key, result);
+      const entry = result;
+      // Keep empty strings and zeros, which params() would drop
+      const query = Object.entries(params)
+        .filter(([, v]) => v !== undefined && v !== null)
+        .reduce((p, [k, v]) => p.append(k, String(v)), new HttpParams());
       timer(ms).pipe(
-        switchMap(() => this.run<string>(path, { params, text: true })),
-        catchError(() => of(null)),
+        switchMap(() => this.run<string>(path, { params: query, text: true })),
+        catchError(() => {
+          setTimeout(() => {
+            if (this.cache.get(key) === entry) this.cache.delete(key);
+          }, FN_RETRY_MS);
+          return of(null);
+        }),
       ).subscribe(value => text.set(value));
     }
     const text = result.text();
