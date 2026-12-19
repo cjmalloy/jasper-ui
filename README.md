@@ -227,7 +227,7 @@ Mod scripts can use the `window.jasper` global, which is set before mods load:
 
 | Field     | Description                                                                                         |
 |-----------|-----------------------------------------------------------------------------------------------------|
-| `lib`     | Load shared libraries (see [Libraries](#libraries)).                                                |
+| `lib`     | Load shared libraries                              .                                                |
 | `libSync` | Get a library that has already loaded, or `undefined`.                                              |
 | `libs`    | Versions of the loaded libraries, by name.                                                          |
 | `config`  | Client config, such as the `api` URL.                                                               |
