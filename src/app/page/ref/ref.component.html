@@ -88,7 +88,7 @@
                (copied)="reload()" />
     } @else {
       <div class="ref list-item parent-ref parent-placeholder print-hide"
-           [class.thread]="thread()"
+           [class.thread]="parentThreadStyle()"
            [class.unavailable]="parentFailed() === parentUrl()">
         <div class="link">
           <a [routerLink]="['/ref', parentUrl()]">{{ parentUrl() }}</a>
