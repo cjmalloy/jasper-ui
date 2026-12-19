@@ -131,6 +131,12 @@ describe('originInitFn', () => {
     expect(axios.post).not.toHaveBeenCalled();
   });
 
+  it('fails when the origin has no plugins', async () => {
+    const { axios, output } = await runFn(script, { url: 'spec:o', origin: '', tags: ['+plugin/origin', '+user/chris'] });
+    expect(output.response.statusCode).toBe(400);
+    expect(axios.post).not.toHaveBeenCalled();
+  });
+
   it('copies users as admins in the sub-origin without changing the ref', async () => {
     vi.useFakeTimers({ now: new Date('2030-01-01T00:00:00.000Z'), toFake: ['Date'] });
     const { axios, output, error } = await runFn(script, {

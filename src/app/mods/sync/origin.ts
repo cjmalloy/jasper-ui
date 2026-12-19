@@ -464,7 +464,7 @@ const ref = url && (await axios.get(api + '/api/v1/ref', {
   params: { url, origin },
 }).catch(e => e.response?.status === 404 ? {} : fail(e))).data;
 if (!ref?.tags?.includes('+plugin/origin')) return respond(400, 'Not a remote origin: ' + url);
-const local = (ref.plugins['+plugin/origin']?.local || '').trim();
+const local = (ref.plugins?.['+plugin/origin']?.local || '').trim();
 if (!local) return respond(400, 'Origin local is blank, not a sub-origin.');
 await copyUsers(origin, userTags(ref.tags), subOrigin(origin, local), 'ROLE_ADMIN');
     `,
