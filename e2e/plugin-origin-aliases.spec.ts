@@ -1,5 +1,5 @@
 import { type APIRequestContext, expect, type Locator, type Page, type Response } from '@playwright/test';
-import { adminHeaders, clearFixedOrigins, deleteRef, isolatedOrigin, markInboxRead, mod, modRemote, openSidebar, openTextSubmit, pollNotifications, pollRemoteNotifications, test } from './setup';
+import { adminHeaders, clearFixedOrigins, deleteRef, isolatedOrigin, markInboxRead, mod, modRemote, openSidebar, openTextSubmit, pollNotifications, pollRemoteNotifications, test, waitForCronToggleResponse } from './setup';
 
 test.describe.serial('Origin Plugin: Account Aliases', () => {
   test.setTimeout(120_000);
@@ -110,7 +110,10 @@ test.describe.serial('Origin Plugin: Account Aliases', () => {
     await page.locator('button', { hasText: 'Submit' }).click();
     await submitPromise;
     await expect(page.locator('.full-page.ref .link a')).toHaveText(`Aliases ${local} ${runId}`);
+    const enablePromise = waitForCronToggleResponse(page);
     await page.locator('.full-page.ref .actions .fake-link', { hasText: 'enable' }).first().click();
+    await enablePromise;
+    await expect(page.locator('.full-page.ref .actions .fake-link', { hasText: 'disable' }).first()).toBeVisible();
   }
 
   test('clear previous runs', async ({ page }) => {
