@@ -9802,6 +9802,21 @@ Each response contains the converted Markdown from a specific source format.</so
         <source>Sorts</source>
         <target>並べ替え</target>
       </trans-unit>
+      <trans-unit id="1209444174563732863" datatype="html">
+        <source>SAML Certificate:</source>
+        <target>SAML証明書:</target>
+      </trans-unit>
+      <trans-unit id="2320345683612635804" datatype="html">
+        <source>OAuth2/JWT Client ID, or the SAML Audience (SP entity ID).</source>
+        <target>OAuth2/JWTのクライアントID、またはSAMLのAudience（SPエンティティID）。</target>
+      </trans-unit>
+      <trans-unit id="5145752303100260510" datatype="html">
+        <source>PEM encoded X.509 certificates of the SAML identity provider.</source>
+        <target>SAMLアイデンティティプロバイダーのPEMエンコードされたX.509証明書。</target>
+      </trans-unit>
+      <trans-unit id="8652485418991083880" datatype="html">
+        <source>SAML</source>
+      </trans-unit>
     </body>
   </file>
 </xliff>
