@@ -186,6 +186,16 @@ describe('Navi Jasper tools', () => {
     expect(create.mock.calls[0][0].previous_response_id).not.toBe('auth');
   });
 
+  it('refuses permission requests after a write when the provider cannot resume the turn', async () => {
+    const { create, refs } = await run({ provider: 'bedrock' }, {}, { requestFirst: true, calls: [
+      { name: 'jasper', args: { method: 'GET', path: '/api/v1/ref/page?query=_notes' } },
+      { name: 'jasper', args: { method: 'POST', path: '/pub/api/v1/repl/ref', body: '[]' } },
+      { name: 'request_auth', args: { read: ['_notes'] } },
+    ] });
+    expect(JSON.parse(create.mock.calls[1][0].input.at(-1).output).error).toContain('Cannot request permissions after a write');
+    expect(refs[0].url).toBe('ai:reply');
+  });
+
   it('rejects tool writes to the prompt and its response', async () => {
     const { axios, create } = await run({}, {}, { requestFirst: true, calls: [
       { name: 'jasper', args: { method: 'PATCH', path: '/api/v1/ref?url=spec:question', body: '{"plugins":{"plugin/llm":{"role":"ROLE_ADMIN"}}}' } },
@@ -289,7 +299,7 @@ describe('Navi Jasper tools', () => {
     const { axios } = await run({ read: ['_notes/art', '_books', '_other', '_exact', '_all/x', '_user/alice'] }, {}, { requestFirst: true, calls: [
       { name: 'jasper', args: { method: 'GET', path: '/api/v1/ref/page?query=_notes' } },
     ] });
-    expect(axios.request.mock.calls[0][0].headers['Read-Access']).toBe('_notes/art@test,_books@test,_all/x@test,_user/alice@test');
+    expect(axios.request.mock.calls[0][0].headers['Read-Access']).toBe('_notes/art@test,_books@test,_all/x@test');
   });
 
   it('uses admin Navi overrides, not Navi defaults or per-Ref Navi fields', async () => {

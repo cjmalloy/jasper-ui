@@ -176,7 +176,7 @@ if (identity && !userPattern.test(identity)) throw new Error('Invalid AI user ta
 const roles = ${JSON.stringify(roles)};
 const headers = { ...local };
 const tagPattern = /^[_+]?[a-z0-9]+(?:[./][a-z0-9]+)*$/;
-// Jasper merges the protected and private variants of a user, and owns both.
+// Jasper merges the protected and private variants of a user.
 const owned = identity ? ['+', '_'].map(p => p + identity.slice(1)) : [];
 const loadUsers = () => Promise.all(owned.map(t => optional(get('user', { tag: t + origin }, identity))));
 // Unqualified grants apply to the user's origin and sub-origins, qualified grants only to the exact
@@ -212,9 +212,10 @@ if (identity) {
         const allowed = access(key);
         if (key === 'tagRead') allowed.push(...access('read'));
         if (key === 'tagWrite') allowed.push(...access('write'));
+        // Jasper reads the user tag hierarchically. Exact ownership has no header equivalent, so it is not granted.
         if (key === 'read' || key === 'tagRead') allowed.push(identity);
         const grants = config[key].filter(t => tagPattern.test(t) &&
-          (who.mod || who.admin || owned.includes(t) || allowed.some(a => grantCaptures(a, t))));
+          (who.mod || who.admin || allowed.some(a => grantCaptures(a, t))));
         if (grants.length) headers[accessHeaders[key]] = grants.map(t => t + (origin || '@')).join(',');
       }
     }
@@ -318,8 +319,11 @@ const awaitPermission = () => {
 // A fixed or inherited identity ignores granted permissions, so there is nothing to ask for.
 const askPermission = enabled && !aiUserTag && config.askPermission !== false && (await pluginConfig('plugin/llm'))?.askPermission !== false;
 const jasperFunctions = askPermission ? [jasper, jasperDocs, requestAuth] : [jasper, jasperDocs];
+let wrote = false;
 const recordRequest = grants => {
   if (!askPermission) return '{"error":"Permission requests are disabled"}';
+  // Only resumable providers keep completed tool results, others restart the turn and would repeat the write.
+  if (wrote && !canResume) return '{"error":"Cannot request permissions after a write in this turn. Answer with what you have."}';
   if (!grants || typeof grants !== 'object' || Array.isArray(grants) ||
       !Object.entries(grants).every(([key, value]) => {
         if (key === 'role') return roles.includes(value);
@@ -466,6 +470,7 @@ const runJasper = async (name, args) => {
       method, url: url.href, headers: requestHeaders, data,
       maxRedirects: 0, maxContentLength: 1024 * 1024, timeout: 15000, responseType: 'arraybuffer',
     });
+    if (write) wrote = true;
     const contentType = result.headers?.['content-type'];
     const encoding = /json|text|xml/i.test(contentType) ? 'utf8' : 'base64';
     return JSON.stringify({ status: result.status, contentType, length: result.headers?.['content-length'],
