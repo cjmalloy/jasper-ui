@@ -20,6 +20,7 @@ import { Ref } from '../../model/ref';
 import { ActionService } from '../../service/action.service';
 import { Store } from '../../store/store';
 import { hasTag } from '../../util/tag';
+import { BusService } from '../../service/bus.service';
 
 export type Piece = 'r' | 'b';
 export type Spot = {
@@ -554,6 +555,7 @@ function loadMove(state: GameState, p: Piece, from: number, to: number) {
 })
 export class BackgammonComponent {
   private store = inject(Store);
+  private bus = inject(BusService);
   private actions = inject(ActionService);
   private el = inject<ElementRef<HTMLDivElement>>(ElementRef);
 
@@ -604,10 +606,10 @@ export class BackgammonComponent {
   readonly errored = signal(false);
 
   constructor() {
-    this.store.eventBus.events.pipe(takeUntilDestroyed()).subscribe(event => {
-      if (event.event === 'flip' && event.ref?.url === this.ref()?.url) {
+    this.bus.on('flip').pipe(takeUntilDestroyed()).subscribe(event => {
+      if (event.ref?.url === this.ref()?.url) {
         this.red.update(red => !red);
-        defer(() => this.store.eventBus.fire('flip-done'));
+        defer(() => this.bus.fire('flip-done'));
       }
     });
     let first = true;

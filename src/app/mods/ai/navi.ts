@@ -3,13 +3,14 @@ import { Plugin } from '../../model/plugin';
 import { Ref } from '../../model/ref';
 import { Mod } from '../../model/tag';
 import { Template } from '../../model/template';
+import { aiIdentityFields, llmPlugin } from './ai';
 
 export const naviQueryPlugin: Plugin = {
   tag: 'plugin/delta/ai/navi',
   name: $localize`👻️💭️ Ask Navi`,
   config: {
     mod: $localize`👻️ Navi Chat`,
-    version: 9,
+    version: 10,
     type: 'tool',
     default: false,
     add: true,
@@ -30,7 +31,11 @@ export const naviQueryPlugin: Plugin = {
     timeoutMs: 300_000,
     language: 'javascript',
     subDiff: ['script'],
-    adminForm: [{
+    adminForm: [...aiIdentityFields, {
+      key: 'llm',
+      fieldGroup: [...llmPlugin.config?.form || [], ...llmPlugin.config?.advancedForm || []]
+        .map(field => ({ ...field, defaultValue: undefined })),
+    }, {
       key: 'script',
       type: 'code',
       props: {
@@ -47,17 +52,32 @@ const ref = JSON.parse(require('fs').readFileSync(0, 'utf-8'));
 const origin = ref.origin || ''
 const followup = ref.tags.includes('+plugin/delta/ai');
 const authors = ref.tags.filter(tag => tag === '+user' || tag === '_user' || tag.startsWith('+user/') || tag.startsWith('_user/'));
-const loadDefaults = async () => (await axios.get(process.env.JASPER_API + '/api/v1/plugin', {
+const loadPlugin = async tag => (await axios.get(process.env.JASPER_API + '/api/v1/plugin', {
   headers: {
     'Local-Origin': origin || 'default',
     'User-Tag': authors[0] || '',
   },
-  params: { tag: 'plugin/llm' + origin },
+  params: { tag: tag + origin },
 }).catch(e => {
-  console.error('Could not load plugin/llm defaults', e.response?.status || e.message);
-  return { data: {} };
-})).data?.defaults || {};
-const config = { ...ref.plugins?.['plugin/llm'] || await loadDefaults() };
+  // The AI Generation mod may not be installed
+  if (e.response?.status !== 404) throw e;
+  console.error('Could not load ' + tag, 404);
+  return {};
+})).data;
+// Switching providers drops the model and keys chosen for the lower layer's provider.
+const layer = (config, overrides = {}) => {
+  if (overrides.provider && overrides.provider !== config.provider) {
+    for (const key of ['model', 'apiKeyTag', 'region']) delete config[key];
+  }
+  if ('imageProvider' in overrides && overrides.imageProvider !== config.imageProvider) {
+    for (const key of ['imageModel', 'imageApiKeyTag']) delete config[key];
+  }
+  return Object.assign(config, overrides);
+};
+const config = [
+  (await loadPlugin('plugin/delta/ai/navi'))?.config?.llm,
+  ref.plugins?.['plugin/llm'],
+].reduce(layer, { ...(await loadPlugin('plugin/llm'))?.defaults });
 config.maxSources ||= 2000;
 config.maxContext ||= 7;
 const existingResponse = (await axios.get(process.env.JASPER_API + '/api/v1/ref/page', {
@@ -178,7 +198,7 @@ const response = {
   plugins: {
     'plugin/llm': {
       ...config,
-      json: true,
+      json: config.json ?? true,
     }
   }
 };
@@ -1745,7 +1765,8 @@ You could respond:
     }],
     "ext": []
 }
-Also include any other entities (refs, exts) in your response and they will be created.
+Also include any other entities (refs, exts) in your response and they will be created
+with the same permissions as your Jasper tool calls. Failed writes are logged, not reported as created.
 However, the first Ref should be considered your response and is the only required response.
 When asked to create a Ref, do not use the first Ref to fulfil the request. Always use the first
 Ref to reply to the request, acknowledging it and providing links so the user can find what you have created.

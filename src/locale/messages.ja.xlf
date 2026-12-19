@@ -2,6 +2,50 @@
 <xliff xmlns="urn:oasis:names:tc:xliff:document:1.2" version="1.2">
   <file source-language="en" target-language="ja" datatype="plaintext" original="ng2.template">
     <body>
+      <trans-unit id="28851266398372921" datatype="html">
+        <source>Requesting permissions:</source>
+        <target>リクエストされた権限:</target>
+      </trans-unit>
+      <trans-unit id="8998179362936748717" datatype="html">
+        <source>OK</source>
+        <target>OK</target>
+      </trans-unit>
+      <trans-unit id="2159130950882492111" datatype="html">
+        <source>Cancel</source>
+        <target>キャンセル</target>
+      </trans-unit>
+      <trans-unit id="5167527060881543089" datatype="html">
+        <source>Allow permission requests</source>
+        <target>権限のリクエストを許可</target>
+      </trans-unit>
+      <trans-unit id="2799245165344376934" datatype="html">
+        <source>AI permission request</source>
+        <target>AI の権限リクエスト</target>
+      </trans-unit>
+      <trans-unit id="8985873021480226183" datatype="html">
+        <source>AI conversation</source>
+        <target>AI との会話</target>
+      </trans-unit>
+      <trans-unit id="877887680229679509" datatype="html">
+        <source>Ignore thread</source>
+        <target>スレッドを無視</target>
+      </trans-unit>
+      <trans-unit id="1708453448543756778" datatype="html">
+        <source>JSON response</source>
+        <target>JSON 形式で応答</target>
+      </trans-unit>
+      <trans-unit id="4262842006462942076" datatype="html">
+        <source>Inherit user tag</source>
+        <target>ユーザータグを継承</target>
+      </trans-unit>
+      <trans-unit id="5183797908247752689" datatype="html">
+        <source>The AI can act on the user&apos;s behalf and do anything the user can do.</source>
+        <target>AI はユーザーに代わって、ユーザーができるすべての操作を実行できます。</target>
+      </trans-unit>
+      <trans-unit id="967624324223461284" datatype="html">
+        <source>User tag:</source>
+        <target>ユーザータグ:</target>
+      </trans-unit>
       <trans-unit id="3370735533512027168" datatype="html">
         <source> Powered by Jasper <x id="START_LINK" ctype="x-a" equiv-text="&lt;a [href]=&quot;website&quot;&gt;"/><x id="INTERPOLATION" equiv-text="{{ config.version || '' }}"/><x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/></source>
         <target> Jasper 搭載 <x id="START_LINK" ctype="x-a" equiv-text="&lt;a [href]=&quot;website&quot;&gt;"/><x id="INTERPOLATION" equiv-text="{{ config.version || '' }}"/><x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/></target>
@@ -7927,6 +7971,32 @@ Each response contains the converted Markdown from a specific source format.</so
         <source>Grant admin permissions in the sub-origin to all signing users.</source>
         <target>署名したすべてのユーザーにサブオリジンの管理者権限を付与します。</target>
       </trans-unit>
+      <trans-unit id="6648086317761797034" datatype="html">
+        <source>🏛️📬️ Origin Outbox</source>
+        <target>🏛️📬️ オリジン送信トレイ</target>
+      </trans-unit>
+      <trans-unit id="7857898878217525457" datatype="html">
+        <source>Let a remote user pull their messages from an outbox sub-origin.
+      Every Ref in the remote&apos;s outbox (plugin/outbox/{remote}) is pushed to the outbox,
+      and the remote user may read their own mailbox there.
+      The push goes through the server&apos;s own API, so it must accept writes the same way as scripts.</source>
+        <target>リモートユーザーが送信トレイサブオリジンからメッセージをプルできるようにします。
+      リモートの送信トレイ (plugin/outbox/{remote}) のすべてのRefが送信トレイにプッシュされ、
+      リモートユーザーはそこで自分のメールボックスを読むことができます。
+      プッシュはサーバー自身のAPIを経由するため、スクリプトと同じ方法で書き込みを受け付ける必要があります。</target>
+      </trans-unit>
+      <trans-unit id="4757412079977813510" datatype="html">
+        <source>outbox</source>
+        <target>送信トレイ</target>
+      </trans-unit>
+      <trans-unit id="8553901967835256788" datatype="html">
+        <source>Push this remote&apos;s outbox to a sub-origin that this user may pull their messages from.</source>
+        <target>このリモートの送信トレイを、このユーザーがメッセージをプルできるサブオリジンにプッシュします。</target>
+      </trans-unit>
+      <trans-unit id="6892781755446270851" datatype="html">
+        <source>Are you sure you want to let this user pull their messages from an outbox?</source>
+        <target>このユーザーが送信トレイからメッセージをプルできるようにしてもよろしいですか？</target>
+      </trans-unit>
       <trans-unit id="1269111960920949095" datatype="html">
         <source>Modified:</source>
         <target>更新日時:</target>
@@ -9777,6 +9847,38 @@ Each response contains the converted Markdown from a specific source format.</so
       <trans-unit id="8739910637612498087" datatype="html">
         <source>PostgreSQL text search configuration. Changing it rewrites and locks the ref table.</source>
         <target>PostgreSQLのテキスト検索設定です。変更するとrefテーブルが再書き込みされ、ロックされます。</target>
+      </trans-unit>
+      <trans-unit id="1472335438556244898" datatype="html">
+        <source>Tag Page</source>
+        <target>タグページ</target>
+      </trans-unit>
+      <trans-unit id="4163272119298020373" datatype="html">
+        <source>Filters</source>
+        <target>フィルター</target>
+      </trans-unit>
+      <trans-unit id="4420427051099612817" datatype="html">
+        <source>Filters:</source>
+        <target>フィルター:</target>
+      </trans-unit>
+      <trans-unit id="4452868369739065019" datatype="html">
+        <source>Modmail</source>
+        <target>モデレーターメール</target>
+      </trans-unit>
+      <trans-unit id="5654346214096598640" datatype="html">
+        <source>Theme:</source>
+        <target>テーマ:</target>
+      </trans-unit>
+      <trans-unit id="6138772065875358012" datatype="html">
+        <source>Sorts:</source>
+        <target>並べ替え:</target>
+      </trans-unit>
+      <trans-unit id="7103588127254721505" datatype="html">
+        <source>Theme</source>
+        <target>テーマ</target>
+      </trans-unit>
+      <trans-unit id="8152525054773620996" datatype="html">
+        <source>Sorts</source>
+        <target>並べ替え</target>
       </trans-unit>
       <trans-unit id="1209444174563732863" datatype="html">
         <source>SAML Certificate:</source>

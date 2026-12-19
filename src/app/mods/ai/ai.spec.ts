@@ -1,6 +1,386 @@
 /// <reference types="vitest/globals" />
 import { Buffer } from 'node:buffer';
+import * as crypto from 'node:crypto';
 import { aiQueryPlugin, llmPlugin } from './ai';
+import { naviQueryPlugin } from './navi';
+
+describe('Navi Jasper tools', () => {
+  const run = async (settings: object, adminConfig = {}, {
+    askPermission = true, state, request, requestFirst = false, tag = 'plugin/delta/ai/navi', tags = [], plugins = {}, docs,
+    calls, answer = 'Answer', expired, who = {}, parent, sourceModified, image,
+  }: {
+    askPermission?: boolean, state?: object, parent?: object, sourceModified?: string, image?: boolean, request?: object, requestFirst?: boolean, tag?: string,
+    tags?: string[], plugins?: Record<string, unknown>, docs?: object[], calls?: { name: string, args: object }[],
+    answer?: string, expired?: boolean, who?: object,
+  } = {}) => {
+    const prompt = {
+      url: 'spec:question', origin: '@test', tags: ['+user/alice', tag, ...tags],
+      comment: 'Question', sources: ['ai:parent'], plugins: { 'plugin/llm': settings, ...plugins },
+    };
+    const axios = {
+      get: vi.fn(async (url: string, { params }) => {
+        if (url.endsWith('/plugin')) return { data: { config: params.tag === tag + '@test' ? adminConfig : { askPermission } } };
+        if (url.endsWith('/user/whoami')) return { data: { tag: '+user/alice@test', viewer: true, user: true, ...who } };
+        if (url.endsWith('/user')) return { data: params.tag.startsWith('_')
+          ? { readAccess: ['_notes/art@test', '_other@elsewhere', '_exact@', '_all@*'] } : { readAccess: ['_books'] } };
+        if (url.endsWith('/template')) return { data: { config: { auth: ['+reports'], role: 'ROLE_EDITOR' } } };
+        if (url.endsWith('/ref')) return { data: parent || { plugins: { '_plugin/ai': state } } };
+        if (params.query.startsWith('+plugin/placeholder')) return { data: { content: [{
+          url: 'ai:reply', tags: ['+plugin/placeholder'], sources: ['spec:question', 'ai:parent'],
+        }] } };
+        if (params.query.startsWith('+plugin/secret')) return { data: { content: [{ comment: 'test-key' }] } };
+        return { data: { content: params.query === '!+system/prompt' ? [{ url: 'ai:parent', comment: 'Old', modified: sourceModified }, prompt] : [] } };
+      }),
+      post: vi.fn(async () => ({ data: { url: 'cache:image', tags: [] } })),
+      request: vi.fn().mockRejectedValueOnce({ response: {
+        status: 403, data: Buffer.from(JSON.stringify({ detail: 'Cannot read notes' })),
+      } })
+        .mockResolvedValueOnce({ status: 200 }).mockResolvedValueOnce({ status: 200 }).mockResolvedValueOnce({ status: 200 })
+        .mockRejectedValueOnce({ response: { status: 403 } }),
+    };
+    const create = vi.fn();
+    const retrieve = vi.fn(async (id: string) => ({ id, output: [{ type: 'image_generation_call', result: 'png' }] }));
+    if (!requestFirst) create.mockResolvedValueOnce({
+      id: 'intermediate',
+      output: [
+        { method: 'GET', path: '/api/v1/ref/page?query=_notes' },
+        { method: 'PATCH', path: '/api/v1/ref?url=spec:note&cursor=2026-01-01T00:00:00Z', body: '[{"op":"add","path":"/title","value":"x"}]' },
+        { method: 'POST', path: '/pub/api/v1/../../../api/v1/ref' },
+        { method: 'HEAD', path: 'https://outside.test/' },
+        { method: 'POST', path: '/pub/api/v1/repl/ref', body: '[]' },
+        { method: 'HEAD', path: '/api/v1/ext?tag=public' },
+        { method: 'GET', path: '/api/v1/fn/reports' },
+      ].map((args, i) => ({ type: 'function_call', call_id: String(i), name: 'jasper', arguments: JSON.stringify(args) })),
+    });
+    if (request) create.mockResolvedValueOnce({
+      id: 'auth', output: [{ type: 'function_call', call_id: 'auth-call', name: 'request_auth', arguments: JSON.stringify(request) },
+        ...image ? [{ type: 'image_generation_call', result: 'png' }] : []],
+    });
+    if (docs) create.mockResolvedValueOnce({ id: 'docs', output: docs.map((args, i) => ({
+      type: 'function_call', call_id: 'docs' + i, name: 'jasper_docs', arguments: JSON.stringify(args),
+    })) });
+    if (calls) create.mockResolvedValueOnce({ id: 'calls', output: calls.map(({ name, args }, i) => ({
+      type: 'function_call', call_id: 'call' + i, name, arguments: JSON.stringify(args),
+    })) });
+    if (expired) create.mockRejectedValueOnce(Object.assign(new Error('Previous response with id last not found.'), { status: 400 }));
+    create.mockResolvedValueOnce({ id: 'last', output_text: answer });
+    const require = (name: string) => ({
+      buffer: { Buffer }, fs: { readFileSync: () => JSON.stringify(prompt) }, axios, crypto,
+      uuid: { v4: () => 'test-id' }, openai: class { responses = { create, retrieve }; },
+    })[name];
+    const log = vi.fn();
+    const exit = new Error('exit');
+    await new Function('require', 'process', 'console', `return (async () => {${aiQueryPlugin.config?.script}})()`)(
+      require, { env: { JASPER_API: 'http://jasper.test' }, exit: () => { throw exit; } }, { log, error: vi.fn() })
+      .catch((e: unknown) => { if (e !== exit) throw e; });
+    const bundle = log.mock.calls.length ? JSON.parse(log.mock.calls[0][0]) : {};
+    return { axios, create, retrieve, bundle, refs: bundle.ref || [] };
+  };
+
+  it('caps grants, confines calls and records only the narrower permissions chosen by the model', async () => {
+    const { axios, create, refs } = await run({
+      role: 'ROLE_ADMIN', read: ['_books/art', '_bookshelf', '_notes'], write: ['_books'], aiUserTag: '+user/root',
+    }, {}, { request: { read: ['_notes/art'] } });
+    expect(axios.request).toHaveBeenCalledTimes(5);
+    expect(axios.request.mock.calls[0][0].headers).toEqual({
+      'Local-Origin': '@test', 'User-Role': 'ROLE_USER', 'Read-Access': '_books/art@test',
+    });
+    expect(axios.get).toHaveBeenCalledWith('http://jasper.test/api/v1/user/whoami',
+      expect.objectContaining({ headers: expect.objectContaining({ 'User-Tag': '+user/alice' }) }));
+    const patch = axios.request.mock.calls[1][0];
+    expect(patch).toMatchObject({ method: 'PATCH', data: [{ op: 'add', path: '/title', value: 'x' }] });
+    expect(patch.headers['Content-Type']).toBe('application/json-patch+json');
+    expect(patch.headers.Cookie).toBe('XSRF-TOKEN=' + patch.headers['X-XSRF-TOKEN']);
+    expect(patch.headers['X-XSRF-TOKEN']).toMatch(/^[0-9a-f-]{36}$/);
+    expect(axios.request.mock.calls[2][0]).toMatchObject({ method: 'POST', data: [], maxRedirects: 0 });
+    expect(axios.request.mock.calls[2][0].headers.Cookie).toBeUndefined();
+    expect(create.mock.calls[1][0].previous_response_id).toBe('intermediate');
+    expect(create.mock.calls[1][0].tools).toContainEqual(expect.objectContaining({ name: 'request_auth' }));
+    expect(JSON.parse(create.mock.calls[1][0].input[0].output)).toEqual({
+      error: 'Cannot read notes', status: 403, recommended: { read: ['_notes'] },
+    });
+    expect(JSON.parse(create.mock.calls[1][0].input[6].output).recommended).toEqual({
+      tagWrite: ['+reports'], role: 'ROLE_EDITOR',
+    });
+    expect(create).toHaveBeenCalledTimes(2);
+    expect(refs).toEqual([expect.objectContaining({
+      url: 'spec:question', comment: 'Question', tags: expect.arrayContaining(['plugin/llm/request']),
+      plugins: expect.objectContaining({ 'plugin/llm/request': { read: ['_notes/art'] } }),
+    })]);
+  });
+
+  it('serves the inlined API docs by section', async () => {
+    const { create, axios } = await run({}, {}, { requestFirst: true, docs: [{}, { section: 'repl' }, { section: 'x' }] });
+    expect(create.mock.calls[0][0].tools).toContainEqual(expect.objectContaining({ name: 'jasper_docs' }));
+    expect(axios.request).not.toHaveBeenCalled();
+    const [all, repl, invalid] = create.mock.calls[1][0].input.map((i: { output: string }) => i.output);
+    for (const section of ['# types', '# ref', '# tag', '# repl', '# other']) expect(all).toContain(section);
+    expect(all).toContain('GET /api/v1/ref/page');
+    expect(repl).toContain('GET /pub/api/v1/repl/{type}/cursor');
+    expect(repl).not.toContain('# ref');
+    expect(JSON.parse(invalid).error).toBe('Invalid section');
+  });
+
+  it.each([false, true])('logs each tool call in debug mode (paused: %s)', async paused => {
+    const { refs } = await run({}, {}, { tags: ['+plugin/debug'], ...paused ? { request: { read: ['_notes'] } } : {} });
+    const log = refs.find((r: { title?: string }) => r.title === 'Jasper tool calls');
+    expect(log).toMatchObject({ sources: [paused ? 'spec:question' : 'ai:reply'], tags: expect.arrayContaining(['internal', '+plugin/log']) });
+    const calls = JSON.parse(log.comment.replace(/^```json\n|\n```$/g, ''));
+    expect(calls).toHaveLength(paused ? 8 : 7);
+    expect(calls[0]).toMatchObject({ name: 'jasper', args: JSON.stringify({ method: 'GET', path: '/api/v1/ref/page?query=_notes' }) });
+    expect(JSON.parse(calls[0].output)).toMatchObject({ status: 403 });
+    if (paused) expect(calls[7].name).toBe('request_auth');
+  });
+
+  it('does not log tool calls without debug', async () => {
+    const { refs } = await run({});
+    expect(refs.some((r: { title?: string }) => r.title === 'Jasper tool calls')).toBe(false);
+  });
+
+  it('does not modify the prompt when the model skips asking', async () => {
+    const skipped = await run({});
+    expect(skipped.refs).toHaveLength(1);
+    expect(skipped.create.mock.calls[0][0].tools).toContainEqual(expect.objectContaining({ name: 'request_auth' }));
+  });
+
+  it.each([true, false])('quits without a reply after a permission request (requestFirst: %s)', async requestFirst => {
+    const request = { role: 'ROLE_USER', write: ['_drafts'] };
+    const { refs, create, axios } = await run({}, {}, { request, requestFirst });
+    if (requestFirst) expect(axios.request).not.toHaveBeenCalled();
+    // A reply would be a +plugin/delta signature and stop the prompt from running again once answered.
+    expect(create).toHaveBeenCalledTimes(requestFirst ? 1 : 2);
+    expect(refs).toHaveLength(1);
+    expect(refs[0].url).toBe('spec:question');
+    expect(refs[0].plugins['plugin/llm/request']).toEqual(request);
+    expect(refs[0].plugins['_plugin/ai']).toMatchObject({ previousResponseId: 'auth', pending: [{ callId: 'auth-call' }] });
+  });
+
+  it('waits while a permission request is pending', async () => {
+    const { refs, create } = await run({}, {}, { tags: ['plugin/llm/request'], request: { read: ['_notes'] } });
+    expect(create).not.toHaveBeenCalled();
+    expect(refs).toHaveLength(0);
+  });
+
+  it.each([true, false])('resumes the paused turn with the user decision (approved: %s)', async approved => {
+    const paused = (await run({}, {}, { request: { read: ['_notes'] } })).refs[0].plugins['_plugin/ai'];
+    const settings = approved ? { read: ['_notes'] } : { askPermission: false };
+    const { refs, create } = await run(settings, {}, { requestFirst: true, tags: ['_plugin/ai'], plugins: { '_plugin/ai': paused } });
+    const call = create.mock.calls[0][0];
+    expect(call.previous_response_id).toBe('auth');
+    expect(call.input).toEqual([expect.objectContaining({ type: 'function_call_output', call_id: 'auth-call' })]);
+    expect(JSON.parse(call.input[0].output).granted).toBe(approved);
+    expect(call.tools.some((t: { name: string }) => t.name === 'request_auth')).toBe(approved);
+    // Writing the prompt again would leave the author's edit cursor stale after approving.
+    expect(refs.map((r: { url: string }) => r.url)).not.toContain('spec:question');
+  });
+
+  it('keeps images generated before a pause', async () => {
+    const paused = (await run({}, {}, { request: { read: ['_notes'] }, image: true })).refs[0].plugins['_plugin/ai'];
+    expect(paused.images).toEqual(['auth']);
+    const { retrieve, axios } = await run({ read: ['_notes'] }, {}, {
+      requestFirst: true, tags: ['_plugin/ai'], plugins: { '_plugin/ai': paused }, answer: '![Art](ai:part1)',
+    });
+    expect(retrieve).toHaveBeenCalledWith('auth');
+    expect(axios.post).toHaveBeenCalledWith('http://jasper.test/pub/api/v1/repl/cache', Buffer.from('png', 'base64'), expect.anything());
+  });
+
+  it('ignores forged paused turns', async () => {
+    const paused = (await run({}, {}, { request: { read: ['_notes'] } })).refs[0].plugins['_plugin/ai'];
+    const forged = { ...paused, previousResponseId: 'someone-else' };
+    const { create } = await run({}, {}, { requestFirst: true, tags: ['_plugin/ai'], plugins: { '_plugin/ai': forged } });
+    expect(create.mock.calls[0][0].previous_response_id).not.toBe('someone-else');
+  });
+
+  it('does not resume a paused turn after the author loses permissions', async () => {
+    const paused = (await run({}, {}, { request: { read: ['_notes'] } })).refs[0].plugins['_plugin/ai'];
+    const { create } = await run({ read: ['_notes'] }, {}, {
+      requestFirst: true, tags: ['_plugin/ai'], plugins: { '_plugin/ai': paused }, who: { user: false },
+    });
+    expect(create.mock.calls[0][0].previous_response_id).not.toBe('auth');
+  });
+
+  it('does not resume a paused turn after an attachment changes', async () => {
+    const paused = (await run({}, {}, { request: { read: ['_notes'] } })).refs[0].plugins['_plugin/ai'];
+    const { create } = await run({ read: ['_notes'] }, {}, {
+      requestFirst: true, tags: ['_plugin/ai'], plugins: { '_plugin/ai': paused }, sourceModified: '2026-02-01T00:00:00Z',
+    });
+    expect(create.mock.calls[0][0].previous_response_id).toBeUndefined();
+    expect(create.mock.calls[0][0].input.some((i: { type?: string }) => i.type === 'function_call_output')).toBe(false);
+  });
+
+  it('treats webhook GETs as writes for the replay guard', async () => {
+    const { create } = await run({ provider: 'bedrock' }, {}, { requestFirst: true, calls: [
+      { name: 'jasper', args: { method: 'GET', path: '/api/v1/ref/page?query=_notes' } },
+      { name: 'jasper', args: { method: 'GET', path: '/api/v1/webhook/mail' } },
+      { name: 'request_auth', args: { read: ['_notes'] } },
+    ] });
+    expect(JSON.parse(create.mock.calls[1][0].input.at(-1).output).error).toContain('Cannot request permissions after a write');
+  });
+
+  it('refuses permission requests after a write when the provider cannot resume the turn', async () => {
+    const { create, refs } = await run({ provider: 'bedrock' }, {}, { requestFirst: true, calls: [
+      { name: 'jasper', args: { method: 'GET', path: '/api/v1/ref/page?query=_notes' } },
+      { name: 'jasper', args: { method: 'POST', path: '/pub/api/v1/repl/ref', body: '[]' } },
+      { name: 'request_auth', args: { read: ['_notes'] } },
+    ] });
+    expect(JSON.parse(create.mock.calls[1][0].input.at(-1).output).error).toContain('Cannot request permissions after a write');
+    expect(refs[0].url).toBe('ai:reply');
+  });
+
+  it('rejects tool writes to the prompt and its response', async () => {
+    const { axios, create } = await run({}, {}, { requestFirst: true, calls: [
+      { name: 'jasper', args: { method: 'PATCH', path: '/api/v1/ref?url=spec:question', body: '{"plugins":{"plugin/llm":{"role":"ROLE_ADMIN"}}}' } },
+      { name: 'jasper', args: { method: 'PUT', path: '/api/v1/ref', body: '{"url":"ai:reply"}' } },
+      { name: 'jasper', args: { method: 'PATCH', path: '/api/v1/ref?url=spec:note', body: '[{"op":"replace","path":"/url","value":"spec:question"}]' } },
+      { name: 'jasper', args: { method: 'PATCH', path: '/api/v1/ref?url=spec:note', body: '[{"op":"move","from":"/title","path":""}]' } },
+    ] });
+    expect(axios.request).not.toHaveBeenCalled();
+    const errors = create.mock.calls[1][0].input.map(({ output }: { output: string }) => JSON.parse(output).error);
+    expect(errors).toEqual([...Array(2).fill('Tools cannot modify the prompt or its response'),
+      ...Array(2).fill('JSON Patch cannot change the url or origin')]);
+  });
+
+  it('rejects proactive requests when the admin disables them', async () => {
+    const { refs, create } = await run({}, {}, { askPermission: false, requestFirst: true, request: { read: ['_notes'] } });
+    expect(refs).toHaveLength(1);
+    expect(JSON.parse(create.mock.calls[1][0].input[0].output).error).toBeTruthy();
+  });
+
+  it('sets the selected User-Tag unless the admin enables author tag inheritance', async () => {
+    const selected = await run({}, { aiUserTag: '_user/helper' });
+    expect(selected.axios.request.mock.calls[0][0].headers['User-Tag']).toBe('_user/helper');
+    const inherited = await run({}, { aiUserTag: '_user/helper', inheritUserTag: true });
+    expect(inherited.axios.request.mock.calls[0][0].headers['User-Tag']).toBe('+user/alice');
+    await expect(run({}, { aiUserTag: 'public' })).rejects.toThrow('Invalid AI user tag');
+  });
+
+  it('keeps direct AI tool identity out of prompt permissions', async () => {
+    const prompt = { aiUserTag: '+user/root', inheritUserTag: true };
+    const restricted = await run(prompt, {}, { tag: 'plugin/delta/ai' });
+    const headers = restricted.axios.request.mock.calls[0][0].headers;
+    expect(headers['User-Tag']).toBeUndefined();
+    expect(headers['User-Role']).toBeUndefined();
+    const selected = await run(prompt, { aiUserTag: '+user/helper' }, { tag: 'plugin/delta/ai' });
+    expect(selected.axios.request.mock.calls[0][0].headers['User-Tag']).toBe('+user/helper');
+  });
+
+  it('rejects requests for full user identity', async () => {
+    const { refs, create } = await run({}, {}, { request: { inheritUserTag: true } });
+    expect(refs).toHaveLength(1);
+    expect(JSON.parse(create.mock.calls[2][0].input[0].output).error).toBeTruthy();
+  });
+
+  it('inherits only the admin-selected identity, disables asking and resumes the author’s response', async () => {
+    const admin = { aiUserTag: '+user/navi' };
+    const { refs, create, axios } = await run({}, admin, { askPermission: false });
+    expect(axios.request.mock.calls[0][0].headers).toEqual({ 'Local-Origin': '@test', 'User-Tag': '+user/navi' });
+    expect(JSON.parse(create.mock.calls[1][0].input[0].output)).toEqual({ error: 'Cannot read notes', status: 403 });
+    expect(create.mock.calls[0][0].tools).not.toContainEqual(expect.objectContaining({ name: 'request_auth' }));
+    expect(create.mock.calls[1][0].tools).not.toContainEqual(expect.objectContaining({ name: 'request_auth' }));
+    expect(refs).toHaveLength(1);
+    expect(refs[0].url).toBe('ai:reply');
+    expect(refs[0].tags).toContain('_plugin/ai');
+    const state = refs[0].plugins['_plugin/ai'];
+    expect(state.previousResponseId).toBe('last');
+    const resumed = await run({}, admin, { askPermission: false, parent: refs[0] });
+    expect(resumed.axios.get).toHaveBeenCalledWith('http://jasper.test/api/v1/ref',
+      expect.objectContaining({ params: { origin: '@test', url: 'ai:parent' } }));
+    expect(resumed.create.mock.calls[0][0].previous_response_id).toBe('last');
+    expect(resumed.create.mock.calls[0][0].input).toHaveLength(1);
+    const changed = await run({}, {}, { askPermission: false, parent: refs[0] });
+    expect(changed.create.mock.calls[0][0].previous_response_id).toBeUndefined();
+    const edited = await run({}, admin, { askPermission: false, parent: { ...refs[0], comment: 'Corrected' } });
+    expect(edited.create.mock.calls[0][0].previous_response_id).toBeUndefined();
+  });
+
+  it('skips other calls once permission is requested in the same batch', async () => {
+    const { axios, refs } = await run({}, {}, { requestFirst: true, tags: ['+plugin/debug'], calls: [
+      { name: 'request_auth', args: { read: ['_notes'] } },
+      { name: 'jasper', args: { method: 'DELETE', path: '/api/v1/ref?url=spec:note' } },
+    ] });
+    expect(axios.request).not.toHaveBeenCalled();
+    const log = refs.find((r: { title?: string }) => r.title === 'Jasper tool calls');
+    expect(JSON.parse(log.comment.replace(/^```json\n|\n```$/g, ''))[1].output).toContain('Skipped while waiting for permission');
+  });
+
+  it('saves bundle Exts and existing Refs through the capped jasper tool', async () => {
+    const { axios, bundle, refs } = await run({ json: true }, {}, { requestFirst: true, answer: JSON.stringify({
+      ref: [{ title: 'Re: Question', comment: 'Done' }, { url: 'https://example.com', title: 'Bookmark' }],
+      ext: [{ tag: 'books', name: 'Books' }],
+    }) });
+    expect(bundle.ext).toBeUndefined();
+    expect(refs.map((r: { url: string }) => r.url)).not.toContain('https://example.com');
+    expect(axios.request.mock.calls.map(([c]) => [c.method, c.url, c.data])).toEqual([
+      ['POST', 'http://jasper.test/api/v1/ref', expect.objectContaining({ url: 'https://example.com', tags: ['user/alice'] })],
+      ['POST', 'http://jasper.test/api/v1/ext', { tag: 'books', name: 'Books' }],
+    ]);
+    expect(axios.request.mock.calls[0][0].headers['X-XSRF-TOKEN']).toBeTruthy();
+    expect(refs).toContainEqual(expect.objectContaining({ comment: 'Could not save https://example.com: Cannot read notes' }));
+  });
+
+  it('restarts with the full context when the saved conversation is gone', async () => {
+    const admin = { aiUserTag: '+user/navi' };
+    const { refs } = await run({ systemPrompt: 'Be brief' }, admin, { requestFirst: true });
+    const { create } = await run({ systemPrompt: 'Be brief' }, admin, { requestFirst: true, parent: refs[0], expired: true });
+    expect(create.mock.calls[0][0].previous_response_id).toBe('last');
+    expect(create.mock.calls[1][0].previous_response_id).toBeUndefined();
+    expect(create.mock.calls[1][0].input.length).toBeGreaterThan(create.mock.calls[0][0].input.length);
+    expect(create.mock.calls[0][0].input.some((m: { role: string }) => m.role === 'system')).toBe(false);
+    expect(create.mock.calls[0][0].instructions).toContain('Be brief');
+  });
+
+  it('merges user variants and origin-qualified grants into the ceiling', async () => {
+    const { axios } = await run({ read: ['_notes/art', '_books', '_other', '_exact', '_all/x', '_user/alice'] }, {}, { requestFirst: true, calls: [
+      { name: 'jasper', args: { method: 'GET', path: '/api/v1/ref/page?query=_notes' } },
+    ] });
+    expect(axios.request.mock.calls[0][0].headers['Read-Access']).toBe('_notes/art@test,_books@test,_all/x@test');
+  });
+
+  it('uses admin Navi overrides, not Navi defaults or per-Ref Navi fields', async () => {
+    const get = vi.fn(async (url: string, { params }) => {
+      if (url.endsWith('/plugin')) return { data: params.tag === 'plugin/llm'
+        ? { defaults: { role: 'ROLE_VIEWER', provider: 'openai', model: 'global' } }
+        : { config: { llm: { model: 'navi', maxTokens: 75 } }, defaults: { model: 'ignored' } } };
+      return { data: { content: [] } };
+    });
+    const require = (name: string) => ({
+      fs: { readFileSync: () => JSON.stringify({
+        url: 'spec:test', tags: ['plugin/delta/ai/navi'],
+        plugins: { 'plugin/llm': { maxTokens: 50 }, 'plugin/delta/ai/navi': { maxTokens: 100 } },
+      }) },
+      axios: { get }, uuid: { v4: () => 'test-id' },
+    })[name];
+    const log = vi.fn();
+    await new Function('require', 'process', 'console', `return (async () => {${naviQueryPlugin.config?.script}})()`)(
+      require, { env: { JASPER_API: 'http://jasper.test' } }, { log, error: vi.fn() });
+    expect(JSON.parse(log.mock.calls[0][0]).ref[0].plugins['plugin/llm']).toMatchObject({
+      role: 'ROLE_VIEWER', provider: 'openai', model: 'navi', maxTokens: 50,
+    });
+  });
+
+  it('ignores a missing plugin/llm and drops lower layer provider settings when switching providers', async () => {
+    const get = vi.fn(async (url: string, { params }) => {
+      if (url.endsWith('/plugin')) {
+        if (params.tag === 'plugin/llm') throw { response: { status: 404 } };
+        return { data: { config: { llm: { provider: 'anthropic', model: 'claude', apiKeyTag: '+plugin/secret/claude' } } } };
+      }
+      return { data: { content: [] } };
+    });
+    const require = (name: string) => ({
+      fs: { readFileSync: () => JSON.stringify({
+        url: 'spec:test', tags: ['plugin/delta/ai/navi'], plugins: { 'plugin/llm': { provider: 'openai' } },
+      }) },
+      axios: { get }, uuid: { v4: () => 'test-id' },
+    })[name];
+    const log = vi.fn();
+    await new Function('require', 'process', 'console', `return (async () => {${naviQueryPlugin.config?.script}})()`)(
+      require, { env: { JASPER_API: 'http://jasper.test' } }, { log, error: vi.fn() });
+    const config = JSON.parse(log.mock.calls[0][0]).ref[0].plugins['plugin/llm'];
+    expect(config.provider).toBe('openai');
+    expect(config.model).toBeUndefined();
+    expect(config.apiKeyTag).toBeUndefined();
+  });
+});
 
 describe('aiQueryPlugin', () => {
   it('downloads media and retries without it when the provider rejects it', async () => {
@@ -1132,6 +1512,7 @@ describe('aiQueryPlugin', () => {
       'axios': axios,
       'fs': { readFileSync: () => JSON.stringify({ url: 'spec:question', tags: ['plugin/delta/ai', '+user/alice'] }) },
       'openai': OpenAi,
+      'crypto': crypto,
     })[module];
     const run = new Function(
       'require',

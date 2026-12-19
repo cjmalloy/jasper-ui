@@ -5,14 +5,18 @@ import { forwardRef, ViewContainerRef } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import * as Handlebars from 'handlebars/dist/cjs/handlebars';
+import { DateTime } from 'luxon';
 
+import { aiMod } from '../../mods/ai/ai';
 import { AdminService } from '../../service/admin.service';
+import { AuthzService } from '../../service/authz.service';
 import { ConfigService } from '../../service/config.service';
 import { WakeLockService } from '../../service/wake-lock.service';
 import { Store } from '../../store/store';
 import { createEmbed, EMBED_NESTING } from '../../util/embed';
 import { EmbedPlaceholderComponent } from '../embed-placeholder/embed-placeholder.component';
 import { ViewerComponent } from './viewer.component';
+import { BusService } from '../../service/bus.service';
 
 describe('ViewerComponent', () => {
   let component: ViewerComponent;
@@ -91,7 +95,7 @@ describe('ViewerComponent', () => {
     });
 
     it('does not fire events or emit refs', () => {
-      const bus = TestBed.inject(Store).eventBus;
+      const bus = TestBed.inject(BusService);
       const fire = vi.spyOn(bus, 'fire');
       const http = TestBed.inject(HttpTestingController);
       const api = component.uiActions();
@@ -211,6 +215,62 @@ describe('ViewerComponent', () => {
     placeholder.destroy();
     expect(view.destroyed).toBe(true);
     expect(destroy).toHaveBeenCalledOnce();
+  });
+
+  describe('AI permission request plugin UI', () => {
+    const plugin = aiMod.plugin!.find(p => p.tag === 'plugin/llm/request')!;
+    const settings = { model: 'custom', role: 'ROLE_EDITOR', read: ['_old', '_notes'] };
+
+    beforeAll(() => {
+      const script = plugin.config!.snippet!.match(/<script>([\s\S]*)<\/script>/i)![1];
+      new Function('Handlebars', script)(Handlebars);
+    });
+
+    function render(author = '+user/alice', writable = true) {
+      const admin = TestBed.inject(AdminService);
+      vi.spyOn(admin, 'getPluginUi').mockReturnValue([plugin]);
+      vi.spyOn(admin, 'getPlugin').mockImplementation(tag => tag === plugin.tag ? plugin : undefined);
+      vi.spyOn(TestBed.inject(AuthzService), 'writeAccess').mockReturnValue(writable);
+      TestBed.inject(Store).account.tag.set('+user/alice');
+      fixture.componentRef.setInput('ref', {
+        url: 'spec:prompt', origin: '', modifiedString: 'cursor', modified: DateTime.now(),
+        tags: [author, plugin.tag, 'plugin/llm'],
+        plugins: {
+          'plugin/llm': settings,
+          [plugin.tag]: { role: 'ROLE_USER', read: ['_notes', '_books'], tagWrite: ['+reports'] },
+        },
+      });
+      fixture.detectChanges();
+      return fixture.nativeElement as HTMLElement;
+    }
+
+    it.each(['approve', 'cancel'])('handles %s through the viewer patch API', async decision => {
+      const el = render();
+      const button = el.querySelector<HTMLButtonElement>('.ai-permission-request .' + decision)!;
+      expect(el.textContent).toContain('Role: ROLE_USER; Read Access: _notes, _books; Tag Write Access: +reports');
+      await vi.waitFor(() => expect(button.onclick).toBeTruthy());
+      button.click();
+      const req = TestBed.inject(HttpTestingController).expectOne(r => r.method === 'PATCH');
+      expect(req.request.params.get('cursor')).toBe('cursor');
+      expect(req.request.body).toEqual({
+        tags: ['+user/alice', 'plugin/llm'],
+        plugins: {
+          [plugin.tag]: null,
+          'plugin/llm': decision === 'approve'
+            ? { ...settings, read: ['_old', '_notes', '_books'], tagWrite: ['+reports'] }
+            : { ...settings, askPermission: false },
+        },
+      });
+      req.flush('2026-01-01T00:00:00Z');
+    });
+
+    it('hides the controls from other editors', () => {
+      expect(render('+user/bob').querySelector('.ai-permission-request')).toBeNull();
+    });
+
+    it('hides the controls on read-only prompts', () => {
+      expect(render('+user/alice', false).querySelector('.ai-permission-request')).toBeNull();
+    });
   });
 
   it('hydrates plugin UIs once until the Ref changes', () => {

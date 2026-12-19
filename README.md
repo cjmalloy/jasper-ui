@@ -151,7 +151,34 @@ source of this Ref is the URL to be reposted.
 30. **AI:** Send Refs to an AI for responses, including images, audio, video, and PDFs.
 Includes support for DALL·E and Neo Banana image generation, a Navi chat assistant,
 automatic summarization, and translation. Configurable LLM settings with optional web search
-context.
+context. In **Settings → Setup → config**, edit a mod's admin settings alongside its default
+values. Navi merges `plugin/llm` defaults, the admin-only `plugin/delta/ai/navi.config.llm`
+overrides, and the Ref's `plugin/llm` settings in that order. Navi and AI prompts with explicit permissions
+can call Jasper under `/api/v1/` and `/pub/api/v1/`. Writes under `/api/v1/` send a
+matching CSRF cookie and header, since the script is not a browser.
+The `jasper_docs` tool returns condensed YAML docs for those endpoints, inlined in `tools.ts`.
+By default tools have the access of an anonymous request, so the server's
+`JASPER_DEFAULT_ROLE` and default access lists are the floor for every tool call; the
+development Compose files set `ROLE_ADMIN` and should not be used with tools. Set `role`, `read`, `write`, `tagRead`, and `tagWrite`
+for restricted grants capped at the author's permissions. Only the AI and Navi admin forms
+control the `User-Tag` sent to Jasper. **Inherit user tag** (`inheritUserTag`) lets the AI
+act on the author's behalf with all of the author's permissions. Turn it off to select a fixed
+`+user/...` or `_user/...` account (`aiUserTag`) instead. Jasper grants the full permissions
+of the selected account, and permission requests are disabled. Since anyone who can add
+the author's user tag to a Ref can prompt as that author, only inherit the user tag when user tags
+are not shared. Leave both options unset to use restricted grants.
+Use a least-privileged account: tool results are sent to the provider and can appear in replies.
+Extra Refs and Exts returned in the AI bundle are saved through the same
+capped `jasper` tool, and failures are attached as logs.
+The model can call `request_auth` before making a Jasper call or after a denial.
+Denied calls return the error and suggested permissions, but the model decides
+which permissions to request, if any. Only `request_auth`
+adds `plugin/llm/request` to the original prompt; it never grants access. In the plugin UI
+on that prompt, the author can choose **OK** to merge the listed permissions into the Ref's `plugin/llm`
+settings or **Cancel** to dismiss the request without changing permissions. Set
+`plugin/llm.config.askPermission` to `false` to return only the error and disable `request_auth`.
+Stored Responses conversations resume from the private `_plugin/ai` on the parent reply
+only when the author, AI configuration, and permission scope match.
 31. **Delta:** Apply server-side scripts to transform Refs. Includes a scheduler for running
 scripts on configurable intervals.
 32. **RSS/Atom Feed:** Import entries from an RSS or Atom feed. The feed will be scraped on an
@@ -218,6 +245,56 @@ before snippets run:
 
 ```json
 { "libs": ["d3@7", { "ref": "cache:...", "integrity": "sha384-...", "name": "lodash" }] }
+```
+
+### Mod API
+Mod scripts can use the `window.jasper` global, which is set before mods load:
+
+| Field     | Description                                                                                         |
+|-----------|-----------------------------------------------------------------------------------------------------|
+| `lib`     | Load shared libraries (see [Mod Libraries](#mod-libraries)).                                        |
+| `libSync` | Get a library that has already loaded, or `undefined`.                                              |
+| `libs`    | Versions of the loaded libraries, by name.                                                          |
+| `config`  | Client config, such as the `api` URL.                                                               |
+| `store`   | App state as Angular signals, such as `store.account` and `store.origins`.                          |
+| `bus`     | Fire app events.                                                                                    |
+| `actions` | UI operations which fire events and refresh views, such as `event`, `tag`, `respond` and `download`. |
+| `api`     | Raw server API: `refs`, `exts`, `users`, `plugins`, `templates`, `tagging`, `fn`, `origins`, `proxy`, `graph`, `backups` and `profiles`. |
+
+Prefer `actions` so the UI stays up to date. Use `api` for anything else. Its requests go through the
+client, so auth and CSRF are handled. Methods return RxJS Observables. In plugin UI templates, use the
+template's own `actions` instead, which is bound to the Ref and stays local in editor previews:
+
+```js
+const thumbnail = ref => jasper.actions.tag('plugin/thumbnail', ref);
+jasper.api.refs.page({ query: 'science', size: 5 }).subscribe(page => console.log(page.content));
+jasper.api.fn.run('fn/hello', { method: 'POST', body: { name: 'world' } }).subscribe(console.log);
+```
+
+App events are dispatched on `window` as `CustomEvent`s, with the event in `detail`. Event actions
+and `jasper.bus.fire()` dispatch the same events. Call `preventDefault()` to handle an event yourself:
+
+```js
+addEventListener('my-mod/hello', ({ detail: { ref, user } }) => console.log(ref?.url || user?.tag));
+jasper.bus.fire('my-mod/hello', { url: 'https://example.com' });
+```
+
+Events named `<method>:fn/<path>`, such as `post:fn/hello`, also call the `fn/<path>` server
+function. The function is skipped if a listener calls `preventDefault()`.
+
+### Entity Actions
+Plugin and Template `actions` are shown on Refs by default. Set `type` to `ext`, `user`, `plugin` or
+`template` to show the action on that entity instead. Add one action for each type to show it on.
+Event, response, emit and download actions support types; tag actions only apply to Refs.
+
+* **Event:** fires the event with the entity in `detail` under its type, such as `detail.user`.
+  `<method>:fn/<path>` events send it to the server function in the `type`, `tag` and `tagOrigin`
+  query params (Refs use `url` and `refOrigin`).
+* **Response:** responds to the `tag:/<tag>` URL of the entity, such as `tag:/+user/bob`.
+* **Emit** and **download:** the Handlebars template is given the entity instead of a Ref.
+
+```json
+{ "actions": [{ "type": "user", "event": "post:fn/invite", "label": "invite", "global": true }] }
 ```
 
 ## Coming Soon

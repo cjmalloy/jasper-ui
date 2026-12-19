@@ -149,6 +149,7 @@ export const pluginSchema: Schema = {
 };
 
 export interface PluginApi {
+  isAuthor?: boolean;
   comment: (comment: string) => void;
   event: (event: string) => void;
   emit: (a: EmitAction) => void;
@@ -157,6 +158,7 @@ export interface PluginApi {
    * Call the server function enabled by the fn/{path} Template.
    */
   fn: <T = any>(template: string, options?: FnOptions) => Observable<T>;
+  /** A null plugin value removes both the plugin data and its tag. */
   patch?: (patch: Partial<Ref>) => void;
   tag: (tag: string) => void;
   respond: (response: string, clear?: string[]) => void;
