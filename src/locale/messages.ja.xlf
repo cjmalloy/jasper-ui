@@ -7971,6 +7971,32 @@ Each response contains the converted Markdown from a specific source format.</so
         <source>Grant admin permissions in the sub-origin to all signing users.</source>
         <target>署名したすべてのユーザーにサブオリジンの管理者権限を付与します。</target>
       </trans-unit>
+      <trans-unit id="6648086317761797034" datatype="html">
+        <source>🏛️📬️ Origin Outbox</source>
+        <target>🏛️📬️ オリジン送信トレイ</target>
+      </trans-unit>
+      <trans-unit id="7857898878217525457" datatype="html">
+        <source>Let a remote user pull their messages from an outbox sub-origin.
+      Every Ref in the remote&apos;s outbox (plugin/outbox/{remote}) is pushed to the outbox,
+      and the remote user may read their own mailbox there.
+      The push goes through the server&apos;s own API, so it must accept writes the same way as scripts.</source>
+        <target>リモートユーザーが送信トレイサブオリジンからメッセージをプルできるようにします。
+      リモートの送信トレイ (plugin/outbox/{remote}) のすべてのRefが送信トレイにプッシュされ、
+      リモートユーザーはそこで自分のメールボックスを読むことができます。
+      プッシュはサーバー自身のAPIを経由するため、スクリプトと同じ方法で書き込みを受け付ける必要があります。</target>
+      </trans-unit>
+      <trans-unit id="4757412079977813510" datatype="html">
+        <source>outbox</source>
+        <target>送信トレイ</target>
+      </trans-unit>
+      <trans-unit id="8553901967835256788" datatype="html">
+        <source>Push this remote&apos;s outbox to a sub-origin that this user may pull their messages from.</source>
+        <target>このリモートの送信トレイを、このユーザーがメッセージをプルできるサブオリジンにプッシュします。</target>
+      </trans-unit>
+      <trans-unit id="6892781755446270851" datatype="html">
+        <source>Are you sure you want to let this user pull their messages from an outbox?</source>
+        <target>このユーザーが送信トレイからメッセージをプルできるようにしてもよろしいですか？</target>
+      </trans-unit>
       <trans-unit id="1269111960920949095" datatype="html">
         <source>Modified:</source>
         <target>更新日時:</target>
