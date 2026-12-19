@@ -240,6 +240,21 @@ describe('Navi Jasper tools', () => {
       ...Array(2).fill('JSON Patch cannot change the url or origin')]);
   });
 
+  it('routes cache calls through the repl cache instead of the proxy', async () => {
+    const { axios, create } = await run({}, {}, { requestFirst: true, calls: [
+      { name: 'jasper', args: { method: 'GET', path: '/api/v1/proxy?url=https://outside.test/' } },
+      { name: 'jasper', args: { method: 'GET', path: '/api/v1//Proxy/prefetch/a.html?url=https://outside.test/' } },
+      { name: 'jasper', args: { method: 'POST', path: '/api/v1/proxy', body: 'cG5n' } },
+      { name: 'jasper', args: { method: 'POST', path: '/pub/api/v1/repl/cache?mime=image/png', body: 'cG5n' } },
+    ] });
+    expect(axios.request).toHaveBeenCalledTimes(1);
+    expect(axios.request.mock.calls[0][0]).toMatchObject({
+      url: 'http://jasper.test/pub/api/v1/repl/cache?mime=image/png', data: Buffer.from('png'),
+    });
+    const errors = create.mock.calls[1][0].input.slice(0, 3).map(({ output }: { output: string }) => JSON.parse(output).error);
+    expect(errors).toEqual(Array(3).fill('Use /pub/api/v1/repl/cache instead of the proxy'));
+  });
+
   it('rejects proactive requests when the admin disables them', async () => {
     const { refs, create } = await run({}, {}, { askPermission: false, requestFirst: true, request: { read: ['_notes'] } });
     expect(refs).toHaveLength(1);
