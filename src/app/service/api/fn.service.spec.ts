@@ -3,9 +3,7 @@ import { provideHttpClient, withInterceptorsFromDi, withXhr } from '@angular/com
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { config } from 'rxjs';
 
-import { Store } from '../../store/store';
 import { FnService } from './fn.service';
 
 describe('FnService', () => {
@@ -46,29 +44,5 @@ describe('FnService', () => {
     expect(req.request.responseType).toBe('text');
     req.flush('https://example.com/rss');
     expect(result).toBe('https://example.com/rss');
-  });
-
-  it('posts to the server function on post:fn/ events', () => {
-    TestBed.inject(Store).eventBus.fire('post:fn/oembed/defaults');
-    const req = httpMock.expectOne(r => r.url.endsWith('/api/v1/fn/oembed/defaults'));
-    expect(req.request.method).toBe('POST');
-    req.flush(null);
-  });
-
-  it.each([
-    [403, 'Forbidden'],
-    [404, 'Not Found'],
-  ])('ignores a missing Template on post:fn/ events (%i)', async (status, statusText) => {
-    const errors: any[] = [];
-    config.onUnhandledError = e => errors.push(e);
-    try {
-      TestBed.inject(Store).eventBus.fire('post:fn/oembed/defaults');
-      httpMock.expectOne(r => r.url.endsWith('/api/v1/fn/oembed/defaults'))
-        .flush(null, { status, statusText });
-      await new Promise(r => setTimeout(r));
-      expect(errors).toEqual([]);
-    } finally {
-      config.onUnhandledError = null;
-    }
   });
 });

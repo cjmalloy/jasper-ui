@@ -6,9 +6,10 @@ import { catchError, concat, defer, last, map, merge, Observable, of, Subscripti
 import { tap } from 'rxjs/operators';
 import { PluginApi } from '../model/plugin';
 import { equalsRef, Ref, writeRef } from '../model/ref';
-import { Action, DownloadAction, downloadModel, EmitAction, emitModels } from '../model/tag';
+import { Action, DownloadAction, downloadModel, EmitAction, emitModels, Tag } from '../model/tag';
 import { deleteNotice } from '../mods/delete';
 import { Store } from '../store/store';
+import { Type } from '../store/view';
 import { merge3 } from '../util/diff';
 import { downloadRef, downloadTag, file, saveAs } from '../util/download';
 import { hasPrefix, hasTag, subOrigin } from '../util/tag';
@@ -20,6 +21,7 @@ import { RefService } from './api/ref.service';
 import { StompService } from './api/stomp.service';
 import { TaggingService } from './api/tagging.service';
 import { AuthzService } from './authz.service';
+import { BusService } from './bus.service';
 
 @Injectable({
   providedIn: 'root'
@@ -31,10 +33,10 @@ export class ActionService {
   private exts = inject(ExtService);
   private tags = inject(TaggingService);
   private backups = inject(BackupService);
-  private fns = inject(FnService);
+  private fn = inject(FnService);
   private store = inject(Store);
+  private bus = inject(BusService);
   private stomp = inject(StompService);
-
 
   wrap(ref?: Ref): PluginApi {
     let o: Subscription | undefined = undefined;
@@ -57,7 +59,7 @@ export class ActionService {
       download: (a: DownloadAction) => {
         this.download(a, ref);
       },
-      fn: (template, options) => this.fns.run(template, options),
+      fn: (template, options) => this.fn.run(template, options),
       tag: (tag: string) => {
         if (!ref) throw 'Error: No ref to tag';
         this.tag(tag, ref);
@@ -127,39 +129,62 @@ export class ActionService {
     if (!tasks.length) return of(null);
     const stream$ = concat(...tasks).pipe(last());
     return reload && !deleted
-      ? this.store.eventBus.runAndReload$(stream$, ref)
-      : this.store.eventBus.catchError$(stream$, ref);
+      ? this.bus.runAndReload$(stream$, ref)
+      : this.bus.catchError$(stream$, ref);
+  }
+
+  /**
+   * Apply actions to an Ext, User, Plugin or Template.
+   * Responses are made to the tag:/{tag} URL of the entity, toggled by the
+   * response state of the tag:/{tag} Ref if given.
+   */
+  applyEntity$(actions: Action | Action[], type: Exclude<Type, 'ref'>, entity: Tag, responseRef?: Ref) {
+    if (!isArray(actions)) actions = [actions];
+    const tasks: Observable<any>[] = [];
+    for (const a of actions) {
+      if ('response' in a) tasks.push(this.respond$(a.response, a.clear || [], responseRef || { url: 'tag:/' + entity.tag }));
+      if ('event' in a) tasks.push(this.bus.fireEntity$(a.event, { [type]: entity }));
+      if ('emit' in a) tasks.push(this.emit$(a, undefined, entity));
+      if ('download' in a) tasks.push(this.download$(a, undefined, entity));
+    }
+    if (!tasks.length) return of(null);
+    return concat(...tasks).pipe(last());
   }
 
   event(event: string, ref?: Ref, repost?: Ref) {
-    this.store.eventBus.fire(event, ref, repost);
+    this.bus.fire(event, ref, repost);
   }
 
   event$(event: string, ref?: Ref, repost?: Ref) {
-    this.store.eventBus.fire(event, ref, repost);
-    return of(null);
+    return this.bus.fire$(event, ref, repost);
   }
 
   emit(a: EmitAction, ref?: Ref) {
-    this.emit$(a, ref).subscribe();
+    if (ref) {
+      this.bus.runAndReload(this.emit$(a, ref), ref);
+    } else {
+      this.emit$(a).subscribe();
+    }
   }
 
-  emit$(a: EmitAction, ref?: Ref) {
-    const models = emitModels(a, ref, this.store.account.localTag());
-    const uploads = [
-      ...models.ref.map(ref => this.refs.create(ref)),
-      ...models.ext.map(ext => this.exts.create(ext)),
-    ];
-    return concat(...uploads).pipe(last());
+  emit$(a: EmitAction, ref?: Ref, entity?: Tag) {
+    return defer(() => {
+      const models = emitModels(a, ref, this.store.account.localTag(), entity);
+      const uploads = [
+        ...models.ref.map(ref => this.refs.create(ref)),
+        ...models.ext.map(ext => this.exts.create(ext)),
+      ];
+      return concat(...uploads).pipe(last());
+    });
   }
 
   download(a: DownloadAction, ref?: Ref) {
     this.download$(a, ref).subscribe();
   }
 
-  download$(a: DownloadAction, ref?: Ref) {
+  download$(a: DownloadAction, ref?: Ref, entity?: Tag) {
     return defer(() => {
-      const model = downloadModel(a, ref, this.store.account.localTag());
+      const model = downloadModel(a, ref, this.store.account.localTag(), entity);
       if (model?.url) {
         downloadRef(model);
       } else if (model?.tag) {
@@ -213,7 +238,7 @@ export class ActionService {
         return throwError(() => err);
       }),
       switchMap(() => this.refs.get(ref.url, this.store.account.origin())),
-      tap(localRef => this.store.eventBus.fire('copied', ref, localRef)),
+      tap(localRef => this.bus.fire('copied', ref, localRef)),
     );
   }
 
@@ -232,15 +257,15 @@ export class ActionService {
       tap((cursor: string) => {
         if (isComment) {
           if (cursor) {
-            this.store.eventBus.reload(notice());
+            this.bus.reload(notice());
           } else {
-            this.store.eventBus.refresh({ ...notice(), metadata: ref.metadata });
-            this.store.eventBus.fire('deleted', ref);
+            this.bus.refresh({ ...notice(), metadata: ref.metadata });
+            this.bus.fire('deleted', ref);
           }
         } else {
-          this.store.eventBus.fire('deleted', ref);
+          this.bus.fire('deleted', ref);
           if (this.store.account.mod && cursor) {
-            this.store.eventBus.reload(ref);
+            this.bus.reload(ref);
           }
         }
       }),
@@ -253,15 +278,15 @@ export class ActionService {
     return this.refs.delete(ref.url, ref.origin).pipe(
       tap(() => {
         if (isComment) {
-          this.store.eventBus.refresh(notice());
+          this.bus.refresh(notice());
         }
-        this.store.eventBus.fire('deleted', ref);
+        this.bus.fire('deleted', ref);
       }),
     );
   }
 
   comment(comment: string, ref: Ref) {
-    this.store.eventBus.runAndRefresh(this.comment$(comment, ref), ref);
+    this.bus.runAndRefresh(this.comment$(comment, ref), ref);
   }
 
   comment$(comment: string, ref: Ref) {
@@ -292,10 +317,10 @@ export class ActionService {
 
   patch(patch: Partial<Ref>, ref: Ref) {
     if (Object.values(patch.plugins || {}).includes(null)) {
-      this.store.eventBus.runAndReload(this.patch$(patch, ref), ref);
+      this.bus.runAndReload(this.patch$(patch, ref), ref);
       return;
     }
-    this.store.eventBus.runAndRefresh(this.patch$(patch, ref), ref);
+    this.bus.runAndRefresh(this.patch$(patch, ref), ref);
   }
 
   patch$(patch: Partial<Ref>, ref: Ref): Observable<string> {
@@ -331,7 +356,7 @@ export class ActionService {
   }
 
   tag(tag: string, ref: Ref) {
-    this.store.eventBus.runAndReload(this.tag$(tag, ref), ref);
+    this.bus.runAndReload(this.tag$(tag, ref), ref);
   }
 
   tag$(tag: string, ref: Ref) {
@@ -340,7 +365,7 @@ export class ActionService {
   }
 
   respond(response: string, clear: string[], ref: Ref) {
-    this.store.eventBus.runAndRefresh(this.respond$(response, clear, ref), ref);
+    this.bus.runAndRefresh(this.respond$(response, clear, ref), ref);
   }
 
   respond$(response: string, clear: string[], ref: Ref) {

@@ -38,6 +38,9 @@
   @if (created() && store.account.admin) {
     <app-confirm-action [action]="delete$" i18n>delete</app-confirm-action>
   }
+  @if (created()) {
+    <app-action-list [entity]="template()" type="template" (error)="serverError.set($event)" />
+  }
 </div>
 
 @if (editing()) {
@@ -63,6 +66,9 @@
     </span>
   </form>
 } @else if (viewSource()) {
+  @for (e of serverError(); track e) {
+    <div class="error">{{ e }}</div>
+  }
   <form class="form" [formGroup]="editForm">
     <app-template-form [group]="editForm" />
   </form>

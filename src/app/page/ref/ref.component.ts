@@ -32,6 +32,7 @@ import { Store } from '../../store/store';
 import { ThreadStore } from '../../store/thread';
 import { markRead } from '../../util/response';
 import { hasTag, isAuthorTag, localPluginResponses, pluginResponses, privateTag, top } from '../../util/tag';
+import { BusService } from '../../service/bus.service';
 
 @Component({
   selector: 'app-ref-page',
@@ -51,6 +52,7 @@ export class RefPage implements HasChanges {
   config = inject(ConfigService);
   admin = inject(AdminService);
   store = inject(Store);
+  bus = inject(BusService);
   private refs = inject(RefService);
   private ts = inject(TaggingService);
   private router = inject(Router);
@@ -301,7 +303,7 @@ export class RefPage implements HasChanges {
           modifiedString: current.modifiedString,
         };
         this.store.view.setRef(merged, this.store.view.top());
-        this.store.eventBus.refresh(this.store.view.ref());
+        this.bus.refresh(this.store.view.ref());
       });
     }
   }

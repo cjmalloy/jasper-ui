@@ -9,6 +9,7 @@ import { ActionService } from '../../service/action.service';
 import { ConfigService } from '../../service/config.service';
 import { Store } from '../../store/store';
 import { TodoItemComponent } from './item/item.component';
+import { BusService } from '../../service/bus.service';
 
 @Component({
   selector: 'app-todo',
@@ -29,6 +30,7 @@ import { TodoItemComponent } from './item/item.component';
 export class TodoComponent {
   config = inject(ConfigService);
   private store = inject(Store);
+  private bus = inject(BusService);
   private actions = inject(ActionService);
 
 
@@ -105,7 +107,7 @@ export class TodoComponent {
       tap(() => {
         if (!this.local()) {
           this.copied.emit(this.store.account.origin());
-          this.store.eventBus.refresh(this.ref());
+          this.bus.refresh(this.ref());
         }
       }),
     );

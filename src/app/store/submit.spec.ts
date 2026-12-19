@@ -4,11 +4,12 @@ import JSZip from 'jszip';
 import { Ext } from '../model/ext';
 import { Ref } from '../model/ref';
 import { zippedCacheFiles } from '../util/zip';
-import { EventBus } from './bus';
+import { BusService } from '../service/bus.service';
+import { TestBed } from '@angular/core/testing';
 import { SubmitStore } from './submit';
 
 describe('SubmitStore immutable state', () => {
-  const createStore = () => new SubmitStore({} as any, new EventBus());
+  const createStore = () => new SubmitStore({} as any, TestBed.inject(BusService));
 
   it('copies provided collection arrays', () => {
     const store = createStore();
@@ -56,7 +57,7 @@ describe('SubmitStore immutable state', () => {
 
 describe('SubmitStore cache files', () => {
   it('keeps the first cache file when two zips share an ID', async () => {
-    const store = new SubmitStore({} as any, new EventBus());
+    const store = new SubmitStore({} as any, TestBed.inject(BusService));
     const first = new JSZip();
     first.file('cache/a', 'first');
     const second = new JSZip();
@@ -82,7 +83,7 @@ describe('SubmitStore cache files', () => {
       const store = new SubmitStore({ routeSnapshot: () => ({
         queryParams: { url, tag },
         firstChild: { firstChild: { routeConfig: { path: 'text' } } },
-      }) } as any, new EventBus());
+      }) } as any, TestBed.inject(BusService));
       store.submitGenId.set([{ tag: 'plugin/thread', config: { submit: 'thread', genId: true, submitText: true } }] as any);
       expect(store.text()).toBe(text);
     });

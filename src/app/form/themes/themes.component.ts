@@ -22,6 +22,7 @@ export class ThemesFormComponent {
   readonly fieldName = input('themes');
   readonly label = input($localize `theme`);
   readonly group = input.required<UntypedFormGroup>();
+  readonly disabled = input(false);
 
   readonly keys = computed(() => {
     this.rootControlState();
@@ -46,10 +47,12 @@ export class ThemesFormComponent {
   }
 
   addTheme(name: string, value = newTheme()) {
+    if (this.disabled()) return;
     this.themes()?.addControl(name, this.fb.control(value));
   }
 
   removeTheme(name: string) {
+    if (this.disabled()) return;
     this.themes()?.removeControl(name);
   }
 

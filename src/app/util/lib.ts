@@ -250,5 +250,3 @@ function evalLib(code: string, global?: string) {
   new Function('module', 'exports', 'require', 'define', code)(module, module.exports, require, undefined);
   return global ? (globalThis as any)[global] : module.exports;
 }
-
-(window as any).jasper = { ...(window as any).jasper, lib, libSync, libs };

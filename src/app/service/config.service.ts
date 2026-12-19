@@ -5,9 +5,10 @@ import { DateTime } from 'luxon';
 import { tap } from 'rxjs/operators';
 import { environment } from '../../environments/environment';
 
+let instance: ConfigService;
+
 export function config(): ConfigService {
-  // @ts-ignore
-  return window.configService;
+  return instance;
 }
 
 function mediaSignal(query: string) {
@@ -70,8 +71,7 @@ export class ConfigService {
   readonly noHover = mediaSignal('(hover: none)');
 
   constructor() {
-    // @ts-ignore
-    window.configService = this;
+    instance = this;
   }
 
   private _base?: string;

@@ -65,6 +65,7 @@ import { ThreadSummaryComponent } from '../../comment/thread-summary/thread-summ
 import { LoadingComponent } from '../../loading/loading.component';
 import { NavComponent } from '../../nav/nav.component';
 import { ViewerComponent } from '../../viewer/viewer.component';
+import { BusService } from '../../../service/bus.service';
 
 @Component({
   selector: 'app-blog-entry',
@@ -91,6 +92,7 @@ export class BlogEntryComponent implements HasChanges {
   private config = inject(ConfigService);
   admin = inject(AdminService);
   store = inject(Store);
+  bus = inject(BusService);
   private auth = inject(AuthzService);
   private editor = inject(EditorService);
   private refs = inject(RefService);
@@ -158,22 +160,14 @@ export class BlogEntryComponent implements HasChanges {
       this.refInput();
       untracked(() => this.submittingSubscription?.unsubscribe());
     });
-    this.store.eventBus.events.pipe(takeUntilDestroyed()).subscribe(event => {
-      if (event.event === 'refresh') {
-        if (this.ref()?.url && this.store.eventBus.isRef(event, this.ref())) {
-          if (event.ref) this.ref.set(event.ref);
-        }
-      }
-      if (event.event === 'error') {
-        if (this.ref()?.url && this.store.eventBus.isRef(event, this.ref())) {
-          this.serverError.set(event.errors);
-        }
-      }
-      if (event.event === 'deleted') {
-        if (this.ref()?.url && this.store.eventBus.isRef(event, this.ref())) {
-          this.deleted.set(true);
-        }
-      }
+    this.bus.on('refresh').pipe(takeUntilDestroyed()).subscribe(event => {
+      if (this.ref()?.url && this.bus.isRef(event, this.ref()) && event.ref) this.ref.set(event.ref);
+    });
+    this.bus.on('errors').pipe(takeUntilDestroyed()).subscribe(event => {
+      if (this.ref()?.url && this.bus.isRef(event, this.ref())) this.serverError.set(event.errors || []);
+    });
+    this.bus.on('deleted').pipe(takeUntilDestroyed()).subscribe(event => {
+      if (this.ref()?.url && this.bus.isRef(event, this.ref())) this.deleted.set(true);
     });
   }
 
@@ -330,7 +324,7 @@ export class BlogEntryComponent implements HasChanges {
 
   tag$ = (tag: string) => {
     this.serverError.set([]);
-    return this.store.eventBus.runAndReload$(this.ts.create(tag, this.ref().url, this.ref().origin!), this.ref());
+    return this.bus.runAndReload$(this.ts.create(tag, this.ref().url, this.ref().origin!), this.ref());
   }
 
   visible(v: Visibility) {
