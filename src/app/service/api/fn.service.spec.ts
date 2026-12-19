@@ -207,11 +207,11 @@ describe('FnService', () => {
     it('returns who is calling', async () => {
       const { axios, response } = await run({ url: 'comment:1', refOrigin: '@a' }, [{ url: 'tag:/user/alice?url=comment:1', origin: '@a' }], { name: 'Alice <3' });
       expect(axios.get).toHaveBeenCalledWith('http://jasper.test/api/v1/ref/page', expect.objectContaining({
-        headers: { 'Local-Origin': 'default' },
+        headers: { 'Local-Origin': 'default', 'User-Role': 'ROLE_USER' },
         params: { query: 'plugin/user/lobby', responses: 'comment:1', sort: 'modified,DESC', size: 50 },
       }));
       expect(axios.get).toHaveBeenCalledWith('http://jasper.test/api/v1/ext', expect.objectContaining({
-        headers: { 'Local-Origin': '@a' },
+        headers: { 'Local-Origin': '@a', 'User-Role': 'ROLE_USER' },
         params: { tag: '+user/alice@a' },
       }));
       expect(response).toEqual(expect.objectContaining({ statusCode: 200, body: '<span>📞️ Alice &#60;3 is calling</span>' }));
@@ -223,19 +223,20 @@ describe('FnService', () => {
       expect(Handlebars.compile(response.body)({ ref: { url: 'https://example.com/room2' } })).toBe(response.body);
     });
 
-    it('finds callers in parent origins of the room', async () => {
-      const { response } = await run({ url: 'comment:1', refOrigin: '@a.remote' }, [
-        { url: 'tag:/user/eve?url=comment:1', origin: '@b' },
-        { url: 'tag:/user/eve?url=comment:1', origin: '@a.remote.sub' },
+    it('prefers callers in the room origin', async () => {
+      const { response } = await run({ url: 'comment:1', refOrigin: '@a' }, [
         { url: 'tag:/user/bob?url=comment:1', origin: '' },
         { url: 'tag:/user/alice?url=comment:1', origin: '@a' },
       ]);
       expect(response.body).toBe('<span>📞️ alice is calling</span>');
     });
 
-    it('ignores callers outside the room origin scope', async () => {
-      const { response } = await run({ url: 'comment:1', refOrigin: '@a' }, [{ url: 'tag:/user/eve?url=comment:1', origin: '@ab' }]);
-      expect(response.statusCode).toBe(404);
+    it('finds callers in other origins counted by remotePlugins', async () => {
+      const { axios, response } = await run({ url: 'comment:1' }, [{ url: 'tag:/user/alice?url=comment:1', origin: '@remote' }], { name: 'Alice' });
+      expect(axios.get).toHaveBeenCalledWith('http://jasper.test/api/v1/ext', expect.objectContaining({
+        params: { tag: '+user/alice@remote' },
+      }));
+      expect(response.body).toBe('<span>📞️ Alice is calling</span>');
     });
 
     it('falls back to the user tag without an Ext', async () => {

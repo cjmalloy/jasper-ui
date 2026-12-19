@@ -159,18 +159,22 @@ const url = query.url;
 if (!url) return respond(400, 'Missing url');
 const refOrigin = query.refOrigin || '';
 const api = process.env.JASPER_API + '/api/v1';
-// Lobby counts include responses from the room's origin and its parent origins
-const inScope = origin => !origin || refOrigin === origin || refOrigin.startsWith(origin + '.');
-const lobby = ((await axios.get(api + '/ref/page', {
-  headers: { 'Local-Origin': 'default' },
+// Functions run without the caller's credentials
+const headers = origin => ({ 'Local-Origin': origin || 'default', 'User-Role': 'ROLE_USER' });
+const fail = e => {
+  console.error(e.response?.status, e.response?.data);
+  throw e;
+};
+// Lobby counts include responses from all origins, so prefer one in the room's origin
+const lobbies = ((await axios.get(api + '/ref/page', {
+  headers: headers(''),
   params: { query: 'plugin/user/lobby', responses: url, sort: 'modified,DESC', size: 50 },
-})).data?.content || [])
-  .filter(r => r.url?.startsWith('tag:/') && inScope(r.origin || ''))
-  .sort((a, b) => (b.origin || '').length - (a.origin || '').length)[0];
+}).catch(fail)).data?.content || []).filter(r => r.url?.startsWith('tag:/'));
+const lobby = lobbies.find(r => (r.origin || '') === refOrigin) || lobbies[0];
 if (!lobby) return respond(404, 'Nobody is calling');
 const userTag = lobby.url.substring('tag:/'.length).split('?')[0].replace(/^[+_]/, '');
 const ext = (await axios.get(api + '/ext', {
-  headers: { 'Local-Origin': lobby.origin || 'default' },
+  headers: headers(lobby.origin),
   params: { tag: '+' + userTag + (lobby.origin || '') },
 }).catch(() => ({ data: null }))).data;
 const name = (ext?.name || userTag.replace(/^user\\//, ''))
