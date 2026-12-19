@@ -13,7 +13,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Ref } from '../model/ref';
 import { ConfigService } from '../service/config.service';
 import { Dim, height, ImageService, width } from '../service/image.service';
-import { Store } from '../store/store';
+import { BusService } from '../service/bus.service';
 
 @Directive({
   selector: '[appImage]',
@@ -23,7 +23,7 @@ import { Store } from '../store/store';
 })
 export class ImageDirective {
   private config = inject(ConfigService);
-  private store = inject(Store);
+  private bus = inject(BusService);
   private elRef = inject(ElementRef);
   private imgs = inject(ImageService);
 
@@ -40,13 +40,11 @@ export class ImageDirective {
   private loadingUrl = '';
 
   constructor() {
-    this.store.eventBus.events.pipe(takeUntilDestroyed()).subscribe(event => {
-      if (event.event === 'refresh') {
-        const ref = this.ref();
-        if (ref?.url && this.store.eventBus.isRef(event, ref)) {
-          if (this.loading() && this.loadingUrl) {
-            this.loadUrl(this.loadingUrl);
-          }
+    this.bus.on('refresh').pipe(takeUntilDestroyed()).subscribe(event => {
+      const ref = this.ref();
+      if (ref?.url && this.bus.isRef(event, ref)) {
+        if (this.loading() && this.loadingUrl) {
+          this.loadUrl(this.loadingUrl);
         }
       }
     });

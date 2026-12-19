@@ -52,7 +52,7 @@
               @if (c.config?.experimental) {
                 <span>🧪️</span>
               }
-              @if (installed(c) && hasDefaultsForm(c)) {
+              @if (installed(c) && hasConfigForm(c)) {
                 <span class="config">
                   <span class="fake-link no-select mod-config-link" (click)="configMod(c)" i18n>⚙️ config</span>
                 </span>
@@ -144,10 +144,19 @@
             <span><!-- Entity --></span>
             <div class="mod-config-entity">{{ e.entity.name || e.entity.tag }}</div>
           }
-          <app-admin-config class="mod-config-form"
-                            fieldName="defaults"
-                            [group]="e.group"
-                            [fields]="e.fields" />
+          @if (e.adminFields.length) {
+            <app-admin-config class="mod-admin-form" [group]="e.group" [fields]="e.adminFields" />
+          }
+          @if (e.fields.length) {
+            @if (e.adminFields.length) {
+              <span></span>
+              <div class="mod-config-entity" i18n>Default Values</div>
+            }
+            <app-admin-config class="mod-config-form"
+                              fieldName="defaults"
+                              [group]="e.group"
+                              [fields]="e.fields" />
+          }
         }
       </div>
     </div>

@@ -37,6 +37,7 @@ import {
   zippedCacheFiles,
   zippedFile
 } from '../../../util/zip';
+import { BusService } from '../../../service/bus.service';
 
 @Component({
   selector: 'app-upload',
@@ -56,6 +57,7 @@ import {
 })
 export class UploadPage {
   store = inject(Store);
+  bus = inject(BusService);
   bookmarks = inject(BookmarkService);
   private mod = inject(ModService);
   private admin = inject(AdminService);
@@ -462,7 +464,7 @@ export class UploadPage {
         ? without(this.bookmarks.tags(), field.value.substring(1))
         : uniq([...this.bookmarks.tags(), field.value]));
       this.store.submit.tagRefs(field.value.toLowerCase().trim().split(/\s+/));
-      this.store.eventBus.fire('refresh:uploads');
+      this.bus.fire('refresh:uploads');
       field.value = '';
     }
   }

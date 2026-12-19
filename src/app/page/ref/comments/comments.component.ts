@@ -15,6 +15,7 @@ import { Store } from '../../../store/store';
 import { ThreadStore } from '../../../store/thread';
 import { getTitle } from '../../../util/format';
 import { hasTag, pluginResponses, removeTag, updateMetadata } from '../../../util/tag';
+import { BusService } from '../../../service/bus.service';
 
 @Component({
   selector: 'app-ref-comments',
@@ -30,6 +31,7 @@ import { hasTag, pluginResponses, removeTag, updateMetadata } from '../../../uti
 export class RefCommentsComponent implements HasChanges {
   private mod = inject(ModService);
   store = inject(Store);
+  bus = inject(BusService);
   thread = inject(ThreadStore);
   private admin = inject(AdminService);
   private config = inject(ConfigService);
@@ -77,7 +79,7 @@ export class RefCommentsComponent implements HasChanges {
       if (c && this.store.view.ref() && !this.config.websockets) {
         updateMetadata(this.store.view.ref()!, c);
         this.thread.newComments.set(true);
-        this.store.eventBus.refresh(this.store.view.ref()!);
+        this.bus.refresh(this.store.view.ref()!);
       }
     });
   });

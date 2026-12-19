@@ -8,6 +8,7 @@ import { ModService } from '../../../service/mod.service';
 import { QueryStore } from '../../../store/query';
 import { Store } from '../../../store/store';
 import { getArgs } from '../../../util/query';
+import { BusService } from '../../../service/bus.service';
 
 @Component({
   selector: 'app-settings-ref-page',
@@ -20,6 +21,7 @@ export class SettingsRefPage implements HasChanges {
   private admin = inject(AdminService);
   private auth = inject(AuthzService);
   store = inject(Store);
+  bus = inject(BusService);
   query = inject(QueryStore);
 
 
@@ -75,7 +77,7 @@ export class SettingsRefPage implements HasChanges {
   clearCache() {
     for (const p of this.plugins().filter(p => p.config?.hasClearCache)) {
       if (!p.config?.clearCacheConfirm || confirm(p.config.clearCacheConfirm)) {
-        this.store.eventBus.fire(p.tag + ':clear-cache');
+        this.bus.fire(p.tag + ':clear-cache');
       }
     }
   }

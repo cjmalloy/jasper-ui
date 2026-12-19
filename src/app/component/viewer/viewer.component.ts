@@ -45,7 +45,7 @@ import { hasComment, templates } from '../../util/format';
 import { getExtension, writeObj } from '../../util/http';
 import { handleMediaKeydown } from '../../util/keyboard';
 import { copyText } from '../../util/markdown';
-import { expandedTagsInclude, hasTag, pluginResponses } from '../../util/tag';
+import { expandedTagsInclude, hasTag, isAuthorTag, pluginResponses } from '../../util/tag';
 import { BackgammonComponent } from '../backgammon/backgammon.component';
 import { ChessComponent } from '../chess/chess.component';
 import { LensComponent } from '../lens/lens.component';
@@ -752,6 +752,7 @@ export class ViewerComponent {
     if (this.preview()) return this.previewActions();
     const actions = this.actions.wrap(this.ref());
     const api: PluginApi = {
+      isAuthor: isAuthorTag(this.store.account.tag(), this.ref()),
       comment: (comment: string) => {
         if (this.ref()) {
           this.ref.update(ref => ({ ...ref!, comment }));

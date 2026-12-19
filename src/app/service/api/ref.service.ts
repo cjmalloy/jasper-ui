@@ -10,6 +10,7 @@ import { params } from '../../util/http';
 import { escapePath, OpPatch } from '../../util/json-patch';
 import { ConfigService } from '../config.service';
 import { LoginService } from '../login.service';
+import { BusService } from '../bus.service';
 
 export const REF_CACHE_MS = 15 * 60 * 1000;
 
@@ -20,17 +21,17 @@ export class RefService {
   private http = inject(HttpClient);
   private config = inject(ConfigService);
   private store = inject(Store);
+  private bus = inject(BusService);
   private login = inject(LoginService);
 
 
   private _cache = new Map<string, boolean>();
 
   constructor() {
-    this.store.eventBus.events.subscribe(event => {
-      if (event.event === 'reload') {
-        this.store.eventBus.catchError$(this.get(event.ref!.url, event.ref!.origin!))
-          .subscribe(ref => this.store.eventBus.refresh(ref));
-      }
+    this.bus.on('reload').subscribe(event => {
+      if (!event.ref) return;
+      this.bus.catchError$(this.get(event.ref.url, event.ref.origin!))
+        .subscribe(ref => this.bus.refresh(ref));
     });
   }
 

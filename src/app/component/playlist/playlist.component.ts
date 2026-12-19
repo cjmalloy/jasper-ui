@@ -6,13 +6,13 @@ import { Ref } from '../../model/ref';
 import { AdminService } from '../../service/admin.service';
 import { ProxyService } from '../../service/api/proxy.service';
 import { RefService } from '../../service/api/ref.service';
-import { Store } from '../../store/store';
 import { downloadPlaylist } from '../../util/download';
 import { getTitle } from '../../util/format';
 import { getExtension } from '../../util/http';
 import { hasTag } from '../../util/tag';
 import { LoadingComponent } from '../loading/loading.component';
 import { ViewerComponent } from '../viewer/viewer.component';
+import { BusService } from '../../service/bus.service';
 
 @Component({
   selector: 'app-playlist',
@@ -28,7 +28,7 @@ export class PlaylistComponent {
   private admin = inject(AdminService);
   private refs = inject(RefService);
   private proxy = inject(ProxyService);
-  private store = inject(Store);
+  private bus = inject(BusService);
 
 
   readonly ref = input<Ref | undefined>(undefined);
@@ -58,8 +58,8 @@ export class PlaylistComponent {
   readonly sourcesChange = output<Page<Ref> | undefined>();
 
   constructor() {
-    this.store.eventBus.events.pipe(takeUntilDestroyed()).subscribe(event => {
-      if (event.event === 'media' && this.ref() && this.store.eventBus.isRef(event, this.ref()!) && this.sources()?.content.length) {
+    this.bus.on('media').pipe(takeUntilDestroyed()).subscribe(event => {
+      if (this.ref() && this.bus.isRef(event, this.ref()!) && this.sources()?.content.length) {
         const mediaList = [];
         for (const s of this.sources()!.content) {
           const file = this.getTag('plugin/file', s);

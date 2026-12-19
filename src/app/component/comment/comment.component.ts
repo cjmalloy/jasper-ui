@@ -53,6 +53,7 @@ import { ViewerComponent } from '../viewer/viewer.component';
 import { CommentEditComponent } from './comment-edit/comment-edit.component';
 import { CommentReplyComponent } from './comment-reply/comment-reply.component';
 import { CommentThreadComponent } from './comment-thread/comment-thread.component';
+import { BusService } from '../../service/bus.service';
 
 @Component({
   selector: 'app-comment',
@@ -76,6 +77,7 @@ import { CommentThreadComponent } from './comment-thread/comment-thread.componen
 export class CommentComponent implements HasChanges {
   admin = inject(AdminService);
   store = inject(Store);
+  bus = inject(BusService);
   thread = inject(ThreadStore);
   private auth = inject(AuthzService);
   private refs = inject(RefService);
@@ -119,17 +121,11 @@ export class CommentComponent implements HasChanges {
       this.ref();
       untracked(() => this.init());
     });
-    this.store.eventBus.events.pipe(takeUntilDestroyed()).subscribe(event => {
-      if (event.event === 'refresh') {
-        if (this.ref()?.url && this.store.eventBus.isRef(event, this.ref())) {
-          if (event.ref) this.ref.set(event.ref);
-        }
-      }
-      if (event.event === 'error') {
-        if (this.ref()?.url && this.store.eventBus.isRef(event, this.ref())) {
-          this.serverError.set(event.errors);
-        }
-      }
+    this.bus.on('refresh').pipe(takeUntilDestroyed()).subscribe(event => {
+      if (this.ref()?.url && this.bus.isRef(event, this.ref()) && event.ref) this.ref.set(event.ref);
+    });
+    this.bus.on('errors').pipe(takeUntilDestroyed()).subscribe(event => {
+      if (this.ref()?.url && this.bus.isRef(event, this.ref())) this.serverError.set(event.errors || []);
     });
     this.newComments$.pipe(
       takeUntilDestroyed(),
@@ -277,7 +273,7 @@ export class CommentComponent implements HasChanges {
 
   tag$ = (tag: string) => {
     this.serverError.set([]);
-    return this.store.eventBus.runAndReload$(this.ts.create(tag, this.ref().url, this.ref().origin!), this.ref());
+    return this.bus.runAndReload$(this.ts.create(tag, this.ref().url, this.ref().origin!), this.ref());
   }
 
   visible(v: Visibility) {
@@ -348,7 +344,7 @@ export class CommentComponent implements HasChanges {
     }
     const updated = { ...ref, metadata: { ...ref.metadata, userUrls } };
     this.ref.set(updated);
-    this.store.eventBus.runAndRefresh(request, updated);
+    this.bus.runAndRefresh(request, updated);
   }
 
   voteDown() {
@@ -367,7 +363,7 @@ export class CommentComponent implements HasChanges {
     }
     const updated = { ...ref, metadata: { ...ref.metadata, userUrls } };
     this.ref.set(updated);
-    this.store.eventBus.runAndRefresh(request, updated);
+    this.bus.runAndRefresh(request, updated);
   }
 
   printViewer() {

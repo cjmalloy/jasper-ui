@@ -30,6 +30,7 @@ import { Store } from '../../../store/store';
 import { getTitle } from '../../../util/format';
 import { getArgs } from '../../../util/query';
 import { hasTag, pluginResponses, removeTag, top } from '../../../util/tag';
+import { BusService } from '../../../service/bus.service';
 
 @Component({
   selector: 'app-ref-thread',
@@ -43,6 +44,7 @@ export class RefThreadComponent implements HasChanges {
   private mod = inject(ModService);
   admin = inject(AdminService);
   store = inject(Store);
+  bus = inject(BusService);
   query = inject(QueryStore);
   private stomp = inject(StompService);
   private accounts = inject(AccountService);
@@ -145,7 +147,7 @@ export class RefThreadComponent implements HasChanges {
               } else {
                 // New responses are marked read when they are added to the list
                 if (hasTag('plugin/thread', ref)) this.accounts.clearNotificationsIfNone(ref.modified, ref.origin);
-                this.store.eventBus.refresh(ref);
+                this.bus.refresh(ref);
                 this.updateTo(ref);
               }
             });

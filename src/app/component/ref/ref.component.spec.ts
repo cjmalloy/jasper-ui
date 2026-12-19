@@ -303,7 +303,7 @@ describe('RefComponent', () => {
     fixture.componentRef.setInput('ref', remote);
     fixture.detectChanges();
 
-    component.store.eventBus.fire('copied', remote, local);
+    component.bus.fire('copied', remote, local);
 
     expect(component.ref()).toEqual(local);
   });

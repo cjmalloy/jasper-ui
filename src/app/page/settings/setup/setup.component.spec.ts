@@ -42,6 +42,8 @@ describe('SettingsSetupPage', () => {
                 loadModChanges$: vi.fn(() => of(null)),
                 getPlugin() { },
                 getTemplate() { },
+                getPluginAdminForm: (tag: string, field = 'adminForm') => status.plugins[tag]?.config?.[field] || [],
+                getTemplateAdminForm: (tag: string, field = 'adminForm') => status.templates[tag]?.config?.[field] || [],
                 getMod() { },
                 getInstalledMod() { },
                 loadDefaults: vi.fn(),
@@ -295,20 +297,40 @@ describe('SettingsSetupPage', () => {
 
     afterEach(() => component.cancelConfig());
 
-    it('should show a config link only for installed mods with forms for defaults', () => {
-      expect(component.hasDefaultsForm(plugin)).toBe(true);
+    it('should show a config link for installed admin or defaults forms', () => {
+      expect(component.hasConfigForm(plugin)).toBe(true);
       admin.getInstalledMod = () => ({ plugin: [other], template: [] });
-      expect(component.hasDefaultsForm(other)).toBe(false);
+      expect(component.hasConfigForm(other)).toBe(true);
       admin.getInstalledMod = () => undefined;
-      expect(component.hasDefaultsForm(plugin)).toBe(false);
+      expect(component.hasConfigForm(plugin)).toBe(false);
     });
 
     it('should combine the defaults form of every entity in the mod', () => {
       component.configMod(plugin);
       fixture.detectChanges();
-      expect(component.configState()!.entries.map(e => e.entity.tag)).toEqual(['plugin/a', 'combo']);
+      expect(component.configState()!.entries.map(e => e.entity.tag)).toEqual(['plugin/a', 'plugin/b', 'combo']);
+      expect(fixture.nativeElement.querySelectorAll('.log .mod-admin-form').length).toBe(1);
       expect(fixture.nativeElement.querySelectorAll('.log .mod-config-form').length).toBe(2);
       expect(component.configState()!.entries[0].fields[0].props!.required).toBe(false);
+    });
+
+    it('saves admin and default edits together and preserves unrelated config keys', () => {
+      const update = vi.spyOn(TestBed.inject(TemplateService), 'update').mockReturnValue(of('cursor'));
+      const config = { ...template.config, advancedAdminForm: adminForm, keep: true };
+      status.templates.combo = { ...template, config };
+      admin.getInstalledMod = () => ({ template: [status.templates.combo] });
+      component.configMod(plugin);
+      const entry = component.configState()!.entries[0];
+      expect(entry.adminFields[0].key).toBe('secret');
+      entry.group.controls.config.setValue(JSON.stringify({ ...config, secret: 'changed' }));
+      entry.group.controls.defaults.setValue(JSON.stringify({ ...template.defaults, title: 'changed' }));
+      entry.group.controls.config.markAsDirty();
+      entry.group.controls.defaults.markAsDirty();
+      component.saveConfig();
+      expect(update).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+        config: { ...config, secret: 'changed' },
+        defaults: { title: 'changed', keep: true },
+      }));
     });
 
     it('should only save changed configs', () => {
@@ -317,9 +339,9 @@ describe('SettingsSetupPage', () => {
       const updatePlugin = vi.spyOn(plugins, 'update').mockReturnValue(of('cursor'));
       const updateTemplate = vi.spyOn(templates, 'update').mockReturnValue(of('cursor'));
       component.configMod(plugin);
-      const entry = component.configState()!.entries[1];
+      const entry = component.configState()!.entries[2];
       entry.group.controls.defaults.setValue(JSON.stringify({ ...template.defaults, title: 'changed' }));
-      entry.group.markAsDirty();
+      entry.group.controls.defaults.markAsDirty();
       component.saveConfig();
       expect(updatePlugin).not.toHaveBeenCalled();
       expect(updateTemplate).toHaveBeenCalledWith(expect.objectContaining({
@@ -336,7 +358,7 @@ describe('SettingsSetupPage', () => {
       const templates = TestBed.inject(TemplateService);
       vi.spyOn(templates, 'update').mockReturnValue(throwError(() => ({ status: 500, message: 'boom' })));
       component.configMod(plugin);
-      const entry = component.configState()!.entries[1];
+      const entry = component.configState()!.entries[2];
       entry.group.markAsDirty();
       component.saveConfig();
       expect(component.configState()).toBeTruthy();
@@ -359,7 +381,7 @@ describe('SettingsSetupPage', () => {
       const blog = { tag: 'blog', name: 'Blog', origin: '', config: { mod: 'Blog', form }, defaults: {} };
       vi.spyOn(TestBed.inject(TemplateService), 'update').mockReturnValue(NEVER);
       component.configMod(plugin);
-      component.configState()!.entries[1].group.markAsDirty();
+      component.configState()!.entries[2].group.markAsDirty();
       component.configMod(blog);
       expect(component.configState()!.mod).toBe('Combo');
       component.saveConfig();
@@ -373,7 +395,7 @@ describe('SettingsSetupPage', () => {
       vi.spyOn(TestBed.inject(PluginService), 'update').mockReturnValue(of('cursor'));
       vi.spyOn(TestBed.inject(TemplateService), 'update').mockReturnValue(throwError(() => ({ status: 500, message: 'boom' })));
       component.configMod(plugin);
-      const [saved, failed] = component.configState()!.entries;
+      const [saved, , failed] = component.configState()!.entries;
       saved.group.markAsDirty();
       failed.group.markAsDirty();
       component.saveConfig();
@@ -387,14 +409,14 @@ describe('SettingsSetupPage', () => {
       const updatePlugin = vi.spyOn(TestBed.inject(PluginService), 'update').mockReturnValue(of('2024-01-02T00:00:00Z'));
       vi.spyOn(TestBed.inject(TemplateService), 'update').mockReturnValue(throwError(() => ({ status: 500, message: 'boom' })));
       component.configMod(plugin);
-      const [saved, failed] = component.configState()!.entries;
+      const [saved, , failed] = component.configState()!.entries;
       saved.entity.modifiedString = '2024-01-01T00:00:00Z';
       saved.group.controls.defaults.setValue(JSON.stringify({ title: 'first' }));
-      saved.group.markAsDirty();
+      saved.group.controls.defaults.markAsDirty();
       failed.group.markAsDirty();
       component.saveConfig();
       saved.group.controls.defaults.setValue(JSON.stringify({ title: 'second' }));
-      saved.group.markAsDirty();
+      saved.group.controls.defaults.markAsDirty();
       component.saveConfig();
       expect(updatePlugin).toHaveBeenCalledTimes(2);
       expect(updatePlugin.mock.calls[1][0]).toEqual(expect.objectContaining({

@@ -116,7 +116,7 @@ export class ExtPage implements HasChanges {
     tag = localTag(tag);
     this.store.view.exts.set(ext ? [ext] : []);
     if (ext) {
-      const editForm = extForm(this.fb, ext, this.admin, true);
+      const editForm = extForm(this.fb, true);
       editForm.patchValue(ext);
       this.ext.set(ext);
       this.editForm.set(editForm);

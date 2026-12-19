@@ -80,6 +80,15 @@ export function params(obj?: Record<string, any>): Record<string, any> | undefin
 
 export function printError(res: HttpErrorResponse): string[] {
   let result = [];
+  if (typeof res.error === 'string') {
+    const text = res.error.trim();
+    if (text.startsWith('{')) {
+      try {
+        return printError({ ...res, message: res.message, error: JSON.parse(text) } as HttpErrorResponse);
+      } catch {}
+    }
+    if (text.startsWith('<')) return [res.message];
+  }
   const problem = res.error as Problem;
   if (problem?.fieldErrors) {
     for (const fe of problem.fieldErrors) {
@@ -93,6 +102,7 @@ export function printError(res: HttpErrorResponse): string[] {
     }
     return result;
   }
+  if (typeof res.error === 'string' && res.error.trim()) return [res.error];
   return [problem?.detail || res.message];
 }
 

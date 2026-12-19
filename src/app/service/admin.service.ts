@@ -8,13 +8,14 @@ import { Ext } from '../model/ext';
 import { Page } from '../model/page';
 import { Plugin } from '../model/plugin';
 import { Ref } from '../model/ref';
-import { bundleSize, clear, condition, Config, EditorButton, Mod, TagPageArgs } from '../model/tag';
+import { actionType, bundleSize, clear, condition, Config, EditorButton, Mod, TagPageArgs } from '../model/tag';
 import { Template } from '../model/template';
 import { tagDeleteNotice } from '../mods/delete';
 import { pdfEmbedUrl } from '../mods/media/pdf';
 import { DEFAULT_WIKI_PREFIX } from '../mods/org/wiki';
-import { progress } from '../store/bus';
+import { progress } from '../store/progress';
 import { Store } from '../store/store';
+import { Type } from '../store/view';
 import { equalBundle } from '../util/diff';
 import { modId } from '../util/format';
 import { getExtension, getHost, getScheme } from '../util/http';
@@ -25,6 +26,7 @@ import { RefService } from './api/ref.service';
 import { TemplateService } from './api/template.service';
 import { AuthzService } from './authz.service';
 import { ConfigService } from './config.service';
+import { BusService } from './bus.service';
 
 export interface AdminStatus {
   plugins: Record<string, Plugin>;
@@ -70,6 +72,7 @@ export class AdminService {
   private plugins = inject(PluginService);
   private templates = inject(TemplateService);
   private store = inject(Store);
+  private bus = inject(BusService);
 
 
   private readonly _status = signal<AdminStatus>(emptyStatus());
@@ -140,18 +143,15 @@ export class AdminService {
   }
 
   constructor() {
-    const store = this.store;
-
-    this.store.eventBus.events.subscribe(event => {
+    this.bus.on('install').subscribe(event => {
       const mod = event.ref?.plugins?.['plugin/mod'];
-      if (event.event === 'install') {
-        store.eventBus.clearProgress(bundleSize(mod));
-        this.install$(event.ref?.title || '', mod, (msg, p = 0) => store.eventBus.progress(msg, p))
-          .subscribe(mod => {
-            this.pluginToStatus(mod.plugin || []);
-            this.templateToStatus(mod.template || []);
-          });
-      }
+      if (!mod) return;
+      this.store.progress.clear(bundleSize(mod));
+      this.install$(event.ref?.title || '', mod, (msg, p = 0) => this.store.progress.progress(msg, p))
+        .subscribe(mod => {
+          this.pluginToStatus(mod.plugin || []);
+          this.templateToStatus(mod.template || []);
+        });
     });
   }
 
@@ -300,7 +300,7 @@ export class AdminService {
    */
   private runDefaultsFns() {
     for (const t of this.defaultTemplates.filter(t => t.tag.startsWith('fn/') && t.tag.endsWith('/defaults'))) {
-      this.store.eventBus.fire('post:' + t.tag);
+      this.bus.fire('post:' + t.tag);
     }
   }
 
@@ -565,6 +565,13 @@ export class AdminService {
     return !!this.home();
   }
 
+  /**
+   * Plain value for formly string expressions, which cannot call functions.
+   */
+  get hasInbox() {
+    return !!this.getPlugin('plugin/inbox');
+  }
+
   get defaultPlugins() {
     return Object.values(this.def.plugins).filter(p => p?.config?.default) as Plugin[];
   }
@@ -815,22 +822,31 @@ export class AdminService {
     return this.extensions().filter(p => p.config!.extensions!.includes(type))
   }
 
-  getActions(tags?: string[], config?: any) {
-    const match = ['plugin', ...(tags || [])];
-    return this.actions()
-      .flatMap(p => p.config!.actions!.filter(a => {
-        if (a.condition && !condition(a.condition, config?.[p.tag])) return false;
-        if (a.global) return true;
-        return hasTag(p.tag, match);
-      }).map(addParent(p)))
-      .filter(a => !a.role || this.auth.hasRole(a.role));
+  /**
+   * Actions for a Ref, or for an Ext, User, Plugin or Template when type is set.
+   * Ref config is the Ref plugins, entity config is the entity config.
+   * Set remote to include remote actions.
+   */
+  getActions(tags?: string[], config?: any, type: Type = 'ref', remote = false) {
+    return this.filterActions(this.actions(), 'actions', tags, config, type, remote);
   }
 
-  getAdvancedActions(tags?: string[], config?: any) {
+  /**
+   * Advanced actions for a Ref, or for an Ext, User, Plugin or Template when type is set.
+   * Ref config is the Ref plugins, entity config is the entity config.
+   * Set remote to include remote actions.
+   */
+  getAdvancedActions(tags?: string[], config?: any, type: Type = 'ref', remote = false) {
+    return this.filterActions(this.advancedActions(), 'advancedActions', tags, config, type, remote);
+  }
+
+  private filterActions(configs: Config[], key: 'actions' | 'advancedActions', tags: string[] | undefined, config: any, type: Type, remote: boolean) {
     const match = ['plugin', ...(tags || [])];
-    return this.advancedActions()
-      .flatMap(p => p.config!.advancedActions!.filter(a => {
-        if (a.condition && !condition(a.condition, config?.[p.tag])) return false;
+    return configs
+      .flatMap(p => p.config![key]!.filter(a => {
+        if (actionType(a) !== type) return false;
+        if (a.remote && !remote) return false;
+        if (a.condition && !condition(a.condition, type === 'ref' ? config?.[p.tag] : config)) return false;
         if (a.global) return true;
         return hasTag(p.tag, match);
       }).map(addParent(p)))
@@ -1102,7 +1118,7 @@ export class AdminService {
    */
   loadDefaults(config: Config) {
     if (config.config?.defaultsConfirm && !confirm(config.config.defaultsConfirm)) return;
-    this.store.eventBus.fire(config.config!.defaultsEvent!);
+    this.bus.fire(config.config!.defaultsEvent!);
   }
 
   installPlugin$(def: Plugin, _: progress) {
@@ -1435,13 +1451,23 @@ const securityConfigAdminForm: FormlyFieldConfig[] = [
         { value: '', label: $localize`None` },
         { value: 'jwt', label: $localize`JWT` },
         { value: 'jwks', label: $localize`JWKS` },
+        { value: 'saml', label: $localize`SAML` },
       ],
     },
   },
-  { key: 'clientId', type: 'string', props: { label: $localize`Client ID:` } },
+  { key: 'clientId', type: 'string', props: { label: $localize`Client ID:`, hint: $localize`OAuth2/JWT Client ID, or the SAML Audience (SP entity ID).` } },
   { key: 'base64Secret', type: 'string', props: { label: $localize`Base64 Secret:`, type: 'password' } },
   { key: 'secret', type: 'string', props: { label: $localize`Secret:`, type: 'password' } },
   { key: 'jwksUri', type: 'url', props: { label: $localize`JWKS URI:` } },
+  {
+    key: 'samlCertificate',
+    type: 'textarea',
+    props: {
+      label: $localize`SAML Certificate:`,
+      hint: $localize`PEM encoded X.509 certificates of the SAML identity provider.`,
+      rows: 6,
+    },
+  },
   { key: 'tokenEndpoint', type: 'url', props: { label: $localize`Token Endpoint:` } },
   { key: 'scimEndpoint', type: 'url', props: { label: $localize`SCIM Endpoint:` } },
   { key: 'usernameClaim', type: 'string', props: { label: $localize`Username Claim:` } },
@@ -1605,7 +1631,7 @@ const serverConfigAdminForm: FormlyFieldConfig[] = [
  */
 function configAdminFallback(tag: string): FormlyFieldConfig[] | undefined {
   if (tag === '_config/index') return indexConfigAdminForm;
-  if (tag === '_config/security') return securityConfigAdminForm;
+  if (tag === '_config/security' || tag.startsWith('_config/security/')) return securityConfigAdminForm;
   if (tag === '_config/server' || tag.startsWith('_config/server/')) return serverConfigAdminForm;
   return undefined;
 }

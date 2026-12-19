@@ -20,13 +20,13 @@ import {
   viewChild,
   ViewContainerRef
 } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { AbstractControl, FormBuilder, ReactiveFormsModule, UntypedFormArray, UntypedFormControl } from '@angular/forms';
 import { NavigationEnd, Router } from '@angular/router';
 import Europa from 'europa';
 import { debounce, defer, delay, isEqual, sortedLastIndex, uniq, without } from 'lodash-es';
 import { MonacoEditorModule } from 'ngx-monaco-editor';
-import { catchError, filter, finalize, last, map, Observable, of, Subscription, switchMap, tap } from 'rxjs';
+import { catchError, filter, finalize, last, map, merge, Observable, of, Subscription, switchMap, tap } from 'rxjs';
 import { v4 as uuid } from 'uuid';
 import { LoadingComponent } from '../../component/loading/loading.component';
 import { MdComponent } from '../../component/md/md.component';
@@ -47,6 +47,7 @@ import { Store } from '../../store/store';
 import { readFileAsDataURL, readFileAsString } from '../../util/async';
 import { controlState, controlValue } from '../../util/form';
 import { expandedTagsInclude, hasTag, test } from '../../util/tag';
+import { BusService } from '../../service/bus.service';
 
 export interface EditorUpload {
   id: string;
@@ -90,6 +91,7 @@ export class EditorComponent {
   private refs = inject(RefService);
   private ts = inject(TaggingService);
   store = inject(Store);
+  bus = inject(BusService);
   config = inject(ConfigService);
   private overlay = inject(Overlay);
   private router = inject(Router);
@@ -187,7 +189,11 @@ export class EditorComponent {
     this.router.events.pipe(
       filter(event => event instanceof NavigationEnd)
     ).subscribe(() => this.toggleFullscreen(false));
-    this.store.eventBus.events.pipe(takeUntilDestroyed()).subscribe(event => {
+    // Listen to all configured buttons so pending operations complete even if their button is hidden
+    toObservable(this.admin.editorButtons).pipe(
+      switchMap(configs => merge(...[...new Set(configs.flatMap(c => c.config!.editorButtons!.flatMap(b => b.eventDone || [])))].map(e => this.bus.on(e)))),
+      takeUntilDestroyed(),
+    ).subscribe(event => {
       this.loadingEvents.update(events => ({ ...events, [event.event]: false }));
     });
     // Locks Monaco while the control is disabled or uploads are in progress
@@ -712,7 +718,7 @@ export class EditorComponent {
     } else if (event === 'attach') {
       this.fileUpload().nativeElement.click();
     } else {
-      this.store.eventBus.fire(event);
+      this.bus.fire(event);
     }
     if (this.focused() !== false) this.focusEditor();
   }

@@ -43,6 +43,7 @@ import { ConfirmActionComponent } from '../action/confirm-action/confirm-action.
 import { InlineButtonComponent } from '../action/inline-button/inline-button.component';
 import { InlinePluginComponent } from '../action/inline-plugin/inline-plugin.component';
 import { InlineTagComponent } from '../action/inline-tag/inline-tag.component';
+import { BusService } from '../../service/bus.service';
 
 @Component({
   selector: 'app-bulk',
@@ -55,6 +56,7 @@ export class BulkComponent {
   admin = inject(AdminService);
   auth = inject(AuthzService);
   store = inject(Store);
+  bus = inject(BusService);
   query = inject(QueryStore);
   ext = inject(ExtStore);
   user = inject(UserStore);
@@ -187,7 +189,7 @@ export class BulkComponent {
 
   toggle() {
     this.toggled = !this.toggled;
-    this.store.eventBus.fire(this.toggled ? 'toggle-all-open' : 'toggle-all-closed');
+    this.bus.fire(this.toggled ? 'toggle-all-open' : 'toggle-all-closed');
   }
 
   get downloadExts() {

@@ -10,7 +10,7 @@ import {
   viewChild
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { omit, pickBy, uniq } from 'lodash-es';
 import { DateTime } from 'luxon';
 import { catchError, filter, map, Observable, of, Subscription, switchMap, throwError } from 'rxjs';
@@ -37,6 +37,7 @@ import { markRead } from '../../util/response';
 import { hasTag, isAuthorTag, localPluginResponses, pluginResponses, privateTag, top } from '../../util/tag';
 import { RefCommentsComponent } from './comments/comments.component';
 import { RefThreadComponent } from './thread/thread.component';
+import { BusService } from '../../service/bus.service';
 
 @Component({
   selector: 'app-ref-page',
@@ -59,10 +60,12 @@ export class RefPage implements HasChanges {
   config = inject(ConfigService);
   admin = inject(AdminService);
   store = inject(Store);
+  bus = inject(BusService);
   private refs = inject(RefService);
   private ts = inject(TaggingService);
   private router = inject(Router);
   private mod = inject(ModService);
+  private route = inject(ActivatedRoute);
   private stomp = inject(StompService);
   private query = inject(QueryStore);
   private threadStore = inject(ThreadStore);
@@ -107,6 +110,15 @@ export class RefPage implements HasChanges {
     return (!ref || ref.saveChanges())
       && (!comments || comments.saveChanges())
       && (!thread || thread.saveChanges());
+  }
+
+  readonly internalResponsesParams = computed(() => ({ origin: this.store.view.origin(), filter: 'query/internal' }));
+
+  internalResponses(event: MouseEvent) {
+    // Only shown while the hotkey is held, so keep the modified click in this tab instead of opening a new one
+    if (!event.ctrlKey && !event.metaKey) return;
+    event.preventDefault();
+    this.router.navigate(['responses'], { relativeTo: this.route, queryParams: this.internalResponsesParams() });
   }
 
   private readonly initialize = afterNextRender(() => {
@@ -313,7 +325,7 @@ export class RefPage implements HasChanges {
           modifiedString: current.modifiedString,
         };
         this.store.view.setRef(merged, this.store.view.top());
-        this.store.eventBus.refresh(this.store.view.ref());
+        this.bus.refresh(this.store.view.ref());
       });
     }
   }
