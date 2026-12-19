@@ -10,7 +10,7 @@ import {
   viewChild
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { omit, pickBy, uniq } from 'lodash-es';
 import { DateTime } from 'luxon';
 import { catchError, filter, map, Observable, of, Subscription, switchMap, throwError } from 'rxjs';
@@ -56,6 +56,7 @@ export class RefPage implements HasChanges {
   private refs = inject(RefService);
   private ts = inject(TaggingService);
   private router = inject(Router);
+  private route = inject(ActivatedRoute);
   private stomp = inject(StompService);
   private query = inject(QueryStore);
   private threadStore = inject(ThreadStore);
@@ -90,6 +91,15 @@ export class RefPage implements HasChanges {
   saveChanges() {
     const ref = this.ref();
     return !ref || ref.saveChanges();
+  }
+
+  readonly internalResponsesParams = computed(() => ({ origin: this.store.view.origin(), filter: 'query/internal' }));
+
+  internalResponses(event: MouseEvent) {
+    // Only shown while the hotkey is held, so keep the modified click in this tab instead of opening a new one
+    if (!event.ctrlKey && !event.metaKey) return;
+    event.preventDefault();
+    this.router.navigate(['responses'], { relativeTo: this.route, queryParams: this.internalResponsesParams() });
   }
 
   private readonly initialize = afterNextRender(() => {

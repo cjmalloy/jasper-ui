@@ -117,7 +117,7 @@ export class RefSummaryComponent implements HasChanges {
 
   readonly replyTags = computed((): string[] => {
     const tags = [
-      ...this.comments() ? ['plugin/comment'] : this.threads() ? ['plugin/thread'] : [],
+      ...this.comments() ? ['plugin/comment', 'internal'] : this.threads() ? ['plugin/thread', 'internal'] : [],
       ...this.admin.reply().filter(p => hasTag(p.tag, this.store.view.ref())).flatMap(p => p.config!.reply as string[]),
       ...this.mailboxes(),
     ];

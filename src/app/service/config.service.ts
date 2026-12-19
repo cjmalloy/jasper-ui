@@ -4,10 +4,10 @@ import { Router } from '@angular/router';
 import { DateTime } from 'luxon';
 import { tap } from 'rxjs/operators';
 import { environment } from '../../environments/environment';
+import type { Jasper } from '../jasper';
 
 export function config(): ConfigService {
-  // @ts-ignore
-  return window.configService;
+  return window.jasper.config;
 }
 
 function mediaSignal(query: string) {
@@ -70,8 +70,7 @@ export class ConfigService {
   readonly noHover = mediaSignal('(hover: none)');
 
   constructor() {
-    // @ts-ignore
-    window.configService = this;
+    window.jasper = { ...window.jasper, config: this } as Jasper;
   }
 
   private _base?: string;

@@ -36,13 +36,13 @@ export const originPlugin: Plugin = {
           if (!user) return;
           const origin = user.origin || '';
           const subOrigin = (local, name) => !name ? local || '' : (local ? local + '.' : '@') + name.replace(/^@/, '');
-          const template = store.origins.origins().find(ref =>
+          const template = jasper.store.origins.origins().find(ref =>
             subOrigin(ref.origin, ref.plugins?.['+plugin/origin']?.local) === origin);
-          const api = new URL(configService.api, document.baseURI);
+          const api = new URL(jasper.config.api, document.baseURI);
           const firstPath = api.pathname.split('/').filter(Boolean)[0];
           const alias = firstPath?.startsWith('~') && firstPath.length > 1 ? '@' + firstPath.substring(1) : '@' + api.hostname;
           const local = template?.plugins?.['+plugin/origin']?.remote || origin || alias;
-          actionService.download({
+          jasper.actions.download({
             download: '{{{json action.connection}}}',
             connection: {
               url: template?.url || api.href,
