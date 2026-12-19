@@ -13,7 +13,7 @@ import {
   ViewEncapsulation
 } from '@angular/core';
 import { ControlValueAccessor, NG_VALUE_ACCESSOR } from '@angular/forms';
-import Editor, { type ImageNode } from '@toast-ui/editor';
+import Editor, { type HTMLConvertor, type ImageNode } from '@toast-ui/editor';
 
 /**
  * Markdown WYSIWYG editor form control, used by the plugin/wysiwyg editor toggle.
@@ -69,7 +69,11 @@ export class WysiwygComponent implements ControlValueAccessor {
         theme: this.dark() ? 'dark' : 'light',
         usageStatistics: false,
         // Only changes how images are displayed, the markdown keeps the original URL
-        plugins: [() => ({ wysiwygNodeViews: { image: node => ({ dom: this.renderImage(node), stopEvent: () => true }) } })],
+        plugins: [() => ({
+          wysiwygNodeViews: { image: node => ({ dom: this.renderImage(node), stopEvent: () => true }) },
+          // The hidden markdown preview renders images too, so it must not load the original URL either
+          toHTMLRenderers: { image: this.renderPreviewImage },
+        })],
       });
       editor.on('change', () => {
         if (this.writing) return;
@@ -103,6 +107,25 @@ export class WysiwygComponent implements ControlValueAccessor {
     return image;
   }
 
+  private readonly renderPreviewImage: HTMLConvertor = (node, { getChildrenText, skipChildren }) => {
+    const { destination, title } = node;
+    const url = destination || '';
+    const alt = getChildrenText(node);
+    skipChildren();
+    const src = this.resolveImage()(url);
+    if (!src) return [
+      { type: 'openTag', tagName: 'span', classNames: ['wysiwyg-image'], attributes: { title: escapeAttr(url) } },
+      { type: 'text', content: alt || url },
+      { type: 'closeTag', tagName: 'span' },
+    ];
+    return {
+      type: 'openTag',
+      tagName: 'img',
+      selfClose: true,
+      attributes: { src: escapeAttr(src), alt: escapeAttr(alt), ...(title && { title: escapeAttr(title) }) },
+    };
+  };
+
   writeValue(value?: string | null) {
     this.value = value || '';
     const editor = this.editor();
@@ -127,4 +150,9 @@ export class WysiwygComponent implements ControlValueAccessor {
   setDisabledState(disabled: boolean) {
     this.disabled.set(disabled);
   }
+}
+
+// Toast UI writes HTML attribute values without escaping them
+function escapeAttr(value: string) {
+  return value.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }

@@ -306,7 +306,7 @@ export class EditorComponent {
     if (/^(data|blob):/.test(url)) return url;
     // Same rule as the viewer: cache: always, external images only when plugin/image proxies them
     const proxied = url.startsWith('cache:') || /^https?:/.test(url) && !!this.admin.getPlugin('plugin/image')?.config?.proxy;
-    if (proxied) return this.proxy.getFetch(url, this.store.account.origin(), 'file', false, false);
+    if (proxied) return this.proxy.getFetch(url, this.store.account.origin());
     if (/^https?:/.test(url)) return url;
     return '';
   };
@@ -316,9 +316,10 @@ export class EditorComponent {
     this.wysiwygListeners?.abort();
     const { signal } = this.wysiwygListeners = new AbortController();
     // Markdown offsets can't be mapped into the WYSIWYG document, so uploads and the textarea caret go to the end
+    // The textarea keeps the form value, which may differ from Toast's normalized markdown until edited
     const moveCaretToEnd = () => {
       this.appendUploads = true;
-      this.selectionStart = this.selectionEnd = editor.getMarkdown().length;
+      this.selectionStart = this.selectionEnd = (this.control()?.value || '').length;
     };
     moveCaretToEnd();
     editor.on('focus', () => {

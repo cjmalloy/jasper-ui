@@ -9,8 +9,26 @@ declare module '@toast-ui/editor' {
     stopEvent?: () => boolean;
   }
 
+  export interface ImageMdNode {
+    destination: string | null;
+    title: string | null;
+  }
+
+  export type HTMLToken =
+    | { type: 'openTag'; tagName: string; classNames?: string[]; attributes?: Record<string, string>; selfClose?: boolean }
+    | { type: 'closeTag'; tagName: string }
+    | { type: 'text' | 'html'; content: string };
+
+  export interface HTMLContext {
+    getChildrenText(node: ImageMdNode): string;
+    skipChildren(): void;
+  }
+
+  export type HTMLConvertor = (node: ImageMdNode, context: HTMLContext) => HTMLToken | HTMLToken[] | null;
+
   export interface PluginInfo {
     wysiwygNodeViews?: { image?: (node: ImageNode) => NodeView };
+    toHTMLRenderers?: { image?: HTMLConvertor };
   }
 
   export interface EditorOptions {

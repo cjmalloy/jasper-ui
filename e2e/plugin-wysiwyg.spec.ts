@@ -138,12 +138,36 @@ test.describe.serial('WYSIWYG Editor', () => {
     await expect(textarea).toHaveValue(/^Title\n=====\n\nBody text!\[=\]\(internal:[^)]+\)\n/);
   });
 
+  test('restores the textarea caret after text Toast UI normalizes', async ({ page }) => {
+    await page.goto('/submit/text?debug=ADMIN', { waitUntil: 'networkidle' });
+    const editor = page.locator('.fill-editor .editor');
+    const textarea = editor.locator('.text-wrapper > textarea');
+    const ribbon = editor.locator('.editor-toggle label[title="WYSIWYG Editor"]');
+    await textarea.fill('Title\n=====\n\nBody text');
+    await ribbon.click();
+    await expect(editor.locator('.text-wrapper > app-wysiwyg .toastui-editor-ww-container h1')).toHaveText('Title');
+    await ribbon.click();
+    await expect(textarea).toHaveValue('Title\n=====\n\nBody text');
+    expect(await textarea.evaluate((el: HTMLTextAreaElement) => [el.selectionStart, el.selectionEnd])).toEqual([22, 22]);
+  });
+
   test('proxies external images', async ({ page }) => {
+    const direct: string[] = [];
+    await page.route('https://example.com/**', route => {
+      direct.push(route.request().url());
+      return route.abort();
+    });
     await page.goto('/submit/text?debug=ADMIN', { waitUntil: 'networkidle' });
     const editor = page.locator('.fill-editor .editor');
     await editor.locator('.text-wrapper > textarea').fill('![external](https://example.com/external.png)');
     await editor.locator('.editor-toggle label[title="WYSIWYG Editor"]').click();
-    await expect(editor.locator('.text-wrapper > app-wysiwyg .toastui-editor-ww-container img[src]'))
+    const wysiwyg = editor.locator('.text-wrapper > app-wysiwyg');
+    await expect(wysiwyg.locator('.toastui-editor-ww-container img[src]'))
       .toHaveAttribute('src', /\/api\/v1\/proxy.*url=https%3A%2F%2Fexample\.com%2Fexternal\.png/);
+    // The hidden markdown preview must not load the original URL either
+    await expect(wysiwyg.locator('.toastui-editor-md-preview img[src]'))
+      .toHaveAttribute('src', /\/api\/v1\/proxy.*url=https%3A%2F%2Fexample\.com%2Fexternal\.png/);
+    await page.waitForLoadState('networkidle');
+    expect(direct).toEqual([]);
   });
 });

@@ -372,6 +372,10 @@ $tablet-width: 948px;
     max-height: 50vh;
   }
 
+  .wysiwyg-placeholder {
+    max-height: 50vh;
+  }
+
   .monaco-editor {
     .inputarea, .native-edit-context, .ime-text-area {
       font-size: 16px !important;
