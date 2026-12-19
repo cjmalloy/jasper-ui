@@ -207,11 +207,11 @@ describe('FnService', () => {
     it('returns who is calling', async () => {
       const { axios, response } = await run({ url: 'comment:1', refOrigin: '@a' }, [{ url: 'tag:/user/alice?url=comment:1', origin: '@a' }], { name: 'Alice <3' });
       expect(axios.get).toHaveBeenCalledWith('http://jasper.test/api/v1/ref/page', expect.objectContaining({
-        headers: { 'Local-Origin': 'default', 'User-Role': 'ROLE_MOD' },
+        headers: { 'Local-Origin': 'default', 'User-Role': 'ROLE_USER' },
         params: { query: 'plugin/user/lobby', responses: 'comment:1', sort: 'modified,DESC', size: 50 },
       }));
       expect(axios.get).toHaveBeenCalledWith('http://jasper.test/api/v1/ext', expect.objectContaining({
-        headers: { 'Local-Origin': '@a', 'User-Role': 'ROLE_MOD' },
+        headers: { 'Local-Origin': '@a', 'User-Role': 'ROLE_USER' },
         params: { tag: '+user/alice@a' },
       }));
       expect(response).toEqual(expect.objectContaining({ statusCode: 200, body: '<span>📞️ Alice &#60;3 is calling</span>' }));
