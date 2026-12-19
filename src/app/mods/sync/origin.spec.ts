@@ -137,6 +137,18 @@ describe('originInitFn', () => {
     expect(axios.post).not.toHaveBeenCalled();
   });
 
+  it('accepts origin child tags without the parent tag', async () => {
+    const { axios, error } = await runFn(script, { url: 'spec:o', origin: '', tags: ['+plugin/origin/tunnel', '+user/chris'], plugins: { '+plugin/origin': { local: '@sub' } } }, users);
+    expect(error).toBeNull();
+    expect(axios.post).toHaveBeenCalledTimes(1);
+  });
+
+  it('rejects tags that only share the origin prefix', async () => {
+    const { axios, output } = await runFn(script, { url: 'spec:o', origin: '', tags: ['+plugin/originx', '+user/chris'], plugins: { '+plugin/origin': { local: '@sub' } } }, users);
+    expect(output.response.statusCode).toBe(400);
+    expect(axios.post).not.toHaveBeenCalled();
+  });
+
   it('copies users as admins in the sub-origin without changing the ref', async () => {
     vi.useFakeTimers({ now: new Date('2030-01-01T00:00:00.000Z'), toFake: ['Date'] });
     const { axios, output, error } = await runFn(script, {
