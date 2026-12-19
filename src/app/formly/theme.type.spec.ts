@@ -93,4 +93,26 @@ describe('theme type', () => {
     await fixture.whenStable();
     expect(host.model.themes).toEqual({ custom: 'b {}' });
   });
+
+  it('clears the editor when the themes are cleared before any edit', async () => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideJasperFormly(),
+        { provide: AdminService, useValue: { themes: signal([]) } },
+      ],
+    });
+    const fixture = TestBed.createComponent(FormlyHost);
+    fixture.componentInstance.model = { themes: { custom: 'body {}' } };
+    await fixture.whenStable();
+    const host = fixture.componentInstance;
+    const themes = host.form.get('themes')!;
+    themes.setValue(undefined);
+    await fixture.whenStable();
+    const editor = fixture.debugElement.query(By.directive(ThemesFormComponent)).componentInstance as ThemesFormComponent;
+    expect(editor.keys()).toEqual([]);
+
+    editor.addTheme('other', '');
+    await fixture.whenStable();
+    expect(themes.value).toEqual({ other: '' });
+  });
 });

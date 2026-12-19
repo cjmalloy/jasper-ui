@@ -68,7 +68,8 @@ export class FormlyFieldThemes extends FieldType<FieldTypeConfig<FormlyFieldProp
   readonly group = linkedSignal<Record<string, string> | undefined, UntypedFormGroup>({
     source: this.value,
     computation: (value, previous) => {
-      if (previous && value === this.written) return previous.value;
+      if (previous && this.written && value === this.written) return previous.value;
+      this.written = undefined;
       return this.fb.group({ themes: themesForm(this.fb, value || {}) });
     },
   });
