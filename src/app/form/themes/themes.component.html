@@ -6,12 +6,14 @@
                    (onRemove)="removeTheme($event)"
                    (selected)="edit($event)" />
 </fieldset>
-@for (theme of keys(); track theme) {
-  @if (theme === selectedTheme() && themes(); as group) {
-    <app-code class="fill-editor"
-              [group]="group"
-              language="css"
-              [fieldName]="theme"
-              [readOnly]="disabled()" />
+@if (selectedTheme(); as theme) {
+  @if (themes(); as group) {
+    @if (keys().includes(theme)) {
+      <app-code class="fill-editor"
+                [group]="group"
+                language="css"
+                [fieldName]="theme"
+                [readOnly]="disabled()" />
+    }
   }
 }
