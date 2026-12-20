@@ -243,7 +243,7 @@ import { getErrorMessage } from './errors';
                 [ngModel]="viewParam()"
                 (ngModelChange)="setView($event)"
                 i18n-title title="View">
-          <option class="unselected" value="" i18n>👁️ view</option>
+          <option class="unselected" value="" i18n>☰ view</option>
           <option value="list" i18n>list</option>
           @for (v of allViews(); track v.value) {
             <option [value]="v.value" [title]="v.title">{{ v.label }}</option>
