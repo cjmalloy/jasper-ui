@@ -13,7 +13,7 @@ import {
   ViewEncapsulation
 } from '@angular/core';
 import { ControlValueAccessor, NG_VALUE_ACCESSOR } from '@angular/forms';
-import Editor, { type ImageNode } from '@toast-ui/editor';
+import Editor, { type ImageNode, type NodeView } from '@toast-ui/editor';
 
 /**
  * Markdown WYSIWYG editor form control, used by the plugin/wysiwyg editor toggle.
@@ -73,7 +73,7 @@ export class WysiwygComponent implements ControlValueAccessor {
         plugins: [({ eventEmitter }) => {
           // The markdown preview is never shown, but would still load every image and raw HTML source
           eventEmitter.listen('beforePreviewRender', () => '');
-          return { wysiwygNodeViews: { image: node => ({ dom: this.renderImage(node), stopEvent: () => true }) } };
+          return { wysiwygNodeViews: { image: (node, view, getPos) => this.imageView(node, getPos) } };
         }],
       });
       editor.on('change', () => {
@@ -115,6 +115,37 @@ export class WysiwygComponent implements ControlValueAccessor {
     });
     observer.observe(root, { childList: true });
     this.destroyRef.onDestroy(() => observer.disconnect());
+  }
+
+  /**
+   * Same as Toast UI's image view, except for resolving the image source:
+   * linked images are wrapped so the link badge opens the link popup.
+   */
+  private imageView(node: ImageNode, getPos: () => number | undefined): NodeView {
+    const image = this.renderImage(node);
+    const link = node.marks.find(m => m.type.name === 'link');
+    if (!link) return { dom: image, stopEvent: () => true };
+    const dom = document.createElement('span');
+    dom.className = 'image-link';
+    dom.appendChild(image);
+    const mousedown = (ev: MouseEvent) => {
+      ev.preventDefault();
+      if (ev.target !== dom) return;
+      const badge = getComputedStyle(dom, ':before');
+      const left = parseInt(badge.left, 10);
+      const top = parseInt(badge.top, 10);
+      const width = parseInt(badge.width, 10) + parseInt(badge.paddingLeft, 10) + parseInt(badge.paddingRight, 10);
+      const height = parseInt(badge.height, 10) + parseInt(badge.paddingTop, 10) + parseInt(badge.paddingBottom, 10);
+      if (ev.offsetX < left || ev.offsetX > left + width || ev.offsetY < top || ev.offsetY > top + height) return;
+      ev.stopPropagation();
+      const editor = this.editor();
+      const pos = getPos();
+      if (!editor || pos === undefined) return;
+      editor.setSelection(pos, pos + 1);
+      editor.eventEmitter.emit('openPopup', 'link', link.attrs);
+    };
+    dom.addEventListener('mousedown', mousedown);
+    return { dom, stopEvent: () => true, destroy: () => dom.removeEventListener('mousedown', mousedown) };
   }
 
   private renderImage({ attrs }: ImageNode) {

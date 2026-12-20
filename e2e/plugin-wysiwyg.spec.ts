@@ -4,7 +4,7 @@ import { mod, test } from './setup';
 test.describe.serial('WYSIWYG Editor', () => {
 
   test('enable mods', async ({ page }) => {
-    await mod(page, '#mod-plugin\\/wysiwyg', '#mod-plugin\\/code', '#mod-cache', '#mod-filecache', '#mod-images');
+    await mod(page, '#mod-plugin\\/wysiwyg', '#mod-plugin\\/code', '#mod-cache', '#mod-filecache', '#mod-images', '#mod-todolist');
   });
 
   test('toggles wysiwyg from the editor ribbon', async ({ page }) => {
@@ -217,5 +217,37 @@ test.describe.serial('WYSIWYG Editor', () => {
     const box = (await wysiwyg.boundingBox())!;
     expect(await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.tagName, [box.x + box.width - 6, box.y + box.height - 6]))
       .toBe('APP-WYSIWYG');
+  });
+
+  test('opens the link popup from a linked image', async ({ page }) => {
+    await page.route('https://example.com/**', route => route.fulfill({ contentType: 'image/png', body: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=', 'base64') }));
+    await page.goto('/submit/text?debug=ADMIN', { waitUntil: 'networkidle' });
+    const editor = page.locator('.fill-editor .editor');
+    await editor.locator('.text-wrapper > textarea').fill('[![alt](https://example.com/linked.png)](https://example.com/page)');
+    await editor.locator('.editor-toggle label[title="WYSIWYG Editor"]').click();
+    const link = editor.locator('.text-wrapper > app-wysiwyg .toastui-editor-ww-container .image-link');
+    await expect(link.locator('img')).toHaveAttribute('src', /\/api\/v1\/proxy.*url=https%3A%2F%2Fexample\.com%2Flinked\.png/);
+    await link.hover();
+    const box = (await link.boundingBox())!;
+    // Click the link badge Toast UI draws in the top right corner
+    await page.mouse.click(box.x + box.width - 15, box.y + 15);
+    const popup = editor.locator('.toastui-editor-popup-add-link');
+    await expect(popup).toBeVisible();
+    await expect(popup.locator('#toastuiLinkUrlInput')).toHaveValue('https://example.com/page');
+  });
+
+  test('keeps the plugin ui preview', async ({ page }) => {
+    await page.goto('/?debug=ADMIN', { waitUntil: 'networkidle' });
+    await page.evaluate(() => localStorage.setItem('showPreview', 'true'));
+    await page.goto('/submit/text?tag=plugin/todo&debug=ADMIN', { waitUntil: 'networkidle' });
+    const editor = page.locator('.fill-editor .editor');
+    await editor.locator('.text-wrapper > textarea').fill('- [ ] buy milk');
+    await editor.locator('.editor-toggle label[title="WYSIWYG Editor"]').click();
+    await expect(editor.locator('.text-wrapper > app-wysiwyg .toastui-editor-ww-container')).toContainText('buy milk');
+    await expect(editor.getByTitle('Show preview')).toBeVisible();
+    const preview = editor.locator('> .preview');
+    await expect(preview.locator('.todo-list')).toContainText('buy milk');
+    await preview.locator('.todo-list input[type=checkbox]').check();
+    await expect(editor.locator('.text-wrapper > app-wysiwyg li.checked')).toContainText('buy milk');
   });
 });

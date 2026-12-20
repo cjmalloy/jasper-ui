@@ -2,11 +2,13 @@
 declare module '@toast-ui/editor' {
   export interface ImageNode {
     attrs: { imageUrl: string; altText?: string | null };
+    marks: readonly { type: { name: string }; attrs: Record<string, any> }[];
   }
 
   export interface NodeView {
     dom: HTMLElement;
     stopEvent?: () => boolean;
+    destroy?: () => void;
   }
 
   export interface Emitter {
@@ -19,7 +21,7 @@ declare module '@toast-ui/editor' {
   }
 
   export interface PluginInfo {
-    wysiwygNodeViews?: { image?: (node: ImageNode) => NodeView };
+    wysiwygNodeViews?: { image?: (node: ImageNode, view: unknown, getPos: () => number | undefined, eventEmitter: Emitter) => NodeView };
   }
 
   export interface EditorOptions {
@@ -43,6 +45,7 @@ declare module '@toast-ui/editor' {
     focus(): void;
     blur(): void;
     getMarkdown(): string;
+    setSelection(start: number, end?: number): void;
     setMarkdown(markdown: string, cursorToEnd?: boolean): void;
     getScrollTop(): number;
     setScrollTop(value: number): void;

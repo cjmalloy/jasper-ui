@@ -16,13 +16,13 @@
                 i18n-title title="Help"
                 i18n>❓️</button>
       }
-      @if (fullscreen() && !wysiwyg()) {
+      @if (fullscreen() && previewable()) {
         <button type="button"
                 (click)="toggleStacked()"
                 i18n-title title="Stacked or side by side layout toggle"
                 i18n>/</button>
       }
-      @if (!wysiwyg() && (fullscreen() || currentText() || uiPreview())) {
+      @if (previewable() && (fullscreen() || currentText() || uiPreview())) {
         <button type="button"
                 (click)="togglePreview()"
                 i18n-title title="Show preview"

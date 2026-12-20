@@ -587,8 +587,9 @@ export class EditorComponent {
   });
 
   readonly uiPreview = computed(() => this.admin.hasPluginUi(this.allTags()));
-  // The WYSIWYG editor is already a preview
-  readonly mdPreview = computed(() => this.preview() && !this.wysiwyg());
+  // The WYSIWYG editor is already a Markdown preview, but not a plugin UI preview
+  readonly previewable = computed(() => !this.wysiwyg() || this.uiPreview());
+  readonly mdPreview = computed(() => this.preview() && this.previewable());
   readonly showPreview = computed(() => this.mdPreview() && (this.fullscreen() || !!this.currentText() || this.uiPreview()));
 
   updateTags(tags: string[]) {
