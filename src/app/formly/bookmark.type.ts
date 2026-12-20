@@ -116,6 +116,19 @@ import { getErrorMessage } from './errors';
         }
       }
     }
+    .filter-toggle.editing {
+      position: absolute;
+      inset-inline-end: 8px;
+      top: 50%;
+      transform: translateY(-50%);
+      z-index: 1;
+      opacity: 0.35;
+      cursor: pointer;
+      user-select: none;
+      &:hover, &.active {
+        opacity: 1;
+      }
+    }
     .params-panel {
       background: var(--card);
       border: 1px dashed var(--border);
@@ -143,7 +156,7 @@ import { getErrorMessage } from './errors';
     }
   `,
   template: `
-    <div class="form-array skip-margin">
+    <div #paramAnchor class="form-array skip-margin">
       <input class="preview grow"
              type="text"
              [style.display]="preview() ? 'block' : 'none'">
@@ -163,8 +176,7 @@ import { getErrorMessage } from './errors';
             </span>
           }
         </span>
-        <span #paramAnchor
-              [class]="hasParams() ? 'filter-preview' : 'filter-toggle'"
+        <span [class]="hasParams() ? 'filter-preview' : 'filter-toggle'"
               (click)="toggleParams(); $event.stopPropagation()">{{ hasParams() ? paramSummary() : '🪄️' }}</span>
       </div>
       <datalist [id]="listId">
@@ -188,6 +200,14 @@ import { getErrorMessage } from './errors';
              (focusout)="getPreview(queryPart)"
              [formlyAttributes]="field"
              [class.is-invalid]="showError">
+      @if (!preview()) {
+        <!-- Keep focus in the input while editing -->
+        <span class="filter-toggle editing"
+              [class.active]="hasParams()"
+              [title]="hasParams() ? paramSummary() : ''"
+              (mousedown)="$event.preventDefault()"
+              (click)="toggleParams(); $event.stopPropagation()">🪄️</span>
+      }
     </div>
     <ng-template #paramsPanel>
       <div class="params-panel form-group" (click)="$event.stopPropagation()">
@@ -287,7 +307,7 @@ export class FormlyFieldBookmarkInput extends FieldType<FieldTypeConfig> {
   private vcr = inject(ViewContainerRef);
 
 
-  readonly paramAnchor = viewChild.required<ElementRef<HTMLSpanElement>>('paramAnchor');
+  readonly paramAnchor = viewChild.required<ElementRef<HTMLDivElement>>('paramAnchor');
 
   readonly paramsPanel = viewChild.required<TemplateRef<any>>('paramsPanel');
 

@@ -418,6 +418,8 @@ test.describe.serial('WYSIWYG Editor', () => {
     await editor.locator('.editor-toggle label[title="WYSIWYG Editor"]').click();
     const contents = editor.locator('app-wysiwyg .ProseMirror.toastui-editor-contents');
     await expect(contents.locator('.wysiwyg-embed').getByRole('link', { name: '#science' })).toBeVisible();
+    // Toast content styles must not leak into embeds
+    await expect(contents.locator('.wysiwyg-embed a').first()).not.toHaveCSS('text-decoration-line', 'underline');
     await expect(contents.locator('.wysiwyg-embed .toggle-embed')).toBeVisible();
     await expect(contents.locator('.wysiwyg-embed app-lens')).toBeVisible();
     await contents.getByText('end').click();
@@ -440,14 +442,16 @@ test.describe.serial('WYSIWYG Editor', () => {
     const input = popup.locator('.wysiwyg-link-target input:not(.preview)');
     await expect(input).toBeFocused();
     await input.fill('science');
+    // The wand is available while typing
+    await popup.locator('.filter-toggle.editing').click();
+    await expect(input).toBeFocused();
+    await page.locator('.params-panel select[title=View]').selectOption('list');
+    await expect(input).toHaveValue('science?view=list');
     await popup.getByLabel('Link text').click();
+    await expect(popup.locator('.filter-preview')).toHaveText('list');
     const preview = await popup.locator('.wysiwyg-link-target .preview').boundingBox();
     const crumbs = await popup.locator('.wysiwyg-link-target .breadcrumbs').boundingBox();
     expect(crumbs).toEqual(preview);
-    await popup.locator('.filter-toggle').click();
-    await page.locator('.params-panel select[title=View]').selectOption('list');
-    await expect(input).toHaveValue('science?view=list');
-    await expect(popup.locator('.filter-preview')).toHaveText('list');
   });
 
   test('inserts wiki links with the wiki mod', async ({ page }) => {
