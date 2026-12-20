@@ -356,6 +356,17 @@ describe('EmbedService', () => {
       expect(el.querySelector('.inline-ref')).toBeNull();
       expect(el.querySelector('app-ext')).not.toBeNull();
     });
+
+    it('loads the Ref for tag URLs', () => {
+      vi.spyOn(TestBed.inject(ConfigService), 'base', 'get').mockReturnValue('http://localhost/');
+      const getCachedExt = vi.spyOn(TestBed.inject(ExtService), 'getCachedExt');
+      const getCurrent = vi.spyOn(TestBed.inject(RefService), 'getCurrent').mockReturnValue(of(null as any));
+      const fixture = TestBed.createComponent(HostComponent);
+      const el = fixture.nativeElement as HTMLElement;
+      service.render(el, '![=](tag:/history)', { vc: fixture.componentInstance.vc, origin: '', mermaid: false, clipboard: false });
+      expect(getCurrent).toHaveBeenCalledWith('tag:/history');
+      expect(getCachedExt).not.toHaveBeenCalled();
+    });
   });
 
   describe('followHeight', () => {

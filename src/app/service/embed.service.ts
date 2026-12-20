@@ -527,7 +527,8 @@ export class EmbedService {
     const subscriptions: Subscription[] = [];
     host.querySelectorAll<HTMLElement>('.inline-ref').forEach(t => {
       const url = t.textContent || '';
-      if (this.editor.getUrlType(url) === 'tag') {
+      // tag:/ URLs may be Refs, only tag pages are shown as cards
+      if (this.editor.getUrlType(url) === 'tag' && !/^(unsafe:)?tag:\//i.test(url)) {
         const query = this.editor.getQuery(url).split('?')[0];
         subscriptions.push(this.exts.getCachedExt(query).pipe(
           catchError(() => of(this.exts.defaultExt(query))),

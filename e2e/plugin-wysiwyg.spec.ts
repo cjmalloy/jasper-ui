@@ -72,6 +72,16 @@ test.describe.serial('WYSIWYG Editor', () => {
     // Only Toast UI's content scrolls
     expect(await fullscreen.evaluate(el => [el.scrollHeight - el.clientHeight, el.scrollWidth - el.clientWidth])).toEqual([0, 0]);
     await page.keyboard.type(' typing');
+    // Escape closes the link popup without leaving fullscreen
+    const link = fullscreen.locator('.toastui-editor-toolbar-icons.link');
+    if (!await link.isVisible()) await fullscreen.locator('.toastui-editor-toolbar-icons.more').click();
+    await link.click();
+    const popup = fullscreen.locator('.wysiwyg-link-popup');
+    await expect(popup.locator('.wysiwyg-link-target input:not(.preview)')).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(popup).toBeHidden();
+    await expect(fullscreen).toBeVisible();
+    await fullscreen.locator('.toastui-editor-ww-container [contenteditable]').click();
     await page.keyboard.press('Escape');
     await expect(page.locator('.editor.fullscreen')).toHaveCount(0);
     await expect(editor.locator('app-wysiwyg .toastui-editor-ww-container')).toContainText('Fullscreen typing');
@@ -323,6 +333,8 @@ test.describe.serial('WYSIWYG Editor', () => {
       await popup.getByRole('tab', { name: tab }).click();
       // Wait for the tab to render before filling its input
       await expect(popup.getByRole('tab', { name: tab })).toHaveAttribute('aria-selected', 'true');
+      // The tab focuses its input after rendering
+      await expect(popup.locator('.wysiwyg-link-target input:not(.preview)')).toBeFocused();
       await popup.locator('.wysiwyg-link-target input:not(.preview)').fill(value);
       if (opts.text) await popup.getByLabel('Link text').fill(opts.text);
       if (opts.embed) {
@@ -341,6 +353,9 @@ test.describe.serial('WYSIWYG Editor', () => {
     await insert('Query', 'science', { embed: 'Inline' });
     await insert('Query', 'news', { embed: 'Toggle' });
     await insert('Query', 'science', { embed: 'Card' });
+    // Relative URLs and queries written as tag URLs
+    await insert('URL', '/tag/history', { text: 'History' });
+    await insert('Query', 'tag:/art', { text: 'Art' });
     // Special embeds are not loaded as images
     await expect(content.locator('.wysiwyg-image', { hasText: '= https://example.com/ref' })).toBeVisible();
     await expect(content.locator('.wysiwyg-image', { hasText: '+ https://example.com/toggle' })).toBeVisible();
@@ -356,6 +371,8 @@ test.describe.serial('WYSIWYG Editor', () => {
     expect(markdown).toContain('![](/tag/science)');
     expect(markdown).toContain('![+](/tag/news)');
     expect(markdown).toContain('![=](/tag/science)');
+    expect(markdown).toContain('[History](/tag/history)');
+    expect(markdown).toContain('[Art](/tag/art)');
   });
 
   test('requires a link target', async ({ page }) => {

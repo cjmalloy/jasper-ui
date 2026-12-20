@@ -1,9 +1,13 @@
 import { Component, ElementRef, inject, input, output, signal } from '@angular/core';
-import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
+import { AbstractControl, FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { FormlyFieldConfig, FormlyForm } from '@ngx-formly/core';
 import { v4 as uuid } from 'uuid';
 import { wikiUriFormat } from '../../../mods/org/wiki';
 import { AdminService } from '../../../service/admin.service';
+import { QUERY_REGEX, URI_REGEX } from '../../../util/format';
+
+/** Query links may be written as tag URLs. */
+const QUERY_PREFIX = /^(tag:\/|\/tag\/)/;
 
 export type LinkTab = 'url' | 'query' | 'wiki';
 
@@ -33,7 +37,7 @@ export interface LinkInsert {
     'role': 'form',
     '[attr.aria-label]': 'label',
     '(keydown.enter)': 'enter($event)',
-    '(keydown.escape)': 'cancel.emit()',
+    '(keydown.escape)': 'escape($event)',
   },
 })
 export class WysiwygLinkComponent {
@@ -51,8 +55,13 @@ export class WysiwygLinkComponent {
   readonly embed = signal(false);
   readonly embedStyle = signal<EmbedStyle>('');
 
-  readonly url = this.target('url', 'ref');
-  readonly query = this.target('query', 'bookmark');
+  // Markdown links may also be relative, such as /tag/science
+  readonly url = this.target('url', 'ref', value => URI_REGEX.test(value) || /^[/#?.]/.test(value),
+    $localize`Must be a valid URI (see RFC 3986) or start with /`);
+  readonly query = this.target('query', 'bookmark', value => {
+    const query = value.trim().replace(QUERY_PREFIX, '').split('?')[0];
+    return !query || QUERY_REGEX.test(query);
+  });
   readonly title = new FormControl('', { nonNullable: true });
   readonly text = new FormControl('', { nonNullable: true });
 
@@ -73,6 +82,13 @@ export class WysiwygLinkComponent {
     setTimeout(() => this.el.nativeElement.querySelector<HTMLInputElement>('.wysiwyg-link-target input:not(.preview)')?.focus());
   }
 
+  escape(event: Event) {
+    // Don't also exit fullscreen
+    event.preventDefault();
+    event.stopPropagation();
+    this.cancel.emit();
+  }
+
   enter(event: Event) {
     const target = event.target as HTMLElement;
     if (target.tagName === 'BUTTON' || target.tagName === 'SELECT') return;
@@ -89,7 +105,7 @@ export class WysiwygLinkComponent {
     if (tab === 'url') {
       href = target!.form.value.url?.trim() || '';
     } else if (tab === 'query') {
-      const query = target!.form.value.query?.trim().replace(/^(tag:\/|\/tag\/)/, '');
+      const query = target!.form.value.query?.trim().replace(QUERY_PREFIX, '');
       if (query) href = '/tag/' + query;
     } else {
       href = this.title.value.replace(/[[\]\n]/g, '').trim();
@@ -113,11 +129,21 @@ export class WysiwygLinkComponent {
     });
   }
 
-  private target(key: string, type: string) {
+  private target(key: string, type: string, valid: (value: string) => boolean, message?: string) {
     return {
       form: new FormGroup<any>({}),
       model: {} as Record<string, string>,
-      fields: [{ key, type, props: { required: true } }] as FormlyFieldConfig[],
+      fields: [{
+        key,
+        type,
+        props: { required: true },
+        validators: {
+          pattern: {
+            expression: (c: AbstractControl) => !c.value || valid(c.value),
+            ...(message ? { message } : {}),
+          },
+        },
+      }] as FormlyFieldConfig[],
     };
   }
 }

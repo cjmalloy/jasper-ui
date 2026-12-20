@@ -24,7 +24,7 @@ app-wysiwyg {
     opacity: 0.7;
   }
   .wysiwyg-link-popup {
-    min-width: 360px;
+    min-width: min(360px, calc(100vw - 40px));
     max-width: calc(100vw - 40px);
     .toastui-editor-tabs {
       display: flex;

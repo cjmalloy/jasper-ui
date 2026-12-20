@@ -16,6 +16,11 @@ describe('unescapeWikiLinks', () => {
     expect(unescapeWikiLinks(md)).toBe('`[[a\\_b]]` and\n```\n[[c\\_d]]\n```\n\\`[[e_f]]');
   });
 
+  it('skips code blocks with backticks inside', () => {
+    const md = '```js\nconst delimiter = "```";\n[[a\\_b]]\n```\n\n    [[c\\_d]]\n\n[[e\\_f]]';
+    expect(unescapeWikiLinks(md)).toBe('```js\nconst delimiter = "```";\n[[a\\_b]]\n```\n\n    [[c\\_d]]\n\n[[e_f]]');
+  });
+
   it('keeps links and other text', () => {
     expect(unescapeWikiLinks('[a](b) \\[not wiki\\] [x\\_y]')).toBe('[a](b) \\[not wiki\\] [x\\_y]');
   });
