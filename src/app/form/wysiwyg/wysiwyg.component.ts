@@ -17,7 +17,7 @@ import Editor, { type ImageNode, type NodeView } from '@toast-ui/editor';
 import type Katex from 'katex';
 import type { EditorView } from 'prosemirror-view';
 import { unescapeWikiLinks } from '../../mods/org/wiki';
-import { liveRender, rawMathRenderer, refreshLiveRender, withRawMath } from './live-render';
+import { liveRender, rawMathRenderer, refreshLiveRender, setLiteralDollars, withRawMath } from './live-render';
 import { protectMath } from './math';
 import { LinkInsert, WysiwygLinkComponent } from './wysiwyg-link/wysiwyg-link.component';
 
@@ -125,7 +125,7 @@ export class WysiwygComponent implements ControlValueAccessor {
         }],
       });
       const getMarkdown = () => this.katex() && this.view
-        ? withRawMath(this.view.state.doc, () => Editor.prototype.getMarkdown.call(editor))
+        ? withRawMath(this.view.state, () => Editor.prototype.getMarkdown.call(editor))
         : Editor.prototype.getMarkdown.call(editor);
       editor.getMarkdown = () => this.wiki() ? unescapeWikiLinks(getMarkdown()) : getMarkdown();
       editor.on('change', () => {
@@ -136,12 +136,14 @@ export class WysiwygComponent implements ControlValueAccessor {
       editor.on('blur', () => this.onTouched());
       this.fixLanguageEditorPosition();
       this.resetLinkOnOpen(editor);
+      this.markLiteralDollars();
       this.editor.set(editor);
       this.init.emit(editor);
     });
     effect(() => {
       if (!this.katex() || this.katexLib) return;
       import('../../util/katex').then(({ katex }) => {
+        if (this.destroyRef.destroyed) return;
         this.katexLib = katex;
         if (this.view) refreshLiveRender(this.view);
       });
@@ -272,13 +274,22 @@ export class WysiwygComponent implements ControlValueAccessor {
     this.writing = true;
     try {
       this.editor()?.setMarkdown(this.parseable(value), false);
+      this.markLiteralDollars();
     } finally {
       this.writing = false;
     }
   }
 
+  /** Dollars escaped in the markdown last parsed, see {@link protectMath}. */
+  private dollars: boolean[] = [];
+
   private parseable(markdown: string) {
-    return this.katex() ? protectMath(markdown) : markdown;
+    this.dollars = [];
+    return this.katex() ? protectMath(markdown, this.dollars) : markdown;
+  }
+
+  private markLiteralDollars() {
+    if (this.view && this.dollars.some(d => d)) setLiteralDollars(this.view, this.dollars);
   }
 
   registerOnChange(fn: (value: string) => void) {

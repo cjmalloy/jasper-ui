@@ -357,6 +357,18 @@ describe('EmbedService', () => {
       expect(el.querySelector('app-ext')).not.toBeNull();
     });
 
+    it('keeps bookmark params on tag cards', async () => {
+      vi.spyOn(TestBed.inject(ConfigService), 'base', 'get').mockReturnValue('http://localhost/');
+      const getCachedExt = vi.spyOn(TestBed.inject(ExtService), 'getCachedExt').mockReturnValue(of({ tag: 'science', origin: '', name: 'Science' }));
+      const fixture = TestBed.createComponent(HostComponent);
+      const el = fixture.nativeElement as HTMLElement;
+      service.render(el, '![=](/tag/science?search=astronomy&filter=a&filter=b)', { vc: fixture.componentInstance.vc, origin: '', mermaid: false, clipboard: false });
+      fixture.detectChanges();
+      expect(getCachedExt).toHaveBeenCalledWith('science');
+      await fixture.whenStable();
+      expect(el.querySelector('app-ext .link a')!.getAttribute('href')).toBe('/tag/science?search=astronomy&filter=a&filter=b');
+    });
+
     it('loads the Ref for tag URLs', () => {
       vi.spyOn(TestBed.inject(ConfigService), 'base', 'get').mockReturnValue('http://localhost/');
       const getCachedExt = vi.spyOn(TestBed.inject(ExtService), 'getCachedExt');

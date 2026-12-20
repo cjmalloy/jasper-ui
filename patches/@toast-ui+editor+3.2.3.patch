@@ -1,5 +1,5 @@
 diff --git a/node_modules/@toast-ui/editor/dist/esm/index.js b/node_modules/@toast-ui/editor/dist/esm/index.js
-index 0123324..9104473 100644
+index 0123324..d2ce00f 100644
 --- a/node_modules/@toast-ui/editor/dist/esm/index.js
 +++ b/node_modules/@toast-ui/editor/dist/esm/index.js
 @@ -18955,7 +18955,7 @@ var Image = /** @class */ (function (_super) {
@@ -67,12 +67,12 @@ index 0123324..9104473 100644
          var text = (_b = node.text) !== null && _b !== void 0 ? _b : '';
 -        if ((node.marks || []).some(function (mark) { return mark.type.name === 'link'; })) {
 +        if (params && params.rawRanges && params.rawRanges.length) {
-+            // Write [from, to) ranges as is, such as LaTeX, and escape the rest
++            // Write [from, to) ranges as is, such as LaTeX, or replaced with range[2], and escape the rest
 +            var pos_1 = 0;
 +            params.rawRanges.forEach(function (range) {
 +                if (range[0] > pos_1)
 +                    state.text(text.slice(pos_1, range[0]));
-+                state.text(text.slice(range[0], range[1]), false);
++                state.text(range.length > 2 ? range[2] : text.slice(range[0], range[1]), false);
 +                pos_1 = range[1];
 +            });
 +            if (pos_1 < text.length)

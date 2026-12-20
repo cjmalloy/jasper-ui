@@ -146,8 +146,11 @@ export function createRef(vc: ViewContainerRef, ref: Ref, showToggle?: boolean) 
 }
 
 /** Card for a tag or query, used by ref embeds of /tag/ URLs. */
-export function createExt(vc: ViewContainerRef, ext: Ext) {
-  return createNestedComponent(vc, ExtComponent, c => c.setInput('ext', ext));
+export function createExt(vc: ViewContainerRef, ext: Ext, queryParams?: Record<string, string | string[]>) {
+  return createNestedComponent(vc, ExtComponent, c => {
+    c.setInput('ext', ext);
+    c.setInput('queryParams', queryParams);
+  });
 }
 
 export function createLens(vc: ViewContainerRef, params: any, page: Page<Ref>, tag: string, ext?: Ext, args?: RefPageArgs) {

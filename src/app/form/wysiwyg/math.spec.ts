@@ -16,6 +16,12 @@ describe('math', () => {
     expect(protectMath('$$\na \\\\ b_{1}\n$$')).toBe('$$\na \\\\\\\\ b\\_\\{1\\}\n$$');
   });
 
+  it('lists escaped dollars', () => {
+    const dollars: boolean[] = [];
+    protectMath('\\$5 $a \\$ b$ `$` \\\\$\n\n$$\nc\n$$', dollars);
+    expect(dollars).toEqual([true, false, false, false, false, false, false, false, false]);
+  });
+
   it('skips code and escaped dollars', () => {
     expect(protectMath('`$x_1$` \\$5 and $y_1$')).toBe('`$x_1$` \\$5 and $y\\_1$');
     expect(protectMath('```\n$x_1$\n```\n$x_1$')).toBe('```\n$x_1$\n```\n$x\\_1$');

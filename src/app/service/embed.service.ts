@@ -529,11 +529,15 @@ export class EmbedService {
       const url = t.textContent || '';
       // tag:/ URLs may be Refs, only tag pages are shown as cards
       if (this.editor.getUrlType(url) === 'tag' && !/^(unsafe:)?tag:\//i.test(url)) {
-        const query = this.editor.getQuery(url).split('?')[0];
+        const query = this.editor.getQuery(url);
+        // Keep the bookmark filters for the card link
+        const search = url.includes('?') ? url.substring(url.indexOf('?') + 1).split('#')[0] : '';
+        let params: Record<string, string[]> | undefined;
+        for (const [k, v] of new URLSearchParams(search)) (params ??= {})[k] = [...params[k] || [], v];
         subscriptions.push(this.exts.getCachedExt(query).pipe(
           catchError(() => of(this.exts.defaultExt(query))),
         ).subscribe(ext => {
-          this.insert(t, createExt(vc, ext).location.nativeElement);
+          this.insert(t, createExt(vc, ext, params).location.nativeElement);
           t.remove();
         }));
         return;

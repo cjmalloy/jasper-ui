@@ -25,14 +25,24 @@ interface MathVisitor {
  * Find math the same way as marked-katex-extension. Block math is a $$ paragraph,
  * the LaTeX paragraphs and a closing $$ paragraph, since Toast UI splits lines into paragraphs.
  */
-export function visitMath(doc: PmNode, visitor: MathVisitor) {
+export function visitMath(doc: PmNode, visitor: MathVisitor, literal: Set<number> = new Set()) {
+  const hasLiteral = (node: PmNode, pos: number) => {
+    let found = false;
+    node.descendants((child, offset) => {
+      if (!child.isText) return;
+      for (let i = child.text!.indexOf('$'); i >= 0 && !found; i = child.text!.indexOf('$', i + 1)) {
+        found = literal.has(pos + 1 + offset + i);
+      }
+    });
+    return found;
+  };
   const visit = (parent: PmNode, start: number) => {
     const children: { node: PmNode, pos: number }[] = [];
     parent.forEach((node, offset) => children.push({ node, pos: start + offset }));
     for (let i = 0; i < children.length; i++) {
       const { node, pos } = children[i];
       const previous = children[i - 1]?.node;
-      if (node.type.name === 'paragraph' && isMathDelimiter(node.textContent)
+      if (node.type.name === 'paragraph' && isMathDelimiter(node.textContent) && !hasLiteral(node, pos)
         && (!previous || previous.type.name !== 'paragraph' || !previous.childCount)) {
         let end = i + 1;
         while (end < children.length && children[end].node.type.name === 'paragraph'
@@ -48,8 +58,9 @@ export function visitMath(doc: PmNode, visitor: MathVisitor) {
         if (node.type.spec.code) continue;
         node.forEach((child, offset) => {
           if (!child.isText || child.marks.some(m => m.type.name === 'code' || m.type.name === 'link')) return;
-          for (const m of findInlineMath(child.text!)) {
-            visitor.inline?.(child, pos + 1 + offset, m.from, m.to, m.tex, m.display);
+          const start = pos + 1 + offset;
+          for (const m of findInlineMath(child.text!, false, i => literal.has(start + i))) {
+            visitor.inline?.(child, start, m.from, m.to, m.tex, m.display);
           }
         });
       } else if (!node.isLeaf) {
@@ -60,24 +71,37 @@ export function visitMath(doc: PmNode, visitor: MathVisitor) {
   visit(doc, 0);
 }
 
+/** [from, to) of text in a text node to write as is, or replaced. */
+type RawRange = [number, number] | [number, number, string];
+
 /** Text nodes to write as is while converting to markdown. */
-let rawText: Map<PmNode, [number, number][]> | undefined;
+let rawText: Map<PmNode, RawRange[]> | undefined;
 
 /**
- * Convert to markdown without escaping LaTeX.
+ * Convert to markdown without escaping LaTeX, and escaping literal dollars.
  */
-export function withRawMath<T>(doc: PmNode, fn: () => T): T {
-  const raw = new Map<PmNode, [number, number][]>();
-  const add = (node: PmNode, from: number, to: number) => {
+export function withRawMath<T>(state: EditorState, fn: () => T): T {
+  const raw = new Map<PmNode, RawRange[]>();
+  const add = (node: PmNode, range: RawRange) => {
     if (!raw.has(node)) raw.set(node, []);
-    raw.get(node)!.push([from, to]);
+    raw.get(node)!.push(range);
   };
-  visitMath(doc, {
-    inline: (node, pos, from, to) => add(node, from, to),
+  const literal = literalDollars(state);
+  visitMath(state.doc, {
+    inline: (node, pos, from, to) => add(node, [from, to]),
     block: paragraphs => paragraphs.forEach(p => p.node.forEach(child => {
-      if (child.isText) add(child, 0, child.text!.length);
+      if (child.isText) add(child, [0, child.text!.length]);
     })),
-  });
+  }, literal);
+  if (literal.size) {
+    state.doc.descendants((node, pos) => {
+      if (!node.isText) return;
+      for (let i = node.text!.indexOf('$'); i >= 0; i = node.text!.indexOf('$', i + 1)) {
+        if (literal.has(pos + i)) add(node, [i, i + 1, '\\$']);
+      }
+    });
+    raw.forEach(ranges => ranges.sort((a, b) => a[0] - b[0]));
+  }
   rawText = raw;
   try {
     return fn();
@@ -91,6 +115,48 @@ export function withRawMath<T>(doc: PmNode, fn: () => T): T {
  */
 export function rawMathRenderer({ node }: { node: PmNode }) {
   return { rawRanges: rawText?.get(node) };
+}
+
+/**
+ * Positions of $ in text outside code, in order.
+ */
+function dollarPositions(doc: PmNode) {
+  const result: number[] = [];
+  doc.descendants((node, pos) => {
+    if (node.type.spec.code) return false;
+    if (!node.isText || node.marks.some(m => m.type.name === 'code')) return;
+    for (let i = node.text!.indexOf('$'); i >= 0; i = node.text!.indexOf('$', i + 1)) result.push(pos + i);
+    return;
+  });
+  return result;
+}
+
+function liveRenderPlugin(state: EditorState) {
+  return state.plugins.find(p => (p as any).key?.startsWith('jasperLiveRender'));
+}
+
+function literalDollars(state: EditorState): Set<number> {
+  return new Set((liveRenderPlugin(state)?.getState(state) as LiveRenderState | undefined)?.literal);
+}
+
+/**
+ * Keep dollars escaped in the markdown as literal text, since parsing drops the backslash.
+ * @param dollars from {@link protectMath}, whether each $ outside code was escaped
+ */
+export function setLiteralDollars(view: EditorView, dollars: boolean[]) {
+  const plugin = liveRenderPlugin(view.state);
+  if (!plugin) return;
+  const positions = dollarPositions(view.state.doc);
+  // Dollars outside text, such as in link URLs, would not line up
+  const literal = positions.length === dollars.length ? positions.filter((_, i) => dollars[i]) : [];
+  view.dispatch(view.state.tr.setMeta(plugin, { literal }).setMeta('addToHistory', false));
+}
+
+interface LiveRenderState {
+  focused: boolean;
+  decorations: DecorationSet;
+  /** Positions of literal $, which are not math. */
+  literal: number[];
 }
 
 const mounted = new WeakMap<HTMLElement, Mounted>();
@@ -107,7 +173,8 @@ function renderDiagram(container: HTMLElement, text: string) {
   container.appendChild(next);
   pele.mountAsync(next, text, { math: mermaidMath(container.ownerDocument) })
     .then(m => {
-      if (container.dataset['text'] !== text || !container.isConnected) {
+      // A newer render of the same text may have already replaced this one
+      if (container.dataset['text'] !== text || !container.isConnected || next.parentNode !== container) {
         m.destroy();
         next.remove();
         return;
@@ -137,7 +204,7 @@ function destroyDiagram(container: HTMLElement) {
 export function liveRender({ pmState, pmView }: PluginContext, options: LiveRenderOptions): () => Plugin {
   const { Plugin, PluginKey, TextSelection } = pmState;
   const { Decoration, DecorationSet } = pmView;
-  const key = new PluginKey<{ focused: boolean, decorations: DecorationSet }>('jasperLiveRender');
+  const key = new PluginKey<LiveRenderState>('jasperLiveRender');
   let diagramTimer: any;
 
   const select = (view: EditorView, pos?: number) => {
@@ -164,7 +231,7 @@ export function liveRender({ pmState, pmView }: PluginContext, options: LiveRend
   const katexHtml = (katex: typeof Katex, tex: string, display: boolean) =>
     (el: HTMLElement) => el.innerHTML = katex.renderToString(tex, { displayMode: display, throwOnError: false });
 
-  const build = (state: EditorState, focused: boolean) => {
+  const build = (state: EditorState, focused: boolean, literal: number[]) => {
     const { selection, doc } = state;
     const editing = (from: number, to: number) => focused && selection.from <= to && selection.to >= from;
     const decorations: Decoration[] = [];
@@ -198,7 +265,7 @@ export function liveRender({ pmState, pmView }: PluginContext, options: LiveRend
             decorations.push(Decoration.widget(from, rendered('wysiwyg-math wysiwyg-math-block', true, paragraphs[1].pos - from + 1, html), { side: -1, key: 'math-block' + tex, ignoreSelection: true }));
           }
         },
-      });
+      }, new Set(literal));
     }
     doc.descendants((node, pos) => {
       if (node.type.name !== 'codeBlock') return !node.isTextblock;
@@ -240,15 +307,22 @@ export function liveRender({ pmState, pmView }: PluginContext, options: LiveRend
     }
   };
 
-  return () => new Plugin({
+  return () => new Plugin<LiveRenderState>({
     key,
     state: {
-      init: (_, state) => ({ focused: false, decorations: build(state, false) }),
+      init: (_, state): LiveRenderState => ({ focused: false, decorations: build(state, false, []), literal: [] }),
       apply(tr, value, _, state) {
-        const meta = tr.getMeta(key) as { focused?: boolean } | undefined;
+        const meta = tr.getMeta(key) as { focused?: boolean, literal?: number[] } | undefined;
         const focused = meta?.focused ?? value.focused;
+        let literal = meta?.literal ?? value.literal;
+        if (!meta?.literal && tr.docChanged && literal.length) {
+          literal = literal
+            .map(pos => tr.mapping.mapResult(pos, 1))
+            .filter(r => !r.deleted && state.doc.textBetween(r.pos, Math.min(r.pos + 1, state.doc.content.size)) === '$')
+            .map(r => r.pos);
+        }
         if (!meta && !tr.docChanged && !tr.selectionSet) return value;
-        return { focused, decorations: build(state, focused) };
+        return { focused, decorations: build(state, focused, literal), literal };
       },
     },
     props: {
@@ -275,6 +349,6 @@ export function liveRender({ pmState, pmView }: PluginContext, options: LiveRend
  * Rebuild the decorations, such as after KaTeX loads.
  */
 export function refreshLiveRender(view: EditorView) {
-  const plugin = view.state.plugins.find(p => (p as any).key?.startsWith('jasperLiveRender'));
+  const plugin = liveRenderPlugin(view.state);
   if (plugin) view.dispatch(view.state.tr.setMeta(plugin, {}));
 }

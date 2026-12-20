@@ -21,13 +21,16 @@ describe('WysiwygComponent', () => {
     ],
   }));
 
-  async function markdown(value: string, katex: boolean) {
+  async function markdown(value: string, katex: boolean, edit?: (editor: any) => void) {
     const fixture = TestBed.createComponent(WysiwygComponent);
     fixture.componentRef.setInput('katex', katex);
     let result = '';
     fixture.componentInstance.registerOnChange(() => {});
     fixture.componentInstance.writeValue(value);
-    fixture.componentInstance.init.subscribe(editor => result = editor.getMarkdown());
+    fixture.componentInstance.init.subscribe(editor => {
+      edit?.(editor);
+      result = editor.getMarkdown();
+    });
     fixture.detectChanges();
     await fixture.whenStable();
     fixture.destroy();
@@ -42,6 +45,15 @@ describe('WysiwygComponent', () => {
 
   it('escapes text outside LaTeX', async () => {
     expect(await markdown('a_b $x_1$ c*d', true)).toBe('a\\_b $x_1$ c\\*d');
+  });
+
+  it('keeps escaped dollars as text', async () => {
+    const md = 'Price \\$5 and \\$6, $x_1$ and `\\$` \\$';
+    expect(await markdown(md, true)).toBe(md);
+    expect(await markdown(md, true, editor => {
+      editor.setSelection(1, 1);
+      editor.insertText('New ');
+    })).toBe('New ' + md);
   });
 
   it('escapes dollars as text without LaTeX', async () => {

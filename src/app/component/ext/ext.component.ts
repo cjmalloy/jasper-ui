@@ -92,6 +92,8 @@ export class ExtComponent implements HasChanges {
   });
   private readonly extKey = computed(() => this.extInput().tag + this.extInput().origin);
   readonly useEditPage = input(false);
+  /** Query params for the title link, such as from an embedded bookmark. */
+  readonly queryParams = input<Record<string, string | string[]> | undefined>();
 
   readonly editForm = signal<UntypedFormGroup>(undefined as unknown as UntypedFormGroup);
   protected readonly editFormValid = controlState(() => this.editForm(), c => c.valid);

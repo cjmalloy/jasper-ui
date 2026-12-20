@@ -32,8 +32,8 @@ declare module '@toast-ui/editor' {
   export interface PluginInfo {
     wysiwygNodeViews?: { image?: (node: ImageNode, view: unknown, getPos: () => number | undefined, eventEmitter: Emitter) => NodeView };
     wysiwygPlugins?: ((eventEmitter: Emitter) => import('prosemirror-state').Plugin)[];
-    /** Params for the text writer, rawRanges are written without escaping (patched). */
-    toMarkdownRenderers?: { text?: (nodeInfo: { node: import('prosemirror-model').Node }) => { rawRanges?: [number, number][] } };
+    /** Params for the text writer, rawRanges are written without escaping, or replaced by the third element (patched). */
+    toMarkdownRenderers?: { text?: (nodeInfo: { node: import('prosemirror-model').Node }) => { rawRanges?: ([number, number] | [number, number, string])[] } };
   }
 
   export interface ToolbarItemOptions {
