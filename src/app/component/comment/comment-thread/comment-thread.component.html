@@ -1,4 +1,4 @@
-@if (thread.latest().length || thread.newComments() || newComments().length) {
+@if (comments()?.length || thread.latest().length || thread.newComments() || newComments().length) {
   @for (comment of newComments(); track comment.url) {
 
     <app-comment #comment
@@ -15,6 +15,6 @@
                    [context]="context()" />
     }
   }
-} @else if (!thread.empty()) {
+} @else if (thread.loading()) {
   <app-loading />
 }

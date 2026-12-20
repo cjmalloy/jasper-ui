@@ -158,15 +158,12 @@
     </div>
   }
   @if (store.view.browser()) {
-    @if (thread()) {
+    @if (browseDiscussion() === 'thread') {
       <hr>
       <app-ref-thread />
-    } @else if (admin.getPlugin('plugin/comment')) {
+    } @else if (browseDiscussion() === 'comments') {
       <hr>
       <app-ref-comments />
-    } @else if (admin.getPlugin('plugin/thread')) {
-      <hr>
-      <app-ref-thread />
     }
   } @else if (store.view.ref()!.created || store.view.versions() || store.view.current() !== 'ref/summary') {
     <hr>

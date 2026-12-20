@@ -845,7 +845,7 @@ export class EmbedService {
     if (ext) return ext;
     const t = maxBy(this.admin.view().filter(t => hasPrefix(view, t.tag)), t => t.tag.length);
     if (t) {
-      return { tag: t.tag, origin: t.origin, name: t.name, config: { ...t.defaults, view: t.config?.view } };
+      return { tag: view, origin: t.origin, name: t.name, config: { ...t.defaults, view: t.config?.view } };
     }
     return undefined;
   }

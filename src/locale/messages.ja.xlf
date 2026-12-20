@@ -264,14 +264,22 @@ Please Reload.</source>
                          [url]=&quot;&apos;tag:/&apos; + t&quot;
                          [title]=&quot;formatAuthor(t)&quot;
                          [shortUser]=&quot;true&quot;&gt;"/><x id="CLOSE_TAG_APP_NAV" ctype="x-app_nav" equiv-text="&lt;/app-nav&gt;"/><x id="CLOSE_BLOCK_FOR" equiv-text="}"/></source>
+        <target><x id="START_BLOCK_FOR" equiv-text="@for (t of authors; track t) {"/><x id="START_TAG_APP_NAV" ctype="x-app_nav" equiv-text="&lt;app-nav css=&quot;user tag&quot;
+                         [url]=&quot;&apos;tag:/&apos; + t&quot;
+                         [title]=&quot;formatAuthor(t)&quot;
+                         [shortUser]=&quot;true&quot;&gt;"/><x id="CLOSE_TAG_APP_NAV" ctype="x-app_nav" equiv-text="&lt;/app-nav&gt;"/><x id="CLOSE_BLOCK_FOR" equiv-text="}"/>投稿者</target>
       </trans-unit>
       <trans-unit id="8995794086065516597" datatype="html">
         <source> tagged <x id="START_BLOCK_FOR" equiv-text="@for (t of tags; track t) {"/><x id="START_TAG_APP_NAV" ctype="x-app_nav" equiv-text="&lt;app-nav css=&quot;tag&quot;
                          [url]=&quot;&apos;tag:/&apos; + t&quot;
                          [origin]=&quot;origin&quot;&gt;"/><x id="CLOSE_TAG_APP_NAV" ctype="x-app_nav" equiv-text="&lt;/app-nav&gt;"/><x id="CLOSE_BLOCK_FOR" equiv-text="}"/></source>
+        <target><x id="START_BLOCK_FOR" equiv-text="@for (t of tags; track t) {"/><x id="START_TAG_APP_NAV" ctype="x-app_nav" equiv-text="&lt;app-nav css=&quot;tag&quot;
+                         [url]=&quot;&apos;tag:/&apos; + t&quot;
+                         [origin]=&quot;origin&quot;&gt;"/><x id="CLOSE_TAG_APP_NAV" ctype="x-app_nav" equiv-text="&lt;/app-nav&gt;"/><x id="CLOSE_BLOCK_FOR" equiv-text="}"/>タグ</target>
       </trans-unit>
       <trans-unit id="6922760255988880560" datatype="html">
         <source> on <x id="START_TAG_APP_NAV" ctype="x-app_nav" equiv-text="&lt;app-nav css=&quot;origin tag&quot; [url]=&quot;&apos;tag:/&apos; + (origin || &apos;*&apos;)&quot;&gt;"/><x id="CLOSE_TAG_APP_NAV" ctype="x-app_nav" equiv-text="&lt;/app-nav&gt;"/></source>
+        <target><x id="START_TAG_APP_NAV" ctype="x-app_nav" equiv-text="&lt;app-nav css=&quot;origin tag&quot; [url]=&quot;&apos;tag:/&apos; + (origin || &apos;*&apos;)&quot;&gt;"/><x id="CLOSE_TAG_APP_NAV" ctype="x-app_nav" equiv-text="&lt;/app-nav&gt;"/>オリジン</target>
       </trans-unit>
       <trans-unit id="4087625955892152801" datatype="html">
         <source>permalink</source>

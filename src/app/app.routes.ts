@@ -62,6 +62,15 @@ export class CustomUrlSerializer implements UrlSerializer {
     return path + this.getSearch(search) + hash;
   }
 
+  /**
+   * Also escape parentheses, which Angular would parse as outlets.
+   */
+  encodeBrowseParam(url: string) {
+    return encodeURIComponent(url)
+      .replace(/\(/g, '%28')
+      .replace(/\)/g, '%29');
+  }
+
   stripParam(url: string) {
     return parts(url)[0].substring(1);
   }
@@ -103,7 +112,7 @@ export class CustomUrlSerializer implements UrlSerializer {
       return dus.parse('/browse/' + url.substring('/browse/e/'.length));
     }
     if (url.startsWith('/browse/')) {
-      return dus.parse('/browse/' + encodeURIComponent(url.substring('/browse/'.length)));
+      return dus.parse('/browse/' + this.encodeBrowseParam(url.substring('/browse/'.length)));
     }
     for (const page of ['/tag/', '/tags/', '/ext/', '/user/', '/inbox/ref/', '/settings/ref/']) {
       if (url.startsWith(page)) {
@@ -130,14 +139,16 @@ export class CustomUrlSerializer implements UrlSerializer {
       }
     }
     if (tree.root.children.primary?.segments[0]?.path === 'browse' && tree.root.children.primary.segments.length === 2) {
-      if (!this.getExtras(url)) {
+      const target = tree.root.children.primary.segments[1].path;
+      // The browser would normalize dot segments in a raw target
+      if (!this.getExtras(url) && !/(^|\/)(\.|%2e){1,2}(\/|$)/i.test(target.split(/[?#]/)[0])) {
         return '/browse/' + tree.root.children.primary.segments[1].path;
       } else {
-        return '/browse/e/' + encodeURIComponent(tree.root.children.primary.segments[1].path) + this.getExtras(url);
+        return '/browse/e/' + this.encodeBrowseParam(tree.root.children.primary.segments[1].path) + this.getExtras(url);
       }
     }
     if (tree.root.children.primary?.segments[0]?.path === 'browse' && tree.root.children.primary.segments.length === 3) {
-      return '/browse/e/' + encodeURIComponent(tree.root.children.primary.segments[1].path) + '/' + tree.root.children.primary.segments[2].path + this.getExtras(url);
+      return '/browse/e/' + this.encodeBrowseParam(tree.root.children.primary.segments[1].path) + '/' + tree.root.children.primary.segments[2].path + this.getExtras(url);
     }
     for (let page of ['tag', 'tags', 'ext', 'user', 'inbox/ref', 'settings/ref']) {
       const parts = (page.match(/\//g)?.length || 0) + 1;
@@ -169,6 +180,8 @@ Location.prototype.normalize = function(url) {
   const norm = _normalize.call(this, url);
   // @ts-ignore
   if (norm.startsWith('/ref/') && !/\/ref(\/\w\w+)?\/e\//.test(url)) return _stripBasePath(this._basePath, url);
+  // @ts-ignore
+  if (norm.startsWith('/browse/') && !norm.startsWith('/browse/e/')) return _stripBasePath(this._basePath, url);
   return norm;
 };
 
@@ -192,8 +205,8 @@ export const routes: Routes = [
   { path: 'user/:tag', component: UserPage, canDeactivate: [pendingChangesGuard], runGuardsAndResolvers: 'always' },
   { path: 'browse', redirectTo: 'browse/wiki:Homepage', pathMatch: 'full' },
   { path: 'browse/:url', component: RefPage, canDeactivate: [pendingChangesGuard] },
-  { path: 'browse/:url/comments', redirectTo: 'browse/:url' },
-  { path: 'browse/:url/thread', redirectTo: 'browse/:url' },
+  { path: 'browse/:url/comments', component: RefPage, canDeactivate: [pendingChangesGuard] },
+  { path: 'browse/:url/thread', component: RefPage, canDeactivate: [pendingChangesGuard] },
   { path: 'browse/:url/:subview', redirectTo: 'ref/:url/:subview' },
   {
     path: 'ref/:url',

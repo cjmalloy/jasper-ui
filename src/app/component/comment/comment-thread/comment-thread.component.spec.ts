@@ -45,4 +45,18 @@ describe('CommentThreadComponent', () => {
     expect(component.newComments()).toEqual([]);
     expect(component.saveChanges()).toBe(true);
   });
+
+  it('does not show a loading indicator for an idle thread', () => {
+    fixture.componentRef.setInput('source', 'comment:parent');
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('app-loading')).toBeNull();
+  });
+
+  it('keeps rendering cached comments after an empty load', () => {
+    fixture.componentRef.setInput('source', 'comment:parent');
+    component.thread.add({ url: 'comment:child', origin: '', sources: ['comment:parent'] });
+    component.thread.latest.set([]);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelectorAll('app-comment').length).toBe(1);
+  });
 });

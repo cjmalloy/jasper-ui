@@ -1,7 +1,7 @@
 /// <reference types="vitest/globals" />
 import { provideHttpClient, withInterceptorsFromDi, withXhr } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
-import { forwardRef } from '@angular/core';
+import { forwardRef, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { DateTime } from 'luxon';
@@ -60,6 +60,29 @@ describe('RefPage', () => {
       created,
       tags: ['plugin/thread', '+plugin/error'],
     }));
+  });
+
+  it('shows the requested browser discussion, defaulting to threads with replies', () => {
+    vi.spyOn(component.admin, 'getPlugin').mockImplementation(tag => tag === 'plugin/thread' || tag === 'plugin/comment' ? { tag } : undefined);
+    // Recreate so computed signals are not cached from before the plugins were mocked
+    component = TestBed.createComponent(RefPage).componentInstance;
+    const browseSubview = signal<string | undefined>(undefined);
+    vi.spyOn(component.store.view, 'browseSubview').mockImplementation(() => browseSubview());
+    component.store.view.setRef({ url: 'comment:reply', origin: '', metadata: { plugins: { 'plugin/thread': 2 } } as any });
+
+    browseSubview.set(undefined);
+    expect(component.browseDiscussion()).toBe('thread');
+    browseSubview.set('comments');
+    expect(component.browseDiscussion()).toBe('comments');
+
+    component.store.view.setRef({ url: 'comment:plain', origin: '', tags: ['plugin/thread'] });
+    browseSubview.set('thread');
+    expect(component.browseDiscussion()).toBe('thread');
+    browseSubview.set(undefined);
+    expect(component.browseDiscussion()).toBe('thread');
+
+    component.store.view.setRef({ url: 'comment:other', origin: '' });
+    expect(component.browseDiscussion()).toBe('comments');
   });
 
   it('holds the place of the parent until it loads, and when it fails', () => {

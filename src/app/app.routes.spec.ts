@@ -1,4 +1,5 @@
 /// <reference types="vitest/globals" />
+import { Location } from '@angular/common';
 import { DefaultUrlSerializer, UrlSegment, UrlSegmentGroup, UrlTree } from '@angular/router';
 
 import { CustomUrlSerializer } from './app.routes';
@@ -144,6 +145,38 @@ describe('CustomUrlSerializer', () => {
 
       expect(paths(tree)).toEqual(['browse', 'https://example.com/']);
       expect(tree.queryParams).toEqual({ origin: '@x' });
+    });
+
+    it('parses raw targets containing parentheses', () => {
+      const tree = serializer.parse('/browse/tag:/(science|math):funny');
+
+      expect(paths(tree)).toEqual(['browse', 'tag:/(science|math):funny']);
+    });
+
+    it('round-trips escaped targets containing parentheses', () => {
+      const original = browse('tag:/(science|math):funny', 'thread', { origin: '@x' });
+      const tree = roundTrip(original);
+
+      expect(paths(tree)).toEqual(['browse', 'tag:/(science|math):funny', 'thread']);
+      expect(tree.queryParams).toEqual({ origin: '@x' });
+    });
+
+    for (const url of ['https://example.com/a/../b', 'https://example.com/a/./b', 'https://example.com/a/%2E%2E/b']) {
+      it(`escapes dot segments in ${url}`, () => {
+        expect(serializer.serialize(browse(url))).toMatch(/^\/browse\/e\//);
+        expect(paths(roundTrip(browse(url)))).toEqual(['browse', url]);
+      });
+    }
+
+    it('keeps index.html and trailing slashes in raw targets', () => {
+      const location = { _basePath: '' } as unknown as Location;
+
+      expect(Location.prototype.normalize.call(location, '/browse/https://example.com/index.html')).toBe('/browse/https://example.com/index.html');
+      expect(Location.prototype.normalize.call(location, '/browse/https://example.com/')).toBe('/browse/https://example.com/');
+    });
+
+    it('keeps dots in a raw query', () => {
+      expect(serializer.serialize(browse('https://example.com/a?b=../c'))).toBe('/browse/https://example.com/a?b=../c');
     });
   });
 });

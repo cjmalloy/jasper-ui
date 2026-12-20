@@ -178,6 +178,18 @@ export class RefPage implements HasChanges {
     return hasTag('plugin/thread', this.store.view.ref()) || pluginResponses(this.store.view.ref(), 'plugin/thread');
   });
 
+  readonly browseDiscussion = computed(() => {
+    const thread = !!this.admin.getPlugin('plugin/thread');
+    const comment = !!this.admin.getPlugin('plugin/comment');
+    const subview = this.store.view.browseSubview();
+    if (subview === 'thread' && thread) return 'thread';
+    if (subview === 'comments' && comment) return 'comments';
+    if (this.threads()) return 'thread';
+    if (comment) return 'comments';
+    if (thread) return 'thread';
+    return '';
+  });
+
   readonly logs = computed(() => {
     if (!this.admin.getPlugin('+plugin/log')) return 0;
     return localPluginResponses(this.store.view.ref(), '+plugin/log');

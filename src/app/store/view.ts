@@ -292,6 +292,14 @@ export class ViewStore {
     return this.current() === 'browse';
   });
 
+  /**
+   * Discussion requested in the browser, from /browse/:url/comments or /browse/:url/thread.
+   */
+  readonly browseSubview = computed(() => {
+    if (!this.browser()) return undefined;
+    return this.route.routeSnapshot()?.firstChild?.url[2]?.path;
+  });
+
   readonly refPath = computed(() => {
     return this.browser() ? '/browse' : '/ref';
   });
