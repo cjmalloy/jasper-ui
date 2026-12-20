@@ -34,7 +34,11 @@ declare module '@toast-ui/editor' {
     wysiwygNodeViews?: { image?: (node: ImageNode, view: unknown, getPos: () => number | undefined, eventEmitter: Emitter) => NodeView };
     wysiwygPlugins?: ((eventEmitter: Emitter) => import('prosemirror-state').Plugin)[];
     /** Params for the text writer, rawRanges are written without escaping, or replaced by the third element (patched). */
-    toMarkdownRenderers?: { text?: (nodeInfo: { node: import('prosemirror-model').Node }) => { rawRanges?: ([number, number] | [number, number, string])[] } };
+    toMarkdownRenderers?: {
+      text?: (nodeInfo: { node: import('prosemirror-model').Node }) => { rawRanges?: ([number, number] | [number, number, string])[] };
+      /** Params for the list writer, delim is the bullet character. */
+      bulletList?: (nodeInfo: { node: import('prosemirror-model').Node }, context: { origin?: () => { delim?: string } }) => { delim?: string };
+    };
   }
 
   export interface ToolbarItemOptions {

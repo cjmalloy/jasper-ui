@@ -334,22 +334,33 @@ export class EditorComponent {
     return '';
   };
 
+  private wysiwygChanged = false;
+
+  wysiwygEdited(markdown: string) {
+    this.wysiwygChanged = true;
+    this.wysiwygCaretToEnd();
+    this.setText(markdown);
+  }
+
+  // Markdown offsets can't be mapped into the WYSIWYG document, so uploads and the textarea caret go to the end
+  // The textarea keeps the form value, which may differ from Toast's normalized markdown until edited
+  private wysiwygCaretToEnd() {
+    this.appendUploads = true;
+    this.selectionStart = this.selectionEnd = (this.control()?.value || '').length;
+  }
+
   wysiwygInit(editor: Editor) {
     this.wysiwygEditor.set(editor);
     this.wysiwygListeners?.abort();
     const { signal } = this.wysiwygListeners = new AbortController();
-    // Markdown offsets can't be mapped into the WYSIWYG document, so uploads and the textarea caret go to the end
-    // The textarea keeps the form value, which may differ from Toast's normalized markdown until edited
-    const moveCaretToEnd = () => {
-      this.appendUploads = true;
-      this.selectionStart = this.selectionEnd = (this.control()?.value || '').length;
-    };
-    moveCaretToEnd();
+    this.wysiwygCaretToEnd();
     editor.on('focus', () => {
       this.setEditing(true);
       this.focusText();
     });
-    editor.on('blur', () => this.blurText(editor.getMarkdown()));
+    this.wysiwygChanged = false;
+    // Keep the form value as written until edited, Toast UI would normalize it
+    editor.on('blur', () => this.blurText(this.wysiwygChanged ? editor.getMarkdown() : undefined));
     // Toolbar images go through the upload pipeline instead of being inlined as base64
     editor.addHook('addImageBlobHook', (blob, callback) => {
       if (this.admin.getPlugin('plugin/code') || this.admin.getPlugin('plugin/file')) {
@@ -359,10 +370,6 @@ export class EditorComponent {
       } else {
         readFileAsDataURL(blob as File).subscribe(url => callback(url, (blob as File).name || ''));
       }
-    });
-    editor.on('change', () => {
-      moveCaretToEnd();
-      this.setText(editor.getMarkdown());
     });
     const dom = this.wysiwygRef()?.nativeElement;
     if (dom) {
@@ -662,7 +669,7 @@ export class EditorComponent {
     }
   }
 
-  blurText(value: string) {
+  blurText(value?: string) {
     if (this.focused()) {
       this.focused.set(undefined);
       this.blurTimeout = delay(() => {
@@ -670,7 +677,7 @@ export class EditorComponent {
         this.blurTimeout = 0;
       }, 400);
     }
-    this.setText(value);
+    if (value !== undefined) this.setText(value);
   }
 
   setText = debounce((value: string) => {

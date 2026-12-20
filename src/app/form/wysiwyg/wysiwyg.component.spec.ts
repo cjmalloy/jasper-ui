@@ -47,6 +47,10 @@ describe('WysiwygComponent', () => {
     expect(await markdown('a_b $x_1$ c*d', true)).toBe('a\\_b $x_1$ c\\*d');
   });
 
+  it('writes - bullets for todo lists', async () => {
+    expect(await markdown('- [ ] buy milk\n- [x] eggs\n- plain', false)).toBe('- [ ] buy milk\n- [x] eggs\n- plain');
+  });
+
   it('keeps escaped dollars as text', async () => {
     const md = 'Price \\$5 and \\$6, $x_1$ and `\\$` \\$';
     expect(await markdown(md, true)).toBe(md);

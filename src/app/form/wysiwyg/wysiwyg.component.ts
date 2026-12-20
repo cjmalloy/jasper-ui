@@ -74,6 +74,8 @@ export class WysiwygComponent implements ControlValueAccessor {
    */
   readonly renderEmbed = input<(el: HTMLElement, alt: string, url: string) => (() => void) | undefined>();
   readonly init = output<Editor>();
+  /** User edits only, not markdown written by the form or normalized by Toast UI. */
+  readonly edited = output<string>();
 
   readonly disabled = signal(false);
   private readonly editor = signal<Editor | undefined>(undefined);
@@ -125,7 +127,11 @@ export class WysiwygComponent implements ControlValueAccessor {
               katex: () => this.katex() ? this.katexLib : undefined,
               view: view => this.view = view,
             })],
-            toMarkdownRenderers: { text: rawMathRenderer },
+            toMarkdownRenderers: {
+              text: rawMathRenderer,
+              // Toast UI writes * bullets, but todo lists and most markdown here use -
+              bulletList: (node, context) => ({ ...context.origin?.(), delim: '-' }),
+            },
           };
         }],
       });
@@ -137,6 +143,7 @@ export class WysiwygComponent implements ControlValueAccessor {
         if (this.writing) return;
         this.value = editor.getMarkdown();
         this.onChange(this.value);
+        this.edited.emit(this.value);
       });
       editor.on('blur', () => this.onTouched());
       this.fixLanguageEditorPosition();

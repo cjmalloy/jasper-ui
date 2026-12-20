@@ -144,6 +144,7 @@
                      [resolveImage]="wysiwygImage"
                      [renderEmbed]="wysiwygEmbed"
                      (init)="wysiwygInit($event)"
+                     (edited)="wysiwygEdited($event)"
                      [class.dropping]="dropping()"
                      (dragenter)="dropping.set(true)"
                      (dragleave)="dragLeave($any($event.currentTarget), $any($event.target))"

@@ -157,6 +157,9 @@ test.describe.serial('WYSIWYG Editor', () => {
     await editor.locator('.editor-toggle label[title="WYSIWYG Editor"]').click();
     const wysiwyg = editor.locator('.text-wrapper > app-wysiwyg');
     await expect(wysiwyg.locator('.toastui-editor-ww-container h1')).toHaveText('Title');
+    // Focusing and leaving without editing keeps the markdown as written
+    await wysiwyg.locator('.toastui-editor-ww-container h1').click();
+    await page.locator('label', { hasText: 'Title:' }).click();
     await wysiwyg.locator('.toastui-editor-ww-container [contenteditable]').evaluate(el => {
       const dataTransfer = new DataTransfer();
       dataTransfer.items.add(new File(['dropped text'], 'dropped.txt', { type: 'text/plain' }));
@@ -334,8 +337,17 @@ test.describe.serial('WYSIWYG Editor', () => {
     await expect(editor.getByTitle('Show preview')).toBeVisible();
     const preview = editor.locator('> .preview');
     await expect(preview.locator('.todo-list')).toContainText('buy milk');
+    // Blurring without edits must not write Toast UI normalized markdown
+    await editor.locator('.text-wrapper > app-wysiwyg li').click();
+    await page.locator('label', { hasText: 'Title:' }).click();
+    await page.waitForTimeout(500);
+    await expect(preview.locator('.todo-list input[type=checkbox]')).toHaveCount(1);
     await preview.locator('.todo-list input[type=checkbox]').check();
     await expect(editor.locator('.text-wrapper > app-wysiwyg li.checked')).toContainText('buy milk');
+    // Not normalized to Toast UI's * bullets, which the todo list can't read
+    await expect(preview.locator('.todo-list input[type=checkbox]')).toHaveCount(1);
+    await editor.locator('.editor-toggle label[title="WYSIWYG Editor"]').click();
+    await expect(editor.locator('.text-wrapper > textarea')).toHaveValue('- [X] buy milk');
   });
 
   test('inserts special link types from the link popup', async ({ page }) => {
