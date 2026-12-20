@@ -47,6 +47,10 @@ body.fullscreen {
   & > .cdk-overlay-container {
     display: block;
   }
+  // Drag previews are appended to the body
+  & > .cdk-drag-preview {
+    display: revert-layer;
+  }
 }
 
 .cdk-overlay-backdrop.hide {

@@ -27,7 +27,7 @@ import type Editor from '@toast-ui/editor';
 import Europa from 'europa';
 import { debounce, defer, delay, isEqual, sortedLastIndex, uniq, without } from 'lodash-es';
 import { MonacoEditorModule } from 'ngx-monaco-editor';
-import { catchError, filter, finalize, last, map, merge, Observable, of, Subscription, switchMap, tap } from 'rxjs';
+import { catchError, filter, finalize, fromEvent, last, map, merge, Observable, of, Subscription, switchMap, tap } from 'rxjs';
 import { v4 as uuid } from 'uuid';
 import { LoadingComponent } from '../../component/loading/loading.component';
 import { MdComponent } from '../../component/md/md.component';
@@ -53,6 +53,9 @@ import { BusService } from '../../service/bus.service';
 import { EditorService } from '../../service/editor.service';
 import { EmbedService } from '../../service/embed.service';
 import { WysiwygComponent } from '../wysiwyg/wysiwyg.component';
+
+/** History state marking the entry pushed for the fullscreen editor. */
+const FULLSCREEN_STATE = 'editorFullscreen';
 
 export interface EditorUpload {
   id: string;
@@ -201,6 +204,10 @@ export class EditorComponent {
     this.router.events.pipe(
       filter(event => event instanceof NavigationEnd)
     ).subscribe(() => this.toggleFullscreen(false));
+    // Back closes fullscreen instead of navigating
+    fromEvent(window, 'popstate').pipe(takeUntilDestroyed()).subscribe(() => {
+      if (this.fullscreen() && !history.state?.[FULLSCREEN_STATE]) this.toggleFullscreen(false);
+    });
     // Listen to all configured buttons so pending operations complete even if their button is hidden
     toObservable(this.admin.editorButtons).pipe(
       switchMap(configs => merge(...[...new Set(configs.flatMap(c => c.config!.editorButtons!.flatMap(b => b.eventDone || [])))].map(e => this.bus.on(e)))),
@@ -752,6 +759,7 @@ export class EditorComponent {
         this.el.nativeElement.style.setProperty('--viewport-height', height);
       }
       document.body.classList.add('fullscreen');
+      history.pushState({ ...history.state, [FULLSCREEN_STATE]: true }, '');
       this.overlayRef = this.overlay.create({
         height,
         width: '100vw',
@@ -782,6 +790,8 @@ export class EditorComponent {
       document.body.style.height = '';
       this.el.nativeElement.style.setProperty('--viewport-height', this.store.viewportHeight() + 'px');
       document.body.classList.remove('fullscreen');
+      // Drop the history entry pushed for fullscreen, unless back already did
+      if (history.state?.[FULLSCREEN_STATE]) history.back();
       editor.scrollIntoView({ block: 'center', inline: 'center' });
       if (this.focused()) {
         this.focusEditor();
