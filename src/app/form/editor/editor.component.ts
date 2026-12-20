@@ -330,7 +330,7 @@ export class EditorComponent {
     // Same rule as the viewer: cache: always, external images only when plugin/image proxies them
     const proxied = url.startsWith('cache:') || /^https?:/.test(url) && !!this.admin.getPlugin('plugin/image')?.config?.proxy;
     if (proxied) return this.proxy.getFetch(url, this.store.account.origin());
-    if (/^https?:/.test(url)) return url;
+    if (/^https?:/.test(url) && this.admin.getPlugin('plugin/image')) return url;
     return '';
   };
 
