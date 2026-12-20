@@ -15,7 +15,6 @@ import {
 import { AdminService } from '../../service/admin.service';
 import { EmbedService, MdRoot } from '../../service/embed.service';
 import { Store } from '../../store/store';
-import { csvToHtml } from '../../util/csv';
 import {
   destroyIslands,
   matchBlocks,
@@ -62,6 +61,11 @@ export class MdComponent {
 
   readonly table = computed(() => !!this.plugins()?.includes('plugin/table'));
 
+  private readonly xlsx = resource({
+    params: () => this.table() || undefined,
+    loader: () => import('xlsx'),
+  });
+
   readonly katex = computed(() => !!this.plugins()?.includes('plugin/latex'));
 
   private readonly katexLoaded = resource({
@@ -72,7 +76,16 @@ export class MdComponent {
   readonly value = computed(() => {
     const text = this.text() || '';
     if (this.katex() && this.katexLoaded.isLoading()) return '';
-    if (this.table()) return csvToHtml(text);
+    if (this.table()) {
+      if (!this.xlsx.hasValue()) return '';
+      const XLSX = this.xlsx.value();
+      try {
+        const wb = XLSX.read(text, {type: 'string'});
+        return XLSX.utils.sheet_to_html(wb.Sheets[wb.SheetNames[0]], {header: ''});
+      } catch (e: any) {
+        return `<p class="error">${e.message}</p>`
+      }
+    }
     return text;
   });
 
@@ -84,6 +97,7 @@ export class MdComponent {
     this.clipboard(),
     this.disableSanitizer(),
     this.progressive(),
+    this.xlsx.hasValue(),
     this.katexLoaded.status(),
   ]));
 
