@@ -374,10 +374,10 @@ test.describe.serial('WYSIWYG Editor', () => {
     // Relative URLs and queries written as tag URLs
     await insert('URL', '/tag/history', { text: 'History' });
     await insert('Query', 'tag:/art', { text: 'Art' });
-    // Special embeds are not loaded as images
-    await expect(content.locator('.wysiwyg-image', { hasText: '= https://example.com/ref' })).toBeVisible();
-    await expect(content.locator('.wysiwyg-image', { hasText: '+ https://example.com/toggle' })).toBeVisible();
-    await expect(content.locator('.wysiwyg-image', { hasText: '= /tag/science' })).toBeVisible();
+    // Special embeds are rendered like the viewer, not loaded as images
+    await expect(content.locator('.wysiwyg-embed[title="https://example.com/ref"]')).toContainText('not found');
+    await expect(content.locator('.wysiwyg-embed[title="https://example.com/toggle"] .toggle-embed')).toBeVisible();
+    await expect(content.locator('.wysiwyg-embed[title="/tag/science"]').getByRole('link', { name: '#science' })).toBeVisible();
 
     await ribbon.click();
     const markdown = await editor.locator('.text-wrapper > textarea').inputValue();
@@ -406,6 +406,47 @@ test.describe.serial('WYSIWYG Editor', () => {
     await expect(popup).toBeVisible();
     await popup.locator('.toastui-editor-close-button').click();
     await expect(popup).toBeHidden();
+  });
+
+  test('renders embeds like the viewer', async ({ page }) => {
+    await page.goto('/submit/text?debug=ADMIN', { waitUntil: 'networkidle' });
+    const editor = page.locator('.fill-editor .editor');
+    const textarea = editor.locator('.text-wrapper > textarea');
+    const markdown = 'Card ![=](/tag/science)\n\nToggle ![+](/tag/science)\n\n![](/tag/science?view=list)\n\nend';
+    await textarea.fill(markdown);
+    await editor.locator('.editor-toggle label[title="WYSIWYG Editor"]').click();
+    const contents = editor.locator('app-wysiwyg .ProseMirror.toastui-editor-contents');
+    await expect(contents.locator('.wysiwyg-embed').getByRole('link', { name: '#science' })).toBeVisible();
+    await expect(contents.locator('.wysiwyg-embed .toggle-embed')).toBeVisible();
+    await expect(contents.locator('.wysiwyg-embed app-lens')).toBeVisible();
+    await contents.getByText('end').click();
+    await page.keyboard.press('End');
+    await page.keyboard.type('!');
+    await editor.locator('.editor-toggle label[title="WYSIWYG Editor"]').click();
+    await expect(textarea).toHaveValue(markdown + '!');
+  });
+
+  test('sets the lens view from the link popup', async ({ page }) => {
+    await page.goto('/submit/text?debug=ADMIN', { waitUntil: 'networkidle' });
+    const editor = page.locator('.fill-editor .editor');
+    await editor.locator('.editor-toggle label[title="WYSIWYG Editor"]').click();
+    const wysiwyg = editor.locator('app-wysiwyg');
+    const popup = wysiwyg.locator('.wysiwyg-link-popup');
+    const link = wysiwyg.locator('.toastui-editor-toolbar-icons.link');
+    if (!await link.isVisible()) await wysiwyg.locator('.toastui-editor-toolbar-icons.more').click();
+    await link.click();
+    await popup.getByRole('tab', { name: 'Query' }).click();
+    const input = popup.locator('.wysiwyg-link-target input:not(.preview)');
+    await expect(input).toBeFocused();
+    await input.fill('science');
+    await popup.getByLabel('Link text').click();
+    const preview = await popup.locator('.wysiwyg-link-target .preview').boundingBox();
+    const crumbs = await popup.locator('.wysiwyg-link-target .breadcrumbs').boundingBox();
+    expect(crumbs).toEqual(preview);
+    await popup.locator('.filter-toggle').click();
+    await page.locator('.params-panel select[title=View]').selectOption('list');
+    await expect(input).toHaveValue('science?view=list');
+    await expect(popup.locator('.filter-preview')).toHaveText('list');
   });
 
   test('inserts wiki links with the wiki mod', async ({ page }) => {

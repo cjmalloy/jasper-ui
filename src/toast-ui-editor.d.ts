@@ -8,6 +8,7 @@ declare module '@toast-ui/editor' {
   export interface NodeView {
     dom: HTMLElement;
     stopEvent?: () => boolean;
+    ignoreMutation?: () => boolean;
     destroy?: () => void;
   }
 

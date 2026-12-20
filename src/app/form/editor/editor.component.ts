@@ -49,6 +49,8 @@ import { readFileAsDataURL, readFileAsString } from '../../util/async';
 import { controlState, controlValue } from '../../util/form';
 import { expandedTagsInclude, hasTag, test } from '../../util/tag';
 import { BusService } from '../../service/bus.service';
+import { EditorService } from '../../service/editor.service';
+import { EmbedService } from '../../service/embed.service';
 import { WysiwygComponent } from '../wysiwyg/wysiwyg.component';
 
 export interface EditorUpload {
@@ -91,6 +93,8 @@ export class EditorComponent {
   private accounts = inject(AccountService);
   private auth = inject(AuthzService);
   private proxy = inject(ProxyService);
+  private embeds = inject(EmbedService);
+  private editorService = inject(EditorService);
   private refs = inject(RefService);
   private ts = inject(TaggingService);
   store = inject(Store);
@@ -303,6 +307,17 @@ export class EditorComponent {
   });
 
   readonly wiki = computed(() => !!this.admin.getTemplate('config/wiki'));
+  /**
+   * Render special embeds, tag lenses, refs and embed plugin URLs like the viewer.
+   * Plain loadable images are left to the WYSIWYG editor.
+   */
+  readonly wysiwygEmbed = (el: HTMLElement, alt: string, url: string) => {
+    const special = alt === '=' || alt === '+' || this.editorService.getUrlType(url) === 'tag';
+    if (!special && this.wysiwygImage(url) && this.admin.getEmbedPluginsForUrl(url).every(p => p.tag === 'plugin/image')) return undefined;
+    const markdown = `![${alt.replace(/[\\\[\]]/g, '\\$&')}](<${url.replace(/[<>\s]/g, encodeURIComponent)}>)`;
+    return this.embeds.render(el, markdown, { vc: this.vc, origin: this.store.account.origin(), mermaid: false, clipboard: false });
+  };
+
   readonly wysiwygImage = (url: string) => {
     if (/^(data|blob):/.test(url)) return url;
     // Same rule as the viewer: cache: always, external images only when plugin/image proxies them

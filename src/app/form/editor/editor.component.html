@@ -142,6 +142,7 @@
                      [wiki]="wiki()"
                      [katex]="allTags().includes('plugin/latex')"
                      [resolveImage]="wysiwygImage"
+                     [renderEmbed]="wysiwygEmbed"
                      (init)="wysiwygInit($event)"
                      [class.dropping]="dropping()"
                      (dragenter)="dropping.set(true)"

@@ -220,6 +220,16 @@ import { getErrorMessage } from './errors';
           </span>
         }
         <select class="big"
+                [ngModel]="viewParam()"
+                (ngModelChange)="setView($event)"
+                i18n-title title="View">
+          <option class="unselected" value="" i18n>👁️ view</option>
+          <option value="list" i18n>list</option>
+          @for (v of allViews(); track v.value) {
+            <option [value]="v.value" [title]="v.title">{{ v.label }}</option>
+          }
+        </select>
+        <select class="big"
                 (input)="addFilter($any($event.target).value); $any($event.target).selectedIndex = 0"
                 i18n-title title="Filter">
           <option class="unselected" i18n>🪄️ filter</option>
@@ -289,6 +299,7 @@ export class FormlyFieldBookmarkInput extends FieldType<FieldTypeConfig> {
   readonly sorts = signal<string[]>([]);
   readonly filters = signal<string[]>([]);
   readonly searchText = signal('');
+  readonly viewParam = signal('');
   readonly allFilters = signal<FilterGroup[]>([]);
   private readonly tagNames = signal(new Map<string, string>());
 
@@ -321,6 +332,7 @@ export class FormlyFieldBookmarkInput extends FieldType<FieldTypeConfig> {
           this.sorts.set([]);
           this.filters.set([]);
           this.searchText.set('');
+          this.viewParam.set('');
           this.buildAllFilters();
         }
       }
@@ -362,8 +374,13 @@ export class FormlyFieldBookmarkInput extends FieldType<FieldTypeConfig> {
   readonly hasParams = computed<boolean>(() => {
     return this.sorts().filter(s => !!s && !s.startsWith(',')).length > 0
       || this.filters().filter(f => !!f).length > 0
-      || !!this.searchText();
+      || !!this.searchText()
+      || !!this.viewParam();
   });
+
+  readonly allViews = computed(() => this.admin.view()
+    .filter(t => t.config?.global)
+    .map(t => ({ value: t.tag, label: t.config?.tab || t.config?.view || t.name || t.tag, title: t.name || t.tag })));
 
   readonly paramSummary = computed<string>(() => {
     const parts: string[] = [];
@@ -377,6 +394,11 @@ export class FormlyFieldBookmarkInput extends FieldType<FieldTypeConfig> {
     }
     if (this.searchText()) {
       parts.push('🔍️ ' + this.searchText());
+    }
+    if (this.viewParam()) {
+      parts.push(this.viewParam() === 'list'
+        ? $localize`list`
+        : this.allViews().find(v => v.value === this.viewParam())?.label || this.viewParam());
     }
     if (this.filters().filter(f => !!f).length) {
       parts.push('🪄️' + this.filters().filter(f => !!f).length);
@@ -628,6 +650,7 @@ export class FormlyFieldBookmarkInput extends FieldType<FieldTypeConfig> {
       this.sorts.set([]);
       this.filters.set([]);
       this.searchText.set('');
+      this.viewParam.set('');
       this.buildAllFilters();
       return;
     }
@@ -635,6 +658,7 @@ export class FormlyFieldBookmarkInput extends FieldType<FieldTypeConfig> {
     this.sorts.set(fixSorts('ref', [params['sort']].flat().filter(Boolean)));
     this.filters.set([params['filter']].flat().filter(Boolean));
     this.searchText.set(params['search'] || '');
+    this.viewParam.set([params['view']].flat()[0] || '');
     this.buildAllFilters();
   }
 
@@ -645,6 +669,7 @@ export class FormlyFieldBookmarkInput extends FieldType<FieldTypeConfig> {
     if (sorts.length) p['sort'] = sorts;
     if (filters.length) p['filter'] = filters;
     if (this.searchText()) p['search'] = this.searchText();
+    if (this.viewParam()) p['view'] = this.viewParam();
     return encodeBookmarkParams(p);
   }
 
@@ -815,6 +840,11 @@ export class FormlyFieldBookmarkInput extends FieldType<FieldTypeConfig> {
   // Search management
   setSearch(value: string) {
     this.searchText.set(value);
+    this.updateFormValue();
+  }
+
+  setView(value: string) {
+    this.viewParam.set(value);
     this.updateFormValue();
   }
 

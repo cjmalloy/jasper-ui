@@ -68,6 +68,11 @@ export class WysiwygComponent implements ControlValueAccessor {
    * shows the URL as text, for refs the browser can't load (internal:, ...).
    */
   readonly resolveImage = input<(url: string) => string>(url => url);
+  /**
+   * Renders an image node like the viewer would (ref cards, lenses, embeds).
+   * Returns a cleanup function, or undefined to fall back to a plain image.
+   */
+  readonly renderEmbed = input<(el: HTMLElement, alt: string, url: string) => (() => void) | undefined>();
   readonly init = output<Editor>();
 
   readonly disabled = signal(false);
@@ -218,9 +223,10 @@ export class WysiwygComponent implements ControlValueAccessor {
    * linked images are wrapped so the link badge opens the link popup.
    */
   private imageView(node: ImageNode, getPos: () => number | undefined): NodeView {
-    const image = this.renderImage(node);
+    const { dom: image, destroy } = this.renderImage(node);
     const link = node.marks.find(m => m.type.name === 'link');
-    if (!link) return { dom: image, stopEvent: () => true };
+    // Hydrated embeds change their own DOM, which ProseMirror must not try to parse
+    if (!link) return { dom: image, stopEvent: () => true, ignoreMutation: () => true, destroy };
     const dom = document.createElement('span');
     dom.className = 'image-link';
     dom.appendChild(image);
@@ -241,10 +247,27 @@ export class WysiwygComponent implements ControlValueAccessor {
       editor.eventEmitter.emit('openPopup', 'link', link.attrs);
     };
     dom.addEventListener('mousedown', mousedown);
-    return { dom, stopEvent: () => true, destroy: () => dom.removeEventListener('mousedown', mousedown) };
+    return {
+      dom,
+      stopEvent: () => true,
+      ignoreMutation: () => true,
+      destroy: () => {
+        dom.removeEventListener('mousedown', mousedown);
+        destroy?.();
+      },
+    };
   }
 
-  private renderImage({ attrs }: ImageNode) {
+  private renderImage({ attrs }: ImageNode): { dom: HTMLElement, destroy?: () => void } {
+    const renderEmbed = this.renderEmbed();
+    if (renderEmbed) {
+      const embed = document.createElement('span');
+      embed.className = 'wysiwyg-embed';
+      embed.contentEditable = 'false';
+      embed.title = attrs.imageUrl;
+      const destroy = renderEmbed(embed, attrs.altText || '', attrs.imageUrl);
+      if (destroy) return { dom: embed, destroy };
+    }
     const special = SPECIAL_EMBEDS.includes(attrs.altText || '') || attrs.imageUrl.startsWith('/tag/');
     const src = !special && this.resolveImage()(attrs.imageUrl);
     if (!src) {
@@ -254,12 +277,12 @@ export class WysiwygComponent implements ControlValueAccessor {
       placeholder.textContent = special
         ? (attrs.altText ? attrs.altText + ' ' : '') + attrs.imageUrl
         : attrs.altText || attrs.imageUrl;
-      return placeholder;
+      return { dom: placeholder };
     }
     const image = document.createElement('img');
     image.src = src;
     if (attrs.altText) image.alt = attrs.altText;
-    return image;
+    return { dom: image };
   }
 
   writeValue(value?: string | null) {

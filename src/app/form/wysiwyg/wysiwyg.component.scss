@@ -23,6 +23,15 @@ app-wysiwyg {
     border-radius: 4px;
     opacity: 0.7;
   }
+  .wysiwyg-embed {
+    display: inline-block;
+    max-width: 100%;
+    vertical-align: top;
+    white-space: normal;
+    > p {
+      margin: 0;
+    }
+  }
   .wysiwyg-link-popup {
     min-width: min(360px, calc(100vw - 40px));
     max-width: calc(100vw - 40px);
@@ -65,7 +74,7 @@ app-wysiwyg {
         margin: 0;
       }
     }
-    .wysiwyg-link-target input:not(.preview, [type=checkbox], [type=radio]),
+    .wysiwyg-link-target input:not([type=checkbox], [type=radio]),
     .wysiwyg-link-target .breadcrumbs,
     .wysiwyg-link-text {
       box-sizing: border-box;
@@ -81,6 +90,13 @@ app-wysiwyg {
       }
       &.wrong, &.is-invalid.ng-touched {
         border-color: #fa2828;
+      }
+    }
+    .wysiwyg-link-target .breadcrumbs {
+      inset: 0;
+      border-color: transparent;
+      .filter-toggle {
+        opacity: 0.7;
       }
     }
     .wysiwyg-link-text {
@@ -106,8 +122,7 @@ app-wysiwyg {
     }
   }
   .toastui-editor-dark .wysiwyg-link-popup {
-    .wysiwyg-link-target input:not(.preview, [type=checkbox], [type=radio]),
-    .wysiwyg-link-target .breadcrumbs,
+    .wysiwyg-link-target input:not([type=checkbox], [type=radio]),
     .wysiwyg-link-text {
       background-color: transparent;
       color: #eee;
