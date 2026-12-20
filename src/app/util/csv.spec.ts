@@ -16,4 +16,17 @@ describe('CSV', () => {
     expect(csvToHtml('a,b\n<script>'))
       .toBe('<table><tbody><tr><td>a</td><td>b</td></tr><tr><td>&lt;script&gt;</td><td></td></tr></tbody></table>');
   });
+
+  it('should keep a final record with an empty quoted cell', () => {
+    expect(parseCsv('a\n""')).toEqual([['a'], ['']]);
+    expect(parseCsv('a\n""\n')).toEqual([['a'], ['']]);
+  });
+
+  it('should render embedded newlines as line breaks', () => {
+    expect(csvToHtml('"x\n\ny"')).toBe('<table><tbody><tr><td>x<br><br>y</td></tr></tbody></table>');
+  });
+
+  it('should handle many rows', () => {
+    expect(csvToHtml('a\n'.repeat(200000))).toContain('<td>a</td>');
+  });
 });

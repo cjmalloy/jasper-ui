@@ -114,10 +114,10 @@ export class UploadPage {
         files.push(file);
       } else if (!forceCache && this.admin.getPlugin('plugin/code') && mimeToCode(file.type, file.name).includes('plugin/code/yaml')) {
         yamls.push(file);
+      } else if (!forceCache && (file.type === 'text/csv' || file.name.toLowerCase().endsWith('.csv'))) {
+        tables.push(file);
       } else if (!forceCache && file.type.startsWith('text/plain')) {
         texts.push(file);
-      } else if (!forceCache && file.type === 'text/csv') {
-        tables.push(file);
       } else if (!forceCache && file.type.startsWith('text/html')) {
         bookmarks.push(file);
       } else if (!forceCache && file.type.startsWith('text/xml') || file.type.startsWith('application/xml')) {
