@@ -15,6 +15,28 @@ import {
 import { ControlValueAccessor, NG_VALUE_ACCESSOR } from '@angular/forms';
 import Editor, { type ImageNode, type NodeView } from '@toast-ui/editor';
 
+interface LinkType {
+  value: string;
+  label: string;
+  /** Embeds are inserted as images, with this alt text. */
+  embed?: string;
+  /** Queries are prefixed with /tag/. */
+  query?: boolean;
+}
+
+/** See docs/MARKDOWN.md */
+const LINK_TYPES: LinkType[] = [
+  { value: 'link', label: $localize`Link` },
+  { value: 'embed', label: $localize`Embed`, embed: '' },
+  { value: 'ref', label: $localize`Ref embed`, embed: '=' },
+  { value: 'toggle', label: $localize`Toggle embed`, embed: '+' },
+  { value: 'query', label: $localize`Bookmark query`, query: true },
+  { value: 'query-embed', label: $localize`Embed bookmark query`, embed: '', query: true },
+];
+
+/** Image alt text for special embeds, which are not images. */
+const SPECIAL_EMBEDS = ['=', '+'];
+
 /**
  * Markdown WYSIWYG editor form control, used by the plugin/wysiwyg editor toggle.
  * Emits the Toast UI editor instance on init, similar to ngx-monaco-editor.
@@ -83,6 +105,7 @@ export class WysiwygComponent implements ControlValueAccessor {
       });
       editor.on('blur', () => this.onTouched());
       this.fixLanguageEditorPosition();
+      this.addLinkTypes(editor);
       this.editor.set(editor);
       this.init.emit(editor);
     });
@@ -118,6 +141,77 @@ export class WysiwygComponent implements ControlValueAccessor {
   }
 
   /**
+   * Adds Jasper's special link types to Toast UI's link popup.
+   * The popup body is a static template, so the extra select does not disturb its rendering.
+   */
+  private addLinkTypes(editor: Editor) {
+    const popup = this.container().nativeElement.querySelector<HTMLElement>('.toastui-editor-toolbar .toastui-editor-popup');
+    if (!popup) return;
+    let shown = false;
+    const update = () => {
+      const body = popup.classList.contains('toastui-editor-popup-add-link') && popup.style.display !== 'none'
+        ? popup.querySelector<HTMLElement>('.toastui-editor-popup-body > div')
+        : null;
+      if (!body) {
+        shown = false;
+        return;
+      }
+      let select = body.querySelector<HTMLSelectElement>('select.wysiwyg-link-type');
+      if (!select) {
+        select = document.createElement('select');
+        select.className = 'wysiwyg-link-type';
+        select.setAttribute('aria-label', $localize`Link type`);
+        for (const type of LINK_TYPES) select.add(new Option(type.label, type.value));
+        select.addEventListener('change', () => this.updateLinkType(body));
+        body.prepend(select);
+        body.addEventListener('click', ev => {
+          const type = LINK_TYPES.find(t => t.value === select!.value)!;
+          if (type.value === 'link' || !(ev.target as HTMLElement).closest('.toastui-editor-ok-button')) return;
+          ev.stopPropagation();
+          this.insertLinkType(editor, body, type);
+        }, { capture: true });
+        shown = false;
+      }
+      if (!shown) {
+        shown = true;
+        // Editing an existing link keeps it a link
+        select.value = 'link';
+        select.disabled = body.querySelector<HTMLInputElement>('#toastuiLinkTextInput')!.disabled;
+        this.updateLinkType(body);
+      }
+    };
+    const observer = new MutationObserver(update);
+    observer.observe(popup, { subtree: true, childList: true, attributes: true, attributeFilter: ['class', 'style'] });
+    this.destroyRef.onDestroy(() => observer.disconnect());
+  }
+
+  private updateLinkType(body: HTMLElement) {
+    const type = LINK_TYPES.find(t => t.value === body.querySelector<HTMLSelectElement>('select.wysiwyg-link-type')!.value)!;
+    const textLabel = body.querySelectorAll<HTMLLabelElement>(':scope > label')[1];
+    const url = body.querySelector<HTMLInputElement>('#toastuiLinkUrlInput')!;
+    const text = body.querySelector<HTMLInputElement>('#toastuiLinkTextInput')!;
+    // Do not replace text nodes owned by Toast UI's virtual DOM
+    url.placeholder = type.query ? $localize`Query, e.g. science|news` : '';
+    textLabel.style.display = text.style.display = type.embed !== undefined ? 'none' : '';
+  }
+
+  private insertLinkType(editor: Editor, body: HTMLElement, type: LinkType) {
+    const url = body.querySelector<HTMLInputElement>('#toastuiLinkUrlInput')!;
+    const text = body.querySelector<HTMLInputElement>('#toastuiLinkTextInput')!;
+    const value = url.value.trim().replace(/^(tag:\/|\/tag\/)/, '');
+    url.classList.toggle('wrong', !value);
+    if (!value) return;
+    const href = type.query ? '/tag/' + value : value;
+    if (type.embed !== undefined) {
+      editor.exec('addImage', { imageUrl: href, altText: type.embed });
+    } else {
+      editor.exec('addLink', { linkUrl: href, linkText: text.value || value });
+    }
+    editor.eventEmitter.emit('closePopup');
+    editor.focus();
+  }
+
+  /**
    * Same as Toast UI's image view, except for resolving the image source:
    * linked images are wrapped so the link badge opens the link popup.
    */
@@ -149,12 +243,15 @@ export class WysiwygComponent implements ControlValueAccessor {
   }
 
   private renderImage({ attrs }: ImageNode) {
-    const src = this.resolveImage()(attrs.imageUrl);
+    const special = SPECIAL_EMBEDS.includes(attrs.altText || '') || attrs.imageUrl.startsWith('/tag/');
+    const src = !special && this.resolveImage()(attrs.imageUrl);
     if (!src) {
       const placeholder = document.createElement('span');
       placeholder.className = 'wysiwyg-image';
       placeholder.title = attrs.imageUrl;
-      placeholder.textContent = attrs.altText || attrs.imageUrl;
+      placeholder.textContent = special
+        ? (attrs.altText ? attrs.altText + ' ' : '') + attrs.imageUrl
+        : attrs.altText || attrs.imageUrl;
       return placeholder;
     }
     const image = document.createElement('img');

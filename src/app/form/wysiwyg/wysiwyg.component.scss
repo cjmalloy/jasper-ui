@@ -23,6 +23,11 @@ app-wysiwyg {
     border-radius: 4px;
     opacity: 0.7;
   }
+  .wysiwyg-link-type {
+    display: block;
+    width: 100%;
+    margin-bottom: 8px;
+  }
   &[inert] {
     opacity: 0.6;
   }

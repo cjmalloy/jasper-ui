@@ -215,6 +215,9 @@ There are a few other ways to embed:
 
 Normal links to things that can be embedded also get a ＋ button after them.
 
+In the WYSIWYG editor, the **Insert link** popup has a **Link type** menu. Pick an embed, ref embed,
+toggle embed, bookmark query or embedded bookmark query to write these for you.
+
 ## Math
 
 If your post has the **LaTeX** tag (`plugin/latex`), you can write math formulas. Put a formula

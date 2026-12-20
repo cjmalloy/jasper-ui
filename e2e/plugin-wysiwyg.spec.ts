@@ -104,7 +104,7 @@ test.describe.serial('WYSIWYG Editor', () => {
     const editor = page.locator('.fill-editor .editor');
     await editor.locator('.editor-toggle label[title="WYSIWYG Editor"]').click();
     const wysiwyg = editor.locator('.text-wrapper > app-wysiwyg');
-    const content = wysiwyg.locator('.toastui-editor-ww-container [contenteditable]');
+    const content = wysiwyg.locator('.toastui-editor-ww-container .ProseMirror');
     await content.click();
     await page.keyboard.press('ControlOrMeta+a');
     await page.keyboard.press('Delete');
@@ -249,5 +249,48 @@ test.describe.serial('WYSIWYG Editor', () => {
     await expect(preview.locator('.todo-list')).toContainText('buy milk');
     await preview.locator('.todo-list input[type=checkbox]').check();
     await expect(editor.locator('.text-wrapper > app-wysiwyg li.checked')).toContainText('buy milk');
+  });
+
+  test('inserts special link types from the link popup', async ({ page }) => {
+    await page.goto('/submit/text?debug=ADMIN', { waitUntil: 'networkidle' });
+    const editor = page.locator('.fill-editor .editor');
+    const ribbon = editor.locator('.editor-toggle label[title="WYSIWYG Editor"]');
+    await ribbon.click();
+    const wysiwyg = editor.locator('.text-wrapper > app-wysiwyg');
+    const content = wysiwyg.locator('.toastui-editor-ww-container .ProseMirror');
+    const popup = wysiwyg.locator('.toastui-editor-popup-add-link');
+    const insert = async (type: string, url: string, text = '') => {
+      await content.click();
+      await page.keyboard.press('ControlOrMeta+End');
+      await page.keyboard.press('Enter');
+      const link = wysiwyg.locator('.toastui-editor-toolbar-icons.link');
+      if (!await link.isVisible()) await wysiwyg.locator('.toastui-editor-toolbar-icons.more').click();
+      await link.click();
+      await expect(popup.getByLabel('Link type')).toHaveValue('link');
+      await popup.getByLabel('Link type').selectOption({ label: type });
+      await popup.locator('#toastuiLinkUrlInput').fill(url);
+      if (text) await popup.locator('#toastuiLinkTextInput').fill(text);
+      await popup.locator('.toastui-editor-ok-button').click();
+      await expect(popup).toBeHidden();
+    };
+    await insert('Link', 'https://example.com/link', 'plain');
+    await insert('Embed', 'https://example.com/video.mp4');
+    await insert('Ref embed', 'https://example.com/ref');
+    await insert('Toggle embed', 'https://example.com/toggle');
+    await insert('Bookmark query', 'science|news', 'Science');
+    await insert('Embed bookmark query', 'science?sort=published');
+    // Special embeds are not loaded as images
+    await expect(content.locator('.wysiwyg-image', { hasText: '= https://example.com/ref' })).toBeVisible();
+    await expect(content.locator('.wysiwyg-image', { hasText: '+ https://example.com/toggle' })).toBeVisible();
+    await expect(content.locator('.wysiwyg-image', { hasText: '/tag/science?sort=published' })).toBeVisible();
+
+    await ribbon.click();
+    const markdown = await editor.locator('.text-wrapper > textarea').inputValue();
+    expect(markdown).toContain('[plain](https://example.com/link)');
+    expect(markdown).toContain('![](https://example.com/video.mp4)');
+    expect(markdown).toContain('![=](https://example.com/ref)');
+    expect(markdown).toContain('![+](https://example.com/toggle)');
+    expect(markdown).toContain('[Science](/tag/science|news)');
+    expect(markdown).toContain('![](/tag/science?sort=published)');
   });
 });

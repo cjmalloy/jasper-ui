@@ -43,6 +43,7 @@ declare module '@toast-ui/editor' {
     on(type: 'change' | 'caretChange' | 'focus' | 'blur', handler: () => void): void;
     addHook(type: 'addImageBlobHook', handler: (blob: Blob | File, callback: (url: string, text?: string) => void) => void): void;
     focus(): void;
+    exec(name: string, payload?: Record<string, any>): void;
     blur(): void;
     getMarkdown(): string;
     setSelection(start: number, end?: number): void;
