@@ -66,7 +66,7 @@ test.describe.serial('WYSIWYG Editor', () => {
     await expect(fullscreen).toBeVisible();
     await expect.poll(async () => (await fullscreen.boundingBox())?.height || 0).toBeGreaterThan(300);
     // WYSIWYG is already a preview, and fullscreen can't be resized
-    await expect(page.locator('.editor.fullscreen .preview')).toHaveCount(0);
+    await expect(page.locator('.editor.fullscreen > .preview')).toHaveCount(0);
     await expect(page.locator('.editor.fullscreen').getByTitle('Show preview')).toHaveCount(0);
     await expect(fullscreen).not.toHaveClass(/resize-handle/);
     // Only Toast UI's content scrolls
@@ -117,7 +117,7 @@ test.describe.serial('WYSIWYG Editor', () => {
       mimeType: 'image/png',
       buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64'),
     });
-    await wysiwyg.locator('.toastui-editor-ok-button').click();
+    await wysiwyg.locator('.toastui-editor-popup .toastui-editor-ok-button').click();
     // cache: URLs are displayed through the proxy
     await expect(content.locator('img[src]')).toHaveAttribute('src', /\/api\/v1\/proxy.*url=cache%3A/);
     await expect(wysiwyg.locator('.toastui-editor-popup')).toBeHidden();
@@ -252,37 +252,52 @@ test.describe.serial('WYSIWYG Editor', () => {
   });
 
   test('inserts special link types from the link popup', async ({ page }) => {
+    await page.route('https://example.com/**', route => route.fulfill({ status: 404 }));
     await page.goto('/submit/text?debug=ADMIN', { waitUntil: 'networkidle' });
     const editor = page.locator('.fill-editor .editor');
     const ribbon = editor.locator('.editor-toggle label[title="WYSIWYG Editor"]');
     await ribbon.click();
     const wysiwyg = editor.locator('.text-wrapper > app-wysiwyg');
     const content = wysiwyg.locator('.toastui-editor-ww-container .ProseMirror');
-    const popup = wysiwyg.locator('.toastui-editor-popup-add-link');
-    const insert = async (type: string, url: string, text = '') => {
+    const popup = wysiwyg.locator('.wysiwyg-link-popup');
+    const insert = async (tab: string, value: string, opts: { text?: string, embed?: string } = {}) => {
       await content.click();
       await page.keyboard.press('ControlOrMeta+End');
       await page.keyboard.press('Enter');
       const link = wysiwyg.locator('.toastui-editor-toolbar-icons.link');
       if (!await link.isVisible()) await wysiwyg.locator('.toastui-editor-toolbar-icons.more').click();
       await link.click();
-      await expect(popup.getByLabel('Link type')).toHaveValue('link');
-      await popup.getByLabel('Link type').selectOption({ label: type });
-      await popup.locator('#toastuiLinkUrlInput').fill(url);
-      if (text) await popup.locator('#toastuiLinkTextInput').fill(text);
+      await expect(popup).toBeVisible();
+      // Wiki links need the wiki mod
+      await expect(popup.getByRole('tab', { name: 'Wiki' })).toHaveCount(0);
+      // Each open starts fresh
+      await expect(popup.getByRole('tab', { name: 'URL' })).toHaveClass(/active/);
+      await expect(popup.getByLabel('Embed', { exact: true })).not.toBeChecked();
+      await popup.getByRole('tab', { name: tab }).click();
+      // Wait for the tab to render before filling its input
+      await expect(popup.getByRole('tab', { name: tab })).toHaveAttribute('aria-selected', 'true');
+      await popup.locator('.wysiwyg-link-target input:not(.preview)').fill(value);
+      if (opts.text) await popup.getByLabel('Link text').fill(opts.text);
+      if (opts.embed) {
+        await popup.getByLabel('Embed', { exact: true }).check();
+        await expect(popup.getByLabel('Link text')).toHaveCount(0);
+        await popup.getByLabel(opts.embed, { exact: true }).check();
+      }
       await popup.locator('.toastui-editor-ok-button').click();
       await expect(popup).toBeHidden();
     };
-    await insert('Link', 'https://example.com/link', 'plain');
-    await insert('Embed', 'https://example.com/video.mp4');
-    await insert('Ref embed', 'https://example.com/ref');
-    await insert('Toggle embed', 'https://example.com/toggle');
-    await insert('Bookmark query', 'science|news', 'Science');
-    await insert('Embed bookmark query', 'science?sort=published');
+    await insert('URL', 'https://example.com/link', { text: 'plain' });
+    await insert('URL', 'https://example.com/video.mp4', { embed: 'Inline' });
+    await insert('URL', 'https://example.com/ref', { embed: 'Card' });
+    await insert('URL', 'https://example.com/toggle', { embed: 'Toggle' });
+    await insert('Query', 'science|news', { text: 'Science' });
+    await insert('Query', 'science', { embed: 'Inline' });
+    await insert('Query', 'news', { embed: 'Toggle' });
+    await insert('Query', 'science', { embed: 'Card' });
     // Special embeds are not loaded as images
     await expect(content.locator('.wysiwyg-image', { hasText: '= https://example.com/ref' })).toBeVisible();
     await expect(content.locator('.wysiwyg-image', { hasText: '+ https://example.com/toggle' })).toBeVisible();
-    await expect(content.locator('.wysiwyg-image', { hasText: '/tag/science?sort=published' })).toBeVisible();
+    await expect(content.locator('.wysiwyg-image', { hasText: '= /tag/science' })).toBeVisible();
 
     await ribbon.click();
     const markdown = await editor.locator('.text-wrapper > textarea').inputValue();
@@ -291,6 +306,61 @@ test.describe.serial('WYSIWYG Editor', () => {
     expect(markdown).toContain('![=](https://example.com/ref)');
     expect(markdown).toContain('![+](https://example.com/toggle)');
     expect(markdown).toContain('[Science](/tag/science|news)');
-    expect(markdown).toContain('![](/tag/science?sort=published)');
+    expect(markdown).toContain('![](/tag/science)');
+    expect(markdown).toContain('![+](/tag/news)');
+    expect(markdown).toContain('![=](/tag/science)');
+  });
+
+  test('requires a link target', async ({ page }) => {
+    await page.goto('/submit/text?debug=ADMIN', { waitUntil: 'networkidle' });
+    const editor = page.locator('.fill-editor .editor');
+    await editor.locator('.editor-toggle label[title="WYSIWYG Editor"]').click();
+    const wysiwyg = editor.locator('.text-wrapper > app-wysiwyg');
+    const popup = wysiwyg.locator('.wysiwyg-link-popup');
+    const link = wysiwyg.locator('.toastui-editor-toolbar-icons.link');
+    if (!await link.isVisible()) await wysiwyg.locator('.toastui-editor-toolbar-icons.more').click();
+    await link.click();
+    await popup.locator('.toastui-editor-ok-button').click();
+    await expect(popup).toBeVisible();
+    await popup.locator('.toastui-editor-close-button').click();
+    await expect(popup).toBeHidden();
+  });
+
+  test('inserts wiki links with the wiki mod', async ({ page }) => {
+    await mod(page, '#mod-plugin\\/wysiwyg', '#mod-wiki');
+    await page.goto('/submit/text?debug=ADMIN', { waitUntil: 'networkidle' });
+    const editor = page.locator('.fill-editor .editor');
+    const ribbon = editor.locator('.editor-toggle label[title="WYSIWYG Editor"]');
+    await ribbon.click();
+    const wysiwyg = editor.locator('.text-wrapper > app-wysiwyg');
+    const content = wysiwyg.locator('.toastui-editor-ww-container .ProseMirror');
+    const popup = wysiwyg.locator('.wysiwyg-link-popup');
+    const insert = async (title: string, embed = '') => {
+      await content.click();
+      await page.keyboard.press('ControlOrMeta+End');
+      await page.keyboard.press('Enter');
+      const link = wysiwyg.locator('.toastui-editor-toolbar-icons.link');
+      if (!await link.isVisible()) await wysiwyg.locator('.toastui-editor-toolbar-icons.more').click();
+      await link.click();
+      await popup.getByRole('tab', { name: 'Wiki' }).click();
+      await expect(popup.getByLabel('Link text')).toHaveCount(0);
+      await popup.getByLabel('Page title').fill(title);
+      if (embed) {
+        await popup.getByLabel('Embed', { exact: true }).check();
+        await popup.getByLabel(embed, { exact: true }).check();
+      }
+      await page.keyboard.press('Enter');
+      await expect(popup).toBeHidden();
+    };
+    await insert('Page Title');
+    await insert('[[Other_Page]]', 'Inline');
+    await insert('card page', 'Card');
+
+    await ribbon.click();
+    const markdown = await editor.locator('.text-wrapper > textarea').inputValue();
+    expect(markdown).toContain('[[Page Title]]');
+    expect(markdown).toContain('![[Other_Page]]');
+    expect(markdown).toContain('![=](wiki:Card_page)');
+    expect(markdown).not.toContain('\\[');
   });
 });

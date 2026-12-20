@@ -302,6 +302,7 @@ export class EditorComponent {
     computation: () => undefined,
   });
 
+  readonly wiki = computed(() => !!this.admin.getTemplate('config/wiki'));
   readonly wysiwygImage = (url: string) => {
     if (/^(data|blob):/.test(url)) return url;
     // Same rule as the viewer: cache: always, external images only when plugin/image proxies them
@@ -344,8 +345,10 @@ export class EditorComponent {
     const dom = this.wysiwygRef()?.nativeElement;
     if (dom) {
       // Capture files before the WYSIWYG editor inlines them as base64 images
-      dom.addEventListener('paste', (event: ClipboardEvent) => this.drop(event, event.clipboardData?.items), { capture: true, signal });
-      dom.addEventListener('drop', (event: DragEvent) => this.drop(event, event.dataTransfer?.items), { capture: true, signal });
+      // Popup inputs, such as the link URL, handle their own files
+      const inPopup = (event: Event) => !!(event.target as Element | null)?.closest?.('.toastui-editor-popup');
+      dom.addEventListener('paste', (event: ClipboardEvent) => inPopup(event) || this.drop(event, event.clipboardData?.items), { capture: true, signal });
+      dom.addEventListener('drop', (event: DragEvent) => inPopup(event) || this.drop(event, event.dataTransfer?.items), { capture: true, signal });
       // The contenteditable is not labelable, so external labels focus it and name it
       const label = document.querySelector<HTMLLabelElement>(`label[for="${CSS.escape(this.id())}"]`);
       if (label) {

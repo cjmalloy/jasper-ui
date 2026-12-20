@@ -24,6 +24,13 @@ declare module '@toast-ui/editor' {
     wysiwygNodeViews?: { image?: (node: ImageNode, view: unknown, getPos: () => number | undefined, eventEmitter: Emitter) => NodeView };
   }
 
+  export interface ToolbarItemOptions {
+    name: string;
+    tooltip?: string;
+    className?: string;
+    popup?: { body: HTMLElement; className?: string; style?: Record<string, string> };
+  }
+
   export interface EditorOptions {
     el: HTMLElement;
     height?: string;
@@ -35,6 +42,7 @@ declare module '@toast-ui/editor' {
     theme?: string;
     usageStatistics?: boolean;
     plugins?: ((context: PluginContext) => PluginInfo)[];
+    toolbarItems?: (string | ToolbarItemOptions)[][];
   }
 
   export default class Editor {
@@ -44,6 +52,8 @@ declare module '@toast-ui/editor' {
     addHook(type: 'addImageBlobHook', handler: (blob: Blob | File, callback: (url: string, text?: string) => void) => void): void;
     focus(): void;
     exec(name: string, payload?: Record<string, any>): void;
+    insertText(text: string): void;
+    getSelectedText(): string;
     blur(): void;
     getMarkdown(): string;
     setSelection(start: number, end?: number): void;

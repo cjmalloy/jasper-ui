@@ -14,25 +14,8 @@ import {
 } from '@angular/core';
 import { ControlValueAccessor, NG_VALUE_ACCESSOR } from '@angular/forms';
 import Editor, { type ImageNode, type NodeView } from '@toast-ui/editor';
-
-interface LinkType {
-  value: string;
-  label: string;
-  /** Embeds are inserted as images, with this alt text. */
-  embed?: string;
-  /** Queries are prefixed with /tag/. */
-  query?: boolean;
-}
-
-/** See docs/MARKDOWN.md */
-const LINK_TYPES: LinkType[] = [
-  { value: 'link', label: $localize`Link` },
-  { value: 'embed', label: $localize`Embed`, embed: '' },
-  { value: 'ref', label: $localize`Ref embed`, embed: '=' },
-  { value: 'toggle', label: $localize`Toggle embed`, embed: '+' },
-  { value: 'query', label: $localize`Bookmark query`, query: true },
-  { value: 'query-embed', label: $localize`Embed bookmark query`, embed: '', query: true },
-];
+import { unescapeWikiLinks } from '../../mods/org/wiki';
+import { LinkInsert, WysiwygLinkComponent } from './wysiwyg-link/wysiwyg-link.component';
 
 /** Image alt text for special embeds, which are not images. */
 const SPECIAL_EMBEDS = ['=', '+'];
@@ -43,7 +26,14 @@ const SPECIAL_EMBEDS = ['=', '+'];
  */
 @Component({
   selector: 'app-wysiwyg',
-  template: '<div #container class="wysiwyg-container"></div>',
+  template: `
+    <div #container class="wysiwyg-container"></div>
+    <!-- Moved into the Toast UI link popup -->
+    <div hidden>
+      <app-wysiwyg-link [wiki]="wiki()" (insert)="insertLink($event)" (cancel)="closePopup()" />
+    </div>
+  `,
+  imports: [WysiwygLinkComponent],
   styleUrl: './wysiwyg.component.scss',
   encapsulation: ViewEncapsulation.None,
   host: {
@@ -60,9 +50,13 @@ export class WysiwygComponent implements ControlValueAccessor {
   private el = inject<ElementRef<HTMLElement>>(ElementRef);
   private destroyRef = inject(DestroyRef);
   private readonly container = viewChild.required<ElementRef<HTMLDivElement>>('container');
+  private readonly link = viewChild.required(WysiwygLinkComponent);
+  private readonly linkEl = viewChild.required(WysiwygLinkComponent, { read: ElementRef });
 
   readonly dark = input(false);
   readonly readOnly = input(false);
+  /** Show wiki link types, if the wiki mod is installed. */
+  readonly wiki = input(false);
   /**
    * Maps a markdown image URL to a loadable src. Returning an empty string
    * shows the URL as text, for refs the browser can't load (internal:, ...).
@@ -91,6 +85,23 @@ export class WysiwygComponent implements ControlValueAccessor {
         autofocus: false,
         theme: this.dark() ? 'dark' : 'light',
         usageStatistics: false,
+        toolbarItems: [
+          ['heading', 'bold', 'italic', 'strike'],
+          ['hr', 'quote'],
+          ['ul', 'ol', 'task', 'indent', 'outdent'],
+          ['table', 'image', {
+            // Same name and class as the default, so the linked image badge still opens the edit link popup
+            name: 'link',
+            tooltip: $localize`Insert link`,
+            className: 'toastui-editor-toolbar-icons link',
+            popup: {
+              body: this.linkEl().nativeElement,
+              className: 'toastui-editor-popup-add-link wysiwyg-link-popup',
+              style: { width: 'auto' },
+            },
+          }],
+          ['code', 'codeblock'],
+        ],
         // Only changes how images are displayed, the markdown keeps the original URL
         plugins: [({ eventEmitter }) => {
           // The markdown preview is never shown, but would still load every image and raw HTML source
@@ -98,6 +109,8 @@ export class WysiwygComponent implements ControlValueAccessor {
           return { wysiwygNodeViews: { image: (node, view, getPos) => this.imageView(node, getPos) } };
         }],
       });
+      const getMarkdown = editor.getMarkdown.bind(editor);
+      editor.getMarkdown = () => this.wiki() ? unescapeWikiLinks(getMarkdown()) : getMarkdown();
       editor.on('change', () => {
         if (this.writing) return;
         this.value = editor.getMarkdown();
@@ -105,7 +118,7 @@ export class WysiwygComponent implements ControlValueAccessor {
       });
       editor.on('blur', () => this.onTouched());
       this.fixLanguageEditorPosition();
-      this.addLinkTypes(editor);
+      this.resetLinkOnOpen(editor);
       this.editor.set(editor);
       this.init.emit(editor);
     });
@@ -140,75 +153,31 @@ export class WysiwygComponent implements ControlValueAccessor {
     this.destroyRef.onDestroy(() => observer.disconnect());
   }
 
-  /**
-   * Adds Jasper's special link types to Toast UI's link popup.
-   * The popup body is a static template, so the extra select does not disturb its rendering.
-   */
-  private addLinkTypes(editor: Editor) {
-    const popup = this.container().nativeElement.querySelector<HTMLElement>('.toastui-editor-toolbar .toastui-editor-popup');
-    if (!popup) return;
-    let shown = false;
-    const update = () => {
-      const body = popup.classList.contains('toastui-editor-popup-add-link') && popup.style.display !== 'none'
-        ? popup.querySelector<HTMLElement>('.toastui-editor-popup-body > div')
-        : null;
-      if (!body) {
-        shown = false;
-        return;
-      }
-      let select = body.querySelector<HTMLSelectElement>('select.wysiwyg-link-type');
-      if (!select) {
-        select = document.createElement('select');
-        select.className = 'wysiwyg-link-type';
-        select.setAttribute('aria-label', $localize`Link type`);
-        for (const type of LINK_TYPES) select.add(new Option(type.label, type.value));
-        select.addEventListener('change', () => this.updateLinkType(body));
-        body.prepend(select);
-        body.addEventListener('click', ev => {
-          const type = LINK_TYPES.find(t => t.value === select!.value)!;
-          if (type.value === 'link' || !(ev.target as HTMLElement).closest('.toastui-editor-ok-button')) return;
-          ev.stopPropagation();
-          this.insertLinkType(editor, body, type);
-        }, { capture: true });
-        shown = false;
-      }
-      if (!shown) {
-        shown = true;
-        // Editing an existing link keeps it a link
-        select.value = 'link';
-        select.disabled = body.querySelector<HTMLInputElement>('#toastuiLinkTextInput')!.disabled;
-        this.updateLinkType(body);
-      }
-    };
-    const observer = new MutationObserver(update);
-    observer.observe(popup, { subtree: true, childList: true, attributes: true, attributeFilter: ['class', 'style'] });
-    this.destroyRef.onDestroy(() => observer.disconnect());
+  /** Toast UI keeps the custom popup body between opens, so start fresh each time. */
+  private resetLinkOnOpen(editor: Editor) {
+    const toolbar = this.container().nativeElement.querySelector('.toastui-editor-toolbar');
+    toolbar?.addEventListener('click', ev => {
+      if (!(ev.target as Element).closest?.('button.link')) return;
+      this.link().reset(editor.getSelectedText());
+    });
   }
 
-  private updateLinkType(body: HTMLElement) {
-    const type = LINK_TYPES.find(t => t.value === body.querySelector<HTMLSelectElement>('select.wysiwyg-link-type')!.value)!;
-    const textLabel = body.querySelectorAll<HTMLLabelElement>(':scope > label')[1];
-    const url = body.querySelector<HTMLInputElement>('#toastuiLinkUrlInput')!;
-    const text = body.querySelector<HTMLInputElement>('#toastuiLinkTextInput')!;
-    // Do not replace text nodes owned by Toast UI's virtual DOM
-    url.placeholder = type.query ? $localize`Query, e.g. science|news` : '';
-    textLabel.style.display = text.style.display = type.embed !== undefined ? 'none' : '';
-  }
-
-  private insertLinkType(editor: Editor, body: HTMLElement, type: LinkType) {
-    const url = body.querySelector<HTMLInputElement>('#toastuiLinkUrlInput')!;
-    const text = body.querySelector<HTMLInputElement>('#toastuiLinkTextInput')!;
-    const value = url.value.trim().replace(/^(tag:\/|\/tag\/)/, '');
-    url.classList.toggle('wrong', !value);
-    if (!value) return;
-    const href = type.query ? '/tag/' + value : value;
-    if (type.embed !== undefined) {
-      editor.exec('addImage', { imageUrl: href, altText: type.embed });
+  insertLink(link: LinkInsert) {
+    const editor = this.editor();
+    if (!editor) return;
+    if (link.wiki) {
+      editor.insertText((link.embed !== undefined ? '!' : '') + '[[' + link.href + ']]');
+    } else if (link.embed !== undefined) {
+      editor.exec('addImage', { imageUrl: link.href, altText: link.embed });
     } else {
-      editor.exec('addLink', { linkUrl: href, linkText: text.value || value });
+      editor.exec('addLink', { linkUrl: link.href, linkText: link.text || link.href.replace(/^\/tag\//, '') });
     }
-    editor.eventEmitter.emit('closePopup');
-    editor.focus();
+    this.closePopup();
+  }
+
+  closePopup() {
+    this.editor()?.eventEmitter.emit('closePopup');
+    this.editor()?.focus();
   }
 
   /**

@@ -139,6 +139,7 @@
                      [formControl]="control()"
                      [dark]="store.darkTheme()"
                      [readOnly]="!!uploads().length"
+                     [wiki]="wiki()"
                      [resolveImage]="wysiwygImage"
                      (init)="wysiwygInit($event)"
                      [class.dropping]="dropping()"

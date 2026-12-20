@@ -60,3 +60,14 @@ export const wikiMod: Mod = {
     wikiConfig,
   ]
 };
+
+/**
+ * Toast UI escapes markdown characters in text, which breaks wiki links such as [[Page_title]].
+ * Code is skipped. Escaped brackets are also unescaped, as Toast UI escapes [[A]] [[B]] as a reference link.
+ */
+const WIKI_LINK = /(`{3,}|~{3,})[\s\S]*?\1|(?<!\\)(`+)[\s\S]*?\2|(\\?!)?\\?\[\\?\[((?:\\[^\n]|[^\\\]\n])+)\\?]\\?]/g;
+export function unescapeWikiLinks(markdown: string) {
+  return markdown.replace(WIKI_LINK, (match, fence, tick, embed, title) => title === undefined
+    ? match
+    : (embed ? '!' : '') + '[[' + title.replace(/\\(.)/g, '$1') + ']]');
+}

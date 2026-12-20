@@ -210,13 +210,14 @@ The address can be:
 There are a few other ways to embed:
 
 - `![[Page title]]` embeds a wiki page.
-- `![=](address)` shows a post as a small card, with its title, tags and buttons.
+- `![=](address)` shows a small card, with its title, tags and buttons. This works for posts,
+  tag pages like `![=](/tag/science)` and wiki pages like `![=](wiki:Page_title)`.
 - `![+](address)` shows a ＋ button. Press it to show the embed, and press ✕ to hide it again.
 
 Normal links to things that can be embedded also get a ＋ button after them.
 
-In the WYSIWYG editor, the **Insert link** popup has a **Link type** menu. Pick an embed, ref embed,
-toggle embed, bookmark query or embedded bookmark query to write these for you.
+In the WYSIWYG editor, the **Insert link** popup writes these for you. Pick the **URL** or **Query** tab,
+or the **Wiki** tab if the wiki mod is installed. Tick **Embed** and choose **Inline**, **Card** or **Toggle**.
 
 ## Math
 

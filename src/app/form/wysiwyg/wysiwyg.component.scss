@@ -23,10 +23,110 @@ app-wysiwyg {
     border-radius: 4px;
     opacity: 0.7;
   }
-  .wysiwyg-link-type {
-    display: block;
-    width: 100%;
-    margin-bottom: 8px;
+  .wysiwyg-link-popup {
+    min-width: 360px;
+    max-width: calc(100vw - 40px);
+    .toastui-editor-tabs {
+      display: flex;
+      margin: 5px 0 10px;
+      .tab-item {
+        // Same as Toast UI's image popup tabs
+        min-width: 60px;
+        height: 40px;
+        padding: 0 8px;
+        border: none;
+        border-bottom: 1px solid #dadde6;
+        background: none;
+        color: #333;
+        font-size: 13px;
+        font-weight: 600;
+        cursor: pointer;
+        &:hover {
+          border-bottom-color: #cbcfdb;
+        }
+        &.active {
+          color: #00a9ff;
+          border-bottom: 2px solid #00a9ff;
+        }
+      }
+    }
+    .wysiwyg-link-target {
+      margin-bottom: 10px;
+      formly-form, formly-field, formly-group, formly-wrapper-form-field, .field {
+        display: block;
+        margin: 0;
+      }
+      // Tabs already name the field
+      formly-wrapper-form-field > label {
+        display: none;
+      }
+      .form-array {
+        display: flex;
+        margin: 0;
+      }
+    }
+    .wysiwyg-link-target input:not(.preview, [type=checkbox], [type=radio]),
+    .wysiwyg-link-target .breadcrumbs,
+    .wysiwyg-link-text {
+      box-sizing: border-box;
+      width: 100%;
+      height: 32px;
+      margin: 0;
+      padding: 0 12px;
+      border: 1px solid #e1e3e9;
+      border-radius: 2px;
+      &:focus {
+        outline: 1px solid #00a9ff;
+        border-color: transparent;
+      }
+      &.wrong, &.is-invalid.ng-touched {
+        border-color: #fa2828;
+      }
+    }
+    .wysiwyg-link-text {
+      margin-bottom: 10px;
+    }
+    .wysiwyg-link-embed {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 4px 12px;
+      margin: 0 0 10px;
+      label {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        margin: 0;
+        cursor: pointer;
+      }
+      [role=radiogroup] {
+        display: inline-flex;
+        gap: 12px;
+      }
+    }
+  }
+  .toastui-editor-dark .wysiwyg-link-popup {
+    .wysiwyg-link-target input:not(.preview, [type=checkbox], [type=radio]),
+    .wysiwyg-link-target .breadcrumbs,
+    .wysiwyg-link-text {
+      background-color: transparent;
+      color: #eee;
+      border-color: #303238;
+      &:focus {
+        outline-color: #67ccff;
+      }
+    }
+  }
+  .toastui-editor-dark .wysiwyg-link-popup .tab-item {
+    border-bottom-color: #292e37;
+    color: #eee;
+    &:hover {
+      border-bottom-color: #3c424d;
+    }
+    &.active {
+      color: #67ccff;
+      border-bottom-color: #67ccff;
+    }
   }
   &[inert] {
     opacity: 0.6;

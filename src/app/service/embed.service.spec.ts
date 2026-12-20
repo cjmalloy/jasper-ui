@@ -8,6 +8,7 @@ import { marked } from 'marked';
 import { of, throwError } from 'rxjs';
 
 import { AdminService } from './admin.service';
+import { ExtService } from './api/ext.service';
 import { RefService } from './api/ref.service';
 import { ConfigService } from './config.service';
 import { EditorService } from './editor.service';
@@ -339,6 +340,21 @@ describe('EmbedService', () => {
 
     it('looks up links directly followed by a toggle for another URL', () => {
       expect(lookups('[paper](https://example.com/paper)![+](https://example.com/other)')).toEqual(['https://example.com/paper']);
+    });
+  });
+
+  describe('inline refs', () => {
+    it('shows a tag card for queries', () => {
+      vi.spyOn(TestBed.inject(ConfigService), 'base', 'get').mockReturnValue('http://localhost/');
+      const getCachedExt = vi.spyOn(TestBed.inject(ExtService), 'getCachedExt').mockReturnValue(of({ tag: 'science', origin: '', name: 'Science' }));
+      const getCurrent = vi.spyOn(TestBed.inject(RefService), 'getCurrent');
+      const fixture = TestBed.createComponent(HostComponent);
+      const el = fixture.nativeElement as HTMLElement;
+      service.render(el, '![=](/tag/science)', { vc: fixture.componentInstance.vc, origin: '', mermaid: false, clipboard: false });
+      expect(getCachedExt).toHaveBeenCalledWith('science');
+      expect(getCurrent).not.toHaveBeenCalled();
+      expect(el.querySelector('.inline-ref')).toBeNull();
+      expect(el.querySelector('app-ext')).not.toBeNull();
     });
   });
 
