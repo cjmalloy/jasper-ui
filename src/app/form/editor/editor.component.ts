@@ -47,6 +47,7 @@ import { ConfigService } from '../../service/config.service';
 import { Store } from '../../store/store';
 import { readFileAsDataURL, readFileAsString } from '../../util/async';
 import { controlState, controlValue } from '../../util/form';
+import { trackViews } from '../../util/markdown';
 import { expandedTagsInclude, hasTag, test } from '../../util/tag';
 import { BusService } from '../../service/bus.service';
 import { EditorService } from '../../service/editor.service';
@@ -315,7 +316,13 @@ export class EditorComponent {
     const special = alt === '=' || alt === '+' || this.editorService.getUrlType(url) === 'tag';
     if (!special && this.wysiwygImage(url) && this.admin.getEmbedPluginsForUrl(url).every(p => p.tag === 'plugin/image')) return undefined;
     const markdown = `![${alt.replace(/[\\\[\]]/g, '\\$&')}](<${url.replace(/[<>\s]/g, encodeURIComponent)}>)`;
-    return this.embeds.render(el, markdown, { vc: this.vc, origin: this.store.account.origin(), mermaid: false, clipboard: false });
+    // Destroy the cards and lenses when the image node is removed, not just the hydrator subscriptions
+    const views = trackViews(this.vc);
+    const cleanup = this.embeds.render(el, markdown, { vc: views.vc, origin: this.store.account.origin(), mermaid: false, clipboard: false });
+    return () => {
+      cleanup();
+      views.destroy();
+    };
   };
 
   readonly wysiwygImage = (url: string) => {

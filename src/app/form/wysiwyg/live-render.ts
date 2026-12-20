@@ -1,7 +1,7 @@
 import type { PluginContext } from '@toast-ui/editor';
 import type Katex from 'katex';
-import type { Node as PmNode } from 'prosemirror-model';
-import type { EditorState, Plugin } from 'prosemirror-state';
+import type { Fragment, Node as PmNode } from 'prosemirror-model';
+import type { EditorState, Plugin, Transaction } from 'prosemirror-state';
 import type { Decoration, DecorationSet, EditorView } from 'prosemirror-view';
 import type { Mounted } from 'pele/lazy';
 import { mermaidMath, pele } from '../../util/mermaid';
@@ -176,7 +176,7 @@ export function markLiteralDollars(view: EditorView) {
     }
   });
   if (!tr.docChanged) return;
-  if (plugin) tr.setMeta(plugin, { literal: literal.map(p => tr.mapping.map(p)) });
+  if (plugin) tr.setMeta(plugin, { literal: literal.map(p => tr.mapping.map(p)), removed: [] });
   view.dispatch(tr.setMeta('addToHistory', false));
 }
 
@@ -185,6 +185,47 @@ interface LiveRenderState {
   decorations: DecorationSet;
   /** Positions of literal $, which are not math. */
   literal: number[];
+  /** Recently deleted content with literal $, to restore them when undone or pasted back. */
+  removed: Removed[];
+}
+
+interface Removed {
+  content: Fragment;
+  /** Literal $ positions relative to the start of the content. */
+  offsets: number[];
+}
+
+const MAX_REMOVED = 50;
+
+/**
+ * Map literal $ positions through a transaction. Undo only restores the text, so
+ * deleted literals are remembered and restored when the same content is inserted again.
+ */
+function mapLiteral(tr: Transaction, literal: number[], removed: Removed[]) {
+  tr.steps.forEach((step, i) => {
+    const before = tr.docs[i];
+    const after = tr.docs[i + 1] ?? tr.doc;
+    const map = step.getMap();
+    const restored: number[] = [];
+    map.forEach((oldStart, oldEnd, newStart, newEnd) => {
+      const lost = literal.filter(p => p >= oldStart && p < oldEnd);
+      if (lost.length) {
+        removed = [...removed.slice(1 - MAX_REMOVED), {
+          content: before.slice(oldStart, oldEnd).content,
+          offsets: lost.map(p => p - oldStart),
+        }];
+      }
+      if (newEnd <= newStart || !removed.length) return;
+      const content = after.slice(newStart, newEnd).content;
+      const match = [...removed].reverse().find(r => r.content.eq(content));
+      if (match) restored.push(...match.offsets.map(o => newStart + o));
+    });
+    literal = [
+      ...literal.map(pos => map.mapResult(pos, 1)).filter(r => !r.deleted).map(r => r.pos),
+      ...restored,
+    ];
+  });
+  return { literal: [...new Set(literal)], removed };
 }
 
 const mounted = new WeakMap<HTMLElement, Mounted>();
@@ -338,19 +379,18 @@ export function liveRender({ pmState, pmView }: PluginContext, options: LiveRend
   return () => new Plugin<LiveRenderState>({
     key,
     state: {
-      init: (_, state): LiveRenderState => ({ focused: false, decorations: build(state, false, []), literal: [] }),
+      init: (_, state): LiveRenderState => ({ focused: false, decorations: build(state, false, []), literal: [], removed: [] }),
       apply(tr, value, _, state) {
-        const meta = tr.getMeta(key) as { focused?: boolean, literal?: number[] } | undefined;
+        const meta = tr.getMeta(key) as { focused?: boolean, literal?: number[], removed?: Removed[] } | undefined;
         const focused = meta?.focused ?? value.focused;
         let literal = meta?.literal ?? value.literal;
-        if (!meta?.literal && tr.docChanged && literal.length) {
-          literal = literal
-            .map(pos => tr.mapping.mapResult(pos, 1))
-            .filter(r => !r.deleted && state.doc.textBetween(r.pos, Math.min(r.pos + 1, state.doc.content.size)) === '$')
-            .map(r => r.pos);
+        let removed = meta?.removed ?? value.removed;
+        if (!meta?.literal && tr.docChanged && (literal.length || removed.length)) {
+          ({ literal, removed } = mapLiteral(tr, literal, removed));
+          literal = literal.filter(pos => state.doc.textBetween(pos, Math.min(pos + 1, state.doc.content.size)) === '$');
         }
         if (!meta && !tr.docChanged && !tr.selectionSet) return value;
-        return { focused, decorations: build(state, focused, literal), literal };
+        return { focused, decorations: build(state, focused, literal), literal, removed };
       },
     },
     props: {

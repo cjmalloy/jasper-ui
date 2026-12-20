@@ -1,53 +1,65 @@
 /**
- * Replace the text of markdown line by line, skipping fenced code, indented code and code spans.
- * @param text replaces the text between code spans
+ * Replace the text of markdown paragraphs, skipping fenced code, indented code and code spans.
+ * @param text replaces the text between code spans, which may contain newlines
  * @param block called on the first line of a paragraph, returns the last line it replaced to skip to
  */
 export function mapMarkdownText(markdown: string, text: (text: string) => string, block?: (lines: string[], i: number) => number | undefined): string {
   const lines = markdown.split('\n');
-  let fence = '';
-  let paragraph = false;
+  let fence: { char: string, length: number } | undefined;
+  // Code spans may continue on the next line, so paragraphs are replaced together
+  let paragraph: number[] = [];
+  const flush = () => {
+    if (!paragraph.length) return;
+    const replaced = mapText(paragraph.map(i => lines[i]).join('\n'), text).split('\n');
+    paragraph.forEach((i, j) => lines[i] = replaced[j]);
+    paragraph = [];
+  };
   for (let i = 0; i < lines.length; i++) {
-    const line = lines[i];
+    // Fences may be inside block quotes
+    const line = lines[i].replace(QUOTE_PREFIX, '');
     if (fence) {
-      if (line.trim().startsWith(fence) && !line.trim().substring(fence.length).trim()) fence = '';
+      const close = /^ {0,3}(`+|~+)\s*$/.exec(line);
+      if (close && close[1][0] === fence.char && close[1].length >= fence.length) fence = undefined;
       continue;
     }
     const open = /^ {0,3}(`{3,}|~{3,})/.exec(line);
     if (open) {
-      fence = open[1];
-      paragraph = false;
+      flush();
+      fence = { char: open[1][0], length: open[1].length };
       continue;
     }
     if (!line.trim()) {
-      paragraph = false;
+      flush();
       continue;
     }
-    if (!paragraph && /^( {4}|\t)/.test(line)) continue;
-    if (!paragraph && block) {
+    if (!paragraph.length && /^( {4}|\t)/.test(line)) continue;
+    if (!paragraph.length && block) {
       const end = block(lines, i);
       if (end !== undefined) {
         i = end;
         continue;
       }
     }
-    paragraph = true;
-    lines[i] = mapLine(line, text);
+    paragraph.push(i);
   }
+  flush();
   return lines.join('\n');
 }
 
-function mapLine(line: string, text: (text: string) => string) {
+/** Block quote markers before the content of a line. */
+const QUOTE_PREFIX = /^(?: {0,3}> ?)+/;
+
+function mapText(value: string, text: (text: string) => string) {
   let result = '';
   let pos = 0;
-  for (const code of codeSpans(line)) {
-    result += text(line.substring(pos, code[0])) + line.substring(code[0], code[1]);
+  for (const code of codeSpans(value)) {
+    result += text(value.substring(pos, code[0])) + value.substring(code[0], code[1]);
     pos = code[1];
   }
-  return result + text(line.substring(pos));
+  return result + text(value.substring(pos));
 }
 
-/** [from, to) of each `code span` in a line. */
+/** [from, to) of each `code span`, which may span lines. */
 function codeSpans(line: string): [number, number][] {
   const result: [number, number][] = [];
   const ticks = /\\.|`+/g;

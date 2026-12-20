@@ -259,7 +259,8 @@ test.describe.serial('WYSIWYG Editor', () => {
     await expect(ww.locator('.wysiwyg-math')).toHaveCount(0);
 
     await ribbon.click();
-    await expect(textarea).toHaveValue(markdown.replace('/\\$id)', '/$id)'));
+    // Loading does not normalize the markdown
+    await expect(textarea).toHaveValue(markdown);
   });
 
   test('renders mermaid diagrams live', async ({ page }) => {

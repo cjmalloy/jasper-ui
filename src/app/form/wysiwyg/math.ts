@@ -9,6 +9,11 @@ const BLOCK_DELIMITER = /^\${1,2}$/;
 /** Stands in for literal dollars while matching. */
 const LITERAL = '\u0000';
 const PUNCTUATION = /[!-/:-@[-`{-~]/g;
+/**
+ * A link or image, which marked reads before any math inside it.
+ * Only the link text may contain math.
+ */
+const LINK = /^(!?)\[((?:\\.|[^\\[\]]|\[(?:\\.|[^\\[\]])*\])*)\]\((?:<(?:\\.|[^\\<>\n])*>|(?:\\.|[^\\\s()]|\((?:\\.|[^\\\s()])*\))*)(?:\s+(?:"(?:\\.|[^\\"])*"|'(?:\\.|[^\\'])*'|\((?:\\.|[^\\()])*\)))?\s*\)/;
 
 export interface MathMatch {
   from: number;
@@ -19,7 +24,7 @@ export interface MathMatch {
 
 /**
  * Find inline math in text, such as $x$ or $$x$$.
- * @param escapes skip backslash escaped characters, for markdown source
+ * @param escapes skip backslash escaped characters, link destinations and image alt text, for markdown source
  * @param literal is the $ at this index literal text, so not a delimiter
  */
 export function findInlineMath(text: string, escapes = false, literal?: (i: number) => boolean): MathMatch[] {
@@ -28,6 +33,15 @@ export function findInlineMath(text: string, escapes = false, literal?: (i: numb
   for (let i = 0; i < text.length; i++) {
     if (escapes && text[i] === '\\') {
       i++;
+      continue;
+    }
+    const link = escapes && (text[i] === '[' || text[i] === '!') && LINK.exec(text.substring(i));
+    if (link) {
+      if (!link[1]) {
+        const label = i + 1;
+        result.push(...findInlineMath(link[2], true).map(m => ({ ...m, from: m.from + label, to: m.to + label })));
+      }
+      i += link[0].length - 1;
       continue;
     }
     if (text[i] !== '$') continue;

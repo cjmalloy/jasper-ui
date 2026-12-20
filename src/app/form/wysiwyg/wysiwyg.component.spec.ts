@@ -57,8 +57,9 @@ describe('WysiwygComponent', () => {
   });
 
   it('keeps escaped dollars with dollars in links', async () => {
-    const md = 'Price \\$5 and \\$6 [link](https://example.com/$id) ![a$](b\\$c)';
-    expect(await markdown(md, true)).toBe(md);
+    const md = 'Price \\$5 and \\$6 [link](https://example.com/$id) ![a$](b\\$c) $x_1$';
+    // Toast UI writes image destinations unescaped, which is the same URL
+    expect(await markdown(md, true)).toBe(md.replace('b\\$c', 'b$c'));
   });
 
   it('escapes dollars inside math typed around them', async () => {
@@ -72,5 +73,28 @@ describe('WysiwygComponent', () => {
 
   it('escapes dollars as text without LaTeX', async () => {
     expect(await markdown('$x_1$', false)).toBe('$x\\_1$');
+  });
+
+  it('does not change the form when loading escaped dollars', async () => {
+    const fixture = TestBed.createComponent(WysiwygComponent);
+    fixture.componentRef.setInput('katex', true);
+    const onChange = vi.fn();
+    fixture.componentInstance.registerOnChange(onChange);
+    fixture.componentInstance.writeValue('Title\n=====\n\nPrice \\$5');
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(onChange).not.toHaveBeenCalled();
+    fixture.destroy();
+  });
+
+  it('keeps escaped dollars after undoing a delete', async () => {
+    const md = 'Price \\$5 and \\$6';
+    expect(await markdown(md, true, editor => {
+      // A separate history event from loading the markdown
+      vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 1000);
+      editor.setSelection(1, 18);
+      editor.deleteSelection();
+      editor.exec('undo');
+    })).toBe(md);
   });
 });

@@ -538,7 +538,7 @@ export class EmbedService {
         subscriptions.push(this.exts.getCachedExt(query).pipe(
           catchError(() => of(this.exts.defaultExt(query))),
         ).subscribe(ext => {
-          this.insert(t, createExt(vc, ext, params).location.nativeElement);
+          this.insert(t, createExt(vc, ext, params, query).location.nativeElement);
           t.remove();
         }));
         return;

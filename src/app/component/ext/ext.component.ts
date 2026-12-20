@@ -94,6 +94,8 @@ export class ExtComponent implements HasChanges {
   readonly useEditPage = input(false);
   /** Query params for the title link, such as from an embedded bookmark. */
   readonly queryParams = input<Record<string, string | string[]> | undefined>();
+  /** Query for the title link, such as an embedded query as written, instead of the Ext's qualified tag. */
+  readonly link = input<string>();
 
   readonly editForm = signal<UntypedFormGroup>(undefined as unknown as UntypedFormGroup);
   protected readonly editFormValid = controlState(() => this.editForm(), c => c.valid);

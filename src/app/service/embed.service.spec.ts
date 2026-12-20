@@ -369,6 +369,17 @@ describe('EmbedService', () => {
       expect(el.querySelector('app-ext .link a')!.getAttribute('href')).toBe('/tag/science?search=astronomy&filter=a&filter=b&constructor=x');
     });
 
+    it('links tag cards to the query as written', async () => {
+      vi.spyOn(TestBed.inject(ConfigService), 'base', 'get').mockReturnValue('http://localhost/');
+      vi.spyOn(TestBed.inject(ExtService), 'getCachedExt').mockReturnValue(of({ tag: 'science', origin: '@remote', name: 'Science' }));
+      const fixture = TestBed.createComponent(HostComponent);
+      const el = fixture.nativeElement as HTMLElement;
+      service.render(el, '![=](/tag/science)', { vc: fixture.componentInstance.vc, origin: '', mermaid: false, clipboard: false });
+      fixture.detectChanges();
+      await fixture.whenStable();
+      expect(el.querySelector('app-ext .link a')!.getAttribute('href')).toBe('/tag/science');
+    });
+
     it('loads the Ref for tag URLs', () => {
       vi.spyOn(TestBed.inject(ConfigService), 'base', 'get').mockReturnValue('http://localhost/');
       const getCachedExt = vi.spyOn(TestBed.inject(ExtService), 'getCachedExt');

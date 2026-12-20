@@ -307,8 +307,16 @@ export class WysiwygComponent implements ControlValueAccessor {
     return this.katex() ? protectMath(markdown) : markdown;
   }
 
+  /** Only normalizes the parsed markdown, so it should not mark the form as changed. */
   private markLiteralDollars() {
-    if (this.view) markLiteralDollars(this.view);
+    if (!this.view) return;
+    const writing = this.writing;
+    this.writing = true;
+    try {
+      markLiteralDollars(this.view);
+    } finally {
+      this.writing = writing;
+    }
   }
 
   registerOnChange(fn: (value: string) => void) {
