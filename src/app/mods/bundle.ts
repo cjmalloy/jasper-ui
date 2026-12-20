@@ -33,6 +33,7 @@ import { carouselMod } from './media/carousel';
 import { mp3Mod } from './media/mp3';
 import { pdfMod } from './media/pdf';
 import { playlistMod } from './media/playlist';
+import { tableMod } from './media/table';
 import { videoMod } from './media/video';
 import { ytdlpMod } from './media/ytdlp';
 import { storeMod } from './mod';
@@ -146,6 +147,7 @@ export const mods: Mod[] = [
   fullscreenMod,
   seamlessMod,
   thumbnailMod,
+  tableMod,
   tabMod,
   sheetMod,
   aiMod,

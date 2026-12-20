@@ -510,6 +510,7 @@ export class ViewerComponent {
 
   readonly hideComment = computed(() => {
     if (this.ref()?.tags?.includes('plugin/alt') || this.tags()?.includes('plugin/alt')) return true;
+    if (this.admin.getPlugin('plugin/table') && hasTag('plugin/table', this.currentTags())) return false;
     return this.hasUi() || (this.pdf() && !this.ref()?.plugins?.['plugin/pdf']?.showAbstract);
   });
 

@@ -96,6 +96,7 @@ export class UploadPage {
     if (!uploads?.length) return;
     // Refs and Exts
     const files: File[] = [];
+    const tables: File[] = [];
     // File Cache
     let cacheWarning = false;
     const audio: File[] = [];
@@ -115,6 +116,8 @@ export class UploadPage {
         yamls.push(file);
       } else if (!forceCache && file.type.startsWith('text/plain')) {
         texts.push(file);
+      } else if (!forceCache && file.type === 'text/csv') {
+        tables.push(file);
       } else if (!forceCache && file.type.startsWith('text/html')) {
         bookmarks.push(file);
       } else if (!forceCache && file.type.startsWith('text/xml') || file.type.startsWith('application/xml')) {
@@ -138,6 +141,7 @@ export class UploadPage {
     this.read(files, this.store.account.localTag());
     this.readData(texts, this.store.account.localTag(), ...this.store.submit.tags());
     this.readData(yamls, 'plugin/code/yaml', this.store.account.localTag(), ...this.store.submit.tags());
+    this.readData(tables, 'plugin/table', this.store.account.localTag(), ...this.store.submit.tags());
     this.readBookmarks(bookmarks, this.store.account.localTag(), ...this.store.submit.tags());
     this.readSitemap(sitemap, this.store.account.localTag(), ...this.store.submit.tags());
 

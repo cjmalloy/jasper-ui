@@ -15,6 +15,7 @@ import {
 import { AdminService } from '../../service/admin.service';
 import { EmbedService, MdRoot } from '../../service/embed.service';
 import { Store } from '../../store/store';
+import { csvToHtml } from '../../util/csv';
 import {
   destroyIslands,
   matchBlocks,
@@ -59,6 +60,8 @@ export class MdComponent {
   readonly md = viewChild.required<ElementRef<HTMLDivElement>>('md');
   readonly vc = viewChild.required('md', { read: ViewContainerRef });
 
+  readonly table = computed(() => !!this.plugins()?.includes('plugin/table'));
+
   readonly katex = computed(() => !!this.plugins()?.includes('plugin/latex'));
 
   private readonly katexLoaded = resource({
@@ -69,10 +72,12 @@ export class MdComponent {
   readonly value = computed(() => {
     const text = this.text() || '';
     if (this.katex() && this.katexLoaded.isLoading()) return '';
+    if (this.table()) return csvToHtml(text);
     return text;
   });
 
   private readonly options = computed(() => JSON.stringify([
+    this.table(),
     this.katex(),
     this.origin() || '',
     this.mermaid(),
