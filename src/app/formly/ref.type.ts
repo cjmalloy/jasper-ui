@@ -14,7 +14,7 @@ import { EditorService } from '../service/editor.service';
 import { Store } from '../store/store';
 import { Saving } from '../store/submit';
 import { readFileAsDataURL } from '../util/async';
-import { getPageTitle } from '../util/format';
+import { getPageTitle, URI_REGEX } from '../util/format';
 import { AudioUploadComponent } from './audio-upload/audio-upload.component';
 import { getErrorMessage } from './errors';
 import { ImageUploadComponent } from './image-upload/image-upload.component';
@@ -142,6 +142,8 @@ export class FormlyFieldRefInput extends FieldType<FieldTypeConfig> {
   getPreview(value: string) {
     if (!value) return;
     if (this.showError) return;
+    // Relative links are allowed by some forms, but are not Refs
+    if (!URI_REGEX.test(value)) return;
     if (value === this.previewUrl) return;
     this.previewUrl = value;
     this.previewing?.unsubscribe();

@@ -210,10 +210,14 @@ The address can be:
 There are a few other ways to embed:
 
 - `![[Page title]]` embeds a wiki page.
-- `![=](address)` shows a post as a small card, with its title, tags and buttons.
+- `![=](address)` shows a small card, with its title, tags and buttons. This works for posts,
+  tag pages like `![=](/tag/science)` and wiki pages like `![=](wiki:Page_title)`.
 - `![+](address)` shows a ＋ button. Press it to show the embed, and press ✕ to hide it again.
 
 Normal links to things that can be embedded also get a ＋ button after them.
+
+In the WYSIWYG editor, the **Insert link** popup writes these for you. Pick the **URL** or **Query** tab,
+or the **Wiki** tab if the wiki mod is installed. Tick **Embed** and choose **Inline**, **Card** or **Toggle**.
 
 ## Math
 
@@ -235,6 +239,8 @@ Some common commands:
 
 Without the LaTeX tag, dollar signs are shown as normal text.
 
+The WYSIWYG editor draws formulas as you type. Click a formula to edit its source.
+
 ## Diagrams
 
 Write `mermaid` as the language of a code block to draw a diagram.
@@ -251,6 +257,7 @@ graph TB
 
 `graph TB` draws from top to bottom. Use `graph LR` to draw from left to right.
 In some places, such as previews, you press a button to draw the diagram.
+The WYSIWYG editor draws diagrams as you type. Click a diagram to edit its code.
 
 ## Spreadsheets
 
