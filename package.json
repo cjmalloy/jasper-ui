@@ -66,8 +66,7 @@
     "qrcode": "^1.5.4",
     "rxjs": "^7.4.0",
     "tslib": "^2.9.1",
-    "uuid": "^14.0.3",
-    "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz"
+    "uuid": "^14.0.3"
   },
   "devDependencies": {
     "@angular/build": "22.3.2",
