@@ -252,17 +252,6 @@ graph TB
 `graph TB` draws from top to bottom. Use `graph LR` to draw from left to right.
 In some places, such as previews, you press a button to draw the diagram.
 
-## Spreadsheets
-
-If your post has the **Table** tag (`plugin/table`), write the text as comma separated values
-and it is shown as a table:
-
-~~~markdown
-Fruit,Color
-Apple,Red
-Banana,Yellow
-~~~
-
 ## HTML
 
 If you know HTML, you can use it too. For safety, scripts and anything that could change the rest

@@ -36,24 +36,6 @@ describe('MdComponent', () => {
     expect(component).toBeTruthy();
   });
 
-  it('should render a table when the table plugin is added after the text', async () => {
-    fixture.componentRef.setInput('text', 'a,b\n1,2');
-    fixture.detectChanges();
-    expect(fixture.nativeElement.querySelector('table')).toBeNull();
-
-    fixture.componentRef.setInput('plugins', ['plugin/table']);
-    fixture.detectChanges();
-    await fixture.whenStable();
-    fixture.detectChanges();
-    expect(fixture.nativeElement.querySelector('table')).toBeTruthy();
-    expect(fixture.nativeElement.textContent).not.toContain('a,b');
-
-    fixture.componentRef.setInput('plugins', []);
-    fixture.detectChanges();
-    expect(fixture.nativeElement.querySelector('table')).toBeNull();
-    expect(fixture.nativeElement.textContent).toContain('a,b');
-  });
-
   it('should render KaTeX when the LaTeX plugin is enabled', async () => {
     fixture.componentRef.setInput('plugins', ['plugin/latex']);
     fixture.componentRef.setInput('text', '$x^2$');

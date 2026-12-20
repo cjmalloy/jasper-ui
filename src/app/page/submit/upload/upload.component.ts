@@ -96,7 +96,6 @@ export class UploadPage {
     if (!uploads?.length) return;
     // Refs and Exts
     const files: File[] = [];
-    const tables: File[] = [];
     // File Cache
     let cacheWarning = false;
     const audio: File[] = [];
@@ -116,13 +115,6 @@ export class UploadPage {
         yamls.push(file);
       } else if (!forceCache && file.type.startsWith('text/plain')) {
         texts.push(file);
-      }  else if (!forceCache && [
-        'text/csv',
-        'application/vnd.ms-excel',
-        'application/vnd.oasis.opendocument.spreadsheet',
-        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-      ].includes(file.type)) {
-        tables.push(file);
       } else if (!forceCache && file.type.startsWith('text/html')) {
         bookmarks.push(file);
       } else if (!forceCache && file.type.startsWith('text/xml') || file.type.startsWith('application/xml')) {
@@ -146,7 +138,6 @@ export class UploadPage {
     this.read(files, this.store.account.localTag());
     this.readData(texts, this.store.account.localTag(), ...this.store.submit.tags());
     this.readData(yamls, 'plugin/code/yaml', this.store.account.localTag(), ...this.store.submit.tags());
-    this.readSheet(tables, 'plugin/table', this.store.account.localTag(), ...this.store.submit.tags());
     this.readBookmarks(bookmarks, this.store.account.localTag(), ...this.store.submit.tags());
     this.readSitemap(sitemap, this.store.account.localTag(), ...this.store.submit.tags());
 
@@ -307,31 +298,6 @@ export class UploadPage {
         }
       };
       reader.readAsText(file);
-    }
-  }
-
-  readSheet(files: File[], ...extraTags: string[]) {
-    if (!files) return;
-    for (let i = 0; i < files?.length; i++) {
-      const file = files[i];
-      const reader = new FileReader();
-      reader.onload = async () => {
-        const XLSX = await import('xlsx');
-        const wb = XLSX.read(reader.result);
-        for (const sheet of wb.SheetNames) {
-          const title = wb.SheetNames.length === 1 ? file.name : `${file.name} [${sheet}]`;
-          const comment = XLSX.utils.sheet_to_csv(wb.Sheets[sheet]);
-          this.store.submit.addRefs({
-            upload: true,
-            url: 'internal:' + uuid(),
-            title,
-            tags: ['public', ...extraTags.filter(t => !!t)],
-            comment,
-            published: DateTime.now(),
-          });
-        }
-      };
-      reader.readAsArrayBuffer(file);
     }
   }
 

@@ -59,13 +59,6 @@ export class MdComponent {
   readonly md = viewChild.required<ElementRef<HTMLDivElement>>('md');
   readonly vc = viewChild.required('md', { read: ViewContainerRef });
 
-  readonly table = computed(() => !!this.plugins()?.includes('plugin/table'));
-
-  private readonly xlsx = resource({
-    params: () => this.table() || undefined,
-    loader: () => import('xlsx'),
-  });
-
   readonly katex = computed(() => !!this.plugins()?.includes('plugin/latex'));
 
   private readonly katexLoaded = resource({
@@ -76,28 +69,16 @@ export class MdComponent {
   readonly value = computed(() => {
     const text = this.text() || '';
     if (this.katex() && this.katexLoaded.isLoading()) return '';
-    if (this.table()) {
-      if (!this.xlsx.hasValue()) return '';
-      const XLSX = this.xlsx.value();
-      try {
-        const wb = XLSX.read(text, {type: 'string'});
-        return XLSX.utils.sheet_to_html(wb.Sheets[wb.SheetNames[0]], {header: ''});
-      } catch (e: any) {
-        return `<p class="error">${e.message}</p>`
-      }
-    }
     return text;
   });
 
   private readonly options = computed(() => JSON.stringify([
-    this.table(),
     this.katex(),
     this.origin() || '',
     this.mermaid(),
     this.clipboard(),
     this.disableSanitizer(),
     this.progressive(),
-    this.xlsx.hasValue(),
     this.katexLoaded.status(),
   ]));
 

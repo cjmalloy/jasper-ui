@@ -60,7 +60,7 @@ function bundledFirst<T extends Config>(bundled: T[], rest: Record<string, T>): 
 /**
  * Built in plugins that render with a dedicated component instead of a config UI.
  */
-export const BUILT_IN_UIS = ['plugin/backgammon', 'plugin/chess', 'plugin/table', 'plugin/todo'];
+export const BUILT_IN_UIS = ['plugin/backgammon', 'plugin/chess', 'plugin/todo'];
 
 @Injectable({
   providedIn: 'root',

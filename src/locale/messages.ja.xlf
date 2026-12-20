@@ -5163,25 +5163,6 @@ Refのみが削除されたファイルはまだ回復できますが、この�
         <source>View system information and statistics.</source>
         <target>システム情報と統計を表示します。</target>
       </trans-unit>
-      <trans-unit id="1549935433569766088" datatype="html">
-        <source>📏️ Table</source>
-        <target>📏️ テーブル</target>
-      </trans-unit>
-      <trans-unit id="5850198001406919971" datatype="html">
-        <source>Activates built-in table support and allows users to create tables.</source>
-        <target>組み込みテーブルサポートをアクティベートし、ユーザーがテーブルを作成できるようにします。</target>
-      </trans-unit>
-      <trans-unit id="6038951876099213474" datatype="html">
-        <source>📏️</source>
-      </trans-unit>
-      <trans-unit id="6851097367233037823" datatype="html">
-        <source>📏️ table</source>
-        <target>📏️ スプレッドシート</target>
-      </trans-unit>
-      <trans-unit id="7015929501812702930" datatype="html">
-        <source>Spreadsheets</source>
-        <target>スプレッドシート</target>
-      </trans-unit>
       <trans-unit id="5899968879654035775" datatype="html">
         <source>🙂️ thanks</source>
         <target>🙂️ ありがとう</target>
