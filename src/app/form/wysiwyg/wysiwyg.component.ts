@@ -17,7 +17,7 @@ import Editor, { type ImageNode, type NodeView } from '@toast-ui/editor';
 import type Katex from 'katex';
 import type { EditorView } from 'prosemirror-view';
 import { unescapeWikiLinks } from '../../mods/org/wiki';
-import { liveRender, rawMathRenderer, refreshLiveRender, setLiteralDollars, withRawMath } from './live-render';
+import { liveRender, markLiteralDollars, rawMathRenderer, refreshLiveRender, withRawMath } from './live-render';
 import { protectMath } from './math';
 import { LinkInsert, WysiwygLinkComponent } from './wysiwyg-link/wysiwyg-link.component';
 
@@ -280,16 +280,12 @@ export class WysiwygComponent implements ControlValueAccessor {
     }
   }
 
-  /** Dollars escaped in the markdown last parsed, see {@link protectMath}. */
-  private dollars: boolean[] = [];
-
   private parseable(markdown: string) {
-    this.dollars = [];
-    return this.katex() ? protectMath(markdown, this.dollars) : markdown;
+    return this.katex() ? protectMath(markdown) : markdown;
   }
 
   private markLiteralDollars() {
-    if (this.view && this.dollars.some(d => d)) setLiteralDollars(this.view, this.dollars);
+    if (this.view) markLiteralDollars(this.view);
   }
 
   registerOnChange(fn: (value: string) => void) {

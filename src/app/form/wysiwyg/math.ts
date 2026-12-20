@@ -51,43 +51,34 @@ function escape(text: string) {
 }
 
 /**
+ * Follows each escaped \\$ outside math, since parsing drops the backslash.
+ * Invisible, so it survives parsing as text.
+ */
+export const LITERAL_MARKER = '\u2063';
+
+/**
  * Escape math so parsing the markdown keeps the LaTeX as written,
  * instead of dropping backslashes or turning _ and * into emphasis.
- * @param dollars set to whether each $ outside code was escaped as \$ in text, which parsing drops
+ * Escaped dollars are marked with {@link LITERAL_MARKER}.
  */
-export function protectMath(markdown: string, dollars: boolean[] = []): string {
-  const count = (text: string) => {
-    for (const c of text) if (c === '$') dollars.push(false);
-  };
-  return mapMarkdownText(markdown, text => protectText(text, dollars, count), (lines, i) => {
+export function protectMath(markdown: string): string {
+  return mapMarkdownText(markdown, protectText, (lines, i) => {
     if (!isMathDelimiter(lines[i])) return undefined;
     const end = lines.indexOf(lines[i], i + 2);
     if (end < 0) return undefined;
-    for (let j = i; j <= end; j++) count(lines[j]);
     for (let j = i + 1; j < end; j++) lines[j] = escape(lines[j]);
     return end;
   });
 }
 
-function protectText(text: string, dollars: boolean[], count: (text: string) => void) {
-  const literal = (text: string) => {
-    for (let i = 0; i < text.length; i++) {
-      if (text[i] === '\\') {
-        if (text[++i] === '$') dollars.push(true);
-      } else if (text[i] === '$') {
-        dollars.push(false);
-      }
-    }
-  };
+function protectText(text: string) {
+  const literal = (text: string) => text.replace(/\\[\s\S]/g, c => c === '\\$' ? c + LITERAL_MARKER : c);
   let result = '';
   let pos = 0;
   for (const m of findInlineMath(text, true)) {
     const delim = m.display ? '$$' : '$';
-    literal(text.substring(pos, m.from));
-    count(text.substring(m.from, m.to));
-    result += text.substring(pos, m.from) + delim + escape(m.tex) + delim;
+    result += literal(text.substring(pos, m.from)) + delim + escape(m.tex) + delim;
     pos = m.to;
   }
-  literal(text.substring(pos));
-  return result + text.substring(pos);
+  return result + literal(text.substring(pos));
 }

@@ -532,8 +532,9 @@ export class EmbedService {
         const query = this.editor.getQuery(url);
         // Keep the bookmark filters for the card link
         const search = url.includes('?') ? url.substring(url.indexOf('?') + 1).split('#')[0] : '';
+        // Null prototype, so any parameter name works
         let params: Record<string, string[]> | undefined;
-        for (const [k, v] of new URLSearchParams(search)) (params ??= {})[k] = [...params[k] || [], v];
+        for (const [k, v] of new URLSearchParams(search)) (params ??= Object.create(null) as Record<string, string[]>)[k] = [...params[k] || [], v];
         subscriptions.push(this.exts.getCachedExt(query).pipe(
           catchError(() => of(this.exts.defaultExt(query))),
         ).subscribe(ext => {

@@ -5,7 +5,7 @@ import type { EditorState, Plugin } from 'prosemirror-state';
 import type { Decoration, DecorationSet, EditorView } from 'prosemirror-view';
 import type { Mounted } from 'pele/lazy';
 import { mermaidMath, pele } from '../../util/mermaid';
-import { findInlineMath, isMathDelimiter } from './math';
+import { findInlineMath, isMathDelimiter, LITERAL_MARKER } from './math';
 
 export interface LiveRenderOptions {
   /** KaTeX, if LaTeX is enabled and loaded. */
@@ -82,25 +82,35 @@ let rawText: Map<PmNode, RawRange[]> | undefined;
  */
 export function withRawMath<T>(state: EditorState, fn: () => T): T {
   const raw = new Map<PmNode, RawRange[]>();
-  const add = (node: PmNode, range: RawRange) => {
+  const ranges = (node: PmNode) => {
     if (!raw.has(node)) raw.set(node, []);
-    raw.get(node)!.push(range);
+    return raw.get(node)!;
   };
   const literal = literalDollars(state);
   visitMath(state.doc, {
-    inline: (node, pos, from, to) => add(node, [from, to]),
+    inline: (node, pos, from, to) => ranges(node).push([from, to]),
     block: paragraphs => paragraphs.forEach(p => p.node.forEach(child => {
-      if (child.isText) add(child, [0, child.text!.length]);
+      if (child.isText) ranges(child).push([0, child.text!.length]);
     })),
   }, literal);
   if (literal.size) {
     state.doc.descendants((node, pos) => {
       if (!node.isText) return;
       for (let i = node.text!.indexOf('$'); i >= 0; i = node.text!.indexOf('$', i + 1)) {
-        if (literal.has(pos + i)) add(node, [i, i + 1, '\\$']);
+        if (!literal.has(pos + i)) continue;
+        const list = ranges(node);
+        const escaped: RawRange = [i, i + 1, '\\$'];
+        // Split math containing the dollar so ranges don't overlap
+        const j = list.findIndex(r => r[0] <= i && i < r[1]);
+        if (j < 0) {
+          list.push(escaped);
+        } else {
+          const [from, to] = list[j];
+          list.splice(j, 1, ...([[from, i], escaped, [i + 1, to]] as RawRange[]).filter(r => r[1] > r[0]));
+        }
       }
     });
-    raw.forEach(ranges => ranges.sort((a, b) => a[0] - b[0]));
+    raw.forEach(list => list.sort((a, b) => a[0] - b[0]));
   }
   rawText = raw;
   try {
@@ -117,20 +127,6 @@ export function rawMathRenderer({ node }: { node: PmNode }) {
   return { rawRanges: rawText?.get(node) };
 }
 
-/**
- * Positions of $ in text outside code, in order.
- */
-function dollarPositions(doc: PmNode) {
-  const result: number[] = [];
-  doc.descendants((node, pos) => {
-    if (node.type.spec.code) return false;
-    if (!node.isText || node.marks.some(m => m.type.name === 'code')) return;
-    for (let i = node.text!.indexOf('$'); i >= 0; i = node.text!.indexOf('$', i + 1)) result.push(pos + i);
-    return;
-  });
-  return result;
-}
-
 function liveRenderPlugin(state: EditorState) {
   return state.plugins.find(p => (p as any).key?.startsWith('jasperLiveRender'));
 }
@@ -139,17 +135,49 @@ function literalDollars(state: EditorState): Set<number> {
   return new Set((liveRenderPlugin(state)?.getState(state) as LiveRenderState | undefined)?.literal);
 }
 
+/** {@link LITERAL_MARKER}, also percent encoded as in link URLs. */
+const MARKERS = new RegExp(LITERAL_MARKER + '|' + encodeURIComponent(LITERAL_MARKER), 'gi');
+
+/** Copy of attrs without {@link LITERAL_MARKER}, or undefined if unchanged. */
+function stripMarkers(attrs: Record<string, any>) {
+  let result: Record<string, any> | undefined;
+  for (const [k, v] of Object.entries(attrs)) {
+    if (typeof v !== 'string') continue;
+    const stripped = v.replace(MARKERS, '');
+    if (stripped !== v) (result ??= { ...attrs })[k] = stripped;
+  }
+  return result;
+}
+
 /**
- * Keep dollars escaped in the markdown as literal text, since parsing drops the backslash.
- * @param dollars from {@link protectMath}, whether each $ outside code was escaped
+ * Remove the {@link LITERAL_MARKER}s added by protectMath, and keep the dollars before them as literal text.
  */
-export function setLiteralDollars(view: EditorView, dollars: boolean[]) {
+export function markLiteralDollars(view: EditorView) {
   const plugin = liveRenderPlugin(view.state);
-  if (!plugin) return;
-  const positions = dollarPositions(view.state.doc);
-  // Dollars outside text, such as in link URLs, would not line up
-  const literal = positions.length === dollars.length ? positions.filter((_, i) => dollars[i]) : [];
-  view.dispatch(view.state.tr.setMeta(plugin, { literal }).setMeta('addToHistory', false));
+  const { doc, tr } = view.state;
+  const literal: number[] = [];
+  doc.descendants((node, pos) => {
+    if (!node.isText) {
+      const attrs = stripMarkers(node.attrs);
+      if (attrs) tr.setNodeMarkup(tr.mapping.map(pos), undefined, attrs, node.marks);
+    }
+    for (const mark of node.marks) {
+      const attrs = stripMarkers(mark.attrs);
+      if (!attrs) continue;
+      const from = tr.mapping.map(pos);
+      const to = tr.mapping.map(pos + node.nodeSize);
+      tr.removeMark(from, to, mark).addMark(from, to, mark.type.create(attrs));
+    }
+    if (!node.isText) return;
+    for (let i = node.text!.indexOf(LITERAL_MARKER); i >= 0; i = node.text!.indexOf(LITERAL_MARKER, i + 1)) {
+      const at = tr.mapping.map(pos + i);
+      tr.delete(at, at + 1);
+      if (node.text![i - 1] === '$') literal.push(pos + i - 1);
+    }
+  });
+  if (!tr.docChanged) return;
+  if (plugin) tr.setMeta(plugin, { literal: literal.map(p => tr.mapping.map(p)) });
+  view.dispatch(tr.setMeta('addToHistory', false));
 }
 
 interface LiveRenderState {

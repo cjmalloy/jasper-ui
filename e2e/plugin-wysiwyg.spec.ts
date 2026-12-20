@@ -244,6 +244,24 @@ test.describe.serial('WYSIWYG Editor', () => {
     await expect(textarea).toHaveValue(markdown.replace(' math', ' math!'));
   });
 
+  test('keeps escaped dollars as text with LaTeX', async ({ page }) => {
+    await page.goto('/submit/text?debug=ADMIN', { waitUntil: 'networkidle' });
+    const editor = page.locator('.fill-editor .editor');
+    const textarea = editor.locator('.text-wrapper > textarea');
+    const markdown = 'Price \\$5 and \\$6 [link](https://example.com/$id) [escaped](https://example.com/\\$id)';
+    await textarea.fill(markdown);
+    await editor.locator('.editor-toggle label[title="LaTeX"]').click();
+    const ribbon = editor.locator('.editor-toggle label[title="WYSIWYG Editor"]');
+    await ribbon.click();
+    const ww = editor.locator('.text-wrapper > app-wysiwyg .toastui-editor-ww-container');
+    await expect(ww).toContainText('Price $5 and $6');
+    await expect(ww.locator('a[href="https://example.com/$id"]')).toHaveCount(2);
+    await expect(ww.locator('.wysiwyg-math')).toHaveCount(0);
+
+    await ribbon.click();
+    await expect(textarea).toHaveValue(markdown.replace('/\\$id)', '/$id)'));
+  });
+
   test('renders mermaid diagrams live', async ({ page }) => {
     await page.goto('/submit/text?debug=ADMIN', { waitUntil: 'networkidle' });
     const editor = page.locator('.fill-editor .editor');

@@ -56,6 +56,20 @@ describe('WysiwygComponent', () => {
     })).toBe('New ' + md);
   });
 
+  it('keeps escaped dollars with dollars in links', async () => {
+    const md = 'Price \\$5 and \\$6 [link](https://example.com/$id) ![a$](b\\$c)';
+    expect(await markdown(md, true)).toBe(md);
+  });
+
+  it('escapes dollars inside math typed around them', async () => {
+    expect(await markdown('\\$5', true, editor => {
+      editor.setSelection(1, 1);
+      editor.insertText('$x + ');
+      editor.setSelection(8, 8);
+      editor.insertText('$');
+    })).toBe('$x + \\$5$');
+  });
+
   it('escapes dollars as text without LaTeX', async () => {
     expect(await markdown('$x_1$', false)).toBe('$x\\_1$');
   });

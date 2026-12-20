@@ -1,5 +1,5 @@
 /// <reference types="vitest/globals" />
-import { findInlineMath, protectMath } from './math';
+import { findInlineMath, LITERAL_MARKER, protectMath } from './math';
 
 describe('math', () => {
   it('finds inline math like marked-katex-extension', () => {
@@ -16,14 +16,13 @@ describe('math', () => {
     expect(protectMath('$$\na \\\\ b_{1}\n$$')).toBe('$$\na \\\\\\\\ b\\_\\{1\\}\n$$');
   });
 
-  it('lists escaped dollars', () => {
-    const dollars: boolean[] = [];
-    protectMath('\\$5 $a \\$ b$ `$` \\\\$\n\n$$\nc\n$$', dollars);
-    expect(dollars).toEqual([true, false, false, false, false, false, false, false, false]);
+  it('marks escaped dollars outside math', () => {
+    expect(protectMath('\\$5 $a \\$ b$ `\\$` \\\\$ [a](b\\$)'))
+      .toBe(`\\$${LITERAL_MARKER}5 $a \\\\\\$ b$ \`\\$\` \\\\$ [a](b\\$${LITERAL_MARKER})`);
   });
 
   it('skips code and escaped dollars', () => {
-    expect(protectMath('`$x_1$` \\$5 and $y_1$')).toBe('`$x_1$` \\$5 and $y\\_1$');
+    expect(protectMath('`$x_1$` \\$5 and $y_1$')).toBe(`\`$x_1$\` \\$${LITERAL_MARKER}5 and $y\\_1$`);
     expect(protectMath('```\n$x_1$\n```\n$x_1$')).toBe('```\n$x_1$\n```\n$x\\_1$');
     expect(protectMath('    $x_1$')).toBe('    $x_1$');
   });
