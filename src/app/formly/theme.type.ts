@@ -46,7 +46,7 @@ const PREVIEW_PARAMS = ['debug', 'tag', 'anon'];
                 (click)="preview()"
                 i18n-title
                 title="Preview theme"
-                i18n>👁️</button>
+                i18n>🖼️</button>
       }
     </div>
   `,

@@ -7829,19 +7829,19 @@ Private tags start with an underscore.
           <context context-type="linenumber">48,49</context>
         </context-group>
       </trans-unit>
-      <trans-unit id="7031982446912702693" datatype="html">
-        <source>👁️</source>
+      <trans-unit id="4447393170761136675" datatype="html">
+        <source>🖼️</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/formly/theme.type.ts</context>
           <context context-type="linenumber">49,50</context>
         </context-group>
         <context-group purpose="location">
-          <context context-type="sourcefile">src/app/mods/root.ts</context>
-          <context context-type="linenumber">549</context>
+          <context context-type="sourcefile">src/app/mods/media/image.ts</context>
+          <context context-type="linenumber">44</context>
         </context-group>
         <context-group purpose="location">
-          <context context-type="sourcefile">src/app/mods/root.ts</context>
-          <context context-type="linenumber">556</context>
+          <context context-type="sourcefile">src/app/mods/media/image.ts</context>
+          <context context-type="linenumber">88</context>
         </context-group>
       </trans-unit>
       <trans-unit id="1904570248489906370" datatype="html">
@@ -13353,17 +13353,6 @@ Home / End: Jump to start/end
           <context context-type="linenumber">46</context>
         </context-group>
       </trans-unit>
-      <trans-unit id="4447393170761136675" datatype="html">
-        <source>🖼️</source>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/mods/media/image.ts</context>
-          <context context-type="linenumber">44</context>
-        </context-group>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/mods/media/image.ts</context>
-          <context context-type="linenumber">88</context>
-        </context-group>
-      </trans-unit>
       <trans-unit id="414887388288176527" datatype="html">
         <source>Images</source>
         <context-group purpose="location">
@@ -15929,6 +15918,17 @@ F: Fullscreen toggle
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mods/root.ts</context>
           <context context-type="linenumber">546,547</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="7031982446912702693" datatype="html">
+        <source>👁️</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mods/root.ts</context>
+          <context context-type="linenumber">549</context>
+        </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mods/root.ts</context>
+          <context context-type="linenumber">556</context>
         </context-group>
       </trans-unit>
       <trans-unit id="3686284950598311784" datatype="html">
