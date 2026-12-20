@@ -192,7 +192,7 @@ import { getErrorMessage } from './errors';
              autocapitalize="none"
              [attr.list]="listId"
              [class.hidden-without-removing]="preview()"
-             [value]="queryPart"
+             [value]="formControl.value || ''"
              (input)="onQueryInput(input.value)"
              (blur)="blur(input)"
              (focusin)="edit(input, false)"
@@ -723,8 +723,6 @@ export class FormlyFieldBookmarkInput extends FieldType<FieldTypeConfig> {
 
   blur(input: HTMLInputElement) {
     this.formControl.markAsTouched();
-    // Params typed after a ? move to the wand, so autocomplete only sees the query
-    if (input.value !== this.queryPart) input.value = this.queryPart;
     if (this.showError && !this.showedError) {
       this.showedError = true;
       defer(() => this.validate(input));

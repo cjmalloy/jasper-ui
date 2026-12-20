@@ -483,8 +483,7 @@ test.describe.serial('WYSIWYG Editor', () => {
     await popup.locator('.filter-toggle.editing').click();
     await expect(input).toBeFocused();
     await page.locator('.params-panel select[title=View]').selectOption('list');
-    // Params are shown in the wand, so autocomplete only sees the query
-    await expect(input).toHaveValue('science');
+    await expect(input).toHaveValue('science?view=list');
     await popup.getByLabel('Link text').click();
     await expect(popup.locator('.filter-preview')).toHaveText('list');
     const preview = await popup.locator('.wysiwyg-link-target .preview').boundingBox();
