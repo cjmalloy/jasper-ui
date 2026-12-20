@@ -221,6 +221,38 @@ test.describe.serial('Thread Plugin', () => {
     await expect(page.locator('.parent-placeholder')).toHaveCount(0);
   });
 
+  test('does not draw a non-thread top like a thread', async ({ request }) => {
+    const api = (process.env.MAIN_API || 'http://localhost:8081') + '/api/v1';
+    const headers = async () => {
+      await request.get(`${api}/plugin/page`);
+      const { cookies } = await request.storageState();
+      const xsrf = cookies.find(c => c.name === 'XSRF-TOKEN')?.value || '';
+      return { Authorization: 'Bearer ' + adminHeaders.jwt, 'X-XSRF-TOKEN': xsrf };
+    };
+    const topUrl = 'comment:thread-plain-top-' + Date.now();
+    const replyUrl = 'comment:thread-plain-reply-' + Date.now();
+    let res = await request.post(`${api}/ref`, { headers: await headers(), data: {
+      url: topUrl, title: 'Plain Top', tags: ['public'], origin: localOrigin(),
+    } });
+    expect(res.ok(), await res.text()).toBeTruthy();
+    res = await request.post(`${api}/ref`, { headers: await headers(), data: {
+      url: replyUrl, comment: 'Thread Reply', sources: [topUrl], tags: ['public', 'plugin/thread'], origin: localOrigin(),
+    } });
+    expect(res.ok(), await res.text()).toBeTruthy();
+
+    await page.goto(`/ref/thread/e/${encodeURIComponent(topUrl)}?debug=ADMIN`, { waitUntil: 'networkidle' });
+    const top = page.locator('.full-page.ref');
+    await expect(top.locator('.link a')).toHaveText('Plain Top');
+    await expect(top).not.toHaveClass(/\bthread\b/);
+    await expect(page.locator('.ref-list .ref').filter({ hasText: 'Thread Reply' })).toBeVisible();
+
+    await page.goto(`/ref/thread/e/${encodeURIComponent(replyUrl)}?debug=ADMIN`, { waitUntil: 'networkidle' });
+    const parent = page.locator('.ref.parent-ref:not(.parent-placeholder)');
+    await expect(parent.locator('.link a')).toHaveText('Plain Top');
+    await expect(parent).not.toHaveClass(/\bthread\b/);
+    await expect(top).toHaveClass(/\bthread\b/);
+  });
+
   test('marks streamed edits read', async ({ browser, request }) => {
     await mod(page, '#mod-root', '#mod-user', '#mod-mailbox', '[id="mod-plugin/thread"]', '[id="mod-plugin/delete"]');
     const api = (process.env.MAIN_API || 'http://localhost:8081') + '/api/v1';

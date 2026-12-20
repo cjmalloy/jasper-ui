@@ -12,7 +12,7 @@ import { Pos } from '../../mods/org/folder';
 import { ExtService } from '../../service/api/ext.service';
 import { Store } from '../../store/store';
 import { escapePath } from '../../util/json-patch';
-import { defaultOrigin, level, tagOrigin } from '../../util/tag';
+import { defaultOrigin, level, localTag, tagOrigin } from '../../util/tag';
 import { FileComponent } from './file/file.component';
 import { SubfolderComponent } from './subfolder/subfolder.component';
 
@@ -42,8 +42,13 @@ export class FolderComponent implements HasChanges {
 
   error: any;
 
-  readonly parent = toSignal(toObservable(this.tag).pipe(
-    switchMap(tag => tag?.includes('/') ? this.exts.getCachedExt(tag.substring(0, tag.lastIndexOf('/')), tagOrigin(tag) || '@').pipe(
+  readonly parent = toSignal(toObservable(computed(() => {
+    const tag = localTag(this.tag());
+    if (!tag.includes('/')) return '';
+    // Qualify the parent with this folder's origin so the lookup can't fall back to another origin
+    return tag.substring(0, tag.lastIndexOf('/')) + (tagOrigin(this.tag()) || this.ext()?.origin || '@');
+  })).pipe(
+    switchMap(parent => parent ? this.exts.getCachedExt(parent).pipe(
       startWith(undefined),
     ) : of(undefined)),
   ), { initialValue: undefined });

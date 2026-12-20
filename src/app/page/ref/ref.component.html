@@ -83,7 +83,7 @@
   @if (parentUrl()) {
     @if (parent(); as parent) {
       <app-ref class="print-hide"
-               [class.thread]="thread()"
+               [class.thread]="parentThreadStyle()"
                [class.parent-ref]="true"
                [ref]="parent"
                [showToggle]="false"
@@ -91,7 +91,7 @@
                (copied)="reload()" />
     } @else {
       <div class="ref list-item parent-ref parent-placeholder print-hide"
-           [class.thread]="thread()"
+           [class.thread]="parentThreadStyle()"
            [class.unavailable]="parentFailed() === parentUrl()">
         <div class="link">
           <a [routerLink]="[store.view.refPath(), parentUrl()]">{{ parentUrl() }}</a>
@@ -120,11 +120,11 @@
                 [tags]="browseTags()" />
   } @else {
     <app-ref #ref class="full-page"
-             [class.thread]="thread()"
+             [class.thread]="threadStyle()"
              [ref]="store.view.ref()"
-             [showToggle]="!thread()"
-             [expandInline]="!config.mobile() || !!thread()"
-             [expanded]="expandedOnLoad() || !!thread()"
+             [showToggle]="!threadStyle()"
+             [expandInline]="!config.mobile() || threadStyle()"
+             [expanded]="expandedOnLoad() || threadStyle()"
              (copied)="reload()" />
   }
   @if (newResponses()) {
