@@ -239,6 +239,8 @@ Some common commands:
 
 Without the LaTeX tag, dollar signs are shown as normal text.
 
+The WYSIWYG editor draws formulas as you type. Click a formula to edit its source.
+
 ## Diagrams
 
 Write `mermaid` as the language of a code block to draw a diagram.
@@ -255,6 +257,7 @@ graph TB
 
 `graph TB` draws from top to bottom. Use `graph LR` to draw from left to right.
 In some places, such as previews, you press a button to draw the diagram.
+The WYSIWYG editor draws diagrams as you type. Click a diagram to edit its code.
 
 ## Spreadsheets
 

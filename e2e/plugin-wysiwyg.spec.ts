@@ -4,7 +4,7 @@ import { mod, test } from './setup';
 test.describe.serial('WYSIWYG Editor', () => {
 
   test('enable mods', async ({ page }) => {
-    await mod(page, '#mod-plugin\\/wysiwyg', '#mod-plugin\\/code', '#mod-cache', '#mod-filecache', '#mod-images', '#mod-todolist');
+    await mod(page, '#mod-plugin\\/wysiwyg', '#mod-plugin\\/code', '#mod-plugin\\/latex', '#mod-cache', '#mod-filecache', '#mod-images', '#mod-todolist');
   });
 
   test('toggles wysiwyg from the editor ribbon', async ({ page }) => {
@@ -205,6 +205,53 @@ test.describe.serial('WYSIWYG Editor', () => {
     await language.locator('input').fill('ts');
     await page.keyboard.press('Enter');
     await expect(codeBlock).toHaveAttribute('data-language', 'ts');
+  });
+
+  test('renders LaTeX live and keeps the source', async ({ page }) => {
+    await page.goto('/submit/text?debug=ADMIN', { waitUntil: 'networkidle' });
+    const editor = page.locator('.fill-editor .editor');
+    const textarea = editor.locator('.text-wrapper > textarea');
+    const markdown = 'Inline $x_1 * y_2$ math\n\n$$\n\\frac{a_1}{b} \\\\ c\n$$';
+    await textarea.fill(markdown);
+    const ribbon = editor.locator('.editor-toggle label[title="WYSIWYG Editor"]');
+    await ribbon.click();
+    const ww = editor.locator('.text-wrapper > app-wysiwyg .toastui-editor-ww-container');
+    await expect(ww).toContainText('Inline');
+    // Turning LaTeX on reloads the source, so escapes CommonMark would drop are kept
+    await editor.locator('.editor-toggle label[title="LaTeX"]').click();
+    await expect(ww.locator('.wysiwyg-math:not(.wysiwyg-math-block) .katex')).toHaveCount(1);
+    await expect(ww.locator('.wysiwyg-math-block .katex-display')).toHaveCount(1);
+    await expect(ww.locator('.wysiwyg-hidden').first()).toBeHidden();
+
+    // Clicking the rendered math shows the source with a preview
+    await ww.locator('.wysiwyg-math:not(.wysiwyg-math-block)').click();
+    await expect(ww.locator('.wysiwyg-math-editing')).toHaveText('$x_1 * y_2$');
+    await expect(ww.locator('.wysiwyg-math-preview .katex')).toHaveCount(1);
+    await page.keyboard.press('End');
+    await page.keyboard.type('!');
+
+    await ribbon.click();
+    await expect(textarea).toHaveValue(markdown.replace(' math', ' math!'));
+  });
+
+  test('renders mermaid diagrams live', async ({ page }) => {
+    await page.goto('/submit/text?debug=ADMIN', { waitUntil: 'networkidle' });
+    const editor = page.locator('.fill-editor .editor');
+    const textarea = editor.locator('.text-wrapper > textarea');
+    const markdown = 'Diagram\n\n```mermaid\ngraph TD\n  A --> B\n```';
+    await textarea.fill(markdown);
+    const ribbon = editor.locator('.editor-toggle label[title="WYSIWYG Editor"]');
+    await ribbon.click();
+    const ww = editor.locator('.text-wrapper > app-wysiwyg .toastui-editor-ww-container');
+    await expect(ww.locator('.wysiwyg-mermaid svg')).toBeVisible();
+    await expect(ww.locator('.toastui-editor-ww-code-block')).toBeHidden();
+
+    await ww.locator('.wysiwyg-mermaid').click();
+    await expect(ww.locator('.toastui-editor-ww-code-block')).toBeVisible();
+    await expect(ww.locator('.wysiwyg-mermaid-preview svg')).toBeVisible();
+
+    await ribbon.click();
+    await expect(textarea).toHaveValue(markdown);
   });
 
   test('keeps the resize handle above scrolling content', async ({ page }) => {

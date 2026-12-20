@@ -1,5 +1,5 @@
 diff --git a/node_modules/@toast-ui/editor/dist/esm/index.js b/node_modules/@toast-ui/editor/dist/esm/index.js
-index 0123324..8c9bd54 100644
+index 0123324..9104473 100644
 --- a/node_modules/@toast-ui/editor/dist/esm/index.js
 +++ b/node_modules/@toast-ui/editor/dist/esm/index.js
 @@ -18955,7 +18955,7 @@ var Image = /** @class */ (function (_super) {
@@ -56,7 +56,33 @@ index 0123324..8c9bd54 100644
          var isHTMLComment = reHTMLComment.test(html);
          if (isHTMLComment) {
              state.openNode(state.schema.nodes.htmlComment);
-@@ -25068,7 +25072,9 @@ var Popup = /** @class */ (function (_super) {
+@@ -20783,11 +20787,23 @@ function createTableHeadDelim(textContent, columnAlign) {
+     return "" + leftDelim + repeat$1('-', Math.max(textLen, 3)) + rightDelim;
+ }
+ var nodeTypeWriters = {
+-    text: function (state, _a) {
++    text: function (state, _a, params) {
+         var _b;
+         var node = _a.node;
+         var text = (_b = node.text) !== null && _b !== void 0 ? _b : '';
+-        if ((node.marks || []).some(function (mark) { return mark.type.name === 'link'; })) {
++        if (params && params.rawRanges && params.rawRanges.length) {
++            // Write [from, to) ranges as is, such as LaTeX, and escape the rest
++            var pos_1 = 0;
++            params.rawRanges.forEach(function (range) {
++                if (range[0] > pos_1)
++                    state.text(text.slice(pos_1, range[0]));
++                state.text(text.slice(range[0], range[1]), false);
++                pos_1 = range[1];
++            });
++            if (pos_1 < text.length)
++                state.text(text.slice(pos_1));
++        }
++        else if ((node.marks || []).some(function (mark) { return mark.type.name === 'link'; })) {
+             state.text(escapeTextForLink(text), false);
+         }
+         else {
+@@ -25068,7 +25084,9 @@ var Popup = /** @class */ (function (_super) {
      function Popup() {
          var _this = _super !== null && _super.apply(this, arguments) || this;
          _this.handleMousedown = function (ev) {

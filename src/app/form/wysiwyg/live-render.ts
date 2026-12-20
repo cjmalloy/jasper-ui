@@ -1,0 +1,280 @@
+import type { PluginContext } from '@toast-ui/editor';
+import type Katex from 'katex';
+import type { Node as PmNode } from 'prosemirror-model';
+import type { EditorState, Plugin } from 'prosemirror-state';
+import type { Decoration, DecorationSet, EditorView } from 'prosemirror-view';
+import type { Mounted } from 'pele/lazy';
+import { mermaidMath, pele } from '../../util/mermaid';
+import { findInlineMath, isMathDelimiter } from './math';
+
+export interface LiveRenderOptions {
+  /** KaTeX, if LaTeX is enabled and loaded. */
+  katex: () => typeof Katex | undefined;
+  /** Called with the ProseMirror view on init. */
+  view?: (view: EditorView) => void;
+}
+
+interface MathVisitor {
+  /** Inline math in a text node starting at pos. */
+  inline?(node: PmNode, pos: number, from: number, to: number, tex: string, display: boolean): void;
+  /** Block math paragraphs, including the delimiters. */
+  block?(paragraphs: { node: PmNode, pos: number }[], tex: string): void;
+}
+
+/**
+ * Find math the same way as marked-katex-extension. Block math is a $$ paragraph,
+ * the LaTeX paragraphs and a closing $$ paragraph, since Toast UI splits lines into paragraphs.
+ */
+export function visitMath(doc: PmNode, visitor: MathVisitor) {
+  const visit = (parent: PmNode, start: number) => {
+    const children: { node: PmNode, pos: number }[] = [];
+    parent.forEach((node, offset) => children.push({ node, pos: start + offset }));
+    for (let i = 0; i < children.length; i++) {
+      const { node, pos } = children[i];
+      const previous = children[i - 1]?.node;
+      if (node.type.name === 'paragraph' && isMathDelimiter(node.textContent)
+        && (!previous || previous.type.name !== 'paragraph' || !previous.childCount)) {
+        let end = i + 1;
+        while (end < children.length && children[end].node.type.name === 'paragraph'
+          && children[end].node.textContent !== node.textContent) end++;
+        if (end > i + 1 && end < children.length && children[end].node.type.name === 'paragraph') {
+          const paragraphs = children.slice(i, end + 1);
+          visitor.block?.(paragraphs, paragraphs.slice(1, -1).map(p => p.node.textContent).join('\n'));
+          i = end;
+          continue;
+        }
+      }
+      if (node.isTextblock) {
+        if (node.type.spec.code) continue;
+        node.forEach((child, offset) => {
+          if (!child.isText || child.marks.some(m => m.type.name === 'code' || m.type.name === 'link')) return;
+          for (const m of findInlineMath(child.text!)) {
+            visitor.inline?.(child, pos + 1 + offset, m.from, m.to, m.tex, m.display);
+          }
+        });
+      } else if (!node.isLeaf) {
+        visit(node, pos + 1);
+      }
+    }
+  };
+  visit(doc, 0);
+}
+
+/** Text nodes to write as is while converting to markdown. */
+let rawText: Map<PmNode, [number, number][]> | undefined;
+
+/**
+ * Convert to markdown without escaping LaTeX.
+ */
+export function withRawMath<T>(doc: PmNode, fn: () => T): T {
+  const raw = new Map<PmNode, [number, number][]>();
+  const add = (node: PmNode, from: number, to: number) => {
+    if (!raw.has(node)) raw.set(node, []);
+    raw.get(node)!.push([from, to]);
+  };
+  visitMath(doc, {
+    inline: (node, pos, from, to) => add(node, from, to),
+    block: paragraphs => paragraphs.forEach(p => p.node.forEach(child => {
+      if (child.isText) add(child, 0, child.text!.length);
+    })),
+  });
+  rawText = raw;
+  try {
+    return fn();
+  } finally {
+    rawText = undefined;
+  }
+}
+
+/**
+ * Toast UI keeps markdown renderers in a global table, so this reads the editor's math from {@link withRawMath}.
+ */
+export function rawMathRenderer({ node }: { node: PmNode }) {
+  return { rawRanges: rawText?.get(node) };
+}
+
+const mounted = new WeakMap<HTMLElement, Mounted>();
+
+/**
+ * Render a diagram in the background and swap it in when done, so typing does not flicker.
+ * Invalid diagrams keep showing the last good render.
+ */
+function renderDiagram(container: HTMLElement, text: string) {
+  container.dataset['text'] = text;
+  const next = container.ownerDocument.createElement('div');
+  next.className = 'mermaid';
+  if (container.firstChild) next.style.cssText = 'position:absolute;visibility:hidden;left:0;top:0;width:100%';
+  container.appendChild(next);
+  pele.mountAsync(next, text, { math: mermaidMath(container.ownerDocument) })
+    .then(m => {
+      if (container.dataset['text'] !== text || !container.isConnected) {
+        m.destroy();
+        next.remove();
+        return;
+      }
+      mounted.get(container)?.destroy();
+      mounted.set(container, m);
+      while (container.firstChild !== next) container.firstChild!.remove();
+      next.style.cssText = '';
+    })
+    .catch(() => {
+      next.remove();
+      if (!container.firstChild) container.textContent = text;
+    });
+}
+
+function destroyDiagram(container: HTMLElement) {
+  delete container.dataset['text'];
+  mounted.get(container)?.destroy();
+  mounted.delete(container);
+}
+
+/**
+ * Show LaTeX and mermaid diagrams rendered in the WYSIWYG editor.
+ * The source is shown for editing, with a live preview, while the cursor is in it.
+ * Only decorations are used, so the markdown never changes.
+ */
+export function liveRender({ pmState, pmView }: PluginContext, options: LiveRenderOptions): () => Plugin {
+  const { Plugin, PluginKey, TextSelection } = pmState;
+  const { Decoration, DecorationSet } = pmView;
+  const key = new PluginKey<{ focused: boolean, decorations: DecorationSet }>('jasperLiveRender');
+  let diagramTimer: any;
+
+  const select = (view: EditorView, pos?: number) => {
+    if (pos === undefined) return;
+    view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, pos)));
+    view.focus();
+  };
+
+  /** Rendered output, which opens the source when clicked. */
+  const rendered = (className: string, block: boolean, offset: number, render: (el: HTMLElement) => void) =>
+    (view: EditorView, getPos: () => number | undefined) => {
+      const el = view.dom.ownerDocument.createElement(block ? 'div' : 'span');
+      el.className = className;
+      el.contentEditable = 'false';
+      render(el);
+      el.addEventListener('mousedown', ev => {
+        ev.preventDefault();
+        const pos = getPos();
+        select(view, pos === undefined ? undefined : pos + offset);
+      });
+      return el;
+    };
+
+  const katexHtml = (katex: typeof Katex, tex: string, display: boolean) =>
+    (el: HTMLElement) => el.innerHTML = katex.renderToString(tex, { displayMode: display, throwOnError: false });
+
+  const build = (state: EditorState, focused: boolean) => {
+    const { selection, doc } = state;
+    const editing = (from: number, to: number) => focused && selection.from <= to && selection.to >= from;
+    const decorations: Decoration[] = [];
+    const katex = options.katex();
+    if (katex) {
+      visitMath(doc, {
+        inline(node, pos, from, to, tex, display) {
+          from += pos;
+          to += pos;
+          const html = katexHtml(katex, tex, display);
+          if (editing(from, to)) {
+            decorations.push(Decoration.inline(from, to, { class: 'wysiwyg-math-editing' }));
+            decorations.push(Decoration.widget(to, rendered('wysiwyg-math-preview', false, 0, html), { side: 1, key: 'math-preview' + display + tex, ignoreSelection: true }));
+          } else {
+            decorations.push(Decoration.inline(from, to, { class: 'wysiwyg-hidden' }));
+            decorations.push(Decoration.widget(from, rendered('wysiwyg-math', false, display ? 2 : 1, html), { side: -1, key: 'math' + display + tex, ignoreSelection: true }));
+          }
+        },
+        block(paragraphs, tex) {
+          const from = paragraphs[0].pos;
+          const last = paragraphs[paragraphs.length - 1];
+          const to = last.pos + last.node.nodeSize;
+          const html = katexHtml(katex, tex, true);
+          const edit = editing(from, to);
+          for (const p of paragraphs) {
+            decorations.push(Decoration.node(p.pos, p.pos + p.node.nodeSize, { class: edit ? 'wysiwyg-math-editing' : 'wysiwyg-hidden' }));
+          }
+          if (edit) {
+            decorations.push(Decoration.widget(to, rendered('wysiwyg-math-preview wysiwyg-math-block', true, 0, html), { side: 1, key: 'math-block-preview' + tex, ignoreSelection: true }));
+          } else {
+            decorations.push(Decoration.widget(from, rendered('wysiwyg-math wysiwyg-math-block', true, paragraphs[1].pos - from + 1, html), { side: -1, key: 'math-block' + tex, ignoreSelection: true }));
+          }
+        },
+      });
+    }
+    doc.descendants((node, pos) => {
+      if (node.type.name !== 'codeBlock') return !node.isTextblock;
+      if (node.attrs['language']?.toLowerCase() !== 'mermaid' || !node.textContent.trim()) return false;
+      const to = pos + node.nodeSize;
+      const text = node.textContent;
+      if (editing(pos, to)) {
+        // One block is edited at a time, so keep the preview and update it in the background
+        decorations.push(Decoration.widget(to, view => {
+          const el = view.dom.ownerDocument.createElement('div');
+          el.className = 'wysiwyg-mermaid-preview';
+          el.contentEditable = 'false';
+          renderDiagram(el, text);
+          return el;
+        }, { side: 1, key: 'mermaid-preview', ignoreSelection: true, destroy: el => destroyDiagram(el as HTMLElement) }));
+      } else {
+        decorations.push(Decoration.node(pos, to, { class: 'wysiwyg-hidden' }));
+        decorations.push(Decoration.widget(pos, rendered('wysiwyg-mermaid', true, 1, el => renderDiagram(el, text)), {
+          side: -1, key: 'mermaid' + text, ignoreSelection: true, destroy: el => destroyDiagram(el as HTMLElement),
+        }));
+      }
+      return false;
+    });
+    return DecorationSet.create(doc, decorations);
+  };
+
+  const updateDiagram = (view: EditorView) => {
+    clearTimeout(diagramTimer);
+    const el = view.dom.parentElement?.querySelector<HTMLElement>('.wysiwyg-mermaid-preview');
+    if (!el) return;
+    const { $from } = view.state.selection;
+    for (let d = $from.depth; d >= 0; d--) {
+      const node = $from.node(d);
+      if (node.type.name !== 'codeBlock') continue;
+      if (el.dataset['text'] !== node.textContent) {
+        diagramTimer = setTimeout(() => renderDiagram(el, node.textContent), 300);
+      }
+      return;
+    }
+  };
+
+  return () => new Plugin({
+    key,
+    state: {
+      init: (_, state) => ({ focused: false, decorations: build(state, false) }),
+      apply(tr, value, _, state) {
+        const meta = tr.getMeta(key) as { focused?: boolean } | undefined;
+        const focused = meta?.focused ?? value.focused;
+        if (!meta && !tr.docChanged && !tr.selectionSet) return value;
+        return { focused, decorations: build(state, focused) };
+      },
+    },
+    props: {
+      decorations: state => key.getState(state)?.decorations,
+      handleDOMEvents: {
+        focus: view => {
+          view.dispatch(view.state.tr.setMeta(key, { focused: true }));
+          return false;
+        },
+        blur: view => {
+          view.dispatch(view.state.tr.setMeta(key, { focused: false }));
+          return false;
+        },
+      },
+    },
+    view: view => (options.view?.(view), {
+      update: view => updateDiagram(view),
+      destroy: () => clearTimeout(diagramTimer),
+    }),
+  });
+}
+
+/**
+ * Rebuild the decorations, such as after KaTeX loads.
+ */
+export function refreshLiveRender(view: EditorView) {
+  const plugin = view.state.plugins.find(p => (p as any).key?.startsWith('jasperLiveRender'));
+  if (plugin) view.dispatch(view.state.tr.setMeta(plugin, {}));
+}

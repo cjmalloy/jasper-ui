@@ -14,7 +14,11 @@ import {
 } from '@angular/core';
 import { ControlValueAccessor, NG_VALUE_ACCESSOR } from '@angular/forms';
 import Editor, { type ImageNode, type NodeView } from '@toast-ui/editor';
+import type Katex from 'katex';
+import type { EditorView } from 'prosemirror-view';
 import { unescapeWikiLinks } from '../../mods/org/wiki';
+import { liveRender, rawMathRenderer, refreshLiveRender, withRawMath } from './live-render';
+import { protectMath } from './math';
 import { LinkInsert, WysiwygLinkComponent } from './wysiwyg-link/wysiwyg-link.component';
 
 /** Image alt text for special embeds, which are not images. */
@@ -57,6 +61,8 @@ export class WysiwygComponent implements ControlValueAccessor {
   readonly readOnly = input(false);
   /** Show wiki link types, if the wiki mod is installed. */
   readonly wiki = input(false);
+  /** Render LaTeX and keep it as written, if the post has plugin/latex. */
+  readonly katex = input(false);
   /**
    * Maps a markdown image URL to a loadable src. Returning an empty string
    * shows the URL as text, for refs the browser can't load (internal:, ...).
@@ -66,6 +72,8 @@ export class WysiwygComponent implements ControlValueAccessor {
 
   readonly disabled = signal(false);
   private readonly editor = signal<Editor | undefined>(undefined);
+  private view?: EditorView;
+  private katexLib?: typeof Katex;
   private value = '';
   private writing = false;
   private onChange = (value: string) => {};
@@ -80,7 +88,7 @@ export class WysiwygComponent implements ControlValueAccessor {
         // Let the resize handle shrink the host below Toast UI's 200px default
         minHeight: '0px',
         initialEditType: 'wysiwyg',
-        initialValue: this.value,
+        initialValue: this.parseable(this.value),
         hideModeSwitch: true,
         autofocus: false,
         theme: this.dark() ? 'dark' : 'light',
@@ -103,13 +111,22 @@ export class WysiwygComponent implements ControlValueAccessor {
           ['code', 'codeblock'],
         ],
         // Only changes how images are displayed, the markdown keeps the original URL
-        plugins: [({ eventEmitter }) => {
+        plugins: [context => {
           // The markdown preview is never shown, but would still load every image and raw HTML source
-          eventEmitter.listen('beforePreviewRender', () => '');
-          return { wysiwygNodeViews: { image: (node, view, getPos) => this.imageView(node, getPos) } };
+          context.eventEmitter.listen('beforePreviewRender', () => '');
+          return {
+            wysiwygNodeViews: { image: (node, view, getPos) => this.imageView(node, getPos) },
+            wysiwygPlugins: [liveRender(context, {
+              katex: () => this.katex() ? this.katexLib : undefined,
+              view: view => this.view = view,
+            })],
+            toMarkdownRenderers: { text: rawMathRenderer },
+          };
         }],
       });
-      const getMarkdown = editor.getMarkdown.bind(editor);
+      const getMarkdown = () => this.katex() && this.view
+        ? withRawMath(this.view.state.doc, () => Editor.prototype.getMarkdown.call(editor))
+        : Editor.prototype.getMarkdown.call(editor);
       editor.getMarkdown = () => this.wiki() ? unescapeWikiLinks(getMarkdown()) : getMarkdown();
       editor.on('change', () => {
         if (this.writing) return;
@@ -121,6 +138,20 @@ export class WysiwygComponent implements ControlValueAccessor {
       this.resetLinkOnOpen(editor);
       this.editor.set(editor);
       this.init.emit(editor);
+    });
+    effect(() => {
+      if (!this.katex() || this.katexLib) return;
+      import('../../util/katex').then(({ katex }) => {
+        this.katexLib = katex;
+        if (this.view) refreshLiveRender(this.view);
+      });
+    });
+    let katex = false;
+    effect(() => {
+      if (katex === this.katex()) return;
+      katex = this.katex();
+      // LaTeX is parsed differently, so reload the markdown
+      if (this.editor()) this.setMarkdown(this.value);
     });
     effect(() => {
       const dark = this.dark();
@@ -233,13 +264,21 @@ export class WysiwygComponent implements ControlValueAccessor {
     this.value = value || '';
     const editor = this.editor();
     if (!editor || editor.getMarkdown() === this.value) return;
-    // Normalizing the markdown should not mark the form as changed
+    this.setMarkdown(this.value);
+  }
+
+  /** Normalizing the markdown should not mark the form as changed. */
+  private setMarkdown(value: string) {
     this.writing = true;
     try {
-      editor.setMarkdown(this.value, false);
+      this.editor()?.setMarkdown(this.parseable(value), false);
     } finally {
       this.writing = false;
     }
+  }
+
+  private parseable(markdown: string) {
+    return this.katex() ? protectMath(markdown) : markdown;
   }
 
   registerOnChange(fn: (value: string) => void) {

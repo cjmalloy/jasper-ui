@@ -1,0 +1,24 @@
+/// <reference types="vitest/globals" />
+import { findInlineMath, protectMath } from './math';
+
+describe('math', () => {
+  it('finds inline math like marked-katex-extension', () => {
+    expect(findInlineMath('a $x_1$ b $$y$$ $5 and')).toEqual([
+      { from: 2, to: 7, tex: 'x_1', display: false },
+      { from: 10, to: 15, tex: 'y', display: true },
+    ]);
+    expect(findInlineMath('no $ math $')).toEqual([{ from: 3, to: 11, tex: ' math ', display: false }]);
+    expect(findInlineMath('$$')).toEqual([]);
+  });
+
+  it('escapes inline and block math', () => {
+    expect(protectMath('a $x_1 * y$ b_c')).toBe('a $x\\_1 \\* y$ b_c');
+    expect(protectMath('$$\na \\\\ b_{1}\n$$')).toBe('$$\na \\\\\\\\ b\\_\\{1\\}\n$$');
+  });
+
+  it('skips code and escaped dollars', () => {
+    expect(protectMath('`$x_1$` \\$5 and $y_1$')).toBe('`$x_1$` \\$5 and $y\\_1$');
+    expect(protectMath('```\n$x_1$\n```\n$x_1$')).toBe('```\n$x_1$\n```\n$x\\_1$');
+    expect(protectMath('    $x_1$')).toBe('    $x_1$');
+  });
+});

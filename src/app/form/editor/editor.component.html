@@ -140,6 +140,7 @@
                      [dark]="store.darkTheme()"
                      [readOnly]="!!uploads().length"
                      [wiki]="wiki()"
+                     [katex]="allTags().includes('plugin/latex')"
                      [resolveImage]="wysiwygImage"
                      (init)="wysiwygInit($event)"
                      [class.dropping]="dropping()"

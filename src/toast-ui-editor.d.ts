@@ -18,10 +18,22 @@ declare module '@toast-ui/editor' {
 
   export interface PluginContext {
     eventEmitter: Emitter;
+    pmState: {
+      Plugin: typeof import('prosemirror-state').Plugin;
+      PluginKey: typeof import('prosemirror-state').PluginKey;
+      TextSelection: typeof import('prosemirror-state').TextSelection;
+    };
+    pmView: {
+      Decoration: typeof import('prosemirror-view').Decoration;
+      DecorationSet: typeof import('prosemirror-view').DecorationSet;
+    };
   }
 
   export interface PluginInfo {
     wysiwygNodeViews?: { image?: (node: ImageNode, view: unknown, getPos: () => number | undefined, eventEmitter: Emitter) => NodeView };
+    wysiwygPlugins?: ((eventEmitter: Emitter) => import('prosemirror-state').Plugin)[];
+    /** Params for the text writer, rawRanges are written without escaping (patched). */
+    toMarkdownRenderers?: { text?: (nodeInfo: { node: import('prosemirror-model').Node }) => { rawRanges?: [number, number][] } };
   }
 
   export interface ToolbarItemOptions {
