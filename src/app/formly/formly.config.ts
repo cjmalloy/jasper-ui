@@ -28,6 +28,7 @@ import { FormlyWrapperFormGroup } from './form-group.wrapper';
 import { formlyType } from './formly.type';
 import { FormlyFieldGeoStyle } from './geo-style.type';
 import { FormlyFieldGeometries } from './geometries.type';
+import { FormlyFieldHandlebars } from './handlebars.type';
 import { FormlyFieldInput } from './input.type';
 import { ListTypeComponent } from './list.type';
 import { FormlyFieldLocation } from './location.type';
@@ -787,6 +788,10 @@ Private tags start with an underscore.
     }, {
       name: 'code',
       component: FormlyFieldCode,
+      wrappers: ['form-field'],
+    }, {
+      name: 'handlebars',
+      component: FormlyFieldHandlebars,
       wrappers: ['form-field'],
     }, {
       name: 'checkbox',
