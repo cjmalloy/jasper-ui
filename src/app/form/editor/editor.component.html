@@ -133,6 +133,45 @@
                          [style.height]="'min(200px, 90vh)'"
                          appResizeHandle
                          [hitArea]="config.mobile() ? 48 : 20" />
+    } @else if (crepe()) {
+      @defer (on immediate) {
+        <app-crepe [text]="controlText()"
+                   [disabled]="wysiwygDisabled()"
+                   [fetch]="fetchUrl"
+                   [upload]="files() ? uploadFile : undefined"
+                   (textChange)="wysiwygText($event)"
+                   (focused)="setEditing(true); focusText()"
+                   (blurred)="blurText(controlText())"
+                   (init)="wysiwygInit($event)"
+                   [class.dropping]="dropping()"
+                   (dragenter)="dropping.set(true)"
+                   (dragleave)="dragLeave($any($event.currentTarget), $any($event.target))"
+                   (dragover)="dragOver($event)"
+                   [style.height]="'min(300px, 90vh)'"
+                   appResizeHandle
+                   [hitArea]="config.mobile() ? 48 : 20" />
+      } @placeholder {
+        <app-loading class="wysiwyg-loading" />
+      }
+    } @else if (tiptap()) {
+      @defer (on immediate) {
+        <app-tiptap [text]="controlText()"
+                    [disabled]="wysiwygDisabled()"
+                    [fetch]="fetchUrl"
+                    (textChange)="wysiwygText($event)"
+                    (focused)="setEditing(true); focusText()"
+                    (blurred)="blurText(controlText())"
+                    (init)="wysiwygInit($event)"
+                    [class.dropping]="dropping()"
+                    (dragenter)="dropping.set(true)"
+                    (dragleave)="dragLeave($any($event.currentTarget), $any($event.target))"
+                    (dragover)="dragOver($event)"
+                    [style.height]="'min(200px, 90vh)'"
+                    appResizeHandle
+                    [hitArea]="config.mobile() ? 48 : 20" />
+      } @placeholder {
+        <app-loading class="wysiwyg-loading" />
+      }
     } @else {
       <textarea #editor
                 [disabled]="!!uploads().length"

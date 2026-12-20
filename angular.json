@@ -40,6 +40,8 @@
             "inlineStyleLanguage": "scss",
             "allowedCommonJsDependencies": [
               "abcjs",
+              "acorn-jsx",
+              "extend",
               "handlebars/dist/cjs/handlebars",
               "jtd",
               "file-saver",
