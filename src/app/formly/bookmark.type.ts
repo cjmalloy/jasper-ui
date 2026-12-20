@@ -192,8 +192,8 @@ import { getErrorMessage } from './errors';
              autocapitalize="none"
              [attr.list]="listId"
              [class.hidden-without-removing]="preview()"
-             [value]="formControl.value || ''"
-             (input)="onQueryInput(input.value)"
+             [value]="hideParams() ? queryPart : (formControl.value || '')"
+             (input)="onQueryInput(input)"
              (blur)="blur(input)"
              (focusin)="edit(input, false)"
              (focus)="edit(input, false)"
@@ -314,6 +314,8 @@ export class FormlyFieldBookmarkInput extends FieldType<FieldTypeConfig> {
   listId = 'list-' + uuid();
   readonly breadcrumbs = signal<Crumb[]>([]);
   readonly editing = signal(false);
+  /** Params are hidden from the input while typing the query, so autocomplete can match it. */
+  readonly hideParams = signal(false);
   readonly autocomplete = signal<{ value: string, label: string }[]>([]);
 
   readonly sorts = signal<string[]>([]);
@@ -700,8 +702,19 @@ export class FormlyFieldBookmarkInput extends FieldType<FieldTypeConfig> {
     this.formControl.markAsDirty();
   }
 
-  onQueryInput(value: string) {
+  onQueryInput(input: HTMLInputElement) {
     this.editing.set(true);
+    let value = input.value;
+    const q = value.indexOf('?');
+    const caret = input.selectionStart ?? value.length;
+    if (q !== -1 && caret <= q) {
+      // Editing the query, params stay in the wand
+      this.syncParams(value);
+      value = value.substring(0, q);
+      input.value = value;
+      input.setSelectionRange(caret, caret);
+      this.hideParams.set(true);
+    }
     // If user typed a ? directly, sync params from it and store as-is
     if (value.includes('?')) {
       this.syncParams(value);
@@ -723,6 +736,7 @@ export class FormlyFieldBookmarkInput extends FieldType<FieldTypeConfig> {
 
   blur(input: HTMLInputElement) {
     this.formControl.markAsTouched();
+    this.hideParams.set(false);
     if (this.showError && !this.showedError) {
       this.showedError = true;
       defer(() => this.validate(input));
@@ -764,6 +778,7 @@ export class FormlyFieldBookmarkInput extends FieldType<FieldTypeConfig> {
 
   edit(input: HTMLInputElement, select: boolean | Crumb) {
     this.editing.set(true);
+    this.hideParams.set(false);
     input.focus();
     if (select === true) {
       input.select();
