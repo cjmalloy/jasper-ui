@@ -403,8 +403,20 @@ test.describe.serial('WYSIWYG Editor', () => {
     const link = wysiwyg.locator('.toastui-editor-toolbar-icons.link');
     if (!await link.isVisible()) await wysiwyg.locator('.toastui-editor-toolbar-icons.more').click();
     await link.click();
-    await popup.locator('.toastui-editor-ok-button').click();
-    await expect(popup).toBeVisible();
+    for (const tab of ['URL', 'Query']) {
+      await popup.getByRole('tab', { name: tab }).click();
+      const input = popup.locator('.wysiwyg-link-target input:not(.preview)');
+      await expect(input).toBeFocused();
+      // Leaving the empty field is fine
+      await popup.getByLabel('Link text').click();
+      expect(await input.evaluate((e: HTMLInputElement) => e.validationMessage)).toBe('');
+      await popup.locator('.toastui-editor-ok-button').click();
+      await expect(popup).toBeVisible();
+      await expect(input).toBeFocused();
+      expect(await input.evaluate((e: HTMLInputElement) => e.validationMessage)).not.toBe('');
+      await input.pressSequentially('a');
+      expect(await input.evaluate((e: HTMLInputElement) => e.validity.customError)).toBe(false);
+    }
     await popup.locator('.toastui-editor-close-button').click();
     await expect(popup).toBeHidden();
   });

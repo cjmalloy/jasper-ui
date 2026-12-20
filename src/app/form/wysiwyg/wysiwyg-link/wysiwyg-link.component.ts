@@ -4,6 +4,7 @@ import { FormlyFieldConfig, FormlyForm } from '@ngx-formly/core';
 import { v4 as uuid } from 'uuid';
 import { wikiUriFormat } from '../../../mods/org/wiki';
 import { AdminService } from '../../../service/admin.service';
+import { clearCustomValidityOnEdit } from '../../../util/form';
 import { QUERY_REGEX, URI_REGEX } from '../../../util/format';
 
 /** Query links may be written as tag URLs. */
@@ -111,7 +112,11 @@ export class WysiwygLinkComponent {
       href = this.title.value.replace(/[[\]\n]/g, '').trim();
     }
     if (!href) {
-      this.title.markAsTouched();
+      if (tab === 'wiki') {
+        this.title.markAsTouched();
+      } else {
+        this.required();
+      }
       return;
     }
     const embed = this.embed() ? this.embedStyle() : undefined;
@@ -129,6 +134,16 @@ export class WysiwygLinkComponent {
     });
   }
 
+  /** Only report a missing target when submitting. */
+  private required() {
+    const input = this.el.nativeElement.querySelector<HTMLInputElement>('.wysiwyg-link-target input:not(.preview)');
+    if (!input) return;
+    input.focus();
+    input.setCustomValidity($localize`This field is required`);
+    input.reportValidity();
+    clearCustomValidityOnEdit(input);
+  }
+
   private target(key: string, type: string, valid: (value: string) => boolean, message?: string) {
     return {
       form: new FormGroup<any>({}),
@@ -136,7 +151,7 @@ export class WysiwygLinkComponent {
       fields: [{
         key,
         type,
-        props: { required: true },
+        // Not marked required, since the field types report that on every blur
         validators: {
           pattern: {
             expression: (c: AbstractControl) => !c.value || valid(c.value),

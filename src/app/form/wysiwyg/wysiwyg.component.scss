@@ -1,7 +1,7 @@
 @use 'sass:meta';
 
 // Embeds are rendered like the viewer, so keep Toast UI's content styles out of them
-@scope (.toastui-editor-defaultUI) to (.wysiwyg-embed) {
+@scope (:root) to (.wysiwyg-embed) {
   @include meta.load-css('@toast-ui/editor/dist/toastui-editor.css');
   @include meta.load-css('@toast-ui/editor/dist/theme/toastui-editor-dark.css');
 }
