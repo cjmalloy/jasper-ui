@@ -144,6 +144,13 @@ export class RefPage implements HasChanges {
 
   readonly thread = computed(() => this.admin.getPlugin('plugin/thread') && (hasTag('plugin/thread', this.store.view.ref()) || this.store.view.current() === 'ref/thread'));
 
+  /**
+   * Only draw refs tagged as threads like a thread, even on the thread page.
+   */
+  readonly threadStyle = computed(() => !!this.admin.getPlugin('plugin/thread') && hasTag('plugin/thread', this.store.view.ref()));
+
+  readonly parentThreadStyle = computed(() => !!this.admin.getPlugin('plugin/thread') && hasTag('plugin/thread', this.parent()));
+
   readonly threads = computed(() => {
     if (!this.admin.getPlugin('plugin/thread')) return 0;
     return hasTag('plugin/thread', this.store.view.ref()) || pluginResponses(this.store.view.ref(), 'plugin/thread');
