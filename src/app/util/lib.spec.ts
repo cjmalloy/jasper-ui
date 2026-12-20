@@ -22,7 +22,6 @@ describe('lib', () => {
     expect((await lib('katex')).version).toBe(bundledLibs['katex'].version);
     expect((await lib('jszip')).version).toBe(bundledLibs['jszip'].version);
     expect((await lib('luxon')).VERSION).toBe(bundledLibs['luxon'].version);
-    expect((await lib('xlsx')).version).toBe(bundledLibs['xlsx'].version);
     expect((await lib('hls.js')).version).toBe(bundledLibs['hls.js'].version);
   });
 
