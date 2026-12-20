@@ -7,6 +7,7 @@ import { version as jszipVersion } from '../../../node_modules/jszip/package.jso
 import { version as katexVersion } from '../../../node_modules/katex/package.json';
 import { version as luxonVersion } from '../../../node_modules/luxon/package.json';
 import { version as prismjsVersion } from '../../../node_modules/prismjs/package.json';
+import { version as xlsxVersion } from '../../../node_modules/xlsx/package.json';
 import { loadPrism } from './markdown';
 
 /**
@@ -54,6 +55,7 @@ export const bundledLibs: Record<string, Bundled> = {
   'katex': { version: katexVersion, load: () => import('./katex').then(m => m.katex) },
   'luxon': { version: luxonVersion, load: () => Promise.resolve(luxon) },
   'prismjs': { version: prismjsVersion, load: loadPrism },
+  'xlsx': { version: xlsxVersion, load: () => import('xlsx') },
 };
 
 const loaded = new Map<string, any>();
