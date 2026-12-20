@@ -1,5 +1,16 @@
-import { expect } from '@playwright/test';
+import { expect, Locator } from '@playwright/test';
 import { mod, test } from './setup';
+
+/** Toast UI moves toolbar buttons into the "more" dropdown when the toolbar is narrow, and re-lays it out on resize. */
+async function toolbarButton(wysiwyg: Locator, name: string) {
+  const button = wysiwyg.locator('.toastui-editor-toolbar-icons.' + name);
+  const more = wysiwyg.locator('.toastui-editor-toolbar-icons.more');
+  await expect(async () => {
+    if (!await button.isVisible()) await more.click({ timeout: 1000 });
+    await expect(button).toBeVisible({ timeout: 1000 });
+  }).toPass();
+  return button;
+}
 
 test.describe.serial('WYSIWYG Editor', () => {
 
@@ -74,7 +85,7 @@ test.describe.serial('WYSIWYG Editor', () => {
     await page.keyboard.type(' typing');
     // Escape closes the link popup without leaving fullscreen
     const link = fullscreen.locator('.toastui-editor-toolbar-icons.link');
-    if (!await link.isVisible()) await fullscreen.locator('.toastui-editor-toolbar-icons.more').click();
+    await toolbarButton(fullscreen, 'link');
     await link.click();
     const popup = fullscreen.locator('.wysiwyg-link-popup');
     await expect(popup.locator('.wysiwyg-link-target input:not(.preview)')).toBeFocused();
@@ -120,7 +131,7 @@ test.describe.serial('WYSIWYG Editor', () => {
     await page.keyboard.press('Delete');
     const image = wysiwyg.locator('.toastui-editor-toolbar-icons.image');
     // Narrow toolbars move overflow buttons into the "more" dropdown
-    if (!await image.isVisible()) await wysiwyg.locator('.toastui-editor-toolbar-icons.more').click();
+    await toolbarButton(wysiwyg, 'image');
     await image.click();
     await wysiwyg.locator('#toastuiImageFileInput').setInputFiles({
       name: 'toolbar.png',
@@ -341,7 +352,7 @@ test.describe.serial('WYSIWYG Editor', () => {
       await page.keyboard.press('ControlOrMeta+End');
       await page.keyboard.press('Enter');
       const link = wysiwyg.locator('.toastui-editor-toolbar-icons.link');
-      if (!await link.isVisible()) await wysiwyg.locator('.toastui-editor-toolbar-icons.more').click();
+      await toolbarButton(wysiwyg, 'link');
       await link.click();
       await expect(popup).toBeVisible();
       // Wiki links need the wiki mod
@@ -401,7 +412,7 @@ test.describe.serial('WYSIWYG Editor', () => {
     const wysiwyg = editor.locator('.text-wrapper > app-wysiwyg');
     const popup = wysiwyg.locator('.wysiwyg-link-popup');
     const link = wysiwyg.locator('.toastui-editor-toolbar-icons.link');
-    if (!await link.isVisible()) await wysiwyg.locator('.toastui-editor-toolbar-icons.more').click();
+    await toolbarButton(wysiwyg, 'link');
     await link.click();
     for (const tab of ['URL', 'Query']) {
       await popup.getByRole('tab', { name: tab }).click();
@@ -448,7 +459,7 @@ test.describe.serial('WYSIWYG Editor', () => {
     const wysiwyg = editor.locator('app-wysiwyg');
     const popup = wysiwyg.locator('.wysiwyg-link-popup');
     const link = wysiwyg.locator('.toastui-editor-toolbar-icons.link');
-    if (!await link.isVisible()) await wysiwyg.locator('.toastui-editor-toolbar-icons.more').click();
+    await toolbarButton(wysiwyg, 'link');
     await link.click();
     await popup.getByRole('tab', { name: 'Query' }).click();
     const input = popup.locator('.wysiwyg-link-target input:not(.preview)');
@@ -480,7 +491,7 @@ test.describe.serial('WYSIWYG Editor', () => {
       await page.keyboard.press('ControlOrMeta+End');
       await page.keyboard.press('Enter');
       const link = wysiwyg.locator('.toastui-editor-toolbar-icons.link');
-      if (!await link.isVisible()) await wysiwyg.locator('.toastui-editor-toolbar-icons.more').click();
+      await toolbarButton(wysiwyg, 'link');
       await link.click();
       await popup.getByRole('tab', { name: 'Wiki' }).click();
       await expect(popup.getByLabel('Link text')).toHaveCount(0);
