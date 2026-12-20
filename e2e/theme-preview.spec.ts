@@ -9,7 +9,7 @@ function previewFrame(page: Page) {
       path: doc?.location.pathname,
       ready: !!doc?.querySelector('body:not(.init-theme)'),
       css: doc?.getElementById('theme-preview-css')?.textContent,
-      custom: !!doc?.getElementById('custom-css-css'),
+      custom: !!doc?.getElementById('custom_css-css'),
     };
   });
 }

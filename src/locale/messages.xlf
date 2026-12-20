@@ -3318,7 +3318,7 @@ Please Reload.</source>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/formly/theme.type.ts</context>
-          <context context-type="linenumber">37,38</context>
+          <context context-type="linenumber">39,40</context>
         </context-group>
       </trans-unit>
       <trans-unit id="9005900682610436567" datatype="html">
@@ -7128,11 +7128,11 @@ Private tags start with an underscore.
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/formly/theme.type.ts</context>
-          <context context-type="linenumber">168</context>
+          <context context-type="linenumber">187</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/formly/theme.type.ts</context>
-          <context context-type="linenumber">168</context>
+          <context context-type="linenumber">187</context>
         </context-group>
       </trans-unit>
       <trans-unit id="4452868369739065019" datatype="html">
@@ -7826,14 +7826,14 @@ Private tags start with an underscore.
         <source>Preview theme</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/formly/theme.type.ts</context>
-          <context context-type="linenumber">48,49</context>
+          <context context-type="linenumber">50,51</context>
         </context-group>
       </trans-unit>
       <trans-unit id="4447393170761136675" datatype="html">
         <source>🖼️</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/formly/theme.type.ts</context>
-          <context context-type="linenumber">49,50</context>
+          <context context-type="linenumber">51,52</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mods/media/image.ts</context>
@@ -7842,6 +7842,13 @@ Private tags start with an underscore.
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mods/media/image.ts</context>
           <context context-type="linenumber">88</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="7304549412325220092" datatype="html">
+        <source>Theme preview</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/formly/theme.type.ts</context>
+          <context context-type="linenumber">144</context>
         </context-group>
       </trans-unit>
       <trans-unit id="1904570248489906370" datatype="html">

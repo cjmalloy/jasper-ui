@@ -9911,6 +9911,10 @@ Each response contains the converted Markdown from a specific source format.</so
         <source>Preview theme</source>
         <target>テーマをプレビュー</target>
       </trans-unit>
+      <trans-unit id="7304549412325220092" datatype="html">
+        <source>Theme preview</source>
+        <target>テーマのプレビュー</target>
+      </trans-unit>
     </body>
   </file>
 </xliff>

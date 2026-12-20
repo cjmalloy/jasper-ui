@@ -11,7 +11,9 @@ import { themesForm, ThemesFormComponent } from '../form/themes/themes.component
 import { AdminService } from '../service/admin.service';
 import { getTheme, THEME_PREVIEW_CLASS } from '../service/mod.service';
 import { controlValue } from '../util/form';
-import { TAG_REGEX } from '../util/format';
+import { Store } from '../store/store';
+import { TAG_REGEX, tagLink } from '../util/format';
+import { hasPrefix } from '../util/tag';
 
 interface ThemeProps extends FormlyFieldProps {
   /**
@@ -54,6 +56,7 @@ const PREVIEW_PARAMS = ['debug', 'tag', 'anon'];
 })
 export class FormlyFieldTheme extends FieldType<FieldTypeConfig<ThemeProps>> {
   private admin = inject(AdminService);
+  private store = inject(Store);
   private router = inject(Router);
   private locationStrategy = inject(LocationStrategy);
 
@@ -96,13 +99,19 @@ export class FormlyFieldTheme extends FieldType<FieldTypeConfig<ThemeProps>> {
    */
   get previewUrl() {
     const tag = this.form?.parent?.get('tag')?.value;
+    const origin: string | undefined = this.options?.formState?.origin;
     const params = new URLSearchParams(location.search);
     const queryParams: Record<string, string> = {};
     for (const p of PREVIEW_PARAMS) {
       if (params.has(p)) queryParams[p] = params.get(p)!;
     }
-    const url = this.router.serializeUrl(this.router.createUrlTree(['/tag', TAG_REGEX.test(tag || '') ? tag : '@*'], { queryParams }));
+    const url = this.router.serializeUrl(this.router.createUrlTree(['/tag', TAG_REGEX.test(tag || '') ? this.tagLink(tag, origin) : '@*'], { queryParams }));
     return new URL(this.locationStrategy.prepareExternalUrl(url), location.href).href;
+  }
+
+  private tagLink(tag: string, origin?: string) {
+    if (this.admin.local().find(t => hasPrefix(tag, t.tag))) return tag + (origin || '@');
+    return tagLink(tag, origin, this.store.account.origin());
   }
 
   async preview() {
@@ -132,7 +141,17 @@ export class FormlyFieldTheme extends FieldType<FieldTypeConfig<ThemeProps>> {
       </style>`;
     const frame = pip.document.createElement('iframe');
     frame.classList.add(THEME_PREVIEW_CLASS);
-    frame.addEventListener('load', () => setPreviewCss(pip, this.css()));
+    frame.title = $localize`Theme preview`;
+    frame.addEventListener('load', () => {
+      setPreviewCss(pip, this.css());
+      // Keep the preview CSS last when the app adds styles after loading
+      const head = frame.contentDocument?.head;
+      if (!head) return;
+      new MutationObserver(() => {
+        const style = head.ownerDocument.getElementById(PREVIEW_CSS_ID);
+        if (style && head.lastElementChild !== style) head.append(style);
+      }).observe(head, { childList: true });
+    });
     frame.src = this.previewUrl;
     pip.document.body.append(frame);
     pip.addEventListener('pagehide', () => {
