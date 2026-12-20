@@ -36,6 +36,10 @@ app-wysiwyg {
     > p {
       margin: 0;
     }
+    // Lenses and ref embeds size to their container, like in the viewer
+    &:has(app-lens, app-viewer) {
+      width: 100%;
+    }
   }
   .wysiwyg-link-popup {
     min-width: min(360px, calc(100vw - 40px));

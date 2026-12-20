@@ -457,6 +457,8 @@ test.describe.serial('WYSIWYG Editor', () => {
     await expect(contents.locator('.wysiwyg-embed a').first()).not.toHaveCSS('text-decoration-line', 'underline');
     await expect(contents.locator('.wysiwyg-embed .toggle-embed')).toBeVisible();
     await expect(contents.locator('.wysiwyg-embed app-lens')).toBeVisible();
+    // Lenses size to the editor, not to their content
+    expect((await contents.locator('.wysiwyg-embed:has(app-lens)').boundingBox())!.width).toBeGreaterThan(300);
     await contents.getByText('end').click();
     await page.keyboard.press('End');
     await page.keyboard.type('!');
@@ -481,7 +483,8 @@ test.describe.serial('WYSIWYG Editor', () => {
     await popup.locator('.filter-toggle.editing').click();
     await expect(input).toBeFocused();
     await page.locator('.params-panel select[title=View]').selectOption('list');
-    await expect(input).toHaveValue('science?view=list');
+    // Params are shown in the wand, so autocomplete only sees the query
+    await expect(input).toHaveValue('science');
     await popup.getByLabel('Link text').click();
     await expect(popup.locator('.filter-preview')).toHaveText('list');
     const preview = await popup.locator('.wysiwyg-link-target .preview').boundingBox();
