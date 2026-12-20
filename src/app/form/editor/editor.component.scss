@@ -8,17 +8,17 @@
       pointer-events: all;
     }
   }
-  ngx-monaco-editor {
+  ngx-monaco-editor, .wysiwyg {
     pointer-events: all;
   }
   .text-wrapper {
     height: 100% !important;
   }
-  textarea, ngx-monaco-editor {
+  textarea, ngx-monaco-editor, .wysiwyg {
     width: 100% !important;
     height: calc(100% - 42px) !important;
   }
-  ngx-monaco-editor {
+  ngx-monaco-editor, .wysiwyg {
     max-height: none !important;
   }
   & {
@@ -40,7 +40,7 @@
       }
     }
   }
-  textarea, ngx-monaco-editor, .preview {
+  textarea, ngx-monaco-editor, .wysiwyg, .preview {
     box-sizing: border-box;
     resize: none;
     overflow: auto;

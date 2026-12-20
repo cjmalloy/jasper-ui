@@ -1,0 +1,12 @@
+<div class="tiptap-toolbar" role="toolbar">
+  @for (button of buttons; track button.name) {
+    <button type="button"
+            class="tiptap-button tiptap-{{ button.name }}"
+            [class.on]="active()[button.name]"
+            [disabled]="disabled()"
+            [title]="button.title"
+            (mousedown)="$event.preventDefault()"
+            (click)="run(button)">{{ button.label }}</button>
+  }
+</div>
+<div #content class="tiptap-content"></div>

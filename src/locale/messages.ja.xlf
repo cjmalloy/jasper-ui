@@ -9907,6 +9907,104 @@ Each response contains the converted Markdown from a specific source format.</so
       <trans-unit id="8652485418991083880" datatype="html">
         <source>SAML</source>
       </trans-unit>
+      <trans-unit id="1103299628984958400" datatype="html">
+        <source>Quote</source>
+        <target>引用</target>
+      </trans-unit>
+      <trans-unit id="1300426640177809290" datatype="html">
+        <source>Bullet list</source>
+        <target>箇条書きリスト</target>
+      </trans-unit>
+      <trans-unit id="2589164191750077184" datatype="html">
+        <source>Adds an editor toggle to edit comments as rich text with the Tiptap editor. Comments are still saved as markdown.</source>
+        <target>Tiptapエディタでコメントをリッチテキストとして編集するエディタトグルを追加します。コメントはマークダウンとして保存されます。</target>
+      </trans-unit>
+      <trans-unit id="266505507282188406" datatype="html">
+        <source>Italic</source>
+        <target>斜体</target>
+      </trans-unit>
+      <trans-unit id="2981219928115418649" datatype="html">
+        <source>Link</source>
+        <target>リンク</target>
+      </trans-unit>
+      <trans-unit id="3422412519948653298" datatype="html">
+        <source>Link URL:</source>
+        <target>リンクURL：</target>
+      </trans-unit>
+      <trans-unit id="355531721825236431" datatype="html">
+        <source>Type / for commands</source>
+        <target>/ でコマンドを入力</target>
+      </trans-unit>
+      <trans-unit id="3911564618936591621" datatype="html">
+        <source>🥞️</source>
+      </trans-unit>
+      <trans-unit id="3950857212526495627" datatype="html">
+        <source>Heading 2</source>
+        <target>見出し2</target>
+      </trans-unit>
+      <trans-unit id="4221042196936324014" datatype="html">
+        <source>Redo</source>
+        <target>やり直し</target>
+      </trans-unit>
+      <trans-unit id="4748765666485241040" datatype="html">
+        <source>Adds an editor toggle to edit comments with the Milkdown Crepe WYSIWYG markdown editor. Type / for block commands.</source>
+        <target>Milkdown Crepe WYSIWYGマークダウンエディタでコメントを編集するエディタトグルを追加します。/ を入力するとブロックコマンドを使えます。</target>
+      </trans-unit>
+      <trans-unit id="5202461035660693112" datatype="html">
+        <source>Horizontal rule</source>
+        <target>水平線</target>
+      </trans-unit>
+      <trans-unit id="539731443590846581" datatype="html">
+        <source>🖋️ Tiptap Editor</source>
+        <target>🖋️ Tiptapエディタ</target>
+      </trans-unit>
+      <trans-unit id="5775346636203685655" datatype="html">
+        <source>Undo</source>
+        <target>元に戻す</target>
+      </trans-unit>
+      <trans-unit id="5953425146193292178" datatype="html">
+        <source>Code block</source>
+        <target>コードブロック</target>
+      </trans-unit>
+      <trans-unit id="6053004284706925412" datatype="html">
+        <source>Strikethrough</source>
+        <target>取り消し線</target>
+      </trans-unit>
+      <trans-unit id="6811068315125831753" datatype="html">
+        <source>Heading 1</source>
+        <target>見出し1</target>
+      </trans-unit>
+      <trans-unit id="6913373274052264884" datatype="html">
+        <source>Tiptap Editor</source>
+        <target>Tiptapエディタ</target>
+      </trans-unit>
+      <trans-unit id="7293542361268822282" datatype="html">
+        <source>Heading 3</source>
+        <target>見出し3</target>
+      </trans-unit>
+      <trans-unit id="771664384252640128" datatype="html">
+        <source>Bold</source>
+        <target>太字</target>
+      </trans-unit>
+      <trans-unit id="7847171946828670653" datatype="html">
+        <source>Numbered list</source>
+        <target>番号付きリスト</target>
+      </trans-unit>
+      <trans-unit id="785381098367046892" datatype="html">
+        <source>Inline code</source>
+        <target>インラインコード</target>
+      </trans-unit>
+      <trans-unit id="8480408137206802477" datatype="html">
+        <source>Milkdown Crepe Editor</source>
+        <target>Milkdown Crepeエディタ</target>
+      </trans-unit>
+      <trans-unit id="8688065918452313120" datatype="html">
+        <source>🖋️</source>
+      </trans-unit>
+      <trans-unit id="8803456232139327080" datatype="html">
+        <source>🥞️ Milkdown Crepe Editor</source>
+        <target>🥞️ Milkdown Crepeエディタ</target>
+      </trans-unit>
     </body>
   </file>
 </xliff>

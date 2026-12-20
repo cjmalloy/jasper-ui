@@ -26,13 +26,15 @@ import { NavigationEnd, Router } from '@angular/router';
 import Europa from 'europa';
 import { debounce, defer, delay, isEqual, sortedLastIndex, uniq, without } from 'lodash-es';
 import { MonacoEditorModule } from 'ngx-monaco-editor';
-import { catchError, filter, finalize, last, map, merge, Observable, of, Subscription, switchMap, tap } from 'rxjs';
+import { catchError, filter, finalize, firstValueFrom, last, map, merge, Observable, of, Subscription, switchMap, tap } from 'rxjs';
 import { v4 as uuid } from 'uuid';
 import { LoadingComponent } from '../../component/loading/loading.component';
 import { MdComponent } from '../../component/md/md.component';
 import { ViewerComponent } from '../../component/viewer/viewer.component';
 import { AutofocusDirective } from '../../directive/autofocus.directive';
 import { ResizeHandleDirective } from '../../directive/resize-handle.directive';
+import { CrepeComponent } from '../crepe/crepe.component';
+import { TiptapComponent } from '../tiptap/tiptap.component';
 import { Ref } from '../../model/ref';
 import { EditorButton, sortOrder } from '../../model/tag';
 import { mimeToCode, monacoLanguage } from '../../mods/media/code';
@@ -48,6 +50,7 @@ import { readFileAsDataURL, readFileAsString } from '../../util/async';
 import { controlState, controlValue } from '../../util/form';
 import { expandedTagsInclude, hasTag, test } from '../../util/tag';
 import { BusService } from '../../service/bus.service';
+import { FetchUrl, UploadFile, WysiwygEditor } from './wysiwyg';
 
 export interface EditorUpload {
   id: string;
@@ -81,6 +84,8 @@ export interface EditorUpload {
     AutofocusDirective,
     MonacoEditorModule,
     ResizeHandleDirective,
+    TiptapComponent,
+    CrepeComponent,
   ],
 })
 export class EditorComponent {
@@ -116,6 +121,8 @@ export class EditorComponent {
   readonly hiddenMeasure = viewChild<ElementRef<HTMLTextAreaElement>>('hiddenMeasure');
   /** monaco.editor.IStandaloneCodeEditor when the plugin/monaco toggle is on. */
   readonly monacoEditor = signal<any>(undefined);
+  /** Shown when the plugin/tiptap or plugin/crepe toggle is on. */
+  readonly wysiwygEditor = signal<WysiwygEditor | undefined>(undefined);
 
   readonly helpTemplate = viewChild.required<TemplateRef<any>>('help');
   readonly refTemplate = viewChild.required<TemplateRef<any>>('ref');
@@ -226,6 +233,52 @@ export class EditorComponent {
 
   readonly monaco = computed(() => !!this.admin.getPlugin('plugin/monaco') && hasTag('plugin/monaco', this.allTags()));
 
+  readonly crepe = computed(() => !this.monaco() && !!this.admin.getPlugin('plugin/crepe') && hasTag('plugin/crepe', this.allTags()));
+
+  readonly tiptap = computed(() => !this.monaco() && !this.crepe() && !!this.admin.getPlugin('plugin/tiptap') && hasTag('plugin/tiptap', this.allTags()));
+
+  readonly controlText = computed(() => this.controlState0() || '');
+
+  readonly wysiwygDisabled = computed(() => !!this.uploads().length || !!this.controlDisabled());
+
+  readonly fetchUrl: FetchUrl = url => url.startsWith('cache:') ? this.proxy.getFetch(url, this.store.account.origin()) : url;
+
+  readonly uploadFile: UploadFile = async file => {
+    const ref = await firstValueFrom(this.upload$(file, { id: uuid(), name: file.name, progress: 0 }));
+    if (!ref || ref.url.startsWith('data:')) throw new Error($localize`Upload failed`);
+    this.uploadCompleted.emit(ref);
+    this.addSource.emit(ref.url);
+    return ref.url;
+  };
+
+  wysiwygInit(editor: WysiwygEditor) {
+    const signal = editor.signal;
+    this.wysiwygEditor.set(editor);
+    signal.addEventListener('abort', () => {
+      if (this.wysiwygEditor() === editor) this.wysiwygEditor.set(undefined);
+    });
+    // Capture file pastes and drops before the editor inserts them
+    editor.el.addEventListener('paste', event => this.drop(event, event.clipboardData?.items), { capture: true, signal });
+    editor.el.addEventListener('drop', event => this.drop(event, event.dataTransfer?.items), { capture: true, signal });
+    // The contenteditable is not labelable, so external labels focus it and name it
+    const label = document.querySelector<HTMLLabelElement>(`label[for="${CSS.escape(this.id())}"]`);
+    if (label) {
+      const name = label.textContent?.trim().replace(/:$/, '');
+      if (name) editor.input.setAttribute('aria-label', name);
+      label.addEventListener('click', () => editor.focus(), { signal });
+    }
+    // Offsets in the markdown are unknown, so uploads are appended
+    this.selectionStart = this.selectionEnd = 0;
+    this.editorSwitched.set(true);
+    if (this.autoFocus() || this.editing() || this.fullscreen()) editor.focus();
+  }
+
+  wysiwygText(value: string) {
+    this.control().setValue(value);
+    this.control().markAsDirty();
+    this.setText(value);
+  }
+
   /** Monaco language from a sub-tag such as plugin/monaco/javascript, defaulting to markdown. */
   readonly monacoLanguage = computed(() => {
     const tag = this.allTags().find(t => t.startsWith('plugin/monaco/'));
@@ -292,18 +345,22 @@ export class EditorComponent {
 
   focusEditor() {
     const monaco = this.monacoEditor();
+    const wysiwyg = this.wysiwygEditor();
     if (monaco) {
       monaco.focus();
+    } else if (wysiwyg) {
+      wysiwyg.focus();
     } else {
       this.editor()?.nativeElement.focus();
     }
   }
 
   private editorElement(): HTMLElement | undefined {
-    return this.monacoEditor()?.getDomNode() || this.editor()?.nativeElement;
+    return this.monacoEditor()?.getDomNode() || this.wysiwygEditor()?.el || this.editor()?.nativeElement;
   }
 
   private editorValue(): string {
+    if (this.wysiwygEditor()) return this.controlText();
     return this.monacoEditor()?.getValue() ?? this.editor()?.nativeElement.value ?? '';
   }
 

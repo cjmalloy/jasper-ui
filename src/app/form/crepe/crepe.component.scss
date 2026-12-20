@@ -1,0 +1,63 @@
+// Crepe theme for the enabled features, KaTeX is a global style
+@use '@milkdown/crepe/theme/common/prosemirror.css';
+@use '@milkdown/crepe/theme/common/reset.css';
+@use '@milkdown/crepe/theme/common/block-edit.css';
+@use '@milkdown/crepe/theme/common/code-mirror.css';
+@use '@milkdown/crepe/theme/common/cursor.css';
+@use '@milkdown/crepe/theme/common/image-block.css';
+@use '@milkdown/crepe/theme/common/link-tooltip.css';
+@use '@milkdown/crepe/theme/common/list-item.css';
+@use '@milkdown/crepe/theme/common/placeholder.css';
+@use '@milkdown/crepe/theme/common/toolbar.css';
+@use '@milkdown/crepe/theme/common/table.css';
+@use '@milkdown/crepe/theme/common/latex.css';
+
+.crepe-editor {
+  display: block;
+  min-height: 100px;
+  box-sizing: border-box;
+  border: 1px solid var(--border-accent);
+  border-radius: 4px;
+  background: var(--bg);
+  overflow: auto;
+
+  .crepe-root {
+    min-height: 100%;
+  }
+
+  // Follow the Jasper theme, including custom themes
+  .milkdown {
+    --crepe-color-background: var(--bg);
+    --crepe-color-on-background: var(--text);
+    --crepe-color-surface: color-mix(in srgb, var(--text) 4%, var(--bg));
+    --crepe-color-surface-low: color-mix(in srgb, var(--text) 8%, var(--bg));
+    --crepe-color-on-surface: var(--text);
+    --crepe-color-on-surface-variant: var(--info);
+    --crepe-color-outline: var(--border-accent);
+    --crepe-color-primary: var(--text);
+    --crepe-color-secondary: color-mix(in srgb, var(--text) 20%, var(--bg));
+    --crepe-color-on-secondary: var(--text);
+    --crepe-color-inverse: color-mix(in srgb, var(--text) 6%, var(--bg));
+    --crepe-color-on-inverse: var(--text);
+    --crepe-color-inline-code: var(--active);
+    --crepe-color-error: var(--error);
+    --crepe-color-hover: color-mix(in srgb, var(--text) 12%, var(--bg));
+    --crepe-color-selected: color-mix(in srgb, var(--text) 16%, var(--bg));
+    --crepe-color-inline-area: color-mix(in srgb, var(--text) 20%, var(--bg));
+
+    --crepe-base-font-size: 14px;
+    --crepe-font-title: inherit;
+    --crepe-font-default: inherit;
+    --crepe-font-code: monospace;
+
+    --crepe-shadow-1: 0px 1px 3px 1px rgba(0, 0, 0, 0.15), 0px 1px 2px 0px rgba(0, 0, 0, 0.3);
+    --crepe-shadow-2: 0px 2px 6px 2px rgba(0, 0, 0, 0.15), 0px 1px 2px 0px rgba(0, 0, 0, 0.3);
+
+    background: var(--crepe-color-background);
+    color: var(--crepe-color-on-background);
+
+    .ProseMirror {
+      padding: 8px 8px 8px 60px;
+    }
+  }
+}

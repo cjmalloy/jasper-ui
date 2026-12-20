@@ -1,0 +1,78 @@
+.tiptap-editor {
+  display: flex;
+  flex-direction: column;
+  min-height: 100px;
+  box-sizing: border-box;
+  border: 1px solid var(--border-accent);
+  border-radius: 4px;
+  background: var(--bg);
+  overflow: hidden;
+
+  .tiptap-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px;
+    padding: 2px;
+    border-bottom: 1px solid var(--border-accent);
+  }
+
+  .tiptap-button {
+    min-width: 28px;
+    height: 26px;
+    padding: 0 4px;
+    font-size: 13px;
+    &.on {
+      color: var(--active);
+      border-color: var(--active);
+    }
+    &.tiptap-bold {
+      font-weight: bold;
+    }
+    &.tiptap-italic {
+      font-style: italic;
+    }
+    &.tiptap-strike {
+      text-decoration: line-through;
+    }
+    &.tiptap-code, &.tiptap-code-block {
+      font-family: monospace;
+    }
+  }
+
+  .tiptap-content {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+    cursor: text;
+  }
+
+  .ProseMirror {
+    box-sizing: border-box;
+    min-height: 100%;
+    padding: 4px 8px;
+    outline: none;
+    white-space: pre-wrap;
+    overflow-wrap: break-word;
+
+    & > :first-child {
+      margin-top: 0;
+    }
+    img {
+      max-width: 100%;
+    }
+    pre {
+      padding: 4px 8px;
+      background: var(--bg-accent);
+      border-radius: 4px;
+    }
+    blockquote {
+      margin-inline: 0;
+      padding-inline-start: 8px;
+      border-inline-start: 3px solid var(--border-accent);
+      color: var(--quote, var(--info));
+    }
+    &.ProseMirror-focused .ProseMirror-selectednode {
+      outline: 2px solid var(--active);
+    }
+  }
+}
