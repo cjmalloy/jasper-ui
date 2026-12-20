@@ -67,4 +67,29 @@ describe('FormlyFieldHandlebars', () => {
     actions.setValue(5);
     expect(fixture.componentInstance.model.count).toBe(1);
   });
+
+  it('runs cleanups before re-hydrating and on destroy', async () => {
+    let actions: any;
+    let cleaned = 0;
+    Handlebars.registerHelper('handlebarsFieldSpec', (a: any) => {
+      actions = a;
+      a.onCleanup(() => cleaned++);
+    });
+    const fixture = TestBed.createComponent(FormlyHost);
+    fixture.componentInstance.model = { count: 1 };
+    fixture.componentInstance.fields = [{
+      key: 'count',
+      type: 'handlebars',
+      props: { ui: `<button>+</button>{{handlebarsFieldSpec actions}}` },
+    }];
+    await fixture.whenStable();
+    expect(cleaned).toBe(0);
+
+    actions.setValue(2);
+    await fixture.whenStable();
+    expect(cleaned).toBe(1);
+
+    fixture.destroy();
+    expect(cleaned).toBe(2);
+  });
 });

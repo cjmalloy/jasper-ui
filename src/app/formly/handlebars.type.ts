@@ -1,4 +1,4 @@
-import { Component, computed, ElementRef, inject } from '@angular/core';
+import { Component, computed, DestroyRef, ElementRef, inject } from '@angular/core';
 import { FieldType, FieldTypeConfig, FormlyFieldProps } from '@ngx-formly/core';
 import { cloneDeep } from 'lodash-es';
 import { MdComponent } from '../component/md/md.component';
@@ -24,13 +24,20 @@ export interface HandlebarsFieldApi {
    * Set the value of the field and mark it as dirty and touched.
    */
   setValue: (value: any) => void;
+  /**
+   * Register a cleanup function to run before the next hydration or when the
+   * field is destroyed. Use this to remove event listeners added by deferred
+   * initializers, since unchanged HTML keeps its existing nodes.
+   */
+  onCleanup: (fn: () => void) => void;
 }
 
 /**
  * Field with a custom UI from the handlebars template in `props.ui`.
  * The template is hydrated with `el`, `value`, `model`, `props`, `disabled`
  * and `actions` ({@link HandlebarsFieldApi}), and re-hydrated when the value
- * or the disabled state changes.
+ * or the disabled state changes. Functions registered with `actions.onCleanup`
+ * run before each re-hydration.
  */
 @Component({
   selector: 'formly-field-handlebars',
@@ -44,6 +51,12 @@ export interface HandlebarsFieldApi {
 })
 export class FormlyFieldHandlebars extends FieldType<FieldTypeConfig<HandlebarsProps>> {
   private el = inject(ElementRef);
+  private cleanups: (() => void)[] = [];
+
+  constructor() {
+    super();
+    inject(DestroyRef).onDestroy(() => this.cleanup());
+  }
 
   private readonly value = controlValue(() => this.formControl);
   private readonly disabled = controlState(() => this.formControl, c => c.disabled);
@@ -59,14 +72,32 @@ export class FormlyFieldHandlebars extends FieldType<FieldTypeConfig<HandlebarsP
       this.formControl.markAsDirty();
       this.formControl.markAsTouched();
     },
+    onCleanup: fn => this.cleanups.push(fn),
   };
 
-  readonly text = computed(() => hydrate(this.template(), 'ui', {
-    el: this.el.nativeElement,
-    value: cloneDeep(this.value()),
-    model: cloneDeep(this.model),
-    props: this.props,
-    disabled: !!this.disabled(),
-    actions: this.actions,
-  }));
+  readonly text = computed(() => {
+    const value = cloneDeep(this.value());
+    const disabled = !!this.disabled();
+    this.cleanup();
+    return hydrate(this.template(), 'ui', {
+      el: this.el.nativeElement,
+      value,
+      model: cloneDeep(this.model),
+      props: this.props,
+      disabled,
+      actions: this.actions,
+    });
+  });
+
+  private cleanup() {
+    const cleanups = this.cleanups;
+    this.cleanups = [];
+    for (const fn of cleanups) {
+      try {
+        fn();
+      } catch (e) {
+        console.error('handlebars field cleanup error', e);
+      }
+    }
+  }
 }
