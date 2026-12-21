@@ -417,6 +417,29 @@ test.describe.serial('WYSIWYG Editor', () => {
     expect(markdown).toContain('[Art](/tag/art)');
   });
 
+  test('saves embed toggles opened in the editor', async ({ page }) => {
+    await page.goto('/submit/text?debug=ADMIN', { waitUntil: 'networkidle' });
+    const editor = page.locator('.fill-editor .editor');
+    const textarea = editor.locator('.text-wrapper > textarea');
+    const ribbon = editor.locator('.editor-toggle label[title="WYSIWYG Editor"]');
+    const toggle = editor.locator('.text-wrapper > app-wysiwyg .wysiwyg-embed[title="/tag/news"] .toggle-embed').first();
+    await textarea.fill('![+](/tag/news)');
+
+    await ribbon.click();
+    await expect(toggle.locator('.toggle-plus')).toBeVisible();
+    await toggle.click();
+    await expect(toggle.locator('.toggle-x')).toBeVisible();
+    await ribbon.click();
+    await expect(textarea).toHaveValue('![-](/tag/news)');
+
+    await ribbon.click();
+    await expect(toggle.locator('.toggle-x')).toBeVisible();
+    await toggle.click();
+    await expect(toggle.locator('.toggle-plus')).toBeVisible();
+    await ribbon.click();
+    await expect(textarea).toHaveValue('![+](/tag/news)');
+  });
+
   test('requires a link target', async ({ page }) => {
     await page.goto('/submit/text?debug=ADMIN', { waitUntil: 'networkidle' });
     const editor = page.locator('.fill-editor .editor');

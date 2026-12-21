@@ -320,7 +320,7 @@ export class EditorComponent {
    * Plain loadable images are left to the WYSIWYG editor.
    */
   readonly wysiwygEmbed = (el: HTMLElement, alt: string, url: string) => {
-    const special = alt === '=' || alt === '+' || this.editorService.getUrlType(url) === 'tag';
+    const special = ['=', '+', '-'].includes(alt) || this.editorService.getUrlType(url) === 'tag';
     if (!special && this.wysiwygImage(url) && this.admin.getEmbedPluginsForUrl(url).every(p => p.tag === 'plugin/image')) return undefined;
     const markdown = `![${alt.replace(/[\\\[\]]/g, '\\$&')}](<${url.replace(/[<>\s]/g, encodeURIComponent)}>)`;
     // Destroy the cards and lenses when the image node is removed, not just the hydrator subscriptions

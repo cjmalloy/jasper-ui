@@ -91,6 +91,32 @@ describe('WysiwygComponent', () => {
     fixture.destroy();
   });
 
+  it('writes ![-] when an embed toggle is opened and ![+] when closed', async () => {
+    const fixture = TestBed.createComponent(WysiwygComponent);
+    const rendered = vi.fn();
+    fixture.componentRef.setInput('renderEmbed', (el: HTMLElement, alt: string) => {
+      rendered();
+      el.innerHTML = `<span class="toggle toggle-embed"><span class="toggle-x" style="display: ${alt === '-' ? 'block' : 'none'}">✕</span></span>`;
+      const x = el.querySelector<HTMLElement>('.toggle-x')!;
+      el.querySelector('.toggle')!.addEventListener('click', () => x.style.display = x.style.display === 'block' ? 'none' : 'block');
+      return () => {};
+    });
+    const onChange = vi.fn();
+    fixture.componentInstance.registerOnChange(onChange);
+    fixture.componentInstance.writeValue('![+](https://example.com)');
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const toggle = () => fixture.nativeElement.querySelector('.toggle') as HTMLElement;
+    const first = toggle();
+    first.click();
+    expect(onChange).toHaveBeenLastCalledWith('![-](https://example.com)');
+    expect(toggle()).toBe(first);
+    first.click();
+    expect(onChange).toHaveBeenLastCalledWith('![+](https://example.com)');
+    expect(rendered).toHaveBeenCalledTimes(1);
+    fixture.destroy();
+  });
+
   it('keeps escaped dollars after undoing a delete', async () => {
     const md = 'Price \\$5 and \\$6';
     expect(await markdown(md, true, editor => {
