@@ -25,6 +25,7 @@ body.light-theme {
   --warning: #883;
   --mod: #136500;
   --card: #f3ebc7;
+  --card-dragging: #ede7dc;
   --placeholder: #efebdf;
   --deleting: #ffa9a9;
   --quote: #af5800;
@@ -35,19 +36,29 @@ body.light-theme {
   &,
   .embed::backdrop,
   figure::backdrop,
-  .editor.fullscreen app-md {
+  .editor.fullscreen > .preview {
     background-color: var(--bg);
-    background-image: url("../assets/bg-light.png");
+    background-image: url("assets/bg-light.png");
     background-blend-mode: darken;
+  }
+
+  ngx-monaco-editor,
+  ngx-monaco-diff-editor {
+    background: var(--vscode-editor-background, #fffffe);
   }
 
   .link-style {
     color: blue;
   }
 
+  .parent-link {
+    color: var(--info) !important;
+  }
+
   a:active {
     color: var(--text);
   }
+
   .debug footer p {
     filter: brightness(3);
   }
@@ -96,7 +107,7 @@ body.light-theme {
     background-color: var(--blue);
 
     .logo {
-      background-image: url("../assets/jasper-light.png");
+      background-image: url("assets/jasper-light.png");
     }
 
     & > a {
@@ -105,7 +116,7 @@ body.light-theme {
       }
 
       &.current-tab {
-        background-image: url("../assets/bg-light.png");
+        background-image: url("assets/bg-light.png");
         background-blend-mode: darken;
       }
     }
@@ -116,8 +127,6 @@ body.light-theme {
   }
 
   .sidebar {
-    transform: translateY(-1px);
-    border-top: 1px solid var(--border);
     border-left: 1px dashed var(--border);
     border-bottom: 1px dashed var(--border);
     backdrop-filter: grayscale(1) contrast(0.2) brightness(1.5) blur(6px);

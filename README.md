@@ -2,8 +2,10 @@
 Reference client for Jasper KM.
 
 [![Build & Test](https://github.com/cjmalloy/jasper-ui/actions/workflows/test.yml/badge.svg)](https://cjmalloy.github.io/jasper-ui/reports/latest-vitest)
+[![Coverage](https://img.shields.io/endpoint?url=https://cjmalloy.github.io/jasper-ui/reports/latest-coverage/badge.json)](https://cjmalloy.github.io/jasper-ui/reports/latest-coverage/)
 [![Playwright](https://github.com/cjmalloy/jasper-ui/actions/workflows/playwright.yml/badge.svg)](https://cjmalloy.github.io/jasper-ui/reports/latest-playwright)
-[![Artifact Hub](https://img.shields.io/endpoint?url=https://artifacthub.io/badge/repository/jasper)](https://artifacthub.io/packages/helm/jasper/jasper-ui)
+[![Dependabot](https://img.shields.io/endpoint?url=https://cjmalloy.github.io/jasper-ui/reports/dependabot-badge.json)](https://github.com/cjmalloy/jasper-ui/security/dependabot)
+[![Artifact Hub](https://img.shields.io/endpoint?url=https://artifacthub.io/badge/repository/jasper-ui)](https://artifacthub.io/packages/helm/jasper/jasper-ui)
 
 Jasper-UI is the reference client for the
 [Jasper Knowledge Management Server](https://github.com/cjmalloy/jasper)
@@ -53,13 +55,18 @@ Markdown editor with support for rendering both markdown and HTML.
 * Links of the form `![+](www.example.com)` will add a toggle button that will expand to show the contents
   of the Ref if it exists, or attempt to show the content directly if it is an image, audio, video, and embeddable
   sites.
+* Links of the form `![-](www.example.com)` are the same as `![+]`, but start expanded.
 * Links of the form `![](/tag/query)` will add results of a tag query inline.
+
+
 ### Tag Query Page
 * Perform any tag query while performing a full text search and multi-column sort
 * Displays title from tag Ext if present
 * Displays sidebar markdown from tag Ext if present
 * Displays pinned Refs from tag Ext if present
 * Adds Modmail button that sends a DM to `plugin/inbox/tag`
+
+
 ### Mods
 1. **Root Mod:**
    1. **Pinned links:** Display these links at the top of this tag's page.
@@ -70,8 +77,7 @@ Markdown editor with support for rendering both markdown and HTML.
 2. **User:** (matches `user/`) Store user generated data:
    1. Inbox: last notified time (for use with the inbox plugin)
    2. Subscriptions: List of tags to show on your home page
-   3. Themes: (optional) Override the theme for the entire site. Will cause custom tag themes
-   to be ignored.
+   3. Themes: (optional) Override the theme for the entire site. Will cause custom tag themes to be ignored.
 3. **Home Page:** Enables a home page where you can subscribe to various tags or queries and
 see them on a personalized dashboard.
 4. **Inbox:** Enables notifications when installed. You receive a notification when someone posts a
@@ -129,8 +135,8 @@ layout. This plugin will be suggested when you submit a link ending in an image 
 20. **Wiki:** Enables adding Wiki Refs when installed. When creating a wiki the URL will be
 `wiki://Page_name`. You can link to a Wiki page using the double `[[bracket syntax]]` in all
 markdown fields. Does not add data to the Ref.
-21. **Blog:** View and organize collections of blog posts with tag-based filtering and
-title/body formatting.
+21. **Blog:** View and organize collections of blog posts with tag-based filtering,
+title/body formatting, and inline comments and replies.
 22. **Chat:** Real-time chat rooms where multiple users can message each other. Includes chatroom
 embeds, a user lobby for tracking online users, and optional video call support.
 23. **Kanban:** Organize tasks on a visual board with customizable columns (To Do, In Progress,
@@ -143,9 +149,37 @@ source of this Ref is the URL to be reposted.
 27. **Hide:** Mark Refs as hidden for the current user.
 28. **Save:** Save Refs to a personal list for the current user.
 29. **Mark as Read:** Track read status for Refs across multiple sessions.
-30. **AI:** Send Refs to an AI for responses. Includes support for DALL·E image generation,
-a Navi chat assistant, automatic summarization, and translation. Configurable LLM settings
-with optional web search context.
+30. **AI:** Send Refs to an AI for responses, including images, audio, video, and PDFs.
+Includes support for DALL·E and Neo Banana image generation, a Navi chat assistant,
+automatic summarization, and translation. Configurable LLM settings with optional web search
+context. In **Settings → Setup → config**, edit a mod's admin settings alongside its default
+values. Navi merges `plugin/llm` defaults, the admin-only `plugin/delta/ai/navi.config.llm`
+overrides, and the Ref's `plugin/llm` settings in that order. Navi and AI prompts with explicit permissions
+can call Jasper under `/api/v1/` and `/pub/api/v1/`. Writes under `/api/v1/` send a
+matching CSRF cookie and header, since the script is not a browser.
+The `jasper_docs` tool returns condensed YAML docs for those endpoints, inlined in `tools.ts`.
+By default tools have the access of an anonymous request, so the server's
+`JASPER_DEFAULT_ROLE` and default access lists are the floor for every tool call; the
+development Compose files set `ROLE_ADMIN` and should not be used with tools. Set `role`, `read`, `write`, `tagRead`, and `tagWrite`
+for restricted grants capped at the author's permissions. Only the AI and Navi admin forms
+control the `User-Tag` sent to Jasper. **Inherit user tag** (`inheritUserTag`) lets the AI
+act on the author's behalf with all of the author's permissions. Turn it off to select a fixed
+`+user/...` or `_user/...` account (`aiUserTag`) instead. Jasper grants the full permissions
+of the selected account, and permission requests are disabled. Since anyone who can add
+the author's user tag to a Ref can prompt as that author, only inherit the user tag when user tags
+are not shared. Leave both options unset to use restricted grants.
+Use a least-privileged account: tool results are sent to the provider and can appear in replies.
+Extra Refs and Exts returned in the AI bundle are saved through the same
+capped `jasper` tool, and failures are attached as logs.
+The model can call `request_auth` before making a Jasper call or after a denial.
+Denied calls return the error and suggested permissions, but the model decides
+which permissions to request, if any. Only `request_auth`
+adds `plugin/llm/request` to the original prompt; it never grants access. In the plugin UI
+on that prompt, the author can choose **OK** to merge the listed permissions into the Ref's `plugin/llm`
+settings or **Cancel** to dismiss the request without changing permissions. Set
+`plugin/llm.config.askPermission` to `false` to return only the error and disable `request_auth`.
+Stored Responses conversations resume from the private `_plugin/ai` on the parent reply
+only when the author, AI configuration, and permission scope match.
 31. **Delta:** Apply server-side scripts to transform Refs. Includes a scheduler for running
 scripts on configurable intervals.
 32. **RSS/Atom Feed:** Import entries from an RSS or Atom feed. The feed will be scraped on an
@@ -173,13 +207,35 @@ Adds a modlist tab to the inbox for reviewing unmoderated posts.
 integrated chatroom for game commentary.
 47. **Backgammon:** Play backgammon with piece dragging, dice rolling, game replay controls, and
 customizable player names.
-48. **Help Popups:** Enable contextual help popups that guide users through different parts of
+48. **JezzBall:** Play a faithful remake of the classic JezzBall game with level progression,
+saved games, and score tracking.
+49. **Help Popups:** Enable contextual help popups that guide users through different parts of
 the application.
-49. **Map:** View Refs on an interactive map. Includes GeoJSON and GeoPackage support for point,
-line, polygon, and multi-geometry data.
-50. **Drafts:** Save edits to a Ref before publishing, then commit or revert them later.
-51. **Duration:** Store media duration metadata in a tag and display it in the Ref info area.
-52. **Grid:** View query results in a configurable multi-column grid.
+50. **Map:** View Refs on an interactive map. Includes GeoJSON and GeoPackage support for point,
+line, polygon, and multi-geometry data. Addresses can be searched with OpenStreetMap (Nominatim),
+Photon, or Google Maps geocoding. A self-hosted Photon URL must be added to `CSP_CONNECT_SRC`.
+51. **Drafts:** Save edits to a Ref before publishing, then commit or revert them later.
+52. **Duration:** Store media duration metadata in a tag and display it in the Ref info area.
+53. **Grid:** View query results in a configurable multi-column grid.
+54. **Guitar Tab:** Display plain text tablature for guitar, bass, drums or any number of strings, and chord sheets.
+Whitespace alignment is kept and bars reflow to fit the screen, repeating the string names on
+each row. Chord lines above and lyrics or other annotations below a staff stay aligned with it.
+Chord sheets are supported too: chords stay above their lyrics as lines reflow, and section
+headers, chord fingerings and lines wrapped by copy and paste are recognized. Prints cleanly.
+
+### Mod API
+Mod scripts can use the `window.jasper` global, which is set before mods load:
+
+| Field     | Description                                                                                         |
+|-----------|-----------------------------------------------------------------------------------------------------|
+| `lib`     | Load shared libraries                              .                                                |
+| `libSync` | Get a library that has already loaded, or `undefined`.                                              |
+| `libs`    | Versions of the loaded libraries, by name.                                                          |
+| `config`  | Client config, such as the `api` URL.                                                               |
+| `store`   | App state as Angular signals, such as `store.account` and `store.origins`.                          |
+| `bus`     | Fire app events.                                                                                    |
+| `actions` | UI operations which fire events and refresh views, such as `event`, `tag`, `respond` and `download`. |
+| `api`     | Raw server API: `refs`, `exts`, `users`, `plugins`, `templates`, `tagging`, `fn`, `origins`, `proxy`, `graph`, `backups` and `profiles`. |
 
 ## Coming Soon
 1. **Voting:** Enables voting and sorting by vote when installed. Requires additions to the user
@@ -200,15 +256,16 @@ disputed, paid).
 7. **Table:** Create and edit spreadsheet-style tables with CSV data in Refs.
 8. **Poll:** Create multiple-choice polls and view results. Voting is done by adding a Ref
 response for each poll option.
-9. **Archive:** Generate and use external archive/unpaywalled links (e.g., archive.ph, 12ft.io) for Refs.
-10. **HTML Editor:** Format Ref comments as HTML instead of Markdown.
-11. **Chart:** Render tabular data as a graph in the embed viewer. When the `plugin/chart` is
+9. **HTML Editor:** Format Ref comments as HTML instead of Markdown.
+10. **Chart:** Render tabular data as a graph in the embed viewer. When the `plugin/chart` is
 applied to a Ref, add fields to define the chart type, labels, and data location. Adds an
 optional field to the Ref to use for the tabular data, if this is unspecified the URL of the
 Ref will be used to point to a TSV file.
-12. **Analytics:** Enables engagement tracking when installed. Reports links clicked, Refs expanded,
+11. **Analytics:** Enables engagement tracking when installed. Reports links clicked, Refs expanded,
 Ref action taken, Refs viewed, and queries searched. Adds data to the Ref to override analytic
 tracking for that ref.
+12. **Clipboard:** Manage in-browser clipboard bubbles for copied Refs, tags, queries, bookmarks,
+and local-only images.
 
 ## Deployment
 Jasper-UI is available in the following distributions:
@@ -224,7 +281,13 @@ file will be generated from environment variables:
 | `title`          | `JASPER_TITLE`           | Name to display in the title bar.                                                                 | `Jasper`                                                                                                |
 | `version`        | `JASPER_VERSION`         | Version string to display as a tooltip in the footer.                                             | `v1.0.0`                                                                                                |
 | `api`            | `JASPER_API`             | URL of the API server (no trailing slash)                                                         | `//jasperkm.info`                                                                                       |
-|                  | `JASPER_API_PROXY`       | Backend host to proxy on `/api`. Sets `JASPER_API` to `.`                                         | `http://web:80`                                                                                         |
+|                  | `JASPER_API_PROXY`       | Backend host to proxy on `/api`. Sets `JASPER_API` to `.`. The `Authorization` header is forwarded unchanged. | `http://web:80`                                                                                         |
+|                  | `JASPER_PROXY_USER_TAG`  | Value for the `User-Tag` header sent to `JASPER_API_PROXY`. Blank (default) strips it.            |                                                                                                         |
+|                  | `JASPER_PROXY_USER_ROLE` | Value for the `User-Role` header sent to `JASPER_API_PROXY`. Blank (default) strips it.           |                                                                                                         |
+|                  | `JASPER_PROXY_READ_ACCESS` | Value for the `Read-Access` header sent to `JASPER_API_PROXY`. Blank (default) strips it.         |                                                                                                         |
+|                  | `JASPER_PROXY_WRITE_ACCESS` | Value for the `Write-Access` header sent to `JASPER_API_PROXY`. Blank (default) strips it.        |                                                                                                         |
+|                  | `JASPER_PROXY_TAG_READ_ACCESS` | Value for the `Tag-Read-Access` header sent to `JASPER_API_PROXY`. Blank (default) strips it.     |                                                                                                         |
+|                  | `JASPER_PROXY_TAG_WRITE_ACCESS` | Value for the `Tag-Write-Access` header sent to `JASPER_API_PROXY`. Blank (default) strips it.    |                                                                                                         |
 | `logout`         | `JASPER_LOGOUT`          | Optional URL to log out.                                                                          | `//jasperkm.info/oauth2/sign_out?rd=https%3A%2F%2Fauth.jasperkm.info%2Fauthn%2Fauthentication%2Flogout` |
 | `login`          | `JASPER_LOGIN`           | Optional URL to log in. A redirect (`?rd=`) will be appended with the current page.               | `//jasperkm.info/oauth2/sign_in`                                                                        |
 | `signup`         | `JASPER_SIGNUP`          | Optional URL to sign up.                                                                          | `https://auth.jasperkm.info/authn/registration/form`                                                    |
@@ -237,9 +300,12 @@ file will be generated from environment variables:
 | `maxPlugins`     | `JASPER_MAX_PLUGINS`     | Maximum number of plugins to load before giving up and writing an error to the console.           | `1000`                                                                                                  |
 | `maxTemplates`   | `JASPER_MAX_TEMPLATES`   | Maximum number of templates to load before giving up and writing an error to the console.         | `1000`                                                                                                  |
 | `maxOrigins`     | `JASPER_MAX_ORIGINS`     | Maximum number of origins to load before giving up and writing an error to the console.           | `1000`                                                                                                  |
+| `maxEmbedNesting` | `JASPER_MAX_EMBED`      | Maximum nested embed depth.                                                                       | `3`                                                                                                     |
 | `fetchBatch`     | `JASPER_FETCH_BATCH`     | Batch size for fetching plugins, templates, and origins.                                          | `50`                                                                                                    |
 | `token`          | `JASPER_TOKEN`           | Set client bearer token.                                                                          |                                                                                                         |
 | `prefetch`       | `JASPER_PREFETCH`        | Prefetch proxied urls. Needed when not using cookies as image requests will not be authenticated. | `false`                                                                                                 |
+| `pwa`            | `JASPER_PWA`             | Enable the progressive web app service worker and manifest.                                       | `false`                                                                                                 |
+| `installDefaults` | `JASPER_INSTALL_DEFAULTS` | Install the default mods the first time an admin loads an empty origin. Defaults to `true`.     | `false`                                                                                                 |
 |                  | `BASE_HREF`              | Set the base href for the SPA.                                                                    | `/j/`                                                                                                   |
 |                  | `JASPER_LOCALE`          | One of 'en', or 'ja'. Default is 'en'.                                                            | `ja'`                                                                                                   |
 |                  | `CSP_DEFAULT_SRC`        | Additional URLS to add to the default content security policy.                                    | `https://accounts.google.com https://www.googleapis.com`                                                |
@@ -278,7 +344,7 @@ Run `ng build` to build the project. The build artifacts will be stored in the
 
 ### Running unit tests
 
-Run `ng test` to execute the unit tests via [Karma](https://karma-runner.github.io).
+Run `ng test` to execute the unit tests via [Vitest](https://vitest.dev/).
 
 ### Running end-to-end tests
 

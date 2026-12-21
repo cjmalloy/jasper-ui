@@ -1,80 +1,32 @@
 /// <reference types="vitest/globals" />
-import { provideHttpClient, withInterceptorsFromDi } from '@angular/common/http';
+import { provideHttpClient, withInterceptorsFromDi, withXhr } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
+import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { OverlayContainer } from '@angular/cdk/overlay';
 import { ReactiveFormsModule, UntypedFormControl, UntypedFormGroup } from '@angular/forms';
 import { provideRouter } from '@angular/router';
-import { isEqual } from 'lodash-es';
-import { NGX_MONACO_EDITOR_CONFIG } from 'ngx-monaco-editor';
-import { of } from 'rxjs';
+import { NEVER, of, ReplaySubject, throwError } from 'rxjs';
+import { provideJasperFormly } from '../../../formly/formly.config';
+import { Mod } from '../../../model/tag';
+import { Template } from '../../../model/template';
 import { AdminService } from '../../../service/admin.service';
-import { modId } from '../../../util/format';
+import { PluginService } from '../../../service/api/plugin.service';
+import { TemplateService } from '../../../service/api/template.service';
+import { Store } from '../../../store/store';
 
 import { SettingsSetupPage } from './setup.component';
+
+function mapTemplate(version: number, color: string, description = 'Map'): Template {
+  return { tag: 'map', name: 'Map', config: { mod: 'Map', version, description, mapStyle: { color } } };
+}
 
 describe('SettingsSetupPage', () => {
   let component: SettingsSetupPage;
   let fixture: ComponentFixture<SettingsSetupPage>;
-  let overlayContainer: OverlayContainer;
-  let overlayContainerElement: HTMLElement;
   let admin: any;
-  const preview = {
-    mod: 'Wiki',
-    current: { plugin: [] },
-    proposed: { plugin: [] },
-    target: { plugin: [] },
-    conflict: false,
-  } as any;
+  let status: any;
 
   beforeEach(async () => {
-    admin = {
-      init$: of(null),
-      getPlugin(tag?: string) { return tag === 'plugin/mod' ? { tag } : undefined; },
-      getTemplate(tag?: string) { return tag === 'config/diff' ? { tag } : undefined; },
-      getMod() { return preview.target; },
-      needsUpdate(def: any, status: any) {
-        if (def?.config?.version !== undefined) {
-          if (status?.config?.version === undefined) return true;
-          if (def.config.version !== status.config.version) {
-            return def.config.version > status.config.version;
-          }
-          return false;
-        }
-        return !isEqual(def?.config || {}, status?.config || {});
-      },
-      getInstalledMod(mod: string) {
-        return admin.status.modRefs[mod]?.plugins?.['plugin/mod'];
-      },
-      getCurrentMod(mod: string) {
-        const base = admin.getInstalledMod(mod) || admin.getMod(mod) || {};
-        const basePluginTags = new Set((base.plugin || []).map((entry: any) => entry.tag));
-        const baseTemplateTags = new Set((base.template || []).map((entry: any) => entry.tag));
-        return {
-          ...base,
-          plugin: [...Object.values(admin.status.plugins), ...Object.values(admin.status.disabledPlugins)]
-            .filter((entry: any) => entry && (modId(entry) === mod || basePluginTags.has(entry.tag)))
-            .map((entry: any) => ({ ...entry, origin: '' })),
-          template: [...Object.values(admin.status.templates), ...Object.values(admin.status.disabledTemplates)]
-            .filter((entry: any) => entry && (modId(entry) === mod || baseTemplateTags.has(entry.tag)))
-            .map((entry: any) => ({ ...entry, origin: '' })),
-        };
-      },
-      loadAllModRefs$: vi.fn(() => of(null)),
-      install$() { return of(null); },
-      logModReceipt$: vi.fn(() => of(null)),
-      installMod$: vi.fn(() => of(null)),
-      deleteMod$() { return of(null); },
-      deletePlugin$: vi.fn(() => of(null)),
-      installPlugin$: vi.fn(() => of(null)),
-      updatePlugin$: vi.fn(() => of(null)),
-      deleteTemplate$: vi.fn(() => of(null)),
-      installTemplate$: vi.fn(() => of(null)),
-      updateTemplate$: vi.fn(() => of(null)),
-      updateMod$: vi.fn(() => of(null)),
-      def: { plugins: {}, templates: {} },
-      status: { plugins: {}, templates: {}, disabledPlugins: {}, disabledTemplates: {}, modRefs: {} }
-    };
     await TestBed.configureTestingModule({
       imports: [
         ReactiveFormsModule,
@@ -83,32 +35,43 @@ describe('SettingsSetupPage', () => {
       providers: [
         {
           provide: AdminService,
-          useValue: admin,
+          useFactory: () => (status = { plugins: {}, templates: {}, disabledPlugins: {}, disabledTemplates: {}, receipts: {} }, admin = {
+                init$: of(null),
+                ready$: of(null),
+                reload$: vi.fn(() => admin.ready$ = of(null)),
+                loadModChanges$: vi.fn(() => of(null)),
+                getPlugin() { },
+                getTemplate() { },
+                getPluginAdminForm: (tag: string, field = 'adminForm') => status.plugins[tag]?.config?.[field] || [],
+                getTemplateAdminForm: (tag: string, field = 'adminForm') => status.templates[tag]?.config?.[field] || [],
+                getMod() { },
+                getInstalledMod() { },
+                loadDefaults: vi.fn(),
+                updateMod$: vi.fn(() => of(null)),
+                noMods: vi.fn(() => false),
+                installingDefaults: signal(false),
+                loading: signal(false),
+                installDefaultsAndReload$: vi.fn(() => admin.ready$ = of(null)),
+                def: { plugins: {}, templates: {} },
+                status: () => status,
+                themes: () => [],
+            })
         },
-        provideHttpClient(withInterceptorsFromDi()),
+        provideHttpClient(withXhr(), withInterceptorsFromDi()),
         provideHttpClientTesting(),
         provideRouter([]),
-        {
-          provide: NGX_MONACO_EDITOR_CONFIG,
-          useValue: {}
-        },
+        provideJasperFormly(),
       ],
     }).compileComponents();
 
     fixture = TestBed.createComponent(SettingsSetupPage);
     component = fixture.componentInstance;
-    overlayContainer = TestBed.inject(OverlayContainer);
-    overlayContainerElement = overlayContainer.getContainerElement();
     component.adminForm = new UntypedFormGroup({
       mods: new UntypedFormGroup({
         root: new UntypedFormControl(),
       }),
     });
     fixture.detectChanges();
-  });
-
-  afterEach(() => {
-    vi.restoreAllMocks();
   });
 
   it('should create', () => {
@@ -136,7 +99,7 @@ describe('SettingsSetupPage', () => {
   });
 
   it('should select installed experimental mods even when experiments are disabled', () => {
-    admin.status.plugins['plugin/lab'] = {
+    status.plugins['plugin/lab'] = {
       tag: 'plugin/lab',
       origin: '@local',
       config: { mod: 'Lab', experimental: true },
@@ -157,694 +120,351 @@ describe('SettingsSetupPage', () => {
     expect(component.adminForm.value.mods['plugin/lab']).toBe(true);
   });
 
-  it('should preload installed mod receipts on setup page load', async () => {
-    admin.def.plugins['plugin/wiki'] = {
-      tag: 'plugin/wiki',
-      config: { mod: 'Wiki' },
-    };
-    admin.status.plugins['plugin/wiki'] = {
-      tag: 'plugin/wiki',
-      origin: '@local',
-      config: { mod: 'Wiki' },
-    };
+  describe('loadModChanges', () => {
+    const el = () => fixture.nativeElement as HTMLElement;
 
-    fixture = TestBed.createComponent(SettingsSetupPage);
-    component = fixture.componentInstance;
-    fixture.detectChanges();
-
-    expect(admin.loadAllModRefs$).toHaveBeenCalled();
-  });
-
-  it('should preload installed mod receipts on setup page load with special-character mod ids', async () => {
-    admin.def.plugins['plugin/mod'] = {
-      tag: 'plugin/mod',
-      config: { mod: '🎁️ Store' },
-    };
-    admin.status.plugins['plugin/mod'] = {
-      tag: 'plugin/mod',
-      origin: '@local',
-      config: { mod: '🎁️ Store' },
-    };
-
-    fixture = TestBed.createComponent(SettingsSetupPage);
-    component = fixture.componentInstance;
-    fixture.detectChanges();
-
-    expect(admin.loadAllModRefs$).toHaveBeenCalled();
-  });
-
-  it('should preload mod receipts on setup page load when an edited template loses config.mod', async () => {
-    admin.def.templates['config/wiki'] = {
-      tag: 'config/wiki',
-      config: { mod: 'Wiki' },
-    };
-    admin.status.templates['config/wiki'] = {
-      tag: 'config/wiki',
-      origin: '@local',
-      config: { description: 'edited' },
-    };
-
-    fixture = TestBed.createComponent(SettingsSetupPage);
-    component = fixture.componentInstance;
-    fixture.detectChanges();
-
-    expect(admin.loadAllModRefs$).toHaveBeenCalled();
-  });
-
-  it('should open the merge diff in a popup', () => {
-    admin.getMod = () => preview.target;
-    admin.status.plugins['plugin/wiki'] = {
-      tag: 'plugin/wiki',
-      origin: '@local',
-      config: { mod: 'Wiki', version: 1 },
-      _needsUpdate: true,
-    };
-    component.diffMod({ tag: 'plugin/wiki', config: { mod: 'Wiki' } } as any);
-    fixture.detectChanges();
-
-    expect(overlayContainerElement.querySelector('.merge-popup')).toBeTruthy();
-    expect(overlayContainerElement.textContent).toContain('Wiki');
-  });
-
-  it('should close the merge popup when cancelled', () => {
-    admin.getMod = () => preview.target;
-    admin.status.plugins['plugin/wiki'] = {
-      tag: 'plugin/wiki',
-      origin: '@local',
-      config: { mod: 'Wiki', version: 1 },
-      _needsUpdate: true,
-    };
-    component.diffMod({ tag: 'plugin/wiki', config: { mod: 'Wiki' } } as any);
-    fixture.detectChanges();
-
-    component.cancelMerge();
-    fixture.detectChanges();
-
-    expect(component.mergeState).toBeUndefined();
-    expect(overlayContainerElement.querySelector('.merge-popup')).toBeFalsy();
-  });
-
-  it('should flag locally edited mods using the installed mod ref bundle', () => {
-    admin.status.plugins['plugin/wiki'] = {
-      tag: 'plugin/wiki',
-      origin: '@local',
-      config: { mod: 'Wiki', version: 2, description: 'edited' },
-    };
-    admin.status.modRefs.Wiki = {
-      url: 'mod:Wiki',
-      origin: '@local',
-      plugins: {
-        'plugin/mod': {
-          plugin: [{
-            tag: 'plugin/wiki',
-            config: { mod: 'Wiki', version: 2 },
-          }],
-        },
-      },
-    };
-
-    expect(component.modModified({ tag: 'plugin/wiki', config: { mod: 'Wiki' } } as any)).toBe(true);
-  });
-
-  it('should log each changed plugin/template once when the modified indicator is shown', () => {
-    const log = vi.spyOn(console, 'log').mockImplementation(() => {});
-    const wikiConfig = { tag: 'plugin/wiki', config: { mod: 'Wiki' } } as any;
-    admin.status.plugins['plugin/wiki'] = {
-      tag: 'plugin/wiki',
-      origin: '@local',
-      config: { mod: 'Wiki', version: 2, description: 'edited' },
-    };
-    admin.status.templates['config/wiki'] = {
-      tag: 'config/wiki',
-      origin: '@local',
-      config: { mod: 'Wiki', description: 'edited template' },
-    };
-    admin.status.modRefs.Wiki = {
-      url: 'mod:Wiki',
-      origin: '@local',
-      plugins: {
-        'plugin/mod': {
-          plugin: [{
-            tag: 'plugin/wiki',
-            config: { mod: 'Wiki', version: 2 },
-          }],
-          template: [{
-            tag: 'config/wiki',
-            config: { mod: 'Wiki' },
-          }],
-        },
-      },
-    };
-
-    expect(component.modModified(wikiConfig)).toBe(true);
-    expect(component.modModified(wikiConfig)).toBe(true);
-
-    expect(log).toHaveBeenCalledTimes(2);
-    expect(log).toHaveBeenNthCalledWith(1, 'Has custom changes:', 'plugin/wiki');
-    expect(log).toHaveBeenNthCalledWith(2, 'Has custom changes:', 'config/wiki');
-  });
-
-  it('should re-log modified indicators after setup state is reloaded', () => {
-    const log = vi.spyOn(console, 'log').mockImplementation(() => {});
-    const wikiConfig = { tag: 'plugin/wiki', config: { mod: 'Wiki' } } as any;
-    admin.status.plugins['plugin/wiki'] = {
-      tag: 'plugin/wiki',
-      origin: '@local',
-      config: { mod: 'Wiki', version: 2, description: 'edited' },
-    };
-    admin.status.modRefs.Wiki = {
-      url: 'mod:Wiki',
-      origin: '@local',
-      plugins: {
-        'plugin/mod': {
-          plugin: [{
-            tag: 'plugin/wiki',
-            config: { mod: 'Wiki', version: 2 },
-          }],
-        },
-      },
-    };
-
-    expect(component.modModified(wikiConfig)).toBe(true);
-
-    component.init();
-
-    expect(component.modModified(wikiConfig)).toBe(true);
-    expect(log).toHaveBeenCalledTimes(2);
-  });
-
-  it('should keep modified state stable when unrelated mods change', () => {
-    const wikiConfig = { tag: 'plugin/wiki', config: { mod: 'Wiki' } } as any;
-    admin.status.plugins['plugin/wiki'] = {
-      tag: 'plugin/wiki',
-      origin: '@local',
-      config: { mod: 'Wiki', version: 2, description: 'edited' },
-    };
-    admin.status.modRefs.Wiki = {
-      url: 'mod:Wiki',
-      origin: '@local',
-      plugins: {
-        'plugin/mod': {
-          plugin: [{
-            tag: 'plugin/wiki',
-            config: { mod: 'Wiki', version: 2 },
-          }],
-        },
-      },
-    };
-
-    expect(component.modModified(wikiConfig)).toBe(true);
-
-    admin.status.plugins['plugin/other'] = {
-      tag: 'plugin/other',
-      origin: '@local',
-      config: { mod: 'Other', version: 1, description: 'edited' },
-    };
-    admin.status.modRefs.Other = {
-      url: 'mod:Other',
-      origin: '@local',
-      plugins: {
-        'plugin/mod': {
-          plugin: [{
-            tag: 'plugin/other',
-            config: { mod: 'Other', version: 1 },
-          }],
-        },
-      },
-    };
-
-    expect(component.modModified(wikiConfig)).toBe(true);
-  });
-
-  it('should flag locally edited mods when an edited template no longer carries config.mod', () => {
-    admin.status.templates['config/wiki'] = {
-      tag: 'config/wiki',
-      origin: '@local',
-      config: { description: 'edited' },
-    };
-    admin.status.modRefs.Wiki = {
-      url: 'mod:Wiki',
-      origin: '@local',
-      plugins: {
-        'plugin/mod': {
-          template: [{
-            tag: 'config/wiki',
-            config: { mod: 'Wiki', version: 1 },
-          }],
-        },
-      },
-    };
-
-    expect(component.modModified({ tag: 'config/wiki', config: { mod: 'Wiki' } } as any)).toBe(true);
-  });
-
-  it('should flag versioned mods without a receipt when setup falls back to a 2-way merge', () => {
-    admin.getMod = () => ({
-      plugin: [{ tag: 'plugin/wiki', config: { mod: 'Wiki', version: 2 } }],
-    });
-    admin.status.plugins['plugin/wiki'] = {
-      tag: 'plugin/wiki',
-      origin: '@local',
-      config: { mod: 'Wiki', version: 1, description: 'edited', generated: true, _parent: { test: true } },
-    };
-
-    expect(component.modModified({ tag: 'plugin/wiki', config: { mod: 'Wiki', version: 1 } } as any)).toBe(true);
-    expect(component.canDiffMod({ tag: 'plugin/wiki', config: { mod: 'Wiki', version: 1 } } as any)).toBe(true);
-    component.diffMod({ tag: 'plugin/wiki', config: { mod: 'Wiki', version: 1 } } as any);
-    expect(component.mergeState).toEqual(expect.objectContaining({
-      mod: 'Wiki',
-      needsReview: true,
-      conflict: false,
-    }));
-  });
-
-  it('should ignore unversioned mods without an installed mod ref in setup status', () => {
-    admin.getMod = () => ({
-      plugin: [{ tag: 'plugin/wiki', config: { mod: 'Wiki', version: 2 } }],
-    });
-    admin.status.plugins['plugin/wiki'] = {
-      tag: 'plugin/wiki',
-      origin: '@local',
-      config: { mod: 'Wiki', description: 'edited' },
-    };
-
-    expect(component.modModified({ tag: 'plugin/wiki', config: { mod: 'Wiki' } } as any)).toBe(false);
-    expect(component.canDiffMod({ tag: 'plugin/wiki', config: { mod: 'Wiki' } } as any)).toBe(false);
-  });
-
-  it('should hide the update action for unversioned mods with receipts when only local custom changes remain', () => {
-    admin.getMod = () => ({
-      plugin: [{ tag: 'plugin/wiki', config: { mod: 'Wiki', version: 2 } }],
-    });
-    admin.status.plugins['plugin/wiki'] = {
-      tag: 'plugin/wiki',
-      origin: '@local',
-      config: { mod: 'Wiki', description: 'edited' },
-      _needsUpdate: true,
-    };
-    admin.status.modRefs.Wiki = {
-      url: 'mod:Wiki',
-      origin: '@local',
-      plugins: {
-        'plugin/mod': {
-          plugin: [{
-            tag: 'plugin/wiki',
-            config: { mod: 'Wiki', version: 2 },
-          }],
-        },
-      },
-    };
-
-    expect(component.modModified({ tag: 'plugin/wiki', config: { mod: 'Wiki' } } as any)).toBe(true);
-    expect(component.hasPendingModUpdate({ tag: 'plugin/wiki', config: { mod: 'Wiki' } } as any)).toBe(false);
-    expect(component.canDiffMod({ tag: 'plugin/wiki', config: { mod: 'Wiki' } } as any)).toBe(true);
-  });
-
-  it('should skip custom-only unversioned receipt mods during update all', () => {
-    admin.getMod = () => ({
-      plugin: [{ tag: 'plugin/wiki', config: { mod: 'Wiki', version: 2 } }],
-    });
-    admin.status.plugins['plugin/wiki'] = {
-      tag: 'plugin/wiki',
-      origin: '@local',
-      config: { mod: 'Wiki', description: 'edited' },
-      _needsUpdate: true,
-    };
-    admin.status.modRefs.Wiki = {
-      url: 'mod:Wiki',
-      origin: '@local',
-      plugins: {
-        'plugin/mod': {
-          plugin: [{
-            tag: 'plugin/wiki',
-            config: { mod: 'Wiki', version: 2 },
-          }],
-        },
-      },
-    };
-
-    component.updateAll();
-
-    expect(admin.updateMod$).not.toHaveBeenCalled();
-    expect(component.submitted).toBe(true);
-  });
-
-  it('should not log when the modified indicator is not shown', () => {
-    const log = vi.spyOn(console, 'log').mockImplementation(() => {});
-    admin.status.plugins['plugin/wiki'] = {
-      tag: 'plugin/wiki',
-      origin: '@local',
-      config: { mod: 'Wiki', version: 1 },
-    };
-    admin.status.modRefs.Wiki = {
-      url: 'mod:Wiki',
-      origin: '@local',
-      plugins: {
-        'plugin/mod': {
-          plugin: [{
-            tag: 'plugin/wiki',
-            config: { mod: 'Wiki', version: 1 },
-          }],
-        },
-      },
-    };
-
-    expect(component.modModified({ tag: 'plugin/wiki', config: { mod: 'Wiki' } } as any)).toBe(false);
-    expect(log).not.toHaveBeenCalled();
-  });
-
-  it('should not mark a mod modified when only non-plugin/template bundle data differs', () => {
-    const log = vi.spyOn(console, 'log').mockImplementation(() => {});
-    admin.status.plugins['plugin/wiki'] = {
-      tag: 'plugin/wiki',
-      origin: '@local',
-      config: { mod: 'Wiki', version: 1 },
-    };
-    admin.getInstalledMod = () => ({
-      plugin: [{ tag: 'plugin/wiki', config: { mod: 'Wiki', version: 1 } }],
-    });
-    admin.getCurrentMod = () => ({
-      plugin: [{ tag: 'plugin/wiki', config: { mod: 'Wiki', version: 1 } }],
-      ref: [{ url: 'https://example.com', origin: '' }],
+    it('should show a loading placeholder until mod changes load', () => {
+      admin.loadModChanges$.mockReturnValue(NEVER);
+      component.loadModChanges();
+      fixture.detectChanges();
+      expect(el().querySelector('.buttons .mod-changes-loading')).toBeTruthy();
+      expect(el().querySelector('.mod-changes-error')).toBeNull();
     });
 
-    expect(component.modModified({ tag: 'plugin/wiki', config: { mod: 'Wiki' } } as any)).toBe(false);
-    expect(log).not.toHaveBeenCalled();
-  });
-
-  it('should not mark a mod modified when only config metadata fields differ after change detection', () => {
-    admin.status.plugins['plugin/wiki'] = {
-      tag: 'plugin/wiki',
-      origin: '@local',
-      modified: { toISO: () => '2024-01-02T00:00:00Z' },
-      modifiedString: '2024-01-02T00:00:00Z',
-      config: { mod: 'Wiki', version: 1 },
-    };
-    admin.status.modRefs.Wiki = {
-      url: 'mod:Wiki',
-      origin: '@local',
-      plugins: {
-        'plugin/mod': {
-          plugin: [{
-            tag: 'plugin/wiki',
-            modified: { toISO: () => '2024-01-01T00:00:00Z' },
-            modifiedString: '2024-01-01T00:00:00Z',
-            config: { mod: 'Wiki', version: 1 },
-          }],
-        },
-      },
-    };
-
-    expect(component.modModified({ tag: 'plugin/wiki', config: { mod: 'Wiki' } } as any)).toBe(false);
-  });
-
-  it('should not mark a mod modified when only _needsUpdate flag differs', () => {
-    admin.status.plugins['plugin/wiki'] = {
-      tag: 'plugin/wiki',
-      origin: '@local',
-      config: { mod: 'Wiki', version: 1 },
-      _needsUpdate: true,
-    };
-    admin.status.modRefs.Wiki = {
-      url: 'mod:Wiki',
-      origin: '@local',
-      plugins: {
-        'plugin/mod': {
-          plugin: [{
-            tag: 'plugin/wiki',
-            config: { mod: 'Wiki', version: 1 },
-          }],
-        },
-      },
-    };
-
-    expect(component.modModified({ tag: 'plugin/wiki', config: { mod: 'Wiki' } } as any)).toBe(false);
-  });
-
-
-  it('should ignore stale installed mod receipts when the mod is not currently installed', () => {
-    admin.status.modRefs.Wiki = {
-      url: 'internal:55555555-5555-4555-8555-555555555555',
-      origin: '@local',
-      plugins: {
-        'plugin/mod': {
-          plugin: [{
-            tag: 'plugin/wiki',
-            config: { mod: 'Wiki', version: 1 },
-          }],
-        },
-      },
-    };
-
-    expect(component.modModified({ tag: 'plugin/wiki', config: { mod: 'Wiki' } } as any)).toBe(false);
-  });
-
-  it('should set _customChanges=true on status config when the plugin has local edits', () => {
-    admin.status.plugins['plugin/wiki'] = {
-      tag: 'plugin/wiki',
-      origin: '@local',
-      config: { mod: 'Wiki', version: 2, description: 'edited' },
-    };
-    admin.status.modRefs.Wiki = {
-      url: 'mod:Wiki',
-      origin: '@local',
-      plugins: {
-        'plugin/mod': {
-          plugin: [{ tag: 'plugin/wiki', config: { mod: 'Wiki', version: 2 } }],
-        },
-      },
-    };
-
-    component.init();
-
-    expect(admin.status.plugins['plugin/wiki']._customChanges).toBe(true);
-  });
-
-  it('should set _customChanges=false on status config when there are no local edits', () => {
-    admin.status.plugins['plugin/wiki'] = {
-      tag: 'plugin/wiki',
-      origin: '@local',
-      config: { mod: 'Wiki', version: 2 },
-    };
-    admin.status.modRefs.Wiki = {
-      url: 'mod:Wiki',
-      origin: '@local',
-      plugins: {
-        'plugin/mod': {
-          plugin: [{ tag: 'plugin/wiki', config: { mod: 'Wiki', version: 2 } }],
-        },
-      },
-    };
-
-    component.init();
-
-    expect(admin.status.plugins['plugin/wiki']._customChanges).toBe(false);
-  });
-
-  it('should compute _customChanges once (??=) and not overwrite after the first clear()', () => {
-    // _customChanges uses ??= so it is set once on first clear() and never overwritten.
-    admin.status.plugins['plugin/wiki'] = {
-      tag: 'plugin/wiki',
-      origin: '',
-      config: { mod: 'Wiki', version: 2 },
-    };
-    admin.def.plugins['plugin/wiki'] = {
-      tag: 'plugin/wiki',
-      origin: '',
-      config: { mod: 'Wiki', version: 1 },  // differs from status → modified
-    };
-
-    component.init();
-    expect(admin.status.plugins['plugin/wiki']._customChanges).toBe(true);
-
-    // Even if def is updated to match, ??= keeps the first computed value.
-    admin.def.plugins['plugin/wiki'].config = { mod: 'Wiki', version: 2 };
-    component.init();
-    expect(admin.status.plugins['plugin/wiki']._customChanges).toBe(true);
-  });
-
-  it('should auto-apply target when local edits exist without a stored mod ref', () => {
-    admin.getMod = () => ({
-      plugin: [{ tag: 'plugin/wiki', config: { mod: 'Wiki', version: 2 } }],
-    });
-    admin.status.plugins['plugin/wiki'] = {
-      tag: 'plugin/wiki',
-      origin: '@local',
-      config: { mod: 'Wiki', version: 1, description: 'edited', generated: true, _parent: { test: true } },
-    };
-
-    expect((component as any).getModUpdatePreview('Wiki')).toEqual(expect.objectContaining({
-      needsReview: false,
-      conflict: false,
-    }));
-  });
-
-  it('should require review when the stored base still conflicts with admin edits', () => {
-    admin.getMod = () => ({
-      plugin: [{ tag: 'plugin/wiki', config: { mod: 'Wiki', version: 2 } }],
-    });
-    admin.status.plugins['plugin/wiki'] = {
-      tag: 'plugin/wiki',
-      origin: '@local',
-      config: { mod: 'Wiki', version: 1, description: 'edited' },
-    };
-    admin.status.modRefs.Wiki = {
-      url: 'mod:Wiki',
-      origin: '@local',
-      plugins: {
-        'plugin/mod': {
-          plugin: [{ tag: 'plugin/wiki', config: { mod: 'Wiki', version: 1 } }],
-        },
-      },
-    };
-
-    expect((component as any).getModUpdatePreview('Wiki')).toEqual(expect.objectContaining({
-      needsReview: true,
-      conflict: true,
-      reason: 'conflict',
-      diffBase: expect.objectContaining({
-        plugin: [expect.objectContaining({ tag: 'plugin/wiki', config: { mod: 'Wiki', version: 2 } })],
-      }),
-      proposed: expect.objectContaining({
-        plugin: [expect.objectContaining({ tag: 'plugin/wiki', config: { mod: 'Wiki', version: 1, description: 'edited' } })],
-      }),
-    }));
-  });
-
-  it('should preserve needsUpdate metadata after opening a mod diff preview', () => {
-    admin.getMod = () => ({
-      plugin: [{ tag: 'plugin/wiki', config: { mod: 'Wiki', version: 2 } }],
-    });
-    admin.status.plugins['plugin/wiki'] = {
-      tag: 'plugin/wiki',
-      origin: '@local',
-      config: { mod: 'Wiki', version: 1 },
-      _needsUpdate: true,
-    };
-    admin.status.modRefs.Wiki = {
-      url: 'mod:Wiki',
-      origin: '@local',
-      plugins: {
-        'plugin/mod': {
-          plugin: [{ tag: 'plugin/wiki', config: { mod: 'Wiki', version: 1 } }],
-        },
-      },
-    };
-
-    component.diffMod({ tag: 'plugin/wiki', config: { mod: 'Wiki' } } as any);
-
-    expect(admin.status.plugins['plugin/wiki']._needsUpdate).toBe(true);
-    expect(admin.status.plugins['plugin/wiki'].config?.mod).toBe('Wiki');
-  });
-
-  it('should reconcile plugin and template changes when applying a mod update', () => {
-    component.mergeState = {
-      mod: 'Wiki',
-      current: { plugin: [] },
-      target: { template: [{ tag: 'config/wiki', config: { mod: 'Wiki' } }] },
-      proposed: { template: [{ tag: 'config/wiki', config: { mod: 'Wiki' } }] },
-      diffBase: { plugin: [] },
-      needsReview: true,
-      conflict: false,
-    };
-
-    component.applyMerge({ template: [{ tag: 'config/wiki', config: { mod: 'Wiki' } }] } as any);
-
-    expect(admin.updateMod$).toHaveBeenCalledWith('Wiki', { template: [{ tag: 'config/wiki', config: { mod: 'Wiki' } }] }, { template: [{ tag: 'config/wiki', config: { mod: 'Wiki' } }] }, expect.any(Function));
-  });
-
-  it('should restore cleared config fields before applying an edited mod diff', () => {
-    component.mergeState = {
-      mod: 'Wiki',
-      current: { plugin: [] },
-      target: {
-        plugin: [{ tag: 'plugin/wiki', config: { mod: 'Wiki', version: 2, generated: true, _parent: { test: true } } }],
-      },
-      proposed: {
-        plugin: [{ tag: 'plugin/wiki', config: { description: 'edited' } }],
-      },
-      diffBase: {
-        plugin: [{ tag: 'plugin/wiki', config: { mod: 'Wiki', version: 2, generated: true, _parent: { test: true } } }],
-      },
-      needsReview: true,
-      conflict: false,
-    };
-
-    component.applyMerge({ plugin: [{ tag: 'plugin/wiki', config: { description: 'edited' } }] } as any);
-
-    expect(admin.updateMod$).toHaveBeenCalledWith('Wiki', { plugin: [{ tag: 'plugin/wiki', config: { description: 'edited' } }] }, {
-      plugin: [{ tag: 'plugin/wiki', config: { mod: 'Wiki', version: 2, generated: true, _parent: { test: true } } }],
-    }, expect.any(Function));
-  });
-
-  it('should install new plugins from an edited mod diff without target metadata', () => {
-    component.mergeState = {
-      mod: 'Wiki',
-      current: { plugin: [] },
-      target: { plugin: [{ tag: 'plugin/wiki', config: { mod: 'Wiki', version: 2 } }] },
-      proposed: { plugin: [{ tag: 'plugin/new', config: { description: 'new plugin' } }] },
-      diffBase: { plugin: [{ tag: 'plugin/wiki', config: { mod: 'Wiki', version: 2 } }] },
-      needsReview: true,
-      conflict: false,
-    };
-
-    component.applyMerge({ plugin: [{ tag: 'plugin/new', config: { description: 'new plugin' } }] } as any);
-
-    expect(admin.updateMod$).toHaveBeenCalledWith('Wiki', { plugin: [{ tag: 'plugin/new', config: { description: 'new plugin' } }] }, {
-      plugin: [{ tag: 'plugin/wiki', config: { mod: 'Wiki', version: 2 } }],
-    }, expect.any(Function));
-  });
-
-  it('should disable 3-way merge when plugin/mod is not installed', () => {
-    admin.getPlugin = () => undefined;
-    admin.getMod = () => ({
-      plugin: [{ tag: 'plugin/wiki', config: { mod: 'Wiki', version: 2 } }],
-    });
-    admin.status.plugins['plugin/wiki'] = {
-      tag: 'plugin/wiki',
-      origin: '@local',
-      config: { mod: 'Wiki', version: 1, description: 'edited' },
-    };
-
-    expect((component as any).getModUpdatePreview('Wiki')).toEqual(expect.objectContaining({
-      needsReview: false,
-      conflict: false,
-      proposed: expect.objectContaining({
-        plugin: [expect.objectContaining({ tag: 'plugin/wiki', config: { mod: 'Wiki', version: 2 } })],
-      }),
-    }));
-  });
-
-  it('should disable diffing when config/diff is not installed', () => {
-    admin.getTemplate = () => undefined;
-    admin.getMod = () => preview.target;
-
-    component.diffMod({ tag: 'plugin/wiki', config: { mod: 'Wiki' } } as any);
-
-    expect(component.mergeState).toBeUndefined();
-    expect(component.canDiffMod({ tag: 'plugin/wiki', config: { mod: 'Wiki' }, _needsUpdate: true } as any)).toBe(false);
-  });
-
-  it('should log receipts after installing mods when store support is enabled by the save', () => {
-    admin.getPlugin = () => undefined;
-    admin.def.plugins = {
-      'plugin/mod': { tag: 'plugin/mod', config: { mod: '🎁️ Store' } },
-      'plugin/wiki': { tag: 'plugin/wiki', config: { mod: 'Wiki' } },
-    };
-    admin.getMod = (mod: string) => ({
-      plugin: [{ tag: mod === '🎁️ Store' ? 'plugin/mod' : 'plugin/wiki', config: { mod } }],
-    });
-    component.adminForm = new UntypedFormGroup({
-      mods: new UntypedFormGroup({
-        'plugin/mod': new UntypedFormControl(true),
-        'plugin/wiki': new UntypedFormControl(true),
-      }),
+    it('should hide the placeholder once mod changes load', () => {
+      expect(component.modChangesLoaded()).toBe(true);
+      expect(el().querySelector('.mod-changes-loading')).toBeNull();
+      expect(el().querySelector('.mod-changes-error')).toBeNull();
     });
 
-    component.install();
+    it('should show an error with retry if mod changes fail to load', () => {
+      admin.loadModChanges$.mockReturnValue(throwError(() => new Error('Network down')));
+      component.loadModChanges();
+      fixture.detectChanges();
+      expect(component.modChangesLoaded()).toBe(false);
+      expect(el().querySelector('.mod-changes-loading')).toBeNull();
+      expect(el().querySelector('.mod-changes-error')?.textContent).toContain('Network down');
 
-    expect(admin.installMod$).toHaveBeenCalledWith('🎁️ Store', expect.any(Function), false);
-    expect(admin.installMod$).toHaveBeenCalledWith('Wiki', expect.any(Function), false);
-    expect(admin.logModReceipt$).toHaveBeenCalledTimes(2);
+      admin.loadModChanges$.mockReturnValue(of(null));
+      (el().querySelector('.mod-changes-retry') as HTMLElement).click();
+      fixture.detectChanges();
+      expect(component.modChangesLoaded()).toBe(true);
+      expect(el().querySelector('.mod-changes-error')).toBeNull();
+    });
+
+    it('should wait for a reload started before reopening the page', () => {
+      const init$ = new ReplaySubject<any>(1);
+      admin.reload$ = () => admin.ready$ = init$;
+      component.reset();
+      fixture.destroy();
+      admin.loadModChanges$.mockClear();
+
+      fixture = TestBed.createComponent(SettingsSetupPage);
+      component = fixture.componentInstance;
+      const clear = vi.spyOn(component, 'clear');
+      fixture.detectChanges();
+      expect(admin.loadModChanges$).not.toHaveBeenCalled();
+      expect(component.modChangesLoaded()).toBe(false);
+
+      init$.next(null);
+      init$.complete();
+      expect(clear).toHaveBeenCalled();
+      expect(admin.loadModChanges$).toHaveBeenCalledTimes(1);
+      expect(component.modChangesLoaded()).toBe(true);
+    });
+  });
+
+  describe('installDefaults', () => {
+    const el = () => fixture.nativeElement as HTMLElement;
+
+    function recreate() {
+      fixture.destroy();
+      fixture = TestBed.createComponent(SettingsSetupPage);
+      component = fixture.componentInstance;
+      fixture.detectChanges();
+    }
+
+    it('should hide the button when mods are installed', () => {
+      TestBed.inject(Store).account.admin = true;
+      recreate();
+      expect(el().querySelector('.install-defaults')).toBeNull();
+    });
+
+    it('should hide the button for non-admins', () => {
+      admin.noMods.mockReturnValue(true);
+      recreate();
+      expect(el().querySelector('.install-defaults')).toBeNull();
+    });
+
+    it('should hide the button while mods reload', () => {
+      TestBed.inject(Store).account.admin = true;
+      admin.noMods.mockReturnValue(true);
+      admin.loading.set(true);
+      recreate();
+      expect(el().querySelector('.install-defaults')).toBeNull();
+      admin.loading.set(false);
+      fixture.detectChanges();
+      expect(el().querySelector('.install-defaults')).toBeTruthy();
+    });
+
+    it('should install defaults when no mods are installed', () => {
+      TestBed.inject(Store).account.admin = true;
+      admin.noMods.mockReturnValue(true);
+      recreate();
+      const clear = vi.spyOn(component, 'clear');
+      (el().querySelector('.install-defaults') as HTMLElement).click();
+      expect(admin.installDefaultsAndReload$).toHaveBeenCalledTimes(1);
+      expect(clear).toHaveBeenCalled();
+      expect(component.modChangesLoaded()).toBe(true);
+      expect(component.installMessages()).toContain('Success.');
+    });
+
+    it('should disable saving while defaults install', () => {
+      TestBed.inject(Store).account.admin = true;
+      admin.installingDefaults.set(true);
+      recreate();
+      expect(el().querySelector('.install-defaults')).toBeNull();
+      expect(el().querySelectorAll('app-loading').length).toBe(1);
+      expect(el().querySelector('.install-defaults-loading')).toBeTruthy();
+      expect((el().querySelector('.buttons button:last-child') as HTMLButtonElement).disabled).toBe(true);
+      component.install();
+      expect(component.installMessages()).toEqual([]);
+    });
+
+    it('should report a failed install without reporting success', () => {
+      TestBed.inject(Store).account.admin = true;
+      admin.noMods.mockReturnValue(true);
+      admin.installDefaultsAndReload$.mockImplementation(() => throwError(() => new Error('Install failed')));
+      recreate();
+      (el().querySelector('.install-defaults') as HTMLElement).click();
+      expect(component.serverError()).toContainEqual(expect.stringContaining('Install failed'));
+      expect(component.installMessages()).not.toContain('Success.');
+    });
+  });
+
+  const custom = mapTemplate(1, 'black');
+  const target: Mod = { template: [mapTemplate(2, 'blue', 'New Map')] };
+  const receipt = { plugins: { 'plugin/mod': { template: [mapTemplate(1, 'blue')] } } };
+
+  function customizeMap() {
+    status.templates = { map: custom };
+    admin.getInstalledMod = () => ({ template: [custom] });
+    admin.getMod = () => target;
+    TestBed.inject(Store).view.addModUpdate('Map');
+    TestBed.inject(Store).view.setModChange('Map', true);
+  }
+
+  function expectMerged(bundle: Mod) {
+    expect(bundle.template![0].config!.mapStyle).toEqual({ color: 'black' });
+    expect(bundle.template![0].config!.description).toBe('New Map');
+    expect(bundle.template![0].config!.version).toBe(2);
+  }
+
+  describe('updateMod', () => {
+    beforeEach(() => {
+      customizeMap();
+      admin.getTemplate = (tag: string) => tag === 'config/diff' ? { tag } : undefined;
+    });
+
+    it('should not overwrite local changes when there is no receipt to merge with', () => {
+      component.updateMod(custom);
+      expect(admin.updateMod$).not.toHaveBeenCalled();
+      expect(component.mergeState()?.conflict).toBe(true);
+      expect(component.mergeState()?.proposed).toEqual({ template: [custom] });
+    });
+
+    it('should merge local changes with the update', () => {
+      status.receipts['Map'] = receipt;
+      component.updateMod(custom);
+      expect(admin.updateMod$).toHaveBeenCalledTimes(1);
+      expectMerged(admin.updateMod$.mock.calls[0][1]);
+    });
+
+    it('should install the stock mod without config/diff', () => {
+      admin.getTemplate = () => undefined;
+      component.updateMod(custom);
+      expect(admin.updateMod$).toHaveBeenCalledTimes(1);
+      expect(admin.updateMod$.mock.calls[0][1]).toBe(target);
+    });
+  });
+
+  describe('updateAll', () => {
+    beforeEach(() => customizeMap());
+
+    it('should skip customized mods when there is no receipt to merge with', () => {
+      component.updateAll();
+      expect(admin.updateMod$).not.toHaveBeenCalled();
+      expect(component.installMessages()).toContainEqual(expect.stringContaining('Skipped Map mod'));
+    });
+
+    it('should merge local changes with the update', () => {
+      status.receipts['Map'] = receipt;
+      component.updateAll();
+      expect(admin.updateMod$).toHaveBeenCalledTimes(1);
+      expectMerged(admin.updateMod$.mock.calls[0][1]);
+      expect(component.installMessages()).not.toContainEqual(expect.stringContaining('Skipped'));
+    });
+  });
+
+  it('should load the defaults of every installed entity in the mod', () => {
+    const plugin = { tag: 'plugin/a', origin: '', config: { mod: 'Combo', defaultsEvent: 'post:fn/a/defaults' } };
+    const fn = { tag: 'fn/a/defaults', origin: '', config: { mod: 'Combo', defaultsEvent: 'post:fn/a/defaults' } };
+    const other = { tag: 'plugin/b', origin: '', config: { mod: 'Combo' } };
+    admin.getInstalledMod = () => ({ plugin: [plugin, other], template: [fn] });
+    expect(component.modDefaults(plugin)).toEqual([plugin, fn]);
+    component.loadDefaults(plugin);
+    expect(admin.loadDefaults.mock.calls.map((c: any) => c[0])).toEqual([plugin, fn]);
+    admin.getInstalledMod = () => undefined;
+    expect(component.modDefaults(plugin)).toEqual([]);
+  });
+
+  it('should only load defaults from the installed part of a mod', () => {
+    const other = { tag: 'plugin/b', origin: '', config: { mod: 'Combo' } };
+    admin.getInstalledMod = () => ({ plugin: [other], template: [] });
+    expect(component.modDefaults(other)).toEqual([]);
+  });
+
+  describe('configMod', () => {
+    const form = [{ key: 'title', type: 'string', props: { required: true } }];
+    const adminForm = [{ key: 'secret', type: 'string' }];
+    const plugin = { tag: 'plugin/a', name: 'A', origin: '', config: { mod: 'Combo', form }, defaults: { title: 'a' } };
+    const other = { tag: 'plugin/b', name: 'B', origin: '', config: { mod: 'Combo', adminForm } };
+    const template = { tag: 'combo', name: 'Combo', origin: '', config: { mod: 'Combo', form }, defaults: { title: 't', keep: true } };
+
+    beforeEach(() => {
+      status.plugins = { 'plugin/a': plugin, 'plugin/b': other };
+      status.templates = { combo: template };
+      admin.getInstalledMod = () => ({ plugin: [plugin, other], template: [template] });
+    });
+
+    afterEach(() => component.cancelConfig());
+
+    it('should show a config link for installed admin or defaults forms', () => {
+      expect(component.hasConfigForm(plugin)).toBe(true);
+      admin.getInstalledMod = () => ({ plugin: [other], template: [] });
+      expect(component.hasConfigForm(other)).toBe(true);
+      admin.getInstalledMod = () => undefined;
+      expect(component.hasConfigForm(plugin)).toBe(false);
+    });
+
+    it('should combine the defaults form of every entity in the mod', () => {
+      component.configMod(plugin);
+      fixture.detectChanges();
+      expect(component.configState()!.entries.map(e => e.entity.tag)).toEqual(['plugin/a', 'plugin/b', 'combo']);
+      expect(fixture.nativeElement.querySelectorAll('.log .mod-admin-form').length).toBe(1);
+      expect(fixture.nativeElement.querySelectorAll('.log .mod-config-form').length).toBe(2);
+      expect(component.configState()!.entries[0].fields[0].props!.required).toBe(false);
+    });
+
+    it('saves admin and default edits together and preserves unrelated config keys', () => {
+      const update = vi.spyOn(TestBed.inject(TemplateService), 'update').mockReturnValue(of('cursor'));
+      const config = { ...template.config, advancedAdminForm: adminForm, keep: true };
+      status.templates.combo = { ...template, config };
+      admin.getInstalledMod = () => ({ template: [status.templates.combo] });
+      component.configMod(plugin);
+      const entry = component.configState()!.entries[0];
+      expect(entry.adminFields[0].key).toBe('secret');
+      entry.group.controls.config.setValue(JSON.stringify({ ...config, secret: 'changed' }));
+      entry.group.controls.defaults.setValue(JSON.stringify({ ...template.defaults, title: 'changed' }));
+      entry.group.controls.config.markAsDirty();
+      entry.group.controls.defaults.markAsDirty();
+      component.saveConfig();
+      expect(update).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+        config: { ...config, secret: 'changed' },
+        defaults: { title: 'changed', keep: true },
+      }));
+    });
+
+    it('should only save changed configs', () => {
+      const plugins = TestBed.inject(PluginService);
+      const templates = TestBed.inject(TemplateService);
+      const updatePlugin = vi.spyOn(plugins, 'update').mockReturnValue(of('cursor'));
+      const updateTemplate = vi.spyOn(templates, 'update').mockReturnValue(of('cursor'));
+      component.configMod(plugin);
+      const entry = component.configState()!.entries[2];
+      entry.group.controls.defaults.setValue(JSON.stringify({ ...template.defaults, title: 'changed' }));
+      entry.group.controls.defaults.markAsDirty();
+      component.saveConfig();
+      expect(updatePlugin).not.toHaveBeenCalled();
+      expect(updateTemplate).toHaveBeenCalledWith(expect.objectContaining({
+        tag: 'combo',
+        config: template.config,
+        defaults: { title: 'changed', keep: true },
+      }));
+      expect(component.configState()).toBeUndefined();
+      expect(admin.reload$).toHaveBeenCalled();
+      expect(component.installMessages()).toContainEqual('Saved Combo config.');
+    });
+
+    it('should keep the popup open on server errors', () => {
+      const templates = TestBed.inject(TemplateService);
+      vi.spyOn(templates, 'update').mockReturnValue(throwError(() => ({ status: 500, message: 'boom' })));
+      component.configMod(plugin);
+      const entry = component.configState()!.entries[2];
+      entry.group.markAsDirty();
+      component.saveConfig();
+      expect(component.configState()).toBeTruthy();
+      expect(component.configErrors().length).toBeGreaterThan(0);
+      expect(component.configSaving()).toBe(false);
+    });
+
+    it('should render the form only in the visible log', () => {
+      component.configMod(plugin);
+      fixture.detectChanges();
+      expect(fixture.nativeElement.querySelectorAll('.mod-config-panel').length).toBe(1);
+      expect(fixture.nativeElement.querySelector('.log.mobile-hide .mod-config-panel')).toBeTruthy();
+      component.mobile.set(true);
+      fixture.detectChanges();
+      expect(fixture.nativeElement.querySelectorAll('.mod-config-panel').length).toBe(1);
+      expect(fixture.nativeElement.querySelector('.log.mobile-block .mod-config-panel')).toBeTruthy();
+    });
+
+    it('should not replace the form while saving or with unsaved edits', () => {
+      const blog = { tag: 'blog', name: 'Blog', origin: '', config: { mod: 'Blog', form }, defaults: {} };
+      vi.spyOn(TestBed.inject(TemplateService), 'update').mockReturnValue(NEVER);
+      component.configMod(plugin);
+      component.configState()!.entries[2].group.markAsDirty();
+      component.configMod(blog);
+      expect(component.configState()!.mod).toBe('Combo');
+      component.saveConfig();
+      component.configState()!.entries.forEach(e => e.group.markAsPristine());
+      component.configMod(blog);
+      expect(component.configState()!.mod).toBe('Combo');
+      expect(component.configSaving()).toBe(true);
+    });
+
+    it('should refresh mods and keep unsaved edits after a partial failure', () => {
+      vi.spyOn(TestBed.inject(PluginService), 'update').mockReturnValue(of('cursor'));
+      vi.spyOn(TestBed.inject(TemplateService), 'update').mockReturnValue(throwError(() => ({ status: 500, message: 'boom' })));
+      component.configMod(plugin);
+      const [saved, , failed] = component.configState()!.entries;
+      saved.group.markAsDirty();
+      failed.group.markAsDirty();
+      component.saveConfig();
+      expect(admin.reload$).toHaveBeenCalled();
+      expect(saved.group.dirty).toBe(false);
+      expect(failed.group.dirty).toBe(true);
+      expect(component.configState()).toBeTruthy();
+    });
+
+    it('should resend a saved entry with its new cursor after a partial failure', () => {
+      const updatePlugin = vi.spyOn(TestBed.inject(PluginService), 'update').mockReturnValue(of('2024-01-02T00:00:00Z'));
+      vi.spyOn(TestBed.inject(TemplateService), 'update').mockReturnValue(throwError(() => ({ status: 500, message: 'boom' })));
+      component.configMod(plugin);
+      const [saved, , failed] = component.configState()!.entries;
+      saved.entity.modifiedString = '2024-01-01T00:00:00Z';
+      saved.group.controls.defaults.setValue(JSON.stringify({ title: 'first' }));
+      saved.group.controls.defaults.markAsDirty();
+      failed.group.markAsDirty();
+      component.saveConfig();
+      saved.group.controls.defaults.setValue(JSON.stringify({ title: 'second' }));
+      saved.group.controls.defaults.markAsDirty();
+      component.saveConfig();
+      expect(updatePlugin).toHaveBeenCalledTimes(2);
+      expect(updatePlugin.mock.calls[1][0]).toEqual(expect.objectContaining({
+        modifiedString: '2024-01-02T00:00:00Z',
+        defaults: { title: 'second' },
+      }));
+    });
   });
 });

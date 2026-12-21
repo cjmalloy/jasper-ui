@@ -3,12 +3,12 @@
 # The web client will be on http://localhost:8092
 services:
   web:
-    image: ghcr.io/cjmalloy/jasper:v1.3
+    image: ghcr.io/cjmalloy/jasper:v1.5
     ports:
       - 8091:80
     environment:
       SERVER_PORT: 80
-      SPRING_PROFILES_ACTIVE: prod,storage,proxy,file-cache,scripts
+      SPRING_PROFILES_ACTIVE: prod,storage,proxy,file-cache,scripts,fn,webhook
       SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/jasper
       SPRING_DATASOURCE_USERNAME: jasper
       SPRING_DATASOURCE_PASSWORD: jasper
@@ -30,7 +30,7 @@ services:
       POSTGRES_PASSWORD: jasper
       POSTGRES_DB: jasper
   client:
-    image: ghcr.io/cjmalloy/jasper-ui:v1.3
+    image: ghcr.io/cjmalloy/jasper-ui:v1.5
     ports:
       - 8092:80
     environment:

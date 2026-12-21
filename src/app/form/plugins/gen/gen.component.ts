@@ -1,10 +1,10 @@
-import { Component, EventEmitter, Input, OnChanges, OnInit, Output, SimpleChanges, ViewChild } from '@angular/core';
+import { afterNextRender, Component, computed, inject, input, linkedSignal, output } from '@angular/core';
 import { ReactiveFormsModule, UntypedFormGroup } from '@angular/forms';
-import { FormlyForm, FormlyFormOptions } from '@ngx-formly/core';
+import { FormlyFieldConfig, FormlyForm, FormlyFormOptions } from '@ngx-formly/core';
 import { cloneDeep } from 'lodash-es';
 import { Plugin } from '../../../model/plugin';
 import { AdminService } from '../../../service/admin.service';
-import { memo, MemoCache } from '../../../util/memo';
+import { controlValue } from '../../../util/form';
 
 @Component({
   selector: 'app-form-gen',
@@ -12,73 +12,94 @@ import { memo, MemoCache } from '../../../util/memo';
   styleUrls: ['./gen.component.scss'],
   imports: [ReactiveFormsModule, FormlyForm]
 })
-export class GenFormComponent implements OnInit, OnChanges {
+export class GenFormComponent {
+  private admin = inject(AdminService);
 
-  @Input()
-  bulk = false;
-  @Input()
-  promoteAdvanced = false;
-  @Input()
-  plugins!: UntypedFormGroup;
-  @Input()
-  plugin!: Plugin;
-  @Input()
-  children: Plugin[] = [];
-  @Output()
-  togglePlugin = new EventEmitter<string>();
+  private readonly rootControlState = controlValue(() => this.plugins());
 
-  model: any;
+
+  readonly bulk = input(false);
+  readonly promoteAdvanced = input(false);
+  readonly plugins = input.required<UntypedFormGroup>();
+  readonly plugin = input.required<Plugin>();
+  readonly children = input<Plugin[]>([]);
+  /**
+   * Initial plugin data by tag, used instead of the defaults when a plugin
+   * is added. Read when the plugin form is created, which emits pendingUsed.
+   */
+  readonly pending = input<Record<string, any>>();
+  /**
+   * Plugin data by tag, such as the plugins of the Ref being edited.
+   * The form fields are built from this value.
+   */
+  readonly values = input<Record<string, any>>();
+  readonly pendingUsed = output<string>();
+  readonly togglePlugin = output<string>();
+  readonly setPlugin = output<{ tag: string, value: any }>();
+
+  readonly model = linkedSignal(() => {
+    const tag = this.plugin().tag;
+    const value = this.values()?.[tag] ?? this.pending()?.[tag] ?? this.plugin().defaults;
+    return value === undefined ? undefined : cloneDeep(value);
+  });
   options: FormlyFormOptions = {
     formState: {
       admin: this.admin,
       config: {},
+      togglePlugin: (tag: string) => this.togglePlugin.emit(tag),
+      setPlugin: (tag: string, value: any) => this.setPlugin.emit({ tag, value }),
     },
   };
+  headerModel = {};
+  headerOptions: FormlyFormOptions = {
+    formState: this.options.formState,
+  };
 
-  constructor(
-    private admin: AdminService,
-  ) { }
+  readonly group = computed(() => {
+    this.rootControlState();
+    return this.plugins().get(this.plugin().tag) as UntypedFormGroup | undefined;
+  });
 
-  ngOnChanges(changes: SimpleChanges) {
-    MemoCache.clear(this);
-  }
-
-  get group() {
-    return this.plugins.get(this.plugin.tag) as UntypedFormGroup | undefined;
-  }
-
-  @memo
-  get form() {
-    if (this.bulk) {
-      if (this.plugin.config?.bulkForm === true) {
-        return cloneDeep(this.plugin.config?.form || this.plugin.config?.advancedForm);
+  readonly form = computed(() => {
+    if (this.bulk()) {
+      if (this.plugin().config?.bulkForm === true) {
+        return cloneDeep(this.plugin().config?.form || this.plugin().config?.advancedForm);
       }
-      return cloneDeep(this.plugin.config?.bulkForm);
+      return cloneDeep(this.plugin().config?.bulkForm) as FormlyFieldConfig[] | undefined;
     }
-    return cloneDeep(this.plugin.config?.form);
-  }
+    const form = this.plugin().config?.form?.filter(f => !isHeader(f));
+    return form?.length ? cloneDeep(form) : undefined;
+  });
 
-  @memo
-  get advancedForm() {
-    if (this.bulk) return undefined;
-    return cloneDeep(this.plugin.config?.advancedForm);
-  }
+  /**
+   * Fields shown in place of the plugin name, such as the child plugin select.
+   */
+  readonly headerForm = computed(() => {
+    if (this.bulk()) return undefined;
+    const form = this.plugin().config?.form?.filter(isHeader);
+    return form?.length ? cloneDeep(form) : undefined;
+  });
 
-  get childrenOn() {
-    for (let i = this.children.length - 1; i >= 0; i--) {
-      if (this.plugins.contains(this.children[i].tag)) return i;
+  readonly advancedForm = computed(() => {
+    if (this.bulk()) return undefined;
+    return cloneDeep(this.plugin().config?.advancedForm);
+  });
+
+  readonly childrenOn = computed(() => {
+    this.rootControlState();
+    for (let i = this.children().length - 1; i >= 0; i--) {
+      if (this.plugins().contains(this.children()[i].tag)) return i;
     }
     return 0;
-  }
+  });
 
-  ngOnInit(): void {
-    this.group?.patchValue(this.plugin.defaults);
-    this.options.formState.config = this.plugin.defaults;
-  }
-
-  setValue(value: any) {
-    this.model = value[this.plugin.tag];
-  }
+  private readonly initialize = afterNextRender(() => {
+    const tag = this.plugin().tag;
+    if (this.values()?.[tag] === undefined && this.pending()?.[tag] !== undefined) {
+      this.pendingUsed.emit(tag);
+    }
+    this.options.formState.config = this.plugin().defaults;
+  });
 
   cssClass(tag: string) {
     return tag.replace(/\//g, '_')
@@ -87,7 +108,11 @@ export class GenFormComponent implements OnInit, OnChanges {
   }
 
   toggleChild(tag: string) {
-    this.togglePlugin.next(tag);
+    this.togglePlugin.emit(tag);
     if ('vibrate' in navigator) navigator.vibrate([2, 8, 8]);
   }
+}
+
+function isHeader(field: FormlyFieldConfig) {
+  return field.type === 'child-plugin';
 }

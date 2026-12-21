@@ -1,0 +1,41 @@
+:host {
+  display: block;
+}
+
+// Reserve the map height and bottom margin while the map loads
+.map-placeholder {
+  height: 300px;
+  margin-bottom: 4px;
+
+  // The mobile resize handle hangs below the map
+  @media (max-width: 740px) {
+    margin-bottom: 28px;
+  }
+}
+
+.geo-inputs {
+  display: flex;
+  flex-direction: column;
+  row-gap: 4px;
+}
+
+label {
+  display: flex;
+  align-items: center;
+  column-gap: 4px;
+
+  span {
+    flex: 0 0 6em;
+  }
+}
+
+input {
+  flex: 1;
+  min-width: 0;
+  width: 0;
+  margin: 0;
+}
+
+input.invalid {
+  outline: 1px solid var(--error);
+}

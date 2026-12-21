@@ -2,13 +2,14 @@ import { DateTime } from 'luxon';
 import { Plugin } from '../../model/plugin';
 import { Ref } from '../../model/ref';
 import { Mod } from '../../model/tag';
+import { Template } from '../../model/template';
 
 export const summaryQueryPlugin: Plugin = {
   tag: 'plugin/delta/ai/summary',
   name: $localize`✂️️💭️ Summarize`,
   config: {
     mod: $localize`✂️ Summarize`,
-    version: 1,
+    version: 4,
     type: 'tool',
     default: false,
     add: true,
@@ -23,62 +24,71 @@ export const summaryQueryPlugin: Plugin = {
     ],
     timeoutMs: 30_000,
     language: 'javascript',
+    subDiff: ['script'],
+    adminForm: [{
+      key: 'script',
+      type: 'code',
+      props: {
+        label: $localize`Script:`,
+        language: 'javascript',
+      },
+    }],
     // language=JavaScript
     script: `
-      const bundle = { ref: [] };
-      const uuid = require('uuid');
-      const axios = require('axios');
-      const ref = JSON.parse(require('fs').readFileSync(0, 'utf-8'));
-      const origin = ref.origin || '';
-      const authors = ref.tags.filter(tag => tag === '+user' || tag === '_user' || tag.startsWith('+user/') || tag.startsWith('_user/'));
-      const existingResponse = (await axios.get(process.env.JASPER_API + '/api/v1/ref/page', {
-        headers: {
-          'Local-Origin': origin || 'default',
-          'User-Tag': authors[0] || '',
-        },
-        params: {
-          query: '+plugin/placeholder:!+plugin/delta:' + authors.map(a => a.substring(1)).join(':'),
-          responses: ref.url,
-          size: 1,
-        },
-      }).catch(e => {
-          console.error(e.response.data);
-          throw new Error(e);
-        })).data.content[0];
-      if (existingResponse) process.exit(0);
-      const response = {
-        origin,
-        url: 'ai:' + uuid.v4(),
-        title: ref.title ? 'Summary of: ' + ref.title : 'Summary',
-        comment: '+plugin/delta/ai/summary is working...',
-        tags: ['+plugin/placeholder', 'plugin/llm'],
-        plugins: {
-          'plugin/llm': {
-            ignoreThread: true,
-          }
-        }
-      };
-      bundle.ref.push(response);
-      response.tags.push(...authors.map(a => a.startsWith('+') || a.startsWith('_') ? a.substring(1) : a));
-      if (ref.tags.includes('public')) response.tags.push('public');
-      if (ref.tags.includes('internal')) response.tags.push('internal');
-      if (ref.tags.includes('dm')) response.tags.push('dm', 'internal', 'plugin/thread');
-      if (ref.tags.includes('plugin/comment')) response.tags.push('plugin/comment', 'internal');
-      if (ref.tags.includes('plugin/thread')) response.tags.push('plugin/thread', 'internal');
-      const chatTags = ref.tags.filter(t => t === 'chat' || t.startsWith('chat/'));
-      if (chatTags.length) {
-        response.tags.push(chatTags);
-      }
-      const uniq = (v, i, a) => a.indexOf(v) === i;
-      response.tags = response.tags.filter(uniq);
-      response.sources = [ref.url];
-      if (ref.sources && (ref.tags.includes('plugin/thread') || ref.tags.includes('plugin/comment'))) {
-        response.sources.push(ref.sources[1] || ref.sources[0] || ref.url);
-      } else {
-        response.sources.push(ref.url);
-      }
-      response.sources.push('system:summary-prompt');
-      console.log(JSON.stringify(bundle));
+const bundle = { ref: [] };
+const uuid = require('uuid');
+const axios = require('axios');
+const ref = JSON.parse(require('fs').readFileSync(0, 'utf-8'));
+const origin = ref.origin || '';
+const authors = ref.tags.filter(tag => tag === '+user' || tag === '_user' || tag.startsWith('+user/') || tag.startsWith('_user/'));
+const existingResponse = (await axios.get(process.env.JASPER_API + '/api/v1/ref/page', {
+  headers: {
+    'Local-Origin': origin || 'default',
+    'User-Tag': authors[0] || '',
+  },
+  params: {
+    query: '+plugin/placeholder:!+plugin/delta:' + authors.map(a => a.substring(1)).join(':'),
+    responses: ref.url,
+    size: 1,
+  },
+}).catch(e => {
+    console.error(e.response.data);
+    throw new Error(e);
+  })).data.content[0];
+if (existingResponse) process.exit(0);
+const response = {
+  origin,
+  url: 'ai:' + uuid.v4(),
+  title: ref.title ? 'Summary of: ' + ref.title : 'Summary',
+  comment: '+plugin/delta/ai/summary is working...',
+  tags: ['+plugin/placeholder', 'plugin/llm'],
+  plugins: {
+    'plugin/llm': {
+      ignoreThread: true,
+    }
+  }
+};
+bundle.ref.push(response);
+response.tags.push(...authors.map(a => a.startsWith('+') || a.startsWith('_') ? a.substring(1) : a));
+if (ref.tags.includes('public')) response.tags.push('public');
+if (ref.tags.includes('internal')) response.tags.push('internal');
+if (ref.tags.includes('dm')) response.tags.push('dm', 'internal', 'plugin/thread');
+if (ref.tags.includes('plugin/comment')) response.tags.push('plugin/comment', 'internal');
+if (ref.tags.includes('plugin/thread')) response.tags.push('plugin/thread', 'internal');
+const chatTags = ref.tags.filter(t => t === 'chat' || t.startsWith('chat/'));
+if (chatTags.length) {
+  response.tags.push(chatTags);
+}
+const uniq = (v, i, a) => a.indexOf(v) === i;
+response.tags = response.tags.filter(uniq);
+response.sources = [ref.url];
+if (ref.sources && (ref.tags.includes('plugin/thread') || ref.tags.includes('plugin/comment'))) {
+  response.sources.push(ref.sources[1] || ref.sources[0] || ref.url);
+} else {
+  response.sources.push(ref.url);
+}
+response.sources.push('system:summary-prompt');
+console.log(JSON.stringify(bundle));
     `
   }
 };
@@ -113,12 +123,38 @@ export const summaryPrompt: Ref = {
   comment: $localize`Summarize the following without loosing any important details and do not include any salutations:`,
 };
 
+export const summaryDefaultsFnTemplate: Template = {
+  tag: 'fn/summary/defaults',
+  name: $localize`✂️ Summarize Defaults Function`,
+  config: {
+    mod: $localize`✂️ Summarize`,
+    version: 1,
+    type: 'tool',
+    generated: $localize`Generated by jasper-ui ${DateTime.now().toISO()}`,
+    description: $localize`Enable restoring the default summary system prompt with /api/v1/fn/summary/defaults.`,
+    auth: ['+system/prompt'],
+    defaultsEvent: 'post:fn/summary/defaults',
+    defaultsConfirm: $localize`Warning!
+ This will load in the default system prompts.
+ If you have customized a default system prompt your changes will be overwritten.`,
+    language: 'javascript',
+    // language=JavaScript
+    script: `
+if (JSON.parse(require('fs').readFileSync(0, 'utf-8')).httpMethod !== 'POST') {
+  console.log(JSON.stringify({ response: { statusCode: 405, headers: { Allow: 'POST' }, body: 'Method Not Allowed' } }));
+  return;
+}
+console.log(JSON.stringify(${JSON.stringify({ ref: [summaryPrompt] })}));
+`,
+  },
+};
+
 export const summaryMod: Mod = {
-  ref: [
-    summaryPrompt,
-  ],
   plugin: [
     summaryQueryPlugin,
     summaryPlugin,
+  ],
+  template: [
+    summaryDefaultsFnTemplate,
   ],
 };

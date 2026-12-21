@@ -1,10 +1,11 @@
 import { FormlyFieldConfig } from '@ngx-formly/core';
 import { Schema } from 'jtd';
+import { cloneDeep } from 'lodash-es';
 import { DateTime } from 'luxon';
-import { toJS } from 'mobx';
 import { Observable } from 'rxjs';
+import type { FnOptions } from '../service/api/fn.service';
 import { Ref, RefSort, RefUpdates } from './ref';
-import { Config, EmitAction } from './tag';
+import { Config, DownloadAction, EmitAction } from './tag';
 
 export interface Plugin extends Config {
   config?: Config['config'] & {
@@ -44,9 +45,25 @@ export interface Plugin extends Config {
      */
     submitText?: boolean,
     /**
+     * Keep the screen on while the plugin UI is shown in a viewer,
+     * such as sheet music being read while playing.
+     */
+    wakeLock?: boolean,
+    /**
+     * Submit with the text page, showing inputs for these tag templates,
+     * such as `+plugin/secret/<Name>`. See the inputTag query param.
+     */
+    inputTags?: string[],
+    /**
      * Nest this plugin within its parent.
      */
     submitChild?: string,
+    /**
+     * Hide this plugin from the child plugin dropdown of its parent plugin,
+     * unless it is already selected. It can still be added in other ways,
+     * such as a feature of a FeatureCollection.
+     */
+    hideChild?: boolean,
     /**
      * Add to the sort dropdown.
      */
@@ -59,10 +76,6 @@ export interface Plugin extends Config {
      * Add tab on the settings page for this plugin using this label.
      */
     settings?: string,
-    /**
-     * Disable the editor and use the viewer to edit.
-     */
-    editingViewer?: boolean;
     /**
      * Provides custom editor.
      */
@@ -100,14 +113,6 @@ export interface Plugin extends Config {
      */
     published?: string;
     /**
-     * Has built in defaults available. Should respond to the event `${tag}:defaults`.
-     */
-    hasDefaults?: boolean;
-    /**
-     * Require user to confirm resetting defaults with this message.
-     */
-    defaultsConfirm?: string;
-    /**
      * Label for clear cache button. Set this if clear cache method available.
      * Should respond to the event `${tag}:clear-cache`.
      */
@@ -144,9 +149,17 @@ export const pluginSchema: Schema = {
 };
 
 export interface PluginApi {
+  isAuthor?: boolean;
   comment: (comment: string) => void;
   event: (event: string) => void;
   emit: (a: EmitAction) => void;
+  download: (a: DownloadAction) => void;
+  /**
+   * Call the server function enabled by the fn/{path} Template.
+   */
+  fn: <T = any>(template: string, options?: FnOptions) => Observable<T>;
+  /** A null plugin value removes both the plugin data and its tag. */
+  patch?: (patch: Partial<Ref>) => void;
   tag: (tag: string) => void;
   respond: (response: string, clear?: string[]) => void;
   watch: (delimiter?: string) => { ref$: Observable<RefUpdates>, comment$: (comment: string) => Observable<string> },
@@ -184,12 +197,13 @@ export interface PluginScope {
   plugin: Plugin;
 }
 
-export function getPluginScope(plugin?: Config, ref: Ref = { url: '' }, el?: Element, actions?: PluginApi): PluginScope {
+export function getPluginScope(plugin?: Config, ref: Ref = { url: '' }, el?: Element, actions?: PluginApi, preview = false): PluginScope {
   return {
     el,
     actions,
-    ref: toJS(ref),
-    plugin: toJS(plugin),
-    ...toJS(plugin && ref.plugins?.[plugin.tag || ''] || {}),
+    preview,
+    ref: cloneDeep(ref),
+    plugin: cloneDeep(plugin),
+    ...cloneDeep(plugin && ref.plugins?.[plugin.tag || ''] || {}),
   };
 }

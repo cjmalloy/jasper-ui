@@ -1,89 +1,164 @@
-import { KeyValuePipe } from '@angular/common';
+import { FloatingDirective } from '../../../directive/floating.directive';
 import { Overlay, OverlayModule, OverlayRef } from '@angular/cdk/overlay';
-import { HttpErrorResponse } from '@angular/common/http';
 import { TemplatePortal } from '@angular/cdk/portal';
-import { Component, OnDestroy, TemplateRef, ViewChild, ViewContainerRef } from '@angular/core';
-import { ReactiveFormsModule, UntypedFormBuilder, UntypedFormGroup } from '@angular/forms';
+import { KeyValuePipe, NgTemplateOutlet } from '@angular/common';
+import { HttpErrorResponse } from '@angular/common/http';
+import { afterNextRender, Component, computed, DestroyRef, inject, Injector, signal, TemplateRef, viewChild, ViewContainerRef } from '@angular/core';
+import { FormControl, FormGroup, ReactiveFormsModule, UntypedFormBuilder, UntypedFormGroup } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import { isEqual, uniq } from 'lodash-es';
-import { catchError, concat, EMPTY, last, Subscription, throwError } from 'rxjs';
-import { Plugin, writePlugin } from '../../../model/plugin';
-import { Config, Mod } from '../../../model/tag';
-import { Template, writeTemplate } from '../../../model/template';
-import { AdminService, equalBundle, restoreBundle } from '../../../service/admin.service';
+import { FormlyConfig, FormlyFieldConfig, FormlyFormBuilder } from '@ngx-formly/core';
+import { cloneDeep, sortBy, uniq } from 'lodash-es';
+import { catchError, concat, EMPTY, last, Observable, of, Subscription, switchMap, tap, throwError } from 'rxjs';
+import { LoadingComponent } from '../../../component/loading/loading.component';
+import { FakeLinkDirective } from '../../../directive/fake-link.directive';
+import { AdminConfigComponent } from '../../../form/admin-config/admin-config.component';
+import { DiffComponent } from '../../../form/diff/diff.component';
+import { configFormFields, optionalFields } from '../../../formly/formly-schema';
+import { Plugin } from '../../../model/plugin';
+import { Config, Mod, ModType } from '../../../model/tag';
+import { Template } from '../../../model/template';
+import { AdminService } from '../../../service/admin.service';
+import { PluginService } from '../../../service/api/plugin.service';
+import { TemplateService } from '../../../service/api/template.service';
 import { ModService } from '../../../service/mod.service';
 import { Store } from '../../../store/store';
-import { formatBundleDiff, merge3 } from '../../../util/diff';
-import { scrollToFirstInvalid } from '../../../util/form';
+import { equalBundle, mergeBundle } from '../../../util/diff';
+import { controlState, scrollToFirstInvalid } from '../../../util/form';
 import { configGroups, formSafeNames, modId } from '../../../util/format';
 import { printError } from '../../../util/http';
-import { DiffComponent } from '../../../form/diff/diff.component';
-import { LoadingComponent } from '../../../component/loading/loading.component';
 
 interface ModUpdatePreview {
   mod: string;
-  current: Mod;
-  target: Mod;
   proposed: Mod;
   diffBase: Mod;
-  needsReview: boolean;
   conflict: boolean;
-  reason?: 'conflict' | 'requested';
+}
+
+// $mobile-width in theme/mobile.scss
+const MOBILE_WIDTH = 740;
+
+interface ModConfigEntry {
+  type: 'plugin' | 'template';
+  entity: Plugin | Template;
+  fields: FormlyFieldConfig[];
+  adminFields: FormlyFieldConfig[];
+  group: FormGroup<{ defaults: FormControl<string>, config: FormControl<string> }>;
+}
+
+interface ModConfigState {
+  mod: string;
+  entries: ModConfigEntry[];
 }
 
 @Component({
   selector: 'app-settings-setup-page',
   templateUrl: './setup.component.html',
   styleUrls: ['./setup.component.scss'],
-  imports: [
+  imports: [FloatingDirective, 
+    FakeLinkDirective,
     ReactiveFormsModule,
     RouterLink,
     KeyValuePipe,
+    NgTemplateOutlet,
     DiffComponent,
     OverlayModule,
     LoadingComponent,
+    AdminConfigComponent,
   ],
 })
-export class SettingsSetupPage implements OnDestroy {
-  @ViewChild('mergePopup')
-  mergePopup?: TemplateRef<unknown>;
+export class SettingsSetupPage {
+  admin = inject(AdminService);
+  private mod = inject(ModService);
+  private plugins = inject(PluginService);
+  private templates = inject(TemplateService);
+  store = inject(Store);
+  private fb = inject(UntypedFormBuilder);
+  private overlay = inject(Overlay);
+  private formlyConfig = inject(FormlyConfig);
+  // Constructing the builder registers the formly types needed to filter the defaults form
+  private formlyBuilder = inject(FormlyFormBuilder);
+  private vc = inject(ViewContainerRef);
+  private injector = inject(Injector);
+
+
+  readonly submitted = signal<boolean>(false);
+  readonly serverError = signal<string[]>([]);
+  readonly installMessages = signal<string[]>([]);
+  readonly mergeState = signal<ModUpdatePreview | undefined>(undefined);
+  readonly mergeSaving = signal(false);
+  readonly configState = signal<ModConfigState | undefined>(undefined);
+  readonly configSaving = signal(false);
+  readonly configErrors = signal<string[]>([]);
+  readonly modChangesLoaded = signal(false);
+  readonly modChangesError = signal<string[]>([]);
+  readonly installingDefaults = computed(() => this.admin.installingDefaults());
+  readonly noMods = computed(() => this.store.account.admin && !this.installingDefaults() && !this.admin.loading() && this.admin.noMods());
+  readonly hasLog = computed(() => !!(this.configState() || this.modChangesError().length || this.serverError().length || this.installMessages().length));
+  /**
+   * The log is rendered in two places, so render the config form only in the visible one.
+   */
+  readonly mobile = signal(false);
+  private mergeSavingSubscription?: Subscription;
+  private modChangesSubscription?: Subscription;
+  private configSavingSubscription?: Subscription;
+
+  readonly mergePopup = viewChild<TemplateRef<any>>('mergePopup');
 
   experiments = !!this.admin.getTemplate('config/experiments');
-  selectAllToggle = false;
-  submitted = false;
+  readonly selectAllToggle = signal<boolean>(false);
   adminForm: UntypedFormGroup;
-  serverError: string[] = [];
-  installMessages: string[] = [];
-  mergeState?: ModUpdatePreview;
-  mergeSaving = false;
-  mergePopupRef?: OverlayRef;
+  protected readonly adminFormValid = controlState(() => this.adminForm, c => c.valid);
   mergePopupSub = new Subscription();
-  loadModRefsSub = new Subscription();
-  loggedModifiedMods = new Set<string>();
-  modGroups = this.buildModGroups();
-  pendingMods: string[] = [];
+  modGroups = configGroups({
+    ...this.admin.status().disabledPlugins, ...this.admin.status().disabledTemplates,
+    ...this.admin.status().plugins, ...this.admin.status().templates,
+    ...this.admin.def.plugins, ...this.admin.def.templates });
 
-  constructor(
-    public admin: AdminService,
-    private mod: ModService,
-    public store: Store,
-    private fb: UntypedFormBuilder,
-    private overlay: Overlay,
-    private viewContainerRef: ViewContainerRef,
-  ) {
+  private mergePopupRef?: OverlayRef;
+
+  constructor() {
+    const mod = this.mod;
+    const fb = this.fb;
+
     mod.setTitle($localize`Settings: Setup`);
     this.adminForm = fb.group({
       mods: fb.group(formSafeNames({...this.admin.def.plugins, ...this.admin.def.templates })),
     });
-    this.init();
-    this.loadModRefs();
+    this.clear();
+    const mobile = window.matchMedia?.(`(max-width: ${MOBILE_WIDTH}px)`);
+    if (mobile) {
+      this.mobile.set(mobile.matches);
+      const onChange = (e: MediaQueryListEvent) => this.mobile.set(e.matches);
+      mobile.addEventListener('change', onChange);
+      inject(DestroyRef).onDestroy(() => mobile.removeEventListener('change', onChange));
+    }
+    this.loadModChanges(this.admin.ready$.pipe(tap(() => this.clear())));
+  }
+
+  private readonly destroyCleanup = inject(DestroyRef).onDestroy(() => {
+    this.cancelMerge();
+    this.cancelConfig();
+    this.modChangesSubscription?.unsubscribe();
+  });
+
+  loadModChanges(ready$: Observable<any> = this.admin.ready$) {
+    this.modChangesSubscription?.unsubscribe();
+    this.modChangesLoaded.set(false);
+    this.modChangesError.set([]);
+    this.modChangesSubscription = ready$.pipe(
+      switchMap(() => this.admin.loadModChanges$()),
+      catchError((res: HttpErrorResponse) => {
+        this.modChangesError.set(printError(res));
+        return EMPTY;
+      }),
+    ).subscribe(() => this.modChangesLoaded.set(true));
   }
 
   install() {
-    this.serverError = [];
-    this.installMessages = [];
-    this.setMergeState();
-    this.submitted = true;
+    if (this.installingDefaults()) return;
+    this.serverError.set([]);
+    this.installMessages.set([]);
+    this.submitted.set(true);
     this.adminForm.markAllAsTouched();
     if (!this.adminForm.valid) {
       scrollToFirstInvalid();
@@ -94,7 +169,7 @@ export class SettingsSetupPage implements OnDestroy {
     for (const plugin in this.admin.def.plugins) {
       const formName = plugin.replace(/[.]/g, '-');
       const def = this.admin.def.plugins[plugin];
-      const status = this.admin.status.plugins[plugin] || this.admin.status.disabledPlugins[plugin];
+      const status = this.admin.status().plugins[plugin] || this.admin.status().disabledPlugins[plugin];
       if (!!status === !!this.adminForm.value.mods[formName]) continue;
       if (this.adminForm.value.mods[formName]) {
         installs.push(modId(def));
@@ -105,7 +180,7 @@ export class SettingsSetupPage implements OnDestroy {
     for (const template in this.admin.def.templates) {
       const formName = template.replace(/[.]/g, '-');
       const def = this.admin.def.templates[template];
-      const status = this.admin.status.templates[template] || this.admin.status.disabledTemplates[template];
+      const status = this.admin.status().templates[template] || this.admin.status().disabledTemplates[template];
       if (!!status === !!this.adminForm.value.mods[formName]) continue;
       if (this.adminForm.value.mods[formName]) {
         installs.push(modId(def));
@@ -113,272 +188,112 @@ export class SettingsSetupPage implements OnDestroy {
         deletes.push(modId(status));
       }
     }
-    const _ = (msg?: string) => this.installMessages.push(msg!);
+    const _ = (msg?: string) => this.installMessages.update(messages => msg ? [...messages, msg] : messages);
     if (!deletes.length && !installs.length) {
-      this.submitted = true;
+      this.submitted.set(true);
       _($localize`Success.`);
       return;
     }
-    const installIds = uniq(installs);
     concat(
       ...uniq(deletes).map(m => this.admin.deleteMod$(m, _)),
-      ...installIds.map(m => this.admin.installMod$(m, _, false)),
-      ...(this.canWriteReceiptsAfterInstall(installIds)
-        ? installIds
-          .map(m => ({ mod: m, bundle: this.admin.getMod(m) }))
-          .filter((entry): entry is { mod: string, bundle: Mod } => !!entry.bundle)
-          .map(entry => this.admin.logModReceipt$(entry.mod, entry.bundle, _))
-        : [])
+      ...this.receiptsFirst(uniq(installs)).map(m => this.admin.installMod$(m, _))
     ).pipe(
-      last(),
       catchError((res: HttpErrorResponse) => {
-        this.serverError = printError(res);
+        this.serverError.set(printError(res));
         return throwError(() => res);
       }),
+      last(),
     ).subscribe(() => {
-        this.submitted = true;
-        this.reset();
-        _($localize`Success.`);
-      });
+      this.submitted.set(true);
+      this.reset();
+      _($localize`Success.`);
+    });
+  }
+
+  installDefaults() {
+    if (this.installingDefaults()) return;
+    this.serverError.set([]);
+    this.installMessages.set([]);
+    const install$ = this.admin.installDefaultsAndReload$();
+    this.loadModChanges(this.admin.ready$.pipe(tap(() => this.clear())));
+    install$.pipe(
+      last(null, null),
+      catchError((res: HttpErrorResponse) => {
+        this.serverError.set(printError(res));
+        return EMPTY;
+      }),
+    ).subscribe(() => {
+      this.installMessages.update(messages => [...messages,
+        $localize`Success.`,
+        $localize`Reload the page to finish loading mod changes.`]);
+    });
   }
 
   reset() {
-    this.setMergeState();
-    this.admin.init$.subscribe(() => this.loadModRefs());
+    this.loadModChanges(this.admin.reload$().pipe(tap(() => {
+      this.clear();
+      this.installMessages.update(messages => [...messages, $localize`Reload the page to finish loading mod changes.`]);
+    })));
   }
 
-  init() {
-    this.loggedModifiedMods.clear();
-    this.modGroups = this.buildModGroups();
-    this.computeCustomChanges();
-    this.pendingMods = this.getModsNeedingUpdate();
+  clear() {
     this.adminForm.reset({
       mods: formSafeNames({
-        ...this.admin.status.plugins,
-        ...this.admin.status.disabledPlugins,
-        ...this.admin.status.templates,
-        ...this.admin.status.disabledTemplates,
+        ...this.admin.status().plugins,
+        ...this.admin.status().disabledPlugins,
+        ...this.admin.status().templates,
+        ...this.admin.status().disabledTemplates,
       }),
     });
   }
 
   updateAll() {
-    this.serverError = [];
-    this.setMergeState();
-    const _ = (msg?: string) => this.installMessages.push(msg!);
-    const allMods = this.pendingMods;
-    const modsToUpdate: { mod: string, preview: ModUpdatePreview }[] = [];
-    for (const mod of allMods) {
-      const preview = this.getModUpdatePreview(mod);
-      if (!preview) continue;
-      if (preview.needsReview) {
-        this.setMergeState(preview);
-        return;
+    const _ = (msg?: string) => this.installMessages.update(messages => msg ? [...messages, msg] : messages);
+    const mods: string[] = [];
+    for (const plugin in this.admin.status().plugins) {
+      const m = modId(this.admin.status().plugins[plugin]);
+      if (this.store.view.modUpdates().has(m)) mods.push(m);
+    }
+    for (const template in this.admin.status().templates) {
+      const m = modId(this.admin.status().templates[template]);
+      if (this.store.view.modUpdates().has(m)) mods.push(m);
+    }
+    if (!mods.length) return;
+    concat(...this.receiptsFirst(uniq(mods)).map(mod => {
+      const receipt = this.admin.getMod(mod)!;
+      if (!this.hasCustomChangesMod(mod)) {
+        return this.admin.updateMod$(mod, receipt, receipt, _);
       }
-      modsToUpdate.push({ mod, preview });
-    }
-    if (!modsToUpdate.length) {
-      this.submitted = true;
-      this.reset();
-      _($localize`Success.`);
-      return;
-    }
-    concat(...modsToUpdate.map(({ mod, preview }) =>
-      this.admin.updateMod$(mod, preview.proposed, preview.target, _)
-    )).pipe(
-      last(),
+      const diff = this.getModDiff(mod);
+      if (diff.conflict) {
+        _($localize`⚠️ Skipped ${mod} mod: unable to merge local changes automatically. Use diff to update manually.`);
+        return of(null);
+      } else {
+        return this.admin.updateMod$(mod, diff.proposed, receipt, _);
+      }
+    })).pipe(
       catchError((res: HttpErrorResponse) => {
-        this.serverError = printError(res);
+        this.serverError.set(printError(res));
         return throwError(() => res);
       }),
-    ).subscribe(() => {
-      this.submitted = true;
+    ).pipe(last()).subscribe(() => {
+      this.submitted.set(true);
       this.reset();
       _($localize`Success.`);
     });
+  }
+
+  /**
+   * Install the mod providing plugin/mod/receipt first, so every other mod in the batch logs a receipt.
+   */
+  private receiptsFirst(mods: string[]) {
+    return sortBy(mods, m => this.admin.getMod(m)?.plugin?.some(p => p.tag === 'plugin/mod/receipt') ? 0 : 1);
   }
 
   selectAll() {
-    this.selectAllToggle = !this.selectAllToggle;
+    this.selectAllToggle.set(!this.selectAllToggle());
     const mods = this.adminForm.get('mods') as UntypedFormGroup;
-    this.getVisibleModFormNames().forEach(formName => mods.get(formName)?.setValue(this.selectAllToggle));
-  }
-
-  updateMod(config: Config) {
-    this.serverError = [];
-    this.setMergeState();
-    const _ = (msg?: string) => this.installMessages.push(msg!);
-    const mod = modId(config);
-    const preview = this.getModUpdatePreview(mod);
-    if (!preview) return;
-    if (preview.needsReview) {
-      this.setMergeState(preview);
-      return;
-    }
-    this.admin.updateMod$(mod, preview.proposed, preview.target, _)
-      .subscribe(() => this.reset());
-  }
-
-  diffMod(config: Config) {
-    if (!this.canDiffMod(config)) return;
-    this.serverError = [];
-    this.setMergeState(this.getModUpdatePreview(modId(config), true));
-  }
-
-  applyMerge(bundle: Mod | null | undefined) {
-    if (!this.mergeState || !bundle) return;
-    this.serverError = [];
-    this.mergeSaving = true;
-    const _ = (msg?: string) => this.installMessages.push(msg!);
-    this.admin.updateMod$(this.mergeState.mod, bundle, this.mergeState.target, _)
-      .pipe(catchError((res: HttpErrorResponse) => {
-        this.mergeSaving = false;
-        this.serverError = printError(res);
-        return EMPTY;
-      }))
-      .subscribe(() => {
-        this.mergeSaving = false;
-        this.setMergeState();
-        this.reset();
-        _($localize`Success.`);
-      });
-  }
-
-  cancelMerge() {
-    if (this.mergeSaving) return;
-    this.setMergeState();
-  }
-
-  needsModUpdate(config: Config) {
-    const mod = this.getResolvedModId(config);
-    return Object.values(this.admin.status.plugins).find(p => p && mod === modId(p) && p._needsUpdate) ||
-      Object.values(this.admin.status.templates).find(t => t && mod === modId(t) && t._needsUpdate);
-  }
-
-  /** Filters status-level update flags with the installed receipt so custom-only edits don't show as pending upgrades. */
-  hasPendingModUpdate(config: Config) {
-    if (!this.needsModUpdate(config)) return false;
-    const mod = this.getResolvedModId(config);
-    return !mod || !this.admin.getInstalledMod(mod) || this.hasPendingInstalledModUpdate(mod);
-  }
-
-  hasPendingUpdates() {
-    return this.pendingMods.length > 0;
-  }
-
-  modModified(config: Config) {
-    const state = this.getModModification(config);
-    if (!state?.mod || !state.modified) {
-      if (state?.mod) this.loggedModifiedMods.delete(state.mod);
-      return false;
-    }
-    this.logModifiedIndicator(state.mod, state.current, state.base);
-    return true;
-  }
-
-  installed(config: Config) {
-    const exact = this.getCurrentConfig(config);
-    if (exact) return exact;
-    const mod = this.getResolvedModId(config);
-    return Object.values(this.admin.status.plugins).find(p => p && mod === modId(p)) ||
-      Object.values(this.admin.status.templates).find(t => t && mod === modId(t));
-  }
-
-  disabled(config: Config) {
-    const exact = this.getDisabledConfig(config);
-    if (exact) return exact;
-    const mod = this.getResolvedModId(config);
-    return Object.values(this.admin.status.disabledPlugins).find(p => p && mod === modId(p)) ||
-      Object.values(this.admin.status.disabledTemplates).find(t => t && mod === modId(t));
-  }
-
-  modLabel([tag, e]: [string, Config]) {
-    return (e.config?.mod?.replace(/\W/g, '') || tag).toLowerCase();
-  }
-
-  canDiffMod(config: Config) {
-    const hasCustomChanges = !!this.getModModification(config)?.modified;
-    return (this.hasPendingModUpdate(config) || hasCustomChanges)
-      && !!this.admin.getPlugin('plugin/mod')
-      && !!this.admin.getTemplate('config/diff');
-  }
-
-  ngOnDestroy() {
-    this.loadModRefsSub.unsubscribe();
-    this.closeMergePopup();
-  }
-
-  private setMergeState(preview?: ModUpdatePreview) {
-    this.mergeState = preview;
-    if (preview) {
-      this.openMergePopup();
-    } else {
-      this.closeMergePopup();
-    }
-  }
-
-  private openMergePopup() {
-    if (!this.mergePopup || this.mergePopupRef?.hasAttached()) return;
-    this.mergePopupRef = this.overlay.create({
-      height: this.getOverlayHeight(),
-      width: '100vw',
-      hasBackdrop: true,
-      positionStrategy: this.overlay.position()
-        .global()
-        .centerHorizontally()
-        .top('0'),
-      scrollStrategy: this.overlay.scrollStrategies.block(),
-    });
-    this.mergePopupRef.attach(new TemplatePortal(this.mergePopup, this.viewContainerRef));
-    this.mergePopupSub.add(this.mergePopupRef.backdropClick().subscribe(() => this.cancelMerge()));
-    this.mergePopupSub.add(this.mergePopupRef.keydownEvents().subscribe(event => {
-      if (event.key === 'Escape') this.cancelMerge();
-    }));
-  }
-
-  private closeMergePopup() {
-    this.mergePopupSub.unsubscribe();
-    this.mergePopupSub = new Subscription();
-    this.mergePopupRef?.dispose();
-    this.mergePopupRef = undefined;
-  }
-
-  private getOverlayHeight() {
-    return window.visualViewport?.height
-      ? window.visualViewport.height + 'px'
-      : '100vh';
-  }
-
-  private loadModRefs() {
-    this.loadModRefsSub.unsubscribe();
-    this.loadModRefsSub = this.loadModRefs$().subscribe(() => this.init());
-  }
-
-  private loadModRefs$() {
-    return this.admin.loadAllModRefs$();
-  }
-
-  private computeCustomChanges() {
-    const allConfigs = [
-      ...Object.values(this.admin.status.plugins),
-      ...Object.values(this.admin.status.disabledPlugins),
-      ...Object.values(this.admin.status.templates),
-      ...Object.values(this.admin.status.disabledTemplates),
-      ...Object.values(this.admin.def.plugins),
-      ...Object.values(this.admin.def.templates),
-    ];
-    for (const config of allConfigs) {
-      if (!config) continue;
-      config._customChanges ??= !!this.getModModification(config)?.modified;
-    }
-  }
-
-  private buildModGroups() {
-    return configGroups({
-      ...this.admin.status.disabledPlugins, ...this.admin.status.disabledTemplates,
-      ...this.admin.status.plugins, ...this.admin.status.templates,
-      ...this.admin.def.plugins, ...this.admin.def.templates,
-    });
+    this.getVisibleModFormNames().forEach(formName => mods.get(formName)?.setValue(this.selectAllToggle()));
   }
 
   private getVisibleModFormNames() {
@@ -392,221 +307,307 @@ export class SettingsSetupPage implements OnDestroy {
     return this.experiments || !config.config?.experimental || !!this.installed(config);
   }
 
-  private getModModification(config: Config) {
-    const currentConfig = this.getCurrentConfig(config) || this.disabled(config) || config;
-    const mod = this.getResolvedModId(config);
-    if (!mod || !this.installed(currentConfig)) return undefined;
-    const current = this.admin.getCurrentMod(mod);
-    const base = this.getModComparisonBase(mod, currentConfig, current);
-    if (!current || !base) return undefined;
-    return {
-      mod,
-      current,
-      base,
-      modified: this.hasCustomConfigChanges(current, base) as true | false,
-    };
-  }
-
-  private getCurrentConfig(config: Config) {
-    return this.admin.status.plugins[config.tag] ||
-      this.admin.status.templates[config.tag];
-  }
-
-  private getDisabledConfig(config: Config) {
-    return this.admin.status.disabledPlugins[config.tag] ||
-      this.admin.status.disabledTemplates[config.tag];
-  }
-
-  private getResolvedModId(config: Config) {
-    return config.config?.mod ||
-      this.getCurrentConfig(config)?.config?.mod ||
-      this.getDisabledConfig(config)?.config?.mod ||
-      this.getInstalledModIdFor(config.tag) ||
-      config.name ||
-      config.tag ||
-      '';
-  }
-
-  private getInstalledModIdFor(tag: string) {
-    return Object.entries(this.admin.status.modRefs).find(([, ref]) =>
-      ref?.plugins?.['plugin/mod']?.plugin?.some((plugin: Plugin) => plugin.tag === tag) ||
-      ref?.plugins?.['plugin/mod']?.template?.some((template: Template) => template.tag === tag)
-    )?.[0];
-  }
-
-  private getModComparisonBase(mod: string, config: Config, current: Mod | undefined) {
-    const base = this.admin.getInstalledMod(mod);
-    if (base || config.config?.version === undefined || !current) return base;
-    const target = this.admin.getMod(mod);
-    return target && !equalBundle(current, target) ? target : undefined;
-  }
-
-  private logModifiedIndicator(mod: string, current: Mod, base?: Mod) {
-    if (!base || this.loggedModifiedMods.has(mod)) return;
-    const changes = this.getConfigChanges(current, base);
-    if (!changes.length) return;
-    this.loggedModifiedMods.add(mod);
-    changes.forEach(change => console.log('Has custom changes:', (change.tag || '/')));
-  }
-
-  private hasCustomConfigChanges(current?: Mod, base?: Mod) {
-    return !!current && !!base && this.getConfigChanges(current, base).length > 0;
-  }
-
-  private getConfigChanges(current: Mod, base: Mod) {
-    return [
-      ...this.getChangedConfigs(current.plugin, base.plugin, plugin => this.normalizeConfig(writePlugin(plugin))),
-      ...this.getChangedConfigs(current.template, base.template, template => this.normalizeConfig(writeTemplate(template))),
-    ];
-  }
-
-  private hasPendingInstalledModUpdate(mod: string) {
-    const installed = this.admin.getInstalledMod(mod);
-    const target = this.admin.getMod(mod);
-    if (!installed) return !!target;
-    if (!target) return false;
-    return this.hasPendingConfigUpdates(
-      target.plugin,
-      installed.plugin,
-      plugin => this.normalizePendingUpdateConfig(writePlugin(plugin)),
-    ) || this.hasPendingConfigUpdates(
-      target.template,
-      installed.template,
-      template => this.normalizePendingUpdateConfig(writeTemplate(template)),
-    );
-  }
-
-  private getChangedConfigs<T extends Config>(
-    current: T[] | undefined,
-    base: T[] | undefined,
-    normalize: (entry: T) => object,
-  ) {
-    const currentMap = new Map((current || []).map(entry => [entry.tag, entry]));
-    const baseMap = new Map((base || []).map(entry => [entry.tag, entry]));
-    return uniq([...baseMap.keys(), ...currentMap.keys()])
-      .map(tag => {
-        const currentEntry = currentMap.get(tag);
-        const baseEntry = baseMap.get(tag);
-        if (!baseEntry) return currentEntry;
-        if (!currentEntry) return baseEntry;
-        return isEqual(normalize(currentEntry), normalize(baseEntry)) ? undefined : currentEntry;
-      })
-      .filter((entry): entry is T => !!entry);
-  }
-
-  /** Compares the bundled target with the installed receipt so only real upstream changes count as pending updates. */
-  private hasPendingConfigUpdates<T extends Config>(
-    target: T[] | undefined,
-    installed: T[] | undefined,
-    normalize: (entry: T) => object,
-  ) {
-    const targetMap = new Map((target || []).map(entry => [entry.tag, entry]));
-    const installedMap = new Map((installed || []).map(entry => [entry.tag, entry]));
-    return uniq([...targetMap.keys(), ...installedMap.keys()]).some(tag => {
-      const targetEntry = targetMap.get(tag);
-      const installedEntry = installedMap.get(tag);
-      if (!targetEntry || !installedEntry) {
-        return !isEqual(targetEntry && normalize(targetEntry), installedEntry && normalize(installedEntry));
-      }
-      return this.admin.needsUpdate(targetEntry, installedEntry) ||
-        !isEqual(normalize(targetEntry), normalize(installedEntry));
-    });
-  }
-
-  private normalizeConfig<T extends Config>(config: T) {
-    const result = this.normalizePendingUpdateConfig(config);
-    delete result.config?.version;
-    return result;
-  }
-
-  private normalizePendingUpdateConfig<T extends Config>(config: T) {
-    const result = { ...config } as any;
-    result.config &&= { ...result.config };
-    delete result.origin;
-    delete result.modified;
-    delete result.modifiedString;
-    delete result._needsUpdate;
-    delete result.config?.generated;
-    delete result.config?._parent;
-    return result;
-  }
-
-  private getModUpdatePreview(mod: string, requested = false): ModUpdatePreview | undefined {
-    const target = this.admin.getMod(mod);
-    if (!target) return undefined;
-    const current = this.admin.getCurrentMod(mod);
-    if (!this.admin.getPlugin('plugin/mod')) {
-      return {
-        mod,
-        current,
-        target,
-        proposed: target,
-        diffBase: current,
-        needsReview: false,
-        conflict: false,
-      };
+  updateMod(config: Config) {
+    const mod = modId(config);
+    const receipt = this.admin.getMod(mod)!;
+    const _ = (msg?: string) => this.installMessages.update(messages => msg ? [...messages, msg] : messages);
+    if (!this.admin.getTemplate('config/diff') || !this.hasCustomChangesMod(mod)) {
+      this.admin.updateMod$(mod, receipt, receipt, _).subscribe(() => {
+        this.reset();
+        _($localize`Success.`);
+      });
+      return;
     }
-    const base = this.admin.getInstalledMod(mod);
-    if (base && !equalBundle(current, base)) {
-      const merged = merge3(formatBundleDiff(current), formatBundleDiff(base), formatBundleDiff(target));
-      if (!merged.mergedComment || merged.conflict) {
+    this.mergeState.set(this.getModDiff(modId(config)));
+    if (this.mergeState()?.conflict) {
+      this.openMergePopup();
+    } else {
+      this.admin.updateMod$(mod, this.mergeState()!.proposed, receipt, _).subscribe(() => {
+        this.reset();
+        _($localize`Success.`);
+      });
+    }
+  }
+
+  diffMod(config: Config) {
+    this.serverError.set([]);
+    this.mergeState.set(this.getModDiff(modId(config)));
+    this.openMergePopup();
+  }
+
+  private getModDiff(mod: string): ModUpdatePreview {
+    const current = this.admin.getInstalledMod(mod);
+    if (!current) throw new Error(`Mod ${mod} not installed`);
+    const target = this.admin.getMod(mod)!;
+    const base = this.admin.status().receipts[mod]?.plugins?.['plugin/mod'];
+    if (!base) {
+      if (equalBundle(current, target)) {
         return {
           mod,
-          current,
-          target,
-          proposed: current,
-          diffBase: target,
-          needsReview: true,
-          conflict: true,
-          reason: 'conflict',
+          proposed: target,
+          diffBase: current,
+          conflict: false,
         };
       }
       return {
         mod,
-        current,
-        target,
-        proposed: restoreBundle(target, JSON.parse(merged.mergedComment)),
+        proposed: current,
         diffBase: target,
-        needsReview: requested,
-        conflict: false,
-        reason: requested ? 'requested' : undefined,
+        conflict: true,
       };
     }
-    if (!base && !equalBundle(current, target)) {
+    if (!equalBundle(current, base)) {
+      const merged = mergeBundle(current, base, target);
+      if (!merged.result || merged.conflict) {
+        return {
+          mod,
+          proposed: current,
+          diffBase: target,
+          conflict: true,
+        };
+      }
       return {
         mod,
-        current,
-        target,
-        proposed: target,
-        diffBase: current,
-        needsReview: requested,
+        proposed: merged.result,
+        diffBase: target,
         conflict: false,
       };
     }
     return {
       mod,
-      current,
-      target,
       proposed: target,
       diffBase: current,
-      needsReview: requested,
       conflict: false,
-      reason: requested ? 'requested' : undefined,
     };
   }
 
-  private canWriteReceiptsAfterInstall(installs: string[]) {
-    return !!this.admin.getPlugin('plugin/mod') || installs.includes(modId(this.admin.def.plugins['plugin/mod']));
+  needsModUpdate(config: Config) {
+    return this.store.view.modUpdates().has(modId(config));
   }
 
-  private getModsNeedingUpdate() {
-    return uniq([
-      ...Object.values(this.admin.status.plugins)
-        .filter(plugin => !!plugin && this.hasPendingModUpdate(plugin))
-        .map(plugin => modId(plugin!)),
-      ...Object.values(this.admin.status.templates)
-        .filter(template => !!template && this.hasPendingModUpdate(template))
-        .map(template => modId(template!)),
-    ]);
+  hasCustomChanges(config: Config) {
+    return this.store.view.modChanges().get(modId(config));
+  }
+
+  hasCustomChangesMod(mod: string) {
+    return this.store.view.modChanges().get(mod);
+  }
+
+  canDiffMod(config: Config) {
+    if (!this.admin.getTemplate('config/diff')) return;
+    return this.needsModUpdate(config) || this.hasCustomChanges(config);
+  }
+
+  private openMergePopup() {
+    const mergePopup = this.mergePopup();
+    if (!mergePopup || this.mergePopupRef?.hasAttached()) return;
+    this.mergePopupRef = this.createPopup();
+    this.mergePopupRef.attach(new TemplatePortal(mergePopup, this.vc));
+    this.mergePopupSub.add(this.mergePopupRef.backdropClick().subscribe(() => this.cancelMerge()));
+    this.mergePopupSub.add(this.mergePopupRef.keydownEvents().subscribe(event => {
+      if (event.key === 'Escape') this.cancelMerge();
+    }));
+  }
+
+  private createPopup() {
+    return this.overlay.create({
+      height: window.visualViewport?.height ? window.visualViewport.height + 'px' : '100vh',
+      width: '100vw',
+      hasBackdrop: true,
+      positionStrategy: this.overlay.position()
+        .global()
+        .centerHorizontally()
+        .top('0'),
+      scrollStrategy: this.overlay.scrollStrategies.block(),
+    });
+  }
+
+  private modConfigEntries(mod: string): ModConfigEntry[] {
+    const installed = this.admin.getInstalledMod(mod);
+    if (!installed) return [];
+    return [
+      ...(installed.plugin || []).map(p => ['plugin', p] as const),
+      ...(installed.template || []).map(t => ['template', t] as const),
+    ]
+      .filter(([, e]) => e.origin === this.store.account.origin())
+      .map(([type, entity]) => ({
+        type, entity, fields: this.defaultsFields(entity),
+        adminFields: cloneDeep(this.adminFields(type, entity.tag)),
+      }))
+      .filter(e => e.fields.length || e.adminFields.length)
+      .map(e => ({
+        ...e,
+        group: new FormGroup({
+          defaults: new FormControl(JSON.stringify(e.entity.defaults || {}, null, 2), { nonNullable: true }),
+          config: new FormControl(JSON.stringify(e.entity.config || {}, null, 2), { nonNullable: true }),
+        }),
+      }));
+  }
+
+  private adminFields(type: 'plugin' | 'template', tag: string) {
+    const admin = this.admin;
+    return type === 'plugin'
+      ? [...admin.getPluginAdminForm(tag), ...admin.getPluginAdminForm(tag, 'advancedAdminForm')]
+      : [...admin.getTemplateAdminForm(tag), ...admin.getTemplateAdminForm(tag, 'advancedAdminForm')];
+  }
+
+  /**
+   * The Default Values form from the plugin and template editors.
+   */
+  private defaultsFields(entity: Plugin | Template) {
+    return optionalFields(this.formlyConfig, configFormFields(entity.config));
+  }
+
+  hasConfigForm(config: Config) {
+    const installed = this.admin.getInstalledMod(modId(config));
+    if (!installed) return false;
+    return (['plugin', 'template'] as const).some(type => installed[type]?.some(e =>
+      e.origin === this.store.account.origin() && (this.adminFields(type, e.tag).length || this.defaultsFields(e).length)));
+  }
+
+  /**
+   * Installed plugins and templates of this mod with a defaults event.
+   */
+  modDefaults(config: Config) {
+    const installed = this.admin.getInstalledMod(modId(config));
+    if (!installed) return [];
+    return [...installed.plugin || [], ...installed.template || []]
+      .filter(e => e.origin === this.store.account.origin() && e.config?.defaultsEvent);
+  }
+
+  loadDefaults(config: Config) {
+    for (const e of this.modDefaults(config)) this.admin.loadDefaults(e);
+  }
+
+  configMod(config: Config) {
+    if (this.configSaving()) return;
+    // Don't discard unsaved edits to another mod
+    if (this.configState()?.entries.some(e => e.group.dirty)) return;
+    const mod = modId(config);
+    this.configErrors.set([]);
+    this.configState.set({ mod, entries: this.modConfigEntries(mod) });
+    afterNextRender(() => document.querySelector<HTMLElement>('.mod-config-panel')?.focus(), { injector: this.injector });
+  }
+
+  saveConfig() {
+    const state = this.configState();
+    if (!state || this.configSaving()) return;
+    this.configErrors.set([]);
+    for (const e of state.entries) e.group.markAllAsTouched();
+    if (state.entries.some(e => e.group.invalid)) {
+      this.configErrors.set([$localize`Please fix the errors in the form.`]);
+      return;
+    }
+    const updates: Observable<string>[] = [];
+    let saved = false;
+    for (const e of state.entries) {
+      if (!e.group.dirty) continue;
+      const entity = { ...e.entity };
+      try {
+        const { defaults, config } = e.group.controls;
+        if (defaults.dirty) entity.defaults = JSON.parse(defaults.value);
+        if (config.dirty) entity.config = JSON.parse(config.value);
+      } catch (err) {
+        this.configErrors.update(errors => [...errors, err instanceof Error ? err.message : String(err)]);
+        continue;
+      }
+      const update$ = e.type === 'plugin'
+        ? this.plugins.update(entity as Plugin)
+        : this.templates.update(entity as Template);
+      updates.push(update$.pipe(tap(cursor => {
+        saved = true;
+        // Keep the new cursor so re-saving this entry after a partial failure passes the optimistic update check
+        e.entity = { ...entity, modifiedString: cursor };
+        e.group.markAsPristine();
+      })));
+    }
+    if (this.configErrors().length) return;
+    const _ = (msg?: string) => this.installMessages.update(messages => msg ? [...messages, msg] : messages);
+    if (!updates.length) {
+      this.cancelConfig();
+      return;
+    }
+    this.configSaving.set(true);
+    this.configSavingSubscription = concat(...updates).pipe(
+      last(null, null),
+      catchError((res: HttpErrorResponse) => {
+        this.configSaving.set(false);
+        this.configErrors.set(printError(res));
+        // Earlier entries were saved, so refresh the installed mods while keeping the remaining edits
+        if (saved) this.reset();
+        return EMPTY;
+      }),
+    ).subscribe(() => {
+      this.cancelConfig();
+      this.reset();
+      _($localize`Saved ${state.mod} config.`);
+    });
+    this.configSavingSubscription.add(() => this.configSaving.set(false));
+  }
+
+  cancelConfig() {
+    this.configState.set(undefined);
+    this.configErrors.set([]);
+    this.configSavingSubscription?.unsubscribe();
+    this.configSaving.set(false);
+  }
+
+  installed(config: Config) {
+    const mod = modId(config);
+    return Object.values(this.admin.status().plugins).find(p => p && mod === modId(p)) ||
+      Object.values(this.admin.status().templates).find(t => t && mod === modId(t));
+  }
+
+  disabled(config: Config) {
+    const mod = modId(config);
+    return Object.values(this.admin.status().disabledPlugins).find(p => p && mod === modId(p)) ||
+      Object.values(this.admin.status().disabledTemplates).find(t => t && mod === modId(t));
+  }
+
+  modTypeLabel(type: ModType | string) {
+    switch (type) {
+      case 'config': return $localize`:mod type|:Config`;
+      case 'icon': return $localize`:mod type|:Icon`;
+      case 'feature': return $localize`:mod type|:Feature`;
+      case 'lens': return $localize`:mod type|:Lens`;
+      case 'plugin': return $localize`:mod type|:Plugin`;
+      case 'editor': return $localize`:mod type|:Editor`;
+      case 'semantic': return $localize`:mod type|:Semantic`;
+      case 'theme': return $localize`:mod type|:Theme`;
+      case 'tool': return $localize`:mod type|:Tool`;
+    }
+    return type;
+  }
+
+  modLabel([tag, e]: [string, Config]) {
+    return (e.config?.mod?.replace(/\W/g, '') || tag).toLowerCase();
+  }
+
+  applyMerge(bundle: Mod | null) {
+    if (!this.mergeState() || !bundle) return;
+    this.serverError.set([]);
+    const _ = (msg?: string) => this.installMessages.update(messages => msg ? [...messages, msg] : messages);
+    this.mergeSaving.set(true);
+    this.mergeSavingSubscription = this.admin.updateMod$(this.mergeState()!.mod, bundle, this.admin.getMod(this.mergeState()!.mod)!, _)
+      .pipe(catchError((res: HttpErrorResponse) => {
+        this.mergeSaving.set(false);
+        return throwError(() => res);
+      }))
+      .subscribe(() => {
+        this.cancelMerge();
+        this.reset();
+        _($localize`Success.`);
+      });
+    this.mergeSavingSubscription?.add(() => this.mergeSaving.set(false));
+  }
+
+  cancelMerge() {
+    this.mergeState.set(undefined);
+    this.mergeSavingSubscription?.unsubscribe();
+    this.mergeSaving.set(false);
+    this.mergePopupSub.unsubscribe();
+    this.mergePopupSub = new Subscription();
+    this.mergePopupRef?.dispose();
+    this.mergePopupRef = undefined;
   }
 }

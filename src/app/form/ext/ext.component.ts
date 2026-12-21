@@ -1,44 +1,21 @@
 import { CdkDropListGroup } from '@angular/cdk/drag-drop';
-import {
-  ChangeDetectorRef,
-  Component,
-  ElementRef,
-  EventEmitter,
-  forwardRef,
-  Input,
-  OnDestroy,
-  Output,
-  ViewChild
-} from '@angular/core';
-import {
-  FormArray,
-  FormControl,
-  ReactiveFormsModule,
-  UntypedFormBuilder,
-  UntypedFormControl,
-  UntypedFormGroup,
-  Validators
-} from '@angular/forms';
-import { RouterLink } from '@angular/router';
-import { FormlyFieldConfig, FormlyForm, FormlyFormOptions } from '@ngx-formly/core';
-import { cloneDeep, defer, uniq } from 'lodash-es';
+import { Component, computed, effect, forwardRef, inject, input, linkedSignal, output, untracked } from '@angular/core';
+import { rxResource, takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
+import { ReactiveFormsModule, UntypedFormBuilder, UntypedFormGroup, Validators } from '@angular/forms';
+import { FormlyForm, FormlyFormOptions } from '@ngx-formly/core';
+import { cloneDeep } from 'lodash-es';
 import { DateTime } from 'luxon';
-import { catchError, of, Subject, takeUntil } from 'rxjs';
+import { catchError, of, switchMap } from 'rxjs';
 import { v4 as uuid } from 'uuid';
 import { LoadingComponent } from '../../component/loading/loading.component';
 import { RefComponent } from '../../component/ref/ref.component';
 import { Ext } from '../../model/ext';
 import { Ref } from '../../model/ref';
-import { getMailbox } from '../../mods/mailbox';
 import { AdminService } from '../../service/admin.service';
 import { RefService } from '../../service/api/ref.service';
 import { Store } from '../../store/store';
+import { controlValue } from '../../util/form';
 import { TAG_REGEX } from '../../util/format';
-import { convertFilter, convertSort, defaultDesc, negatable, toggle, UrlFilter } from '../../util/query';
-import { hasPrefix } from '../../util/tag';
-import { EditorComponent } from '../editor/editor.component';
-import { linksForm } from '../links/links.component';
-import { themesForm, ThemesFormComponent } from '../themes/themes.component';
 
 @Component({
   selector: 'app-ext-form',
@@ -47,41 +24,59 @@ import { themesForm, ThemesFormComponent } from '../themes/themes.component';
   host: { 'class': 'nested-form' },
   imports: [
     forwardRef(() => RefComponent),
-    forwardRef(() => EditorComponent),
     ReactiveFormsModule,
     FormlyForm,
     CdkDropListGroup,
-    RouterLink,
-    ThemesFormComponent,
     LoadingComponent,
   ],
 })
-export class ExtFormComponent implements OnDestroy {
-  private destroy$ = new Subject<void>();
-  allSorts = this.admin.refSorts.map(convertSort);
-  allFilters = this.admin.filters.map(convertFilter);
+export class ExtFormComponent {
+  admin = inject(AdminService);
+  store = inject(Store);
+  private refs = inject(RefService);
 
-  @Input()
-  group!: UntypedFormGroup;
-  @Input()
-  showClear = false;
-  @Output()
-  clear = new EventEmitter<void>();
+  private readonly rootControlState = controlValue(() => this.group());
 
-  @ViewChild('fillPopover')
-  fillPopover?: ElementRef;
-  @ViewChild('fillSidebar')
-  fillSidebar?: ElementRef;
-  @ViewChild('mainFormlyForm')
-  mainFormlyForm?: FormlyForm;
-  @ViewChild('advancedFormlyForm')
-  advancedFormlyForm?: FormlyForm;
+  readonly group = input.required<UntypedFormGroup>();
+  /**
+   * The Ext the form was filled from. Formly fields are built from its config.
+   */
+  readonly ext = input<Ext | undefined>(undefined);
+  readonly showClear = input(false);
+  readonly clear = output<void>();
 
   id = 'ext-' + uuid();
-  form?: FormlyFieldConfig[];
-  advancedForm?: FormlyFieldConfig[];
-  loadingDefaults = false;
-  defaults?: Ref;
+  readonly form = linkedSignal(() => {
+    const tag = this.ext()?.tag;
+    this.group();
+    return tag === undefined ? undefined : cloneDeep(this.admin.getTemplateForm(tag));
+  });
+  readonly advancedForm = linkedSignal(() => {
+    const tag = this.ext()?.tag;
+    this.group();
+    return tag === undefined ? undefined : cloneDeep(this.admin.getTemplateAdvancedForm(tag));
+  });
+  /**
+   * Formly model for the template fields. Formly writes the model into the
+   * form, so values already in the form group (a hidden draft) take precedence
+   * over the Ext.
+   */
+  readonly model = computed(() => {
+    const group = this.group();
+    const config = this.ext()?.config;
+    return untracked(() => ({
+      ...cloneDeep(config),
+      ...cloneDeep(group.get('config')?.getRawValue()),
+    }));
+  });
+  private readonly defaultsResource = rxResource({
+    params: () => this.ext()?.config?.defaults ? this.ext()!.tag : undefined,
+    stream: ({ params: tag }) => this.refs.getCurrent('tag:/' + tag).pipe(
+      catchError(() => of(undefined)),
+    ),
+  });
+  readonly loadingDefaults = linkedSignal(() => this.defaultsResource.isLoading());
+  readonly defaults = linkedSignal<Ref | undefined>(() => this.defaultsResource.hasValue() ? this.defaultsResource.value() : undefined);
 
   options: FormlyFormOptions = {
     formState: {
@@ -90,224 +85,59 @@ export class ExtFormComponent implements OnDestroy {
     }
   };
 
-  private tag?: string;
-
-  constructor(
-    public admin: AdminService,
-    public store: Store,
-    private refs: RefService,
-    private cd: ChangeDetectorRef,
-  ) { }
-
-  ngOnDestroy() {
-    this.destroy$.next();
-    this.destroy$.complete();
-  }
-
-  get user() {
-    if (!this.admin.getTemplate('user')) return false;
-    return hasPrefix(this.group.get('tag')!.value, 'user');
-  }
-
-  get config() {
-    return this.group.get('config') as UntypedFormGroup;
-  }
-
-  get inbox() {
-    if (!this.admin.getPlugin('plugin/inbox')) return null;
-    return getMailbox(this.group.get('tag')!.value, this.store.account.origin);
-  }
-
-  get modmail() {
-    return this.config.get('modmail') as FormControl<boolean>;
-  }
-
-  get defaultSort() {
-    return this.config.get('defaultSort') as FormArray<FormControl<string>>;
-  }
-
-  get defaultFilter() {
-    return this.config.get('defaultFilter') as FormArray<FormControl<string>>;
-  }
-
-  get sortCol() {
-    if (!this.defaultSort.value?.[0]) return undefined;
-    if (!this.defaultSort.value[0].includes(',')) return this.defaultSort.value[0];
-    return this.defaultSort.value[0].split(',')[0];
-  }
-
-  get sortDir() {
-    if (!this.defaultSort.value?.[0]) return undefined;
-    if (!this.defaultSort.value[0].includes(',')) return defaultDesc(this.defaultSort.value[0]) ? 'DESC' : 'ASC';
-    return this.defaultSort.value[0].split(',')[1].toUpperCase() === 'DESC' ? 'DESC' : 'ASC';
-  }
-
-  get filter(): UrlFilter | undefined {
-    return this.defaultFilter.value[0] as UrlFilter;
-  }
-
-  setSortCol(value: string) {
-    this.defaultSort.setValue([value + ',' + this.sortDir]);
-  }
-
-  setSortDir(value: string) {
-    this.defaultSort.setValue([this.sortCol + ',' + value]);
-  }
-
-  setFilter(value: string | null) {
-    if (value) {
-      this.defaultFilter.setValue([value]);
-    } else {
-      this.defaultFilter.setValue([]);
-    }
-  }
-
-  toggleFilter() {
-    if (!this.filter) return;
-    this.defaultFilter.setValue([toggle(this.filter)]);
-  }
-
-  get sidebar() {
-    return this.config.get('sidebar') as UntypedFormControl;
-  }
-
-  get popover() {
-    return this.config.get('popover') as UntypedFormControl;
-  }
-
-  get themes() {
-    return this.config.get('themes') as UntypedFormGroup;
-  }
-
-  get userTheme() {
-    return this.config.get('userTheme') as UntypedFormGroup;
-  }
-
-  get themeValues() {
-    return uniq([...Object.keys(this.themes?.value || {}), ...this.admin.themes.flatMap(p => Object.keys(p.config?.themes || {}))]);
-  }
-
-  get userThemeValues() {
-    return uniq([...Object.keys(this.themes?.value || {}), ...this.admin.themes.flatMap(p => Object.keys(p.config?.themes || {}))]);
-  }
-
-  get pinned() {
-    return this.config.get('pinned') as UntypedFormControl;
-  }
-
-  negatable(filter: string) {
-    return negatable(filter);
-  }
-
-  setValue(ext: Ext) {
-    this.tag = ext.tag;
-    if (ext.config?.defaults) {
-      this.loadingDefaults = true;
-      this.refs.getCurrent('tag:/' + ext.tag)
-        .subscribe(ref => {
-          this.defaults = ref;
-          this.loadingDefaults = false;
-        });
-    }
-    if (!this.form) {
-      this.form = cloneDeep(this.admin.getTemplateForm(ext.tag));
-    }
-    if (!this.advancedForm) {
-      this.advancedForm = cloneDeep(this.admin.getTemplateAdvancedForm(ext.tag));
-    }
-    this.setModel(ext);
-  }
-
-  private setModel(ext: Ext) {
-    if (!this.mainFormlyForm || !this.advancedFormlyForm) {
-      this.cd.markForCheck();
-      defer(() => this.setModel(ext));
-      return;
-    }
-    this.group!.patchValue(ext);
-    this.options.formState.config = ext.config;
-    this.mainFormlyForm!.model = ext.config;
-    // TODO: Why aren't changed being detected?
-    // @ts-ignore
-    this.mainFormlyForm.builder.build(this.mainFormlyForm.field);
-    if (this.advancedFormlyForm) {
-      this.advancedFormlyForm!.model = ext.config;
-      // TODO: Why aren't changed being detected?
-      // @ts-ignore
-      this.advancedFormlyForm.builder.build(this.advancedFormlyForm.field);
-    }
-    this.config.valueChanges.pipe(
-      takeUntil(this.destroy$),
+  constructor() {
+    // Sync the Ext config into the formly form state
+    effect(() => {
+      this.options.formState.config = this.ext()?.config;
+      this.options.formState.origin = this.ext()?.origin;
+    });
+    toObservable(this.config).pipe(
+      switchMap(config => config.valueChanges),
+      takeUntilDestroyed(),
     ).subscribe(value => {
       if (value.defaults) {
-        if (!this.defaults) this.createDefaults();
+        if (!this.defaults()) this.createDefaults();
       } else {
-        delete this.defaults;
-        this.loadingDefaults = false;
+        this.defaults.set(undefined);
+        this.loadingDefaults.set(false);
       }
     });
-    this.cd.markForCheck();
   }
 
+  readonly config = computed(() => {
+    this.rootControlState();
+    return this.group().get('config') as UntypedFormGroup;
+  });
+
   createDefaults() {
-    this.loadingDefaults = true;
-    this.refs.getCurrent('tag:/' + this.tag).pipe(
+    this.loadingDefaults.set(true);
+    this.refs.getCurrent('tag:/' + this.ext()?.tag).pipe(
       catchError(err => {
-        this.defaults = {
-          origin: this.store.account.origin,
-          url: 'tag:/' + this.tag,
-          tags: ['internal', this.store.account.localTag],
+        this.defaults.set({
+          origin: this.store.account.origin(),
+          url: 'tag:/' + this.ext()?.tag,
+          tags: ['internal', this.store.account.localTag()],
           created: DateTime.now(),
           published: DateTime.now(),
           modified: DateTime.now(),
-        };
-        this.refs.create(this.defaults).subscribe(cursor => this.defaults!.modifiedString = cursor);
-        return of(this.defaults);
+        });
+        this.refs.create(this.defaults()!).subscribe(cursor => {
+          this.defaults.update(defaults => defaults && { ...defaults, modifiedString: cursor });
+        });
+        return of(this.defaults());
       })
     ).subscribe(ref => {
-      if (!this.loadingDefaults) return;
-      this.defaults = ref;
-      this.loadingDefaults = false;
+      if (!this.loadingDefaults()) return;
+      this.defaults.set(ref);
+      this.loadingDefaults.set(false);
     });
   }
 }
 
-export function extForm(fb: UntypedFormBuilder, ext: Ext | undefined, admin: AdminService, locked: boolean) {
-  let configControls = {};
-  if (admin.getTemplate('') && !hasPrefix(ext?.tag, 'config')) {
-    configControls = {
-      ...configControls,
-      defaultSort: [[]],
-      defaultFilter: [[]],
-      sidebar: [''],
-      popover: [''],
-      modmail: [false],
-      pinned: linksForm(fb, ext?.config?.pinned || []),
-      themes: themesForm(fb, ext?.config?.themes || []),
-      theme: [''],
-    };
-  }
-  if (admin.home && hasPrefix(ext?.tag, 'config/home')) {
-    configControls = {
-      ...configControls,
-      defaultSort: [[]],
-      defaultFilter: [[]],
-      sidebar: [''],
-      modmail: [false],
-      pinned: linksForm(fb, ext?.config?.pinned || []),
-      themes: themesForm(fb, ext?.config?.themes || []),
-      theme: [''],
-    };
-  }
-  if (admin.getTemplate('user') && hasPrefix(ext?.tag, 'user')) {
-    configControls = {
-      ...configControls,
-      userTheme: [''],
-    };
-  }
+export function extForm(fb: UntypedFormBuilder, locked: boolean) {
   return fb.group({
     tag: [{value: '', disabled: locked}, [Validators.required, Validators.pattern(TAG_REGEX)]],
     name: [''],
-    config: fb.group(configControls),
+    config: fb.group({}),
   });
 }

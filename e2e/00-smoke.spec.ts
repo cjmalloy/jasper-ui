@@ -1,5 +1,5 @@
-import { expect, test } from '@playwright/test';
-import { clearMods, deleteRef, openSidebar } from './setup';
+import { expect } from '@playwright/test';
+import { deleteRef, localOrigin, mod, openSidebar, test } from './setup';
 
 test.describe.serial('Smoke Tests', () => {
   test('loads the page', async ({ page }) => {
@@ -7,12 +7,17 @@ test.describe.serial('Smoke Tests', () => {
     await expect(page.getByText('Powered by Jasper')).toBeVisible();
   });
 
-  test('@\u{ff20}main : clear mods', async ({ page }) => {
-    await clearMods(page);
-  });
-
-  test('@\u{ff20}repl : clear mods', async ({ page }) => {
-    await clearMods(page, process.env.REPL_URL || 'http://localhost:8082');
+  test('electron back button returns to the previous page', async ({ page }) => {
+    await page.addInitScript(() => {
+      Object.defineProperty(navigator, 'userAgent', { value: `${navigator.userAgent} Electron` });
+    });
+    await page.goto('/?debug=USER', { waitUntil: 'networkidle' });
+    await page.waitForURL(url => url.pathname !== '/');
+    const initialUrl = page.url();
+    await page.locator('.subscription-bar a').first().click();
+    await expect(page).not.toHaveURL(initialUrl);
+    await page.locator('.back-button').click();
+    await expect(page).toHaveURL(initialUrl);
   });
 
   test('creates a ref', async ({ page }) => {
@@ -31,20 +36,28 @@ test.describe.serial('Smoke Tests', () => {
   });
 
   test('deletes a ref', async ({ page }) => {
+    await mod(page, '#mod-root');
     await page.goto(`/ref/e/${encodeURIComponent('https://jasperkm.info/')}?debug=ADMIN`);
-    await page.locator('.full-page.ref .actions .fake-link', { hasText: 'delete' }).first().click();
-    await page.locator('.full-page.ref .actions .fake-link', { hasText: 'yes' }).first().click();
+    const deleteLink = page.locator('.full-page.ref .actions .fake-link', { hasText: 'delete' }).first();
+    await expect(deleteLink).toHaveAttribute('role', 'button');
+    await deleteLink.focus();
+    await deleteLink.press('Enter');
+    const confirmLink = page.locator('.full-page.ref .actions .fake-link', { hasText: 'yes' }).first();
+    await confirmLink.focus();
+    const deleted = page.waitForResponse(res => res.request().method() === 'DELETE' && res.url().includes('/api/v1/ref'));
+    await confirmLink.press('Space');
+    expect((await deleted).ok()).toBe(true);
     await page.goto(`/ref/e/${encodeURIComponent('https://jasperkm.info/')}?debug=USER`);
     await expect(page.locator('.error-404', { hasText: 'Not Found' })).toBeVisible();
   });
 
   test('loads the ADMIN user', async ({ page }) => {
-    const whoamiPromise = page.waitForResponse(resp => resp.url().includes('/api/v1/user/whoami'));
+    const whoamiPromise = page.waitForResponse(resp => resp.url().includes('/api/v1/user/whoami') && resp.request().resourceType() === 'xhr');
     await page.goto('/?debug=ADMIN');
     const response = await whoamiPromise;
     const body = await response.json();
     expect(body).toMatchObject({
-      tag: '+user/debug',
+      tag: '+user/debug' + localOrigin(),
       admin: true,
       mod: true,
       editor: true,
@@ -55,12 +68,12 @@ test.describe.serial('Smoke Tests', () => {
   });
 
   test('loads the MOD user', async ({ page }) => {
-    const whoamiPromise = page.waitForResponse(resp => resp.url().includes('/api/v1/user/whoami'));
+    const whoamiPromise = page.waitForResponse(resp => resp.url().includes('/api/v1/user/whoami') && resp.request().resourceType() === 'xhr');
     await page.goto('/?debug=MOD');
     const response = await whoamiPromise;
     const body = await response.json();
     expect(body).toMatchObject({
-      tag: '+user/debug',
+      tag: '+user/debug' + localOrigin(),
       admin: false,
       mod: true,
       editor: true,
@@ -71,12 +84,12 @@ test.describe.serial('Smoke Tests', () => {
   });
 
   test('loads the EDITOR user', async ({ page }) => {
-    const whoamiPromise = page.waitForResponse(resp => resp.url().includes('/api/v1/user/whoami'));
+    const whoamiPromise = page.waitForResponse(resp => resp.url().includes('/api/v1/user/whoami') && resp.request().resourceType() === 'xhr');
     await page.goto('/?debug=EDITOR');
     const response = await whoamiPromise;
     const body = await response.json();
     expect(body).toMatchObject({
-      tag: '+user/debug',
+      tag: '+user/debug' + localOrigin(),
       admin: false,
       mod: false,
       editor: true,
@@ -87,12 +100,12 @@ test.describe.serial('Smoke Tests', () => {
   });
 
   test('loads the USER user', async ({ page }) => {
-    const whoamiPromise = page.waitForResponse(resp => resp.url().includes('/api/v1/user/whoami'));
+    const whoamiPromise = page.waitForResponse(resp => resp.url().includes('/api/v1/user/whoami') && resp.request().resourceType() === 'xhr');
     await page.goto('/?debug=USER');
     const response = await whoamiPromise;
     const body = await response.json();
     expect(body).toMatchObject({
-      tag: '+user/debug',
+      tag: '+user/debug' + localOrigin(),
       admin: false,
       mod: false,
       editor: false,
@@ -103,12 +116,12 @@ test.describe.serial('Smoke Tests', () => {
   });
 
   test('loads the VIEWER user', async ({ page }) => {
-    const whoamiPromise = page.waitForResponse(resp => resp.url().includes('/api/v1/user/whoami'));
+    const whoamiPromise = page.waitForResponse(resp => resp.url().includes('/api/v1/user/whoami') && resp.request().resourceType() === 'xhr');
     await page.goto('/?debug=VIEWER');
     const response = await whoamiPromise;
     const body = await response.json();
     expect(body).toMatchObject({
-      tag: '+user/debug',
+      tag: '+user/debug' + localOrigin(),
       admin: false,
       mod: false,
       editor: false,
@@ -119,12 +132,12 @@ test.describe.serial('Smoke Tests', () => {
   });
 
   test('loads the ANON user', async ({ page }) => {
-    const whoamiPromise = page.waitForResponse(resp => resp.url().includes('/api/v1/user/whoami'));
+    const whoamiPromise = page.waitForResponse(resp => resp.url().includes('/api/v1/user/whoami') && resp.request().resourceType() === 'xhr');
     await page.goto('/?debug=ANON');
     const response = await whoamiPromise;
     const body = await response.json();
     expect(body).toMatchObject({
-      tag: '+user/debug',
+      tag: '+user/debug' + localOrigin(),
       admin: false,
       mod: false,
       editor: false,

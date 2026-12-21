@@ -1,5 +1,5 @@
 /// <reference types="vitest/globals" />
-import { provideHttpClient, withInterceptorsFromDi } from '@angular/common/http';
+import { provideHttpClient, withInterceptorsFromDi, withXhr } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { UntypedFormControl, UntypedFormGroup } from '@angular/forms';
@@ -16,7 +16,7 @@ describe('CodeComponent', () => {
     await TestBed.configureTestingModule({
       imports: [CodeComponent],
       providers: [
-        provideHttpClient(withInterceptorsFromDi()),
+        provideHttpClient(withXhr(), withInterceptorsFromDi()),
         provideHttpClientTesting(),
         provideRouter([]),
         {
@@ -29,14 +29,21 @@ describe('CodeComponent', () => {
     fixture = TestBed.createComponent(CodeComponent);
     component = fixture.componentInstance;
     // Create a FormGroup for the component with all required controls
-    component.group = new UntypedFormGroup({
+    fixture.componentRef.setInput('group', new UntypedFormGroup({
       code: new UntypedFormControl(''),
       source: new UntypedFormControl('')
-    });
+    }));
     fixture.detectChanges();
   });
 
   it('should create', () => {
     expect(component).toBeTruthy();
+  });
+
+  it('finds controls with dots in their name', () => {
+    const control = new UntypedFormControl('');
+    fixture.componentRef.setInput('group', new UntypedFormGroup({ 'solarized.dark': control }));
+    fixture.componentRef.setInput('fieldName', 'solarized.dark');
+    expect(component.control()).toBe(control);
   });
 });

@@ -80,6 +80,15 @@ export function params(obj?: Record<string, any>): Record<string, any> | undefin
 
 export function printError(res: HttpErrorResponse): string[] {
   let result = [];
+  if (typeof res.error === 'string') {
+    const text = res.error.trim();
+    if (text.startsWith('{')) {
+      try {
+        return printError({ ...res, message: res.message, error: JSON.parse(text) } as HttpErrorResponse);
+      } catch {}
+    }
+    if (text.startsWith('<')) return [res.message];
+  }
   const problem = res.error as Problem;
   if (problem?.fieldErrors) {
     for (const fe of problem.fieldErrors) {
@@ -93,6 +102,7 @@ export function printError(res: HttpErrorResponse): string[] {
     }
     return result;
   }
+  if (typeof res.error === 'string' && res.error.trim()) return [res.error];
   return [problem?.detail || res.message];
 }
 
@@ -116,10 +126,8 @@ export function fixUrl(url: string, banlist: typeof banlistConfig) {
     }
   }
   if (isTracking(url, banlist)) {
-    if (url.startsWith('https://www.youtube.com/')) {
-      if (url.includes('&si=')) {
-        url = url.substring(0, url.indexOf('&si='));
-      }
+    if (url.startsWith('https://www.youtube.com/') || url.startsWith('https://music.youtube.com/')) {
+      url = stripParams(url, youtubeTrackers);
     } else if (url.includes('?')) {
       url = url.substring(0, url.indexOf('?'));
     }
@@ -128,6 +136,27 @@ export function fixUrl(url: string, banlist: typeof banlistConfig) {
     throw 'Banned URL';
   }
   return url;
+}
+
+const youtubeTrackers = ['si', 'pp', 'feature', 'ab_channel', 'embeds_referring_euri', 'embeds_referring_origin', 'source_ve_path'];
+
+/**
+ * Remove the given query params from a URL, leaving everything else untouched.
+ */
+export function stripParams(url: string, keys: string[]) {
+  const q = url.indexOf('?');
+  const h = url.indexOf('#');
+  if (q === -1 || (h !== -1 && h < q)) return url;
+  const base = url.substring(0, q);
+  const query = url.substring(q + 1, h === -1 ? undefined : h);
+  const hash = h === -1 ? '' : url.substring(h);
+  const kept = query.split('&').filter(p => {
+    if (!p) return false;
+    const eq = p.indexOf('=');
+    const key = eq === -1 ? p : p.substring(0, eq);
+    return !keys.includes(key.toLowerCase());
+  });
+  return base + (kept.length ? '?' + kept.join('&') : '') + hash;
 }
 
 export function isShortener(url: string, banlist: typeof banlistConfig) {
@@ -247,6 +276,15 @@ export function getUrl(url: string): URL | null {
   return null;
 }
 
+export function resolveUrl(url: string, base?: string): string {
+  if (!url || !base || getUrl(url)) return url;
+  try {
+    return new URL(url, base).href;
+  } catch {
+    return url;
+  }
+}
+
 export function getHost(url: string): string | null {
   const parsed = getUrl(url);
   if (!parsed) return null;
@@ -283,8 +321,8 @@ export function getExtension(url: string): string | null {
   return parsed.pathname.substring(parsed.pathname.lastIndexOf('.')).toLowerCase();
 }
 
-export function getTitleFromFilename(url: string): string | null {
-  if (!url.includes('/')) return null;
+export function getTitleFromFilename(url?: string | null): string | null {
+  if (!url?.includes('/')) return null;
   const path = getPath(url);
   if (!path) return null;
   const segments = path.split('/').filter(s => !!s);
@@ -297,7 +335,8 @@ export function getTitleFromFilename(url: string): string | null {
 }
 
 export function sanitizePath(value: string) {
-  return encodeURIComponent(value
+  if (!value) return '';
+  return encodeURIComponent(value.trim().split('\n', 1)[0].trim()
     .replace(/[/]/g, ' ')
     .replace(/[?%;]/g, '')
   );

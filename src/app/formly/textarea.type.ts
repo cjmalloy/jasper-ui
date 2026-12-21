@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component } from '@angular/core';
+import { Component, inject } from '@angular/core';
 import { ReactiveFormsModule } from '@angular/forms';
 import { FieldType, FieldTypeConfig, FormlyAttributes, FormlyConfig, FormlyFieldProps } from '@ngx-formly/core';
 import { getErrorMessage } from './errors';
@@ -14,18 +14,19 @@ interface TextAreaProps extends FormlyFieldProps {
   template: `
     <textarea (blur)="validate($any($event.target))"
               [formControl]="formControl"
-              [cols]="props.cols"
-              [rows]="props.rows"
+              [cols]="props.cols! >= 1 ? props.cols! : 1"
+              [rows]="props.rows! >= 1 ? props.rows! : 1"
               [class.is-invalid]="showError"
               [formlyAttributes]="field"></textarea>
   `,
-  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     ReactiveFormsModule,
     FormlyAttributes,
   ],
 })
 export class FormlyFieldTextArea extends FieldType<FieldTypeConfig<TextAreaProps>> {
+  private config = inject(FormlyConfig);
+
   override defaultOptions = {
     props: {
       cols: 1,
@@ -34,12 +35,6 @@ export class FormlyFieldTextArea extends FieldType<FieldTypeConfig<TextAreaProps
   };
 
   private showedError = false;
-
-  constructor(
-    private config: FormlyConfig,
-  ) {
-    super();
-  }
 
   validate(input: HTMLInputElement) {
     if (this.showError) {

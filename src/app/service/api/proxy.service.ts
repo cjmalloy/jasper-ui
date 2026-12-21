@@ -1,12 +1,12 @@
 import { HttpClient, HttpEvent } from '@angular/common/http';
-import { Injectable } from '@angular/core';
-import { autorun } from 'mobx';
+import { inject, Injectable } from '@angular/core';
 import { catchError, map, Observable, of, throwError } from 'rxjs';
 import { mapRef, Ref } from '../../model/ref';
 import { Resource } from '../../model/resource';
 import { catchAll } from '../../mods/sync/scrape';
 import { Store } from '../../store/store';
-import { params, sanitizePath } from '../../util/http';
+import { getSearchParams, params, sanitizePath } from '../../util/http';
+import { BusService } from '../bus.service';
 import { ConfigService } from '../config.service';
 import { LoginService } from '../login.service';
 import { RefService } from './ref.service';
@@ -15,22 +15,23 @@ import { RefService } from './ref.service';
   providedIn: 'root',
 })
 export class ProxyService {
+  private http = inject(HttpClient);
+  private config = inject(ConfigService);
+  private store = inject(Store);
+  private bus = inject(BusService);
+  private refs = inject(RefService);
+  private login = inject(LoginService);
+
 
   private cacheList = new Set<string>();
 
   private scraping: Ref[] = [];
 
-  constructor(
-    private http: HttpClient,
-    private config: ConfigService,
-    private store: Store,
-    private refs: RefService,
-    private login: LoginService,
-  ) {
-    autorun(() => {
-      if (store.eventBus.event === '_plugin/cache:clear-cache') {
-        this.clearDeleted(store.account.origin).subscribe();
-      }
+  constructor() {
+    const store = this.store;
+
+    this.bus.on('_plugin/cache:clear-cache').subscribe(() => {
+      this.clearDeleted(store.account.origin()).subscribe();
     });
   }
 
@@ -58,7 +59,7 @@ export class ProxyService {
 
   fetch(url: string, origin = '', filename = 'file', thumbnail?: boolean): Observable<Resource> {
     this.cacheList.add(origin + url);
-    return this.http.get(`${this.base}/${sanitizePath(filename)}`, {
+    return this.http.get(thumbnail ? this.base : `${this.base}/${sanitizePath(filename)}`, {
       params: params({ url, origin, thumbnail }),
       observe: 'response',
       responseType: 'arraybuffer',
@@ -71,6 +72,38 @@ export class ProxyService {
       catchError(err => this.login.handleHttpError(err)),
     );
   }
+
+  download(url: string, origin = '', filename = 'file'): Observable<{ blob: Blob, name: string }> {
+    return this.http.get(`${this.base}/${sanitizePath(filename)}`, {
+      params: params({ url, origin }),
+      observe: 'response',
+      responseType: 'blob',
+    }).pipe(
+      map(res => {
+        let name = '';
+        const disposition = res.headers.get('Content-Disposition') || res.headers.get('content-disposition');
+        if (disposition) {
+          const filenameStarRegex = /filename\*=\s*([^\s;]+)/i;
+          const filenameRegex = /filename=\s*((['"]).*?\2|[^;\n]*)/i;
+          const starMatch = filenameStarRegex.exec(disposition);
+          const standardMatch = filenameRegex.exec(disposition);
+          if (starMatch?.[1]) {
+            const rawValue = starMatch[1];
+            const cleanValue = rawValue.replace(/^utf-8''/i, '');
+            name = decodeURIComponent(cleanValue);
+          } else if (standardMatch?.[1]) {
+            name = standardMatch[1].replace(/['"]/g, '');
+          }
+        }
+        return {
+          blob: res.body || new Blob(),
+          name: name || filename || 'file'
+        };
+      }),
+      catchError(err => this.login.handleHttpError(err))
+    );
+  }
+
 
   save(file: File, origin = ''): Observable<HttpEvent<Ref>> {
     return this.http.post(`${this.base}`, file, {
@@ -88,16 +121,16 @@ export class ProxyService {
     );
   }
 
-  getFetch(url: string, origin = '', filename = 'file', thumbnail = false) {
+  getFetch(url: string, origin = '', filename = 'file', thumbnail = false, prefetch = true) {
     if (!url) return '';
     if (url.startsWith('data:')) return url;
-    if (this.config.prefetch && this.store.account.user) this.prefetch(url, origin, filename);
-    if (thumbnail) return `${this.base}/${sanitizePath(filename.trim())}?thumbnail=true&url=${encodeURIComponent(url)}&origin=${origin}`;
+    if (prefetch && this.config.prefetch && this.store.account.user) this.prefetch(url, origin, filename);
+    if (thumbnail) return `${this.base}?thumbnail=true&url=${encodeURIComponent(url)}&origin=${origin}`;
     return `${this.base}/${sanitizePath(filename.trim())}?url=${encodeURIComponent(url)}&origin=${origin}`;
   }
 
   isProxied(url?: string) {
-    return url && url.startsWith(this.base);
+    return url && url.startsWith(this.base) && getSearchParams(url).get('url');
   }
 
   defaults(): Observable<any> {

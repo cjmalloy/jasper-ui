@@ -1,32 +1,67 @@
 import { Overlay, OverlayRef } from '@angular/cdk/overlay';
 import { TemplatePortal } from '@angular/cdk/portal';
 import {
-  AfterViewInit,
-  ChangeDetectionStrategy,
-  ChangeDetectorRef,
+  afterNextRender,
   Component,
+  computed,
+  DestroyRef,
   ElementRef,
-  OnDestroy,
+  inject,
+  signal,
   TemplateRef,
-  ViewChild,
+  viewChild,
   ViewContainerRef
 } from '@angular/core';
 import { FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { FieldType, FieldTypeConfig, FormlyAttributes, FormlyConfig } from '@ngx-formly/core';
-import { debounce, defer, find, uniq, uniqBy } from 'lodash-es';
+import { debounce, defer, uniq, uniqBy } from 'lodash-es';
 import { forkJoin, map, Observable, of, Subscription, switchMap } from 'rxjs';
 import { v4 as uuid } from 'uuid';
 import { Crumb } from '../component/query/query.component';
+import { ValueFilterComponent } from '../component/value-filter/value-filter.component';
+import { Ext } from '../model/ext';
 import { Config, FilterConfig } from '../model/tag';
+import { type Template } from '../model/template';
 import { KanbanConfig } from '../mods/org/kanban';
 import { AdminService } from '../service/admin.service';
 import { ExtService } from '../service/api/ext.service';
 import { EditorService } from '../service/editor.service';
 import { Store } from '../store/store';
-import { convertFilter, convertSort, defaultDesc, FilterGroup, FilterItem, negatable, SortItem, toggle, UrlFilter } from '../util/query';
-import { access, fixClientQuery, getStrictPrefix, hasPrefix, localTag, tagOrigin } from '../util/tag';
 import { encodeBookmarkParams, parseBookmarkParams } from '../util/http';
+import {
+  columnLabel,
+  columnTags,
+  convertFilter,
+  convertSort,
+  defaultDesc,
+  FilterGroup,
+  FilterItem,
+  filterLabel,
+  filterTags,
+  fixSorts,
+  negatable,
+  parseValueFilter,
+  SortItem,
+  switchFilter,
+  toggle,
+  UrlFilter,
+  validColumnFilter,
+  validFilterColumn,
+  validSortColumn,
+  valueFilterConfig
+} from '../util/query';
+import {
+  access,
+  fixClientQuery,
+  getStrictPrefix,
+  hasPrefix,
+  isQuery,
+  localTag,
+  queryPrefix,
+  tagOrigin,
+  topAnds
+} from '../util/tag';
 import { getErrorMessage } from './errors';
 
 @Component({
@@ -81,12 +116,26 @@ import { getErrorMessage } from './errors';
         }
       }
     }
+    .filter-toggle.editing {
+      position: absolute;
+      inset-inline-end: 8px;
+      top: 50%;
+      transform: translateY(-50%);
+      z-index: 1;
+      opacity: 0.35;
+      cursor: pointer;
+      user-select: none;
+      &:hover, &.active {
+        opacity: 1;
+      }
+    }
     .params-panel {
       background: var(--card);
-      border-radius: 2px;
+      border: 1px dashed var(--border);
+      border-radius: 8px;
       box-shadow: 0 5px 5px -3px rgba(0, 0, 0, 0.2),
-                  0 8px 10px 1px rgba(0, 0, 0, 0.14),
-                  0 3px 14px 2px rgba(0, 0, 0, 0.12);
+                  0 8px 10px 1px rgba(0, 0, 0, 0.1),
+                  0 3px 14px 2px rgba(0, 0, 0, 0.3);
       padding: 8px;
       min-width: 260px;
       max-width: 400px;
@@ -99,6 +148,7 @@ import { getErrorMessage } from './errors';
       select {
         display: block;
         width: 100%;
+        box-sizing: border-box;
       }
       .unselected {
         text-align: center;
@@ -106,17 +156,17 @@ import { getErrorMessage } from './errors';
     }
   `,
   template: `
-    <div class="form-array skip-margin">
+    <div #paramAnchor class="form-array skip-margin">
       <input class="preview grow"
              type="text"
-             [style.display]="preview ? 'block' : 'none'">
+             [style.display]="preview() ? 'block' : 'none'">
       <div #div
            class="breadcrumbs"
            [title]="queryPart"
-           [style.display]="preview ? 'flex' : 'none'"
+           [style.display]="preview() ? 'flex' : 'none'"
            (click)="$event.target === div && edit(input, false)">
         <span class="crumbs-left" (click)="edit(input, false)">
-          @for (breadcrumb of breadcrumbs; track breadcrumb) {
+          @for (breadcrumb of breadcrumbs(); track breadcrumb) {
             <span class="crumb">
               @if (breadcrumb.tag) {
                 <a class="tag" [routerLink]="['/tag', breadcrumb.tag]" queryParamsHandling="merge"><span (click)="clickPreview(input, $event, breadcrumb)">{{ breadcrumb.text }}</span></a>
@@ -126,12 +176,11 @@ import { getErrorMessage } from './errors';
             </span>
           }
         </span>
-        <span #paramAnchor
-              [class]="hasParams ? 'filter-preview' : 'filter-toggle'"
-              (click)="toggleParams(); $event.stopPropagation()">{{ hasParams ? paramSummary : '🪄️' }}</span>
+        <span [class]="hasParams() ? 'filter-preview' : 'filter-toggle'"
+              (click)="toggleParams(); $event.stopPropagation()">{{ hasParams() ? paramSummary() : '🪄️' }}</span>
       </div>
       <datalist [id]="listId">
-        @for (o of autocomplete; track o.value) {
+        @for (o of autocomplete(); track o.value) {
           <option [value]="o.value">{{ o.label }}</option>
         }
       </datalist>
@@ -142,20 +191,28 @@ import { getErrorMessage } from './errors';
              autocorrect="off"
              autocapitalize="none"
              [attr.list]="listId"
-             [class.hidden-without-removing]="preview"
-             [value]="formControl.value || ''"
-             (input)="onQueryInput(input.value)"
+             [class.hidden-without-removing]="preview()"
+             [value]="hideParams() ? queryPart : (formControl.value || '')"
+             (input)="onQueryInput(input)"
              (blur)="blur(input)"
              (focusin)="edit(input, false)"
              (focus)="edit(input, false)"
              (focusout)="getPreview(queryPart)"
              [formlyAttributes]="field"
              [class.is-invalid]="showError">
+      @if (!preview()) {
+        <!-- Keep focus in the input while editing -->
+        <span class="filter-toggle editing"
+              [class.active]="hasParams()"
+              [title]="hasParams() ? paramSummary() : ''"
+              (mousedown)="$event.preventDefault()"
+              (click)="toggleParams(); $event.stopPropagation()">🪄️</span>
+      }
     </div>
     <ng-template #paramsPanel>
       <div class="params-panel form-group" (click)="$event.stopPropagation()">
         <input type="search"
-               [ngModel]="searchText"
+               [ngModel]="searchText()"
                (ngModelChange)="setSearch($event)"
                i18n-placeholder
                placeholder="Search text…">
@@ -163,14 +220,14 @@ import { getErrorMessage } from './errors';
                 (input)="addSort($any($event.target).value); $any($event.target).selectedIndex = 0"
                 i18n-title title="Sort">
           <option class="unselected" i18n>🔼️ sort</option>
-          @for (s of allSorts; track s.value) {
+          @for (s of allSorts(); track s.value) {
             <option [value]="s.value" [title]="s.title || ''">{{ s.label }}</option>
           }
         </select>
-        @for (sort of sorts; track sort; let i = $index) {
+        @for (sort of sorts(); track sort; let i = $index) {
           <span class="controls">
             <select [ngModel]="sortCol(sort)" (ngModelChange)="setSortCol(i, $event)">
-              @for (s of allSorts; track s.value) {
+              @for (s of allSorts(); track s.value) {
                 <option [value]="s.value">{{ s.label }}</option>
               }
             </select>
@@ -183,10 +240,20 @@ import { getErrorMessage } from './errors';
           </span>
         }
         <select class="big"
+                [ngModel]="viewParam()"
+                (ngModelChange)="setView($event)"
+                i18n-title title="View">
+          <option class="unselected" value="" i18n>☰ view</option>
+          <option value="list" i18n>list</option>
+          @for (v of allViews(); track v.value) {
+            <option [value]="v.value" [title]="v.title">{{ v.label }}</option>
+          }
+        </select>
+        <select class="big"
                 (input)="addFilter($any($event.target).value); $any($event.target).selectedIndex = 0"
                 i18n-title title="Filter">
           <option class="unselected" i18n>🪄️ filter</option>
-          @for (g of allFilters; track g.label) {
+          @for (g of allFilters(); track g.label) {
             @if (g.filters.length) {
               <optgroup [label]="g.label">
                 @for (f of g.filters; track f.filter) {
@@ -196,10 +263,10 @@ import { getErrorMessage } from './errors';
             }
           }
         </select>
-        @for (filter of filters; track filter; let i = $index) {
+        @for (filter of filters(); track $index; let i = $index) {
           <div class="controls" [title]="filter">
-            <select [ngModel]="filter" (ngModelChange)="setFilter(i, $event)">
-              @for (g of allFilters; track g.label) {
+            <select [ngModel]="filter" (ngModelChange)="setFilter(i, switchFilter($any(filter), $event))">
+              @for (g of allFilters(); track g.label) {
                 @if (g.filters.length) {
                   <optgroup [label]="g.label">
                     @for (f of g.filters; track f.filter) {
@@ -214,58 +281,60 @@ import { getErrorMessage } from './errors';
             }
             <button type="button" (click)="removeFilter(i)" i18n>&ndash;</button>
           </div>
+          @if (parseValueFilter(filter)) {
+            <app-value-filter [filter]="filter" [query]="query()" (changed)="setValue(i, filter, $event)" />
+          }
         }
       </div>
     </ng-template>
   `,
-  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     RouterLink,
     ReactiveFormsModule,
     FormsModule,
     FormlyAttributes,
+    ValueFilterComponent,
   ],
 })
-export class FormlyFieldBookmarkInput extends FieldType<FieldTypeConfig> implements AfterViewInit, OnDestroy {
+export class FormlyFieldBookmarkInput extends FieldType<FieldTypeConfig> {
+  private router = inject(Router);
+  private config = inject(FormlyConfig);
+  private admin = inject(AdminService);
+  private editor = inject(EditorService);
+  private exts = inject(ExtService);
+  store = inject(Store);
+  private overlay = inject(Overlay);
+  private vcr = inject(ViewContainerRef);
 
-  @ViewChild('paramAnchor')
-  paramAnchor!: ElementRef<HTMLSpanElement>;
 
-  @ViewChild('paramsPanel')
-  paramsPanel!: TemplateRef<any>;
+  readonly paramAnchor = viewChild.required<ElementRef<HTMLDivElement>>('paramAnchor');
+
+  readonly paramsPanel = viewChild.required<TemplateRef<any>>('paramsPanel');
 
   listId = 'list-' + uuid();
-  breadcrumbs: Crumb[] = [];
-  editing = false;
-  autocomplete: { value: string, label: string }[] = [];
+  readonly breadcrumbs = signal<Crumb[]>([]);
+  readonly editing = signal(false);
+  /** Params are hidden from the input while typing the query, so autocomplete can match it. */
+  readonly hideParams = signal(false);
+  readonly autocomplete = signal<{ value: string, label: string }[]>([]);
 
-  sorts: string[] = [];
-  filters: string[] = [];
-  searchText = '';
-  allFilters: FilterGroup[] = [];
+  readonly sorts = signal<string[]>([]);
+  readonly filters = signal<string[]>([]);
+  readonly searchText = signal('');
+  readonly viewParam = signal('');
+  readonly allFilters = signal<FilterGroup[]>([]);
+  private readonly tagNames = signal(new Map<string, string>());
 
   private overlayRef?: OverlayRef;
   private overlayEvents?: Subscription;
   private showedError = false;
   private searching?: Subscription;
   private formChanges?: Subscription;
-  private _query = '';
+  private breadcrumbChanges = new Subscription();
+  private filterOptions?: Subscription;
+  readonly query = signal('');
 
-  constructor(
-    private router: Router,
-    private config: FormlyConfig,
-    private admin: AdminService,
-    private editor: EditorService,
-    private exts: ExtService,
-    public store: Store,
-    private cd: ChangeDetectorRef,
-    private overlay: Overlay,
-    private vcr: ViewContainerRef,
-  ) {
-    super();
-  }
-
-  ngAfterViewInit() {
+  private readonly initializeView = afterNextRender(() => {
     const v = this.model?.[this.key as any];
     if (v) {
       this.syncParams(v);
@@ -275,43 +344,43 @@ export class FormlyFieldBookmarkInput extends FieldType<FieldTypeConfig> impleme
     }
     this.formChanges?.unsubscribe();
     this.formChanges = this.formControl.valueChanges.subscribe(value => {
-      if (!this.editing) {
+      if (!this.editing()) {
         if (value) {
           const q = this.extractQuery(value);
           this.syncParams(value);
           this.getPreview(q);
         } else {
-          this.query = '';
-          this.sorts = [];
-          this.filters = [];
-          this.searchText = '';
+          this.setQuery('');
+          this.sorts.set([]);
+          this.filters.set([]);
+          this.searchText.set('');
+          this.viewParam.set('');
           this.buildAllFilters();
         }
       }
     });
-  }
+  });
 
-  ngOnDestroy() {
+  private readonly destroyCleanup = inject(DestroyRef).onDestroy(() => {
     this.searching?.unsubscribe();
     this.formChanges?.unsubscribe();
+    this.breadcrumbChanges.unsubscribe();
+    this.filterOptions?.unsubscribe();
     this.closeParams();
-  }
+  });
 
-  get preview() {
-    return !this.editing && this.query;
-  }
+  readonly preview = computed(() => {
+    return !this.editing() && this.query();
+  });
 
-  get query(): string {
-    return this._query;
-  }
-
-  set query(value: string) {
-    this.editing = false;
-    this.cd.detectChanges();
-    if (this._query === value) return;
-    this._query = value;
-    this.breadcrumbs = this.queryCrumbs(this._query);
-    this.cd.detectChanges();
+  setQuery(value: string) {
+    this.editing.set(false);
+    if (this.query() === value) return;
+    this.query.set(value);
+    this.breadcrumbChanges.unsubscribe();
+    this.breadcrumbChanges = new Subscription();
+    this.breadcrumbs.set(this.queryCrumbs(value));
+    this.loadBreadcrumbNames();
   }
 
   get queryPart(): string {
@@ -324,32 +393,42 @@ export class FormlyFieldBookmarkInput extends FieldType<FieldTypeConfig> impleme
     return idx === -1 ? '' : v.substring(idx + 1);
   }
 
-  get hasParams(): boolean {
-    return this.sorts.filter(s => !!s && !s.startsWith(',')).length > 0
-      || this.filters.filter(f => !!f).length > 0
-      || !!this.searchText;
-  }
+  readonly hasParams = computed<boolean>(() => {
+    return this.sorts().filter(s => !!s && !s.startsWith(',')).length > 0
+      || this.filters().filter(f => !!f).length > 0
+      || !!this.searchText()
+      || !!this.viewParam();
+  });
 
-  get paramSummary(): string {
+  readonly allViews = computed(() => this.admin.view()
+    .filter(t => t.config?.global)
+    .map(t => ({ value: t.tag, label: t.config?.tab || t.config?.view || t.name || t.tag, title: t.name || t.tag })));
+
+  readonly paramSummary = computed<string>(() => {
     const parts: string[] = [];
-    if (this.sorts.length) {
-      const col = this.sortCol(this.sorts[0]);
-      const dir = this.sortDir(this.sorts[0]);
+    if (this.sorts().length) {
+      const col = this.sortCol(this.sorts()[0]);
+      const dir = this.sortDir(this.sorts()[0]);
       const dirEmoji = dir === 'DESC' ? '🔽️' : '🔼️';
-      const label = this.allSorts.find(s => s.value === col)?.label || col;
+      const label = this.allSorts().find(s => s.value === col)?.label || col;
       parts.push(dirEmoji + ' ' + label);
-      if (this.sorts.length > 1) parts.push(`+${this.sorts.length - 1}`);
+      if (this.sorts().length > 1) parts.push(`+${this.sorts().length - 1}`);
     }
-    if (this.searchText) {
-      parts.push('🔍️ ' + this.searchText);
+    if (this.searchText()) {
+      parts.push('🔍️ ' + this.searchText());
     }
-    if (this.filters.filter(f => !!f).length) {
-      parts.push('🪄️' + this.filters.filter(f => !!f).length);
+    if (this.viewParam()) {
+      parts.push(this.viewParam() === 'list'
+        ? $localize`list`
+        : this.allViews().find(v => v.value === this.viewParam())?.label || this.viewParam());
+    }
+    if (this.filters().filter(f => !!f).length) {
+      parts.push('🪄️' + this.filters().filter(f => !!f).length);
     }
     return parts.join(' ');
-  }
+  });
 
-  get allSorts(): SortItem[] {
+  readonly allSorts = computed<SortItem[]>(() => {
     const base: SortItem[] = [
       { value: 'published', label: $localize`📅️ published` },
       { value: 'created', label: $localize`✨️ created` },
@@ -359,7 +438,17 @@ export class FormlyFieldBookmarkInput extends FieldType<FieldTypeConfig> impleme
       { value: 'url', label: $localize`🔗️ url` },
       { value: 'origin:len', label: $localize`🪆 nesting` },
     ];
-    return [...base, ...this.admin.refSorts.map(convertSort)];
+    const sorts = [...base, ...this.admin.refSorts().map(convertSort)];
+    const urlOnly = uniq(this.sorts().map(s => this.sortCol(s)))
+      .filter(col => validSortColumn('ref', col) && !sorts.some(s => s.value === col))
+      .map(col => ({ value: col, label: columnLabel(col, this.tagName) }) as SortItem);
+    return [...sorts, ...urlOnly];
+  });
+
+  private readonly tagName = (tag: string) => this.tagNames().get(tag) || this.admin.getPlugin(tag)?.name || this.admin.getTemplate(tag)?.name;
+
+  private filterLabel(filter: string) {
+    return filterLabel(filter, this.tagName, this.allSorts());
   }
 
   private extractQuery(value: string): string {
@@ -369,39 +458,124 @@ export class FormlyFieldBookmarkInput extends FieldType<FieldTypeConfig> impleme
   }
 
   private buildAllFilters(): void {
-    const groups: FilterGroup[] = [];
-    for (const f of this.admin.filters) {
-      const group = find(groups, g => g.label === (f.group || ''));
-      if (group) {
-        group.filters.push(convertFilter(f));
-      } else {
-        groups.push({ label: f.group || '', filters: [convertFilter(f)] });
-      }
-    }
+    const query = this.queryPart;
+    this.filterOptions?.unsubscribe();
+    this.allFilters.set([]);
+    this.filterOptions = this.getQueryActiveExts(query).pipe(
+      switchMap(exts => {
+        if (query !== this.queryPart) return of(undefined);
+        this.buildFilterGroups(exts);
+        const tags = [...this.filters().flatMap(filterTags), ...this.sorts().flatMap(s => columnTags(this.sortCol(s)))];
+        return forkJoin([
+          this.loadActiveKanbanFilters(exts, query),
+          this.editor.getTagNames(tags, this.field.props.origin || this.store.account.origin()),
+        ]).pipe(map(([, names]) => names));
+      }),
+    ).subscribe(names => {
+      // Query can change while kanban tag previews are loading.
+      if (query !== this.queryPart) return;
+      if (names) this.tagNames.set(names);
+      this.syncFilterOptions();
+    });
+    this.syncFilterOptions(false);
+  }
+
+  private buildFilterGroups(activeExts: Ext[] = []): void {
+    this.allFilters.set([]);
+    this.loadActiveExtQueryFilters(activeExts);
+    // Match filter.component.ts group order. Empty placeholders are merged by pushFilter()
+    // so later admin/core/query-scoped filters appear in the same order.
+    this.pushFilter({
+      label: $localize`Queries 🔎️️`, filters: [],
+    }, {
+      label: $localize`Lists ☰`, filters: [],
+    }, {
+      label: $localize`Media 🎬️`, filters: [],
+    }, {
+      label: $localize`Games 🕹️`, filters: [],
+    }, {
+      label: $localize`Time ⏱️`, filters: [],
+    }, {
+      label: $localize`Filters 🕵️️`, filters: [],
+    }, {
+      label: $localize`Delta Δ`, filters: [],
+    }, {
+      label: $localize`Mod Tools 🛡️`, filters: [],
+    });
+    this.pushFilter({
+      label: $localize`Kanban 📋️`, filters: [],
+    }, {
+      label: $localize`Plugins 🧰️`, filters: [],
+    }, {
+      label: $localize`Schemes 🏳️️`, filters: [],
+    }, {
+      label: $localize`Templates 🎨️`, filters: [],
+    });
+    for (const f of this.admin.filters()) this.loadFilter(f);
     const coreFilters: FilterItem[] = [
       { filter: 'obsolete' as UrlFilter, label: $localize`⏮️ obsolete`, title: $localize`Show older versions` },
     ];
     if (this.admin.getPlugin('plugin/delete')) {
       coreFilters.push({ filter: 'plugin/delete' as UrlFilter, label: $localize`🗑️ deleted` });
     }
-    groups.push({ label: $localize`Filters 🕵️️`, filters: coreFilters });
-    const originFilters = this.store.origins.list.map(o => ({
+    this.pushFilter({ label: $localize`Filters 🕵️️`, filters: coreFilters });
+    const originFilters = this.store.origins.list().map(o => ({
       filter: ('query/' + (o || '*')) as UrlFilter,
       label: !o ? $localize`✴️ local` : $localize`🏛️ ${o}`,
     }));
-    if (originFilters.length) {
-      groups.push({ label: $localize`Origins 🏛️`, filters: originFilters });
+    this.pushFilter({ label: $localize`Origins 🏛️`, filters: originFilters });
+  }
+
+  private getQueryActiveExts(query: string): Observable<Ext[]> {
+    const topLevelPrefixes = topAnds(query).map(queryPrefix);
+    const queryPrefixes = uniq(topLevelPrefixes
+      .filter(t => t && !isQuery(t)));
+    const templates = uniq(queryPrefixes
+      .map(tag => this.admin.view().find(t => hasPrefix(tag, t.tag)))
+      .filter((t): t is Template => !!t));
+    if (!templates.length) return of([]);
+    return this.exts.getCachedExts(queryPrefixes).pipe(
+      this.admin.extFallbacks,
+      map(exts => uniq(templates.flatMap(t => {
+        const persistedExts = exts.filter(x => x.modifiedString && hasPrefix(x.tag, t.tag));
+        if (persistedExts.length) return persistedExts;
+        return [{
+          tag: t.tag,
+          origin: t.origin,
+          name: t.name,
+          config: {
+            ...t.defaults,
+            ...(t.config?.tab !== undefined ? { tab: t.config.tab } : {}),
+            ...(t.config?.view !== undefined ? { view: t.config.view } : {}),
+          },
+        } as Ext];
+      }).filter(x => !!x))),
+    );
+  }
+
+  private loadActiveExtQueryFilters(activeExts: Ext[]): void {
+    for (const ext of activeExts) {
+      for (const f of [...ext.config?.queryFilters || [], ...ext.config?.responseFilters || []]) {
+        this.loadFilter({
+          group: ext.name || this.admin.getPlugin(ext.tag)?.name || this.admin.getTemplate(ext.tag)?.name || '#' + ext.tag,
+          ...f,
+        });
+      }
     }
-    this.allFilters = groups.filter(g => g.filters.length > 0);
-    // Add kanban column/badge/swimlane filters from active exts
+  }
+
+  private loadActiveKanbanFilters(activeExts: Ext[], query: string): Observable<undefined> {
+    const kanbanFilterLoaders: Observable<unknown>[] = [];
+    // Add kanban column/badge/swimlane filters from bookmark query active exts.
     if (this.admin.getTemplate('kanban')) {
-      for (const e of this.store.view.activeExts.filter(x => hasPrefix(x.tag, 'kanban') && x.config)) {
+      for (const e of activeExts.filter(x => hasPrefix(x.tag, 'kanban') && x.config)) {
         const group = $localize`Kanban 📋️`;
         const k = e.config as KanbanConfig;
         if (k.columns?.length) {
-          this.allFilters.push({ label: group, filters: [] });
+          this.pushFilter({ label: group, filters: [] });
           const kanbanTags = uniq([...k.columns, ...k.swimLanes || [], ...k.badges || []]);
-          this.editor.getTagsPreview(kanbanTags, e.origin || '').subscribe(ps => {
+          kanbanFilterLoaders.push(this.editor.getTagsPreview(kanbanTags, e.origin || '').pipe(map(ps => {
+            if (query !== this.queryPart) return;
             for (const p of ps) {
               this.loadFilter({ group, label: p.name || '#' + p.tag, query: p.tag });
             }
@@ -414,52 +588,71 @@ export class FormlyFieldBookmarkInput extends FieldType<FieldTypeConfig> impleme
             if (k.badges?.length) {
               this.loadFilter({ group, label: $localize`🚫️ no badges`, query: k.badges.map(t => '!' + t).join(':') });
             }
-          });
+          })));
         }
       }
     }
-    this.syncFilterOptions();
+    return kanbanFilterLoaders.length ? forkJoin(kanbanFilterLoaders).pipe(map(() => undefined)) : of(undefined);
   }
 
   private loadFilter(filter: FilterConfig) {
-    let group = find(this.allFilters, f => f.label === (filter.group || ''));
-    if (group) {
-      group.filters.push(convertFilter(filter));
-    } else {
-      this.allFilters.push({ label: filter.group || '', filters: [convertFilter(filter)] });
-    }
+    this.pushFilter({ label: filter.group || '', filters: [convertFilter(filter)] });
+  }
+
+  private pushFilter(...filterGroups: FilterGroup[]) {
+    this.allFilters.update(groups => {
+      for (const filterGroup of filterGroups) {
+        const index = groups.findIndex(f => f.label === (filterGroup.label || ''));
+        if (index >= 0) {
+          groups = groups.map((g, i) => i === index ? { ...g, filters: [...g.filters, ...filterGroup.filters] } : g);
+        } else {
+          groups = [...groups, filterGroup];
+        }
+      }
+      return groups;
+    });
   }
 
   /** Mirror filter.component.ts sync(): mutate allFilters options to show ! prefix for negated filters,
    *  and add missing filters so they appear in the dropdown. */
-  private syncFilterOptions(): void {
-    for (const f of this.filters) {
+  private syncFilterOptions(addMissing = true): void {
+    for (const f of this.filters()) {
       const toggled = toggle(f as UrlFilter);
       if (!toggled) continue;
-      const sets = this.allFilters.filter(g => g.filters.find(i => i.filter === toggled));
-      if (sets.length) {
-        sets.forEach(g => {
-          const target = g.filters.find(i => i.filter === toggled);
-          if (target) {
-            target.filter = f as UrlFilter;
-            const sym = this.store.account.querySymbol('!');
-            if (f.startsWith('!') || f.startsWith('user/!') || f.startsWith('query/!(')) {
-              if (!(target.label || '').startsWith(sym)) {
-                target.label = sym + (target.label || '');
-              }
-            } else {
-              if ((target.label || '').startsWith(sym)) {
-                target.label = (target.label || '').substring(sym.length);
-              }
-            }
+      if (this.allFilters().find(g => g.filters.find(i => i.filter === toggled))) {
+        const sym = this.store.account.querySymbol('!');
+        this.allFilters.update(groups => groups.map(g => {
+          const index = g.filters.findIndex(i => i.filter === toggled);
+          if (index < 0) return g;
+          const target = g.filters[index];
+          let label = target.label || '';
+          if (f.startsWith('!') || f.startsWith('user/!') || f.startsWith('query/!(')) {
+            if (!label.startsWith(sym)) label = sym + label;
+          } else {
+            if (label.startsWith(sym)) label = label.substring(sym.length);
           }
-        });
-      } else if (!this.allFilters.find(g => g.filters.find(i => i.filter === f))) {
+          return { ...g, filters: g.filters.map((i, j) => j === index ? { ...target, filter: f as UrlFilter, label } : i) };
+        }));
+      } else if (addMissing && !this.allFilters().find(g => g.filters.find(i => i.filter === f))) {
         // Filter not found — add it as a fallback so the dropdown shows the current value
-        if (f.startsWith('!') || hasPrefix(f, 'plugin')) {
-          this.loadFilter({ group: $localize`Plugins 🧰️`, response: f as any });
+        const v = parseValueFilter(f);
+        if (v) {
+          if (!validFilterColumn('ref', v.column) && !validColumnFilter('ref', f)) continue;
+          // Show the value in an unused option for the same bound, so repeated bounds each keep an option
+          const unused = (i: FilterItem) => {
+            const o = parseValueFilter(i.filter);
+            return o?.column === v.column && o.dir === v.dir && !this.filters().includes(i.filter);
+          };
+          const option = this.allFilters().flatMap(g => g.filters).find(unused);
+          if (option) {
+            this.allFilters.update(groups => groups.map(g => ({ ...g, filters: g.filters.map(i => i === option ? { ...i, filter: f as UrlFilter } : i) })));
+          } else {
+            this.loadFilter({ ...valueFilterConfig(v, $localize`Filters 🕵️️`), label: this.filterLabel(f) });
+          }
+        } else if (f.startsWith('!') || hasPrefix(f, 'plugin')) {
+          this.loadFilter({ group: $localize`Plugins 🧰️`, response: f as any, label: this.filterLabel(f) });
         } else if (f.startsWith('user/')) {
-          this.loadFilter({ group: $localize`Filters 🕵️️`, user: f.substring('user/'.length) as any });
+          this.loadFilter({ group: $localize`Filters 🕵️️`, user: f.substring('user/'.length) as any, label: this.filterLabel(f) });
         } else if (f.startsWith('scheme/')) {
           this.loadFilter({ group: $localize`Filters 🕵️️`, scheme: f.substring('scheme/'.length) });
         } else if (f.startsWith('sources/')) {
@@ -467,7 +660,7 @@ export class FormlyFieldBookmarkInput extends FieldType<FieldTypeConfig> impleme
         } else if (f.startsWith('responses/')) {
           this.loadFilter({ group: $localize`Filters 🕵️️`, label: $localize`Responses ⤵️`, responses: f.substring('responses/'.length) });
         } else if (f.startsWith('query/')) {
-          this.loadFilter({ group: $localize`Queries 🔎️️`, query: f.substring('query/'.length) });
+          this.loadFilter({ group: $localize`Queries 🔎️️`, query: f.substring('query/'.length), label: this.filterLabel(f) });
         }
       }
     }
@@ -476,26 +669,29 @@ export class FormlyFieldBookmarkInput extends FieldType<FieldTypeConfig> impleme
   private syncParams(value: string) {
     const idx = value.indexOf('?');
     if (idx === -1) {
-      this.sorts = [];
-      this.filters = [];
-      this.searchText = '';
+      this.sorts.set([]);
+      this.filters.set([]);
+      this.searchText.set('');
+      this.viewParam.set('');
       this.buildAllFilters();
       return;
     }
     const params = parseBookmarkParams(value.substring(idx + 1));
-    this.sorts = [params['sort']].flat().filter(Boolean);
-    this.filters = [params['filter']].flat().filter(Boolean);
-    this.searchText = params['search'] || '';
+    this.sorts.set(fixSorts('ref', [params['sort']].flat().filter(Boolean)));
+    this.filters.set([params['filter']].flat().filter(Boolean));
+    this.searchText.set(params['search'] || '');
+    this.viewParam.set([params['view']].flat()[0] || '');
     this.buildAllFilters();
   }
 
   private buildParamsString(): string {
     const p: Record<string, string | string[]> = {};
-    const sorts = this.sorts.filter(s => !!s && !s.startsWith(','));
-    const filters = this.filters.filter(f => !!f);
+    const sorts = this.sorts().filter(s => !!s && !s.startsWith(','));
+    const filters = this.filters().filter(f => !!f);
     if (sorts.length) p['sort'] = sorts;
     if (filters.length) p['filter'] = filters;
-    if (this.searchText) p['search'] = this.searchText;
+    if (this.searchText()) p['search'] = this.searchText();
+    if (this.viewParam()) p['view'] = this.viewParam();
     return encodeBookmarkParams(p);
   }
 
@@ -504,11 +700,21 @@ export class FormlyFieldBookmarkInput extends FieldType<FieldTypeConfig> impleme
     const paramsStr = this.buildParamsString();
     this.formControl.setValue(paramsStr ? `${query}?${paramsStr}` : query);
     this.formControl.markAsDirty();
-    this.cd.detectChanges();
   }
 
-  onQueryInput(value: string) {
-    this.editing = true;
+  onQueryInput(input: HTMLInputElement) {
+    this.editing.set(true);
+    let value = input.value;
+    const q = value.indexOf('?');
+    const caret = input.selectionStart ?? value.length;
+    if (q !== -1 && caret <= q) {
+      // Editing the query, params stay in the wand
+      this.syncParams(value);
+      value = value.substring(0, q);
+      input.value = value;
+      input.setSelectionRange(caret, caret);
+      this.hideParams.set(true);
+    }
     // If user typed a ? directly, sync params from it and store as-is
     if (value.includes('?')) {
       this.syncParams(value);
@@ -530,6 +736,7 @@ export class FormlyFieldBookmarkInput extends FieldType<FieldTypeConfig> impleme
 
   blur(input: HTMLInputElement) {
     this.formControl.markAsTouched();
+    this.hideParams.set(false);
     if (this.showError && !this.showedError) {
       this.showedError = true;
       defer(() => this.validate(input));
@@ -542,20 +749,24 @@ export class FormlyFieldBookmarkInput extends FieldType<FieldTypeConfig> impleme
   getPreview(value: string) {
     if (!value) return;
     if (this.showError) return;
-    this.query = value;
+    const queryChanged = this.query() !== value;
+    this.setQuery(value);
+    if (queryChanged) {
+      this.buildAllFilters();
+    }
   }
 
   preview$(value: string): Observable<{ name?: string, tag: string } | undefined> {
     return this.editor.getTagPreview(
       value,
-      this.field.props.origin || this.store.account.origin,
+      this.field.props.origin || this.store.account.origin(),
       false,
       this.field.type !== 'plugin',
       this.field.type !== 'template');
   }
 
   clickPreview(input: HTMLInputElement, event: MouseEvent, breadcrumb: Crumb): boolean {
-    if (this.store.hotkey) {
+    if (this.store.hotkey()) {
       this.router.navigate(['/tag', breadcrumb.tag]);
     } else {
       this.edit(input, breadcrumb);
@@ -566,8 +777,8 @@ export class FormlyFieldBookmarkInput extends FieldType<FieldTypeConfig> impleme
   }
 
   edit(input: HTMLInputElement, select: boolean | Crumb) {
-    this.editing = true;
-    this.cd.detectChanges();
+    this.editing.set(true);
+    this.hideParams.set(false);
     input.focus();
     if (select === true) {
       input.select();
@@ -590,49 +801,61 @@ export class FormlyFieldBookmarkInput extends FieldType<FieldTypeConfig> impleme
   addSort(value: string) {
     if (!value) return;
     const dir = defaultDesc(value) ? 'DESC' : 'ASC';
-    this.sorts.push(value + ',' + dir);
+    this.sorts.update(sorts => [...sorts, value + ',' + dir]);
     this.updateFormValue();
   }
 
   setSortCol(index: number, col: string) {
-    const dir = this.sortDir(this.sorts[index]);
-    this.sorts[index] = col + ',' + dir;
+    const sorts = [...this.sorts()];
+    const dir = this.sortDir(sorts[index]);
+    sorts[index] = col + ',' + dir;
+    this.sorts.set(sorts);
     this.updateFormValue();
   }
 
   setSortDir(index: number, dir: string) {
-    const col = this.sortCol(this.sorts[index]);
-    this.sorts[index] = col + ',' + dir;
+    const sorts = [...this.sorts()];
+    const col = this.sortCol(sorts[index]);
+    sorts[index] = col + ',' + dir;
+    this.sorts.set(sorts);
     this.updateFormValue();
   }
 
   removeSort(index: number) {
-    this.sorts.splice(index, 1);
+    const sorts = [...this.sorts()];
+    sorts.splice(index, 1);
+    this.sorts.set(sorts);
     this.updateFormValue();
   }
 
   // Filter management
   addFilter(value: string) {
     if (!value) return;
-    this.filters.push(value);
+    this.filters.update(filters => [...filters, value]);
     this.buildAllFilters();
     this.updateFormValue();
   }
 
   setFilter(index: number, value: string) {
-    this.filters[index] = value;
+    const filters = [...this.filters()];
+    filters[index] = value;
+    this.filters.set(filters);
     this.buildAllFilters();
     this.updateFormValue();
   }
 
   removeFilter(index: number) {
-    this.filters.splice(index, 1);
+    const filters = [...this.filters()];
+    filters.splice(index, 1);
+    this.filters.set(filters);
     this.buildAllFilters();
     this.updateFormValue();
   }
 
   toggleFilter(index: number) {
-    this.filters[index] = toggle(this.filters[index] as UrlFilter)!;
+    const filters = [...this.filters()];
+    filters[index] = toggle(filters[index] as UrlFilter)!;
+    this.filters.set(filters);
     this.buildAllFilters();
     this.updateFormValue();
   }
@@ -641,9 +864,22 @@ export class FormlyFieldBookmarkInput extends FieldType<FieldTypeConfig> impleme
     return negatable(filter);
   }
 
+  readonly parseValueFilter = parseValueFilter;
+  readonly switchFilter = switchFilter;
+
+  setValue(index: number, filter: string, value: string) {
+    const v = parseValueFilter(filter);
+    if (v) this.setFilter(index, `${v.column}/${v.dir}/${value}`);
+  }
+
   // Search management
   setSearch(value: string) {
-    this.searchText = value;
+    this.searchText.set(value);
+    this.updateFormValue();
+  }
+
+  setView(value: string) {
+    this.viewParam.set(value);
     this.updateFormValue();
   }
 
@@ -660,7 +896,7 @@ export class FormlyFieldBookmarkInput extends FieldType<FieldTypeConfig> impleme
     this.closeParams();
     defer(() => {
       const positionStrategy = this.overlay.position()
-        .flexibleConnectedTo(this.paramAnchor)
+        .flexibleConnectedTo(this.paramAnchor())
         .withPositions([{
           originX: 'end',
           originY: 'bottom',
@@ -677,11 +913,10 @@ export class FormlyFieldBookmarkInput extends FieldType<FieldTypeConfig> impleme
         scrollStrategy: this.overlay.scrollStrategies.reposition(),
         hasBackdrop: false,
       });
-      this.overlayRef.attach(new TemplatePortal(this.paramsPanel, this.vcr));
+      this.overlayRef.attach(new TemplatePortal(this.paramsPanel(), this.vcr));
       this.overlayEvents = this.overlayRef.outsidePointerEvents().subscribe(() => {
         this.closeParams();
       });
-      this.cd.detectChanges();
     });
   }
 
@@ -712,11 +947,10 @@ export class FormlyFieldBookmarkInput extends FieldType<FieldTypeConfig> impleme
       switchMap(page => page.page.totalElements ? forkJoin(page.content.map(x => this.preview$(x.tag + x.origin))) : of([])),
       map(xs => xs.filter(x => !!x) as { name?: string, tag: string }[]),
     ).subscribe(xs => {
-      this.autocomplete = xs.map(x => ({ value: prefix + x.tag, label: x.name || x.tag }));
-      if (this.autocomplete.length < 5) this.autocomplete.push(...getPlugins(tag, 5 - this.autocomplete.length));
-      if (this.autocomplete.length < 5) this.autocomplete.push(...getTemplates(tag, 5 - this.autocomplete.length));
-      this.autocomplete = uniqBy(this.autocomplete, 'value')
-      this.cd.detectChanges();
+      const autocomplete = xs.map(x => ({ value: prefix + x.tag, label: x.name || x.tag }));
+      if (autocomplete.length < 5) autocomplete.push(...getPlugins(tag, 5 - autocomplete.length));
+      if (autocomplete.length < 5) autocomplete.push(...getTemplates(tag, 5 - autocomplete.length));
+      this.autocomplete.set(uniqBy(autocomplete, 'value'))
     });
   }, 400);
 
@@ -806,31 +1040,36 @@ export class FormlyFieldBookmarkInput extends FieldType<FieldTypeConfig> impleme
         crumbs.push(notOp);
       }
     }
-    for (const t of crumbs) {
+    return crumbs;
+  }
+
+  private loadBreadcrumbNames() {
+    for (const t of this.breadcrumbs()) {
       const tag = t.tag?.startsWith('!') ? t.tag.substring(1) : t.tag;
       if (tag && !tag.startsWith('@')) {
-        this.exts.getCachedExt(tag).subscribe(ext => {
+        this.breadcrumbChanges.add(this.exts.getCachedExt(tag).subscribe(ext => {
+          let text = t.text;
           if (ext.modifiedString && ext.name) {
-            t.text = ext.name;
+            text = ext.name;
           } else if (ext.tag === 'plugin') {
-            t.text = '📦';
+            text = '📦';
           } else if (ext.tag === '+plugin') {
-            t.text = '+📦';
+            text = '+📦';
           } else if (ext.tag === '_plugin') {
-            t.text = '_📦';
+            text = '_📦';
           } else {
             const template = this.admin.getTemplate(ext.tag);
             if (template?.name) {
-              t.text = template.name;
+              text = template.name;
             } else {
               const plugin = this.admin.getPlugin(ext.tag);
-              if (plugin?.name) t.text = plugin.name;
+              if (plugin?.name) text = plugin.name;
             }
           }
-          this.cd.detectChanges();
-        });
+          this.breadcrumbs.update(crumbs => crumbs.map(crumb =>
+            crumb.tag === t.tag && crumb.pos === t.pos && crumb.len === t.len ? { ...crumb, text } : crumb));
+        }));
       }
     }
-    return crumbs;
   }
 }

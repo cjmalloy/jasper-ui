@@ -1,5 +1,5 @@
 import { AsyncPipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component } from '@angular/core';
+import { Component } from '@angular/core';
 import { ReactiveFormsModule } from '@angular/forms';
 import { FieldType, FieldTypeConfig, FormlyAttributes, FormlyFieldProps } from '@ngx-formly/core';
 import { FormlyFieldSelectProps, FormlySelectModule } from '@ngx-formly/core/select';
@@ -40,6 +40,11 @@ interface SelectProps extends FormlyFieldProps, FormlyFieldSelectProps {
               [formlyAttributes]="field">
         @if (props.placeholder) {
           <option [ngValue]="undefined">{{ props.placeholder }}</option>
+        } @else {
+          <option class="select-empty"
+                  [ngValue]="undefined"
+                  [disabled]="props.required || inList"
+                  [hidden]="props.required || inList || field.defaultValue !== undefined"></option>
         }
         @if (props.options | formlySelectOptions: field | async; as opts) {
           @for (opt of opts; track opt) {
@@ -57,7 +62,6 @@ interface SelectProps extends FormlyFieldProps, FormlyFieldSelectProps {
       </select>
     }
   `,
-  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     ReactiveFormsModule,
     AsyncPipe,
@@ -66,6 +70,11 @@ interface SelectProps extends FormlyFieldProps, FormlyFieldSelectProps {
   ],
 })
 export class FormlyFieldSelect extends FieldType<FieldTypeConfig<SelectProps>> {
+  /** List items are always set, an empty item would write null into the list. */
+  get inList() {
+    return !!this.field.parent?.fieldArray;
+  }
+
   override defaultOptions = {
     props: {
       compareWith(o1: any, o2: any) {

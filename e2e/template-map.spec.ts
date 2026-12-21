@@ -1,10 +1,22 @@
-import { expect, test } from '@playwright/test';
-import { clearAll, mod, openSidebar } from './setup';
+import { expect } from '@playwright/test';
+import { mod, openSidebar, test } from './setup';
 
 test.describe.serial('Map Template', () => {
 
-  test('clear all', async ({ page }) => {
-    await clearAll(page);
+  test.beforeEach(async ({ page }) => {
+    // Serve an empty basemap so the strict console fixture doesn't depend on the external demotiles server
+    await page.route('https://demotiles.maplibre.org/**', route => {
+      const headers = { 'Access-Control-Allow-Origin': '*' };
+      if (route.request().url().endsWith('/tiles.json')) {
+        return route.fulfill({ headers, json: {
+          tilejson: '2.2.0',
+          tiles: ['https://demotiles.maplibre.org/tiles/{z}/{x}/{y}.pbf'],
+          minzoom: 0,
+          maxzoom: 6,
+        } });
+      }
+      return route.fulfill({ headers, contentType: 'application/x-protobuf', body: '' });
+    });
   });
 
   test('enable map mod', async ({ page }) => {
@@ -45,11 +57,18 @@ test.describe.serial('Map Template', () => {
 
     // Navigate to the tag page and click the map tab to switch to the map lens
     await page.goto('/tag/@*?debug=ADMIN', { waitUntil: 'domcontentloaded' });
+    const workerPromise = page.waitForResponse(resp => /\/media\/maplibre-gl-worker-[A-Za-z0-9_-]{8}\.mjs$/.test(resp.url()));
     await page.locator('.tabs a', { hasText: 'map' }).first().click();
     await expect(page).toHaveURL(/view=map/);
 
     // mgl-map should render when refs are present (tile errors are acceptable)
     await expect(page.locator('.maplibregl-map')).toBeVisible({ timeout: 15_000 });
+
+    // The worker is bundled with a content hash, so it can be cached forever
+    const worker = await workerPromise;
+    expect(worker.ok()).toBe(true);
+    expect(worker.headers()['content-type']).toContain('javascript');
+    expect(worker.headers()['cache-control']).toContain('immutable');
   });
 
 });

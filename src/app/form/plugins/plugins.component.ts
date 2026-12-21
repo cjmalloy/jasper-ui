@@ -1,22 +1,23 @@
 import {
-  AfterViewInit,
+  afterNextRender,
+  afterRenderEffect,
   Component,
-  EventEmitter,
-  Input,
-  OnChanges,
-  Output,
-  QueryList,
-  SimpleChanges,
-  ViewChildren
+  computed,
+  DestroyRef,
+  effect,
+  inject,
+  input,
+  linkedSignal,
+  output,
+  untracked
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ReactiveFormsModule, UntypedFormArray, UntypedFormBuilder, UntypedFormGroup } from '@angular/forms';
-import { defer } from 'lodash-es';
-import { toJS } from 'mobx';
-import { Subject, takeUntil } from 'rxjs';
 import { TitleDirective } from '../../directive/title.directive';
 import { Plugin } from '../../model/plugin';
 import { active, Icon, ResponseAction, sortOrder, TagAction, Visibility, visible } from '../../model/tag';
 import { AdminService } from '../../service/admin.service';
+import { controlValue } from '../../util/form';
 import { emptyObject, getScheme, patchObj, writeObj } from '../../util/http';
 import { addAllHierarchicalTags, hasTag } from '../../util/tag';
 import { GenFormComponent } from './gen/gen.component';
@@ -28,105 +29,127 @@ import { GenFormComponent } from './gen/gen.component';
   host: { 'class': 'plugins-form' },
   imports: [ReactiveFormsModule, TitleDirective, GenFormComponent]
 })
-export class PluginsFormComponent implements OnChanges, AfterViewInit {
-  private destroy$ = new Subject<void>();
+export class PluginsFormComponent {
+  admin = inject(AdminService);
+  private fb = inject(UntypedFormBuilder);
 
-  @ViewChildren('gen')
-  gens?: QueryList<GenFormComponent>;
+  protected readonly rootControlState = controlValue(() => this.group());
 
-  @Input()
-  fieldName = 'plugins';
-  @Input()
-  group: UntypedFormGroup;
-  @Output()
-  togglePlugin = new EventEmitter<string>();
+  private readonly controlState0 = controlValue(() => this.tags());
 
-  icons: Icon[] = [];
-  forms: Plugin[] = [];
+  private destroyRef = inject(DestroyRef);
 
-  constructor(
-    public admin: AdminService,
-    private fb: UntypedFormBuilder,
-  ) {
-    this.group = fb.group({
+  readonly fieldName = input('plugins');
+  readonly groupInput = input<UntypedFormGroup | undefined>(undefined, { alias: 'group' });
+  private readonly defaultGroup: UntypedFormGroup;
+  readonly togglePlugin = output<string>();
+  readonly valuesInput = input<Record<string, any> | undefined>(undefined, { alias: 'values' });
+  /**
+   * Plugin data by tag that the plugin forms are built from.
+   */
+  readonly values = linkedSignal(() => this.valuesInput());
+  /**
+   * The values the plugin forms were last rendered from.
+   */
+  private renderedValues?: Record<string, any>;
+  private readonly trackRenderedValues = afterRenderEffect(() => {
+    this.renderedValues = this.values();
+  });
+
+  readonly forms = computed(() => this.admin.getPluginForms(this.allTags()));
+  readonly icons = computed(() => {
+    this.rootControlState();
+    return sortOrder(this.admin.getIcons(this.allTags(), this.plugins()?.value || {}, getScheme(this.group().value.url))
+      .filter(icon => !this.forms().find(plugin => plugin.tag === icon.tag)))
+      .filter(icon => this.showIcon(icon));
+  });
+  /**
+   * Initial data for plugins about to be added.
+   */
+  pending: Record<string, any> = {};
+
+  constructor() {
+    const admin = this.admin;
+    const fb = this.fb;
+
+    this.defaultGroup = fb.group({
       tags: fb.array([]),
-      [this.fieldName]: pluginsForm(fb, admin, []),
+      [this.fieldName()]: pluginsForm(fb, admin, []),
+    });
+    effect(() => {
+      this.groupInput();
+      this.fieldName();
+      untracked(() => this.init());
     });
   }
 
   init() {
-    if (this.plugins) {
-      for (const p in this.plugins.value) {
-        if (!this.allTags.includes(p)) {
-          this.plugins.removeControl(p);
-        }
-      }
+    if (!this.plugins()) {
+      this.group().addControl(this.fieldName(), pluginsForm(this.fb, this.admin, this.allTags()));
+    } else {
+      syncPluginsForm(this.fb, this.admin, this.plugins(), this.allTags());
     }
-    if (!this.plugins) {
-      this.group.addControl(this.fieldName, pluginsForm(this.fb, this.admin, this.allTags));
-    } else if (this.allTags) {
-      for (const t of this.allTags) {
-        if (!this.plugins.contains(t)) {
-          const form = pluginForm(this.fb, this.admin, t);
-          if (form) {
-            this.plugins.addControl(t, form);
-          }
-        }
-      }
-    }
-    this.forms = this.admin.getPluginForms(this.allTags);
-    this.icons = sortOrder(this.admin.getIcons(this.allTags, this.plugins.value, getScheme(this.group.value.url))
-      .filter(i => !this.forms.find(p => p.tag === i.tag)))
-      .filter(i => this.showIcon(i));
   }
 
-  ngAfterViewInit() {
-    this.tags.valueChanges.pipe(
-      takeUntil(this.destroy$),
+  private readonly initializeView = afterNextRender(() => {
+    this.tags().valueChanges.pipe(
+      takeUntilDestroyed(this.destroyRef),
     ).subscribe(() => this.init());
-  }
+  });
 
-  ngOnChanges(changes: SimpleChanges) {
-    if (changes.group) {
-      this.init();
-    }
-  }
+  readonly group = computed<UntypedFormGroup>(() => {
+    return this.groupInput() || this.defaultGroup;
+  });
 
-  ngOnDestroy(): void {
-    this.destroy$.next();
-    this.destroy$.complete();
-  }
+  readonly tags = computed(() => {
+    this.rootControlState();
+    return this.group().get('tags') as UntypedFormArray;
+  });
 
-  get tags() {
-    return this.group.get('tags') as UntypedFormArray;
-  }
+  readonly allTags = computed(() => {
+    this.rootControlState();
+    this.controlState0();
+    return addAllHierarchicalTags(this.tags().value);
+  });
 
-  get allTags() {
-    return addAllHierarchicalTags(this.tags.value);
-  }
+  readonly plugins = computed(() => {
+    this.rootControlState();
+    return this.group().get(this.fieldName()) as UntypedFormGroup;
+  });
 
-  get plugins() {
-    return this.group.get(this.fieldName) as UntypedFormGroup;
-  }
-
-  get empty() {
-    return !this.icons.length && !Object.keys(this.plugins.controls).length;
-  }
+  readonly empty = computed(() => {
+    this.rootControlState();
+    return !this.icons().length && !Object.keys(this.plugins().controls).length;
+  });
 
   setValue(value: any) {
-    value = toJS(value);
-    defer(() => {
-      this.plugins.patchValue(value);
-      this.gens!.forEach(g => g.setValue(value))
-    });
+    this.init();
+    this.values.set(value);
+    this.plugins().patchValue(value || {});
+  }
+
+  /**
+   * Current plugin data. Until the plugin forms render new values, the form
+   * is missing anything patchValue could not add, such as array items, so
+   * the new values are merged over it.
+   */
+  getValue(): Record<string, any> {
+    const value = this.plugins()?.value || {};
+    const values = this.values();
+    if (!values || values === this.renderedValues) return value;
+    return { ...value, ...values };
+  }
+
+  usePending(tag: string) {
+    delete this.pending[tag];
   }
 
   visible(v: Visibility) {
-    return visible(this.group.value, v, true, false);
+    return visible(this.group().value, v, true, false);
   }
 
   active(a: TagAction | ResponseAction | Icon) {
-    return active(this.group.value, a);
+    return active(this.group().value, a);
   }
 
   showIcon(i: Icon) {
@@ -151,6 +174,21 @@ export function pluginsForm(fb: UntypedFormBuilder, admin: AdminService, tags: s
     }
     return plugins;
   }, {}));
+}
+
+/**
+ * Adds a plugin form group for each tag with a plugin form, and removes the rest.
+ */
+export function syncPluginsForm(fb: UntypedFormBuilder, admin: AdminService, plugins: UntypedFormGroup, tags: string[]) {
+  for (const p in plugins.controls) {
+    if (!tags.includes(p)) plugins.removeControl(p);
+  }
+  for (const t of tags) {
+    if (!plugins.contains(t)) {
+      const form = pluginForm(fb, admin, t);
+      if (form) plugins.addControl(t, form);
+    }
+  }
 }
 
 function pluginForm(fb: UntypedFormBuilder, admin: AdminService, tag: string) {

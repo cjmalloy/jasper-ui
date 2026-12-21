@@ -1,6 +1,5 @@
-import { Component } from '@angular/core';
-import { runInAction } from 'mobx';
-import { MobxAngularModule } from 'mobx-angular';
+import { Component, inject } from '@angular/core';
+import { FakeLinkDirective } from '../../directive/fake-link.directive';
 import { ConfigService } from '../../service/config.service';
 import { Store } from '../../store/store';
 
@@ -9,17 +8,15 @@ import { Store } from '../../store/store';
   templateUrl: './login-popup.component.html',
   styleUrls: ['./login-popup.component.scss'],
   host: { 'class': 'login-popup' },
-  imports: [MobxAngularModule]
+  imports: [FakeLinkDirective]
 })
 export class LoginPopupComponent {
+  store = inject(Store);
+  config = inject(ConfigService);
 
-  constructor(
-    public store: Store,
-    public config: ConfigService,
-  ) { }
 
   clear() {
-    runInAction(() => this.store.account.authError = false);
+    this.store.account.authError.set(false);
   }
 
   doLogin() {

@@ -1,9 +1,9 @@
 /// <reference types="vitest/globals" />
-import { provideHttpClient, withInterceptorsFromDi } from '@angular/common/http';
+import { provideHttpClient, withInterceptorsFromDi, withXhr } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { AuthInterceptor } from '../../http/auth.interceptor';
+import { AuthTokenService } from '../../http/auth.interceptor';
 
 import { UserTagSelectorComponent } from './user-tag-selector.component';
 
@@ -15,8 +15,8 @@ describe('UserTagSelectorComponent', () => {
     await TestBed.configureTestingModule({
       imports: [UserTagSelectorComponent],
       providers: [
-        AuthInterceptor,
-        provideHttpClient(withInterceptorsFromDi()),
+        AuthTokenService,
+        provideHttpClient(withXhr(), withInterceptorsFromDi()),
         provideHttpClientTesting(),
         provideRouter([]),
       ],

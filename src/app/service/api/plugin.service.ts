@@ -1,5 +1,5 @@
 import { HttpClient } from '@angular/common/http';
-import { Injectable } from '@angular/core';
+import { inject, Injectable } from '@angular/core';
 import { catchError, map, Observable } from 'rxjs';
 import { mapPage, Page } from '../../model/page';
 import { mapPlugin, Plugin, writePlugin } from '../../model/plugin';
@@ -13,12 +13,10 @@ import { LoginService } from '../login.service';
   providedIn: 'root',
 })
 export class PluginService {
+  private http = inject(HttpClient);
+  private config = inject(ConfigService);
+  private login = inject(LoginService);
 
-  constructor(
-    private http: HttpClient,
-    private config: ConfigService,
-    private login: LoginService,
-  ) { }
 
   private get base() {
     return this.config.api + '/api/v1/plugin';
@@ -48,8 +46,8 @@ export class PluginService {
     );
   }
 
-  update(plugin: Plugin): Observable<void> {
-    return this.http.put<void>(this.base, writePlugin(plugin)).pipe(
+  update(plugin: Plugin): Observable<string> {
+    return this.http.put<string>(this.base, writePlugin(plugin)).pipe(
       catchError(err => this.login.handleHttpError(err)),
     );
   }

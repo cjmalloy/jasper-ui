@@ -1,30 +1,60 @@
 /// <reference types="vitest/globals" />
+import { Ref } from '../model/ref';
 import {
-  URI_REGEX,
-  TAG_REGEX,
-  ORIGIN_REGEX,
-  ORIGIN_NOT_BLANK_REGEX,
-  QUALIFIED_TAG_REGEX,
-  PLUGIN_REGEX,
-  USER_REGEX,
-  urlSummary,
-  interestingTag,
-  interestingTags,
+  authors,
+  decodeEntities,
+  dedent,
   formatAuthor,
-  getTitle,
   getNiceTitle,
   getRe,
-  readableBytes,
+  getTitle,
   hasComment,
-  tagLink,
+  interestingTag,
+  seals,
+  interestingTags,
   isTextPost,
+  ORIGIN_NOT_BLANK_REGEX,
+  ORIGIN_REGEX,
+  PLUGIN_REGEX,
+  QUALIFIED_TAG_REGEX,
+  QUERY_REGEX,
+  readableBytes,
+  TAG_REGEX,
+  tagLink,
   templates,
+  URI_REGEX,
+  urlSummary,
+  USER_REGEX,
   userAuthors,
-  authors,
 } from './format';
-import { Ref } from '../model/ref';
 
 describe('Format Utils', () => {
+  describe('QUERY_REGEX', () => {
+    it('should match multi-character sub-origins in every term position', () => {
+      for (const q of ['science@home.ab', '(science@home.ab)', 'a:science@home.ab', 'a:(b|c@x.yz)', '(a@x.yz|b):c@x.yz', '@home.ab|@*']) {
+        expect(QUERY_REGEX.test(q)).toBe(true);
+      }
+    });
+
+    it('should match negated and nested groups', () => {
+      for (const q of ['!(a|b)', '!(a:b)', '!!(a)', '!(!a)', '((a|b):c)|d', 'a:!(b|(c:!d))', '!(a|b@x.yz)']) {
+        expect(QUERY_REGEX.test(q)).toBe(true);
+      }
+    });
+
+    it('should not match malformed operators or groups', () => {
+      for (const q of ['', 'a::b', 'a:', '|a', '!', '()', 'a)(b', 'a!b', 'a(b)']) {
+        expect(QUERY_REGEX.test(q)).toBe(false);
+      }
+    });
+
+    it('should not match invalid origins', () => {
+      for (const q of ['a@.x', '(a@x.)', 'a:b@x..y', 'a@x.*', '(a@x.*)']) {
+        expect(QUERY_REGEX.test(q)).toBe(false);
+      }
+    });
+  });
+
   describe('URI_REGEX', () => {
     it('should match valid URIs', () => {
       expect(URI_REGEX.test('http://example.com')).toBe(true);
@@ -172,6 +202,12 @@ describe('Format Utils', () => {
       expect(interestingTag('plugin/test')).toBe(false);
     });
 
+    it('should return false for seals', () => {
+      expect(interestingTag('seal')).toBe(false);
+      expect(interestingTag('_seal/user/bob')).toBe(false);
+      expect(interestingTag('_seal/system/20261202t121800z')).toBe(false);
+    });
+
     it('should return false for user tags', () => {
       expect(interestingTag('user/name')).toBe(false);
       expect(interestingTag('+user')).toBe(false);
@@ -198,6 +234,26 @@ describe('Format Utils', () => {
     it('should return empty for all uninteresting tags', () => {
       const tags = ['public', 'locked', 'internal'];
       expect(interestingTags(tags)).toEqual([]);
+    });
+  });
+
+  describe('seals', () => {
+    it('should parse audit seals', () => {
+      const result = seals({ url: 'comment:1', tags: ['science', '+seal', '_seal/user/bob', '_seal/user/alice', '_seal/system/20261202t121800z', '_seal/delta'] });
+      expect(result.sealed).toEqual(['+seal']);
+      expect(result.editors).toEqual(['_seal/user/bob', '_seal/user/alice']);
+      expect(result.system?.toISO()).toBe('2026-12-02T12:18:00.000Z');
+    });
+
+    it('should parse worker system seals', () => {
+      const result = seals({ url: 'comment:1', tags: ['_seal/system/20261202t121800z', '_seal/system/jasper.worker.1/20261203t080000z'] });
+      expect(result.system?.toISO()).toBe('2026-12-03T08:00:00.000Z');
+      expect(result.worker).toBe('jasper.worker.1');
+    });
+
+    it('should ignore invalid system seals', () => {
+      expect(seals({ url: 'comment:1', tags: ['_seal/system/worker/bad'] }).system).toBeUndefined();
+      expect(seals({ url: 'comment:1', tags: ['_seal/system/bad'] }).system).toBeUndefined();
     });
   });
 
@@ -228,6 +284,11 @@ describe('Format Utils', () => {
     it('should return trimmed comment if no title', () => {
       const ref: Ref = { url: 'http://test.com', comment: 'Test comment', origin: '' };
       expect(getTitle(ref)).toBe('Test comment');
+    });
+
+    it('should strip tags and decode entities in comment titles', () => {
+      const ref: Ref = { url: 'http://test.com', comment: '<b>Tom &amp; Jerry</b> &mdash; x < 5', origin: '' };
+      expect(getTitle(ref)).toBe('Tom & Jerry — x < 5');
     });
 
     it('should return tag URL formatted', () => {
@@ -399,6 +460,32 @@ describe('Format Utils', () => {
       const ref: Ref = { url: 'test', origin: '@origin', tags: ['+user/name', '+user/name'] };
       const result = authors(ref);
       expect(result.filter(a => a === '+user/name@origin').length).toBe(1);
+    });
+  });
+
+  describe('dedent', () => {
+    it('should remove common leading indentation', () => {
+      expect(dedent('\n      a\n        b\n      c')).toBe('\na\n  b\nc');
+    });
+
+    it('should ignore blank lines when finding indentation', () => {
+      expect(dedent('  a\n\n    \n  b')).toBe('a\n\n\nb');
+    });
+
+    it('should leave unindented text unchanged', () => {
+      expect(dedent('a\n    b')).toBe('a\n    b');
+      expect(dedent('')).toBe('');
+    });
+  });
+
+  describe('decodeEntities', () => {
+    it('should decode named and numeric entities', () => {
+      expect(decodeEntities('Tom &amp; Jerry &mdash; &eacute;&#8212;&#x41;')).toBe('Tom & Jerry — é—A');
+    });
+
+    it('should keep stray less than signs as text', () => {
+      expect(decodeEntities('x &amp; y <z and more')).toBe('x & y <z and more');
+      expect(decodeEntities('&lt;b&gt;')).toBe('<b>');
     });
   });
 });

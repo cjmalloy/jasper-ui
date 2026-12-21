@@ -1,13 +1,19 @@
-<app-list-editor [list]="keys"
-                 i18n-placeholder
-                 placeholder="New theme name..."
-                 (onAdd)="addTheme($event)"
-                 (onRemove)="removeTheme($event)"
-                 (selected)="edit($event)"></app-list-editor>
-@for (theme of keys; track theme) {
-  @if (theme === selectedTheme) {
-    <app-code [group]="themes"
-              language="css"
-              [fieldName]="theme"></app-code>
+<fieldset [disabled]="disabled()">
+  <app-list-editor [list]="keys()"
+                   i18n-placeholder
+                   placeholder="New theme name..."
+                   (onAdd)="addTheme($event)"
+                   (onRemove)="removeTheme($event)"
+                   (selected)="edit($event)" />
+</fieldset>
+@if (selectedTheme(); as theme) {
+  @if (themes(); as group) {
+    @if (keys().includes(theme)) {
+      <app-code class="fill-editor"
+                [group]="group"
+                language="css"
+                [fieldName]="theme"
+                [readOnly]="disabled()" />
+    }
   }
 }

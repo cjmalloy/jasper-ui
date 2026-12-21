@@ -1,11 +1,50 @@
 /// <reference types="vitest/globals" />
-import { FieldArrayType } from '@ngx-formly/core';
+import { ChangeDetectorRef, Component, Injector, runInInjectionContext } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { FormArray, FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
+import { FieldArrayType, FieldType, FieldTypeConfig, FormlyAttributes, FormlyConfig, FormlyFieldConfig, FormlyForm, provideFormlyConfig } from '@ngx-formly/core';
 import { vi } from 'vitest';
+import { Store } from '../store/store';
+import { provideJasperFormly } from './formly.config';
 import { ListTypeComponent } from './list.type';
+import { closedRings } from './location-picker';
+
+@Component({
+  template: `<input [formControl]="formControl" [formlyAttributes]="field">`,
+  imports: [ReactiveFormsModule, FormlyAttributes],
+})
+class TextField extends FieldType<FieldTypeConfig> {}
+
+@Component({
+  template: `<formly-form [form]="form" [model]="model" [fields]="fields" />`,
+  imports: [FormlyForm],
+})
+class FormlyHost {
+  form = new FormGroup({});
+  model: any = {};
+  fields: FormlyFieldConfig[] = [];
+}
 
 describe('ListTypeComponent', () => {
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: Store, useValue: { hotkey: () => false } },
+      ],
+    });
+  });
+
+  function newList() {
+    // Created outside a view, so provide the change detector a view would
+    const injector = Injector.create({
+      providers: [{ provide: ChangeDetectorRef, useValue: { detectChanges: vi.fn() } }],
+      parent: TestBed.inject(Injector),
+    });
+    return runInInjectionContext(injector, () => new ListTypeComponent());
+  }
+
   function createComponent() {
-    const component = new ListTypeComponent({ hotkey: false } as any);
+    const component = newList();
     const patchValue = vi.fn();
     component.field = {
       fieldArray: {},
@@ -36,6 +75,82 @@ describe('ListTypeComponent', () => {
     addSpy.mockRestore();
   });
 
+  it('focuses the added item during the click so iOS opens the keyboard', async () => {
+    TestBed.configureTestingModule({ providers: [
+      provideJasperFormly(),
+      provideFormlyConfig({ types: [{ name: 'text', component: TextField }] }),
+    ] });
+    const fixture = TestBed.createComponent(FormlyHost);
+    fixture.componentInstance.fields = [{ key: 'names', type: 'list', fieldArray: { type: 'text' } }];
+    await fixture.whenStable();
+    const el: HTMLElement = fixture.nativeElement;
+    el.querySelector('button')!.click();
+    const input = el.querySelector('input');
+    expect(input).toBeTruthy();
+    expect(document.activeElement).toBe(input);
+  });
+
+  describe('dragging between lists', () => {
+    beforeEach(() => {
+      TestBed.inject(FormlyConfig).addConfig({
+        types: [
+          { name: 'list', component: ListTypeComponent },
+          { name: 'urls', extends: 'list', defaultOptions: { fieldArray: { type: 'url' } } },
+          { name: 'refs', extends: 'list', defaultOptions: { fieldArray: { type: 'ref' } } },
+        ],
+      });
+    });
+
+    function list(fieldArray: any) {
+      const { component } = createComponent();
+      component.field.fieldArray = fieldArray;
+      return component;
+    }
+
+    function canEnter(from: ListTypeComponent, to: ListTypeComponent) {
+      return to.canEnter({ dropContainer: { data: from } } as any, { data: to } as any);
+    }
+
+    it('accepts lists of the same kind', () => {
+      expect(canEnter(list({ type: 'tag' }), list({ type: 'qtag' }))).toBe(true);
+      expect(canEnter(list({ type: 'list', fieldArray: { type: 'location' } }), list({ type: 'list', fieldArray: { type: 'location' } }))).toBe(true);
+    });
+
+    it('normalizes nested list kinds', () => {
+      expect(canEnter(list({ type: 'list', fieldArray: { type: 'url' } }), list({ type: 'list', fieldArray: { type: 'ref' } }))).toBe(true);
+      expect(canEnter(list({ type: 'list', fieldArray: { type: 'tag' } }), list({ type: 'list', fieldArray: { type: 'qtag' } }))).toBe(true);
+    });
+
+    it('resolves nested list types from their defaults', () => {
+      const urls = list({ type: 'list', fieldArray: { type: 'url' } });
+      expect(canEnter(list({ type: 'urls' }), urls)).toBe(true);
+      expect(canEnter(list({ type: 'refs' }), urls)).toBe(true);
+      expect(canEnter(list({ type: 'urls' }), list({ type: 'list', fieldArray: { type: 'location' } }))).toBe(false);
+    });
+
+    it('merges partial item overrides with inherited item defaults', () => {
+      const pinned = list({ type: 'refs', fieldArray: { props: { label: 'Pinned' } } });
+      expect(canEnter(pinned, list({ type: 'list', fieldArray: { type: 'url' } }))).toBe(true);
+      expect(canEnter(pinned, list({ type: 'list', fieldArray: { type: 'tag', props: { label: 'Tags' } } }))).toBe(false);
+    });
+
+    it('accepts tags and refs, which are converted on drop', () => {
+      expect(canEnter(list({ type: 'tag' }), list({ type: 'url' }))).toBe(true);
+      expect(canEnter(list({ type: 'url' }), list({ type: 'tag' }))).toBe(true);
+    });
+
+    it('rejects lists of a different kind', () => {
+      expect(canEnter(list({ type: 'tag' }), list({ type: 'location' }))).toBe(false);
+      expect(canEnter(list({ type: 'list', fieldArray: { type: 'tag' } }), list({ type: 'list', fieldArray: { type: 'location' } }))).toBe(false);
+    });
+
+    it('only sorts lists of objects', () => {
+      const group = list({ fieldGroup: [{ key: 'a' }] });
+      expect(canEnter(group, group)).toBe(true);
+      expect(canEnter(group, list({ fieldGroup: [{ key: 'a' }] }))).toBe(false);
+    });
+  });
+
   it('removes blank inputs on blur', () => {
     const { component } = createComponent();
     const removeSpy = vi.spyOn(component, 'remove').mockImplementation(() => undefined);
@@ -50,5 +165,140 @@ describe('ListTypeComponent', () => {
     component.maybeRemove(event, 1);
 
     expect(removeSpy).toHaveBeenCalledWith(1);
+  });
+
+  it('keeps blank location inputs on blur', () => {
+    const { component } = createComponent();
+    component.field.fieldArray = { type: 'location' };
+    const removeSpy = vi.spyOn(component, 'remove').mockImplementation(() => undefined);
+    const event = {
+      target: {
+        tagName: 'INPUT',
+        classList: { contains: () => false },
+        value: '',
+      },
+    } as any;
+
+    component.maybeRemove(event, 1);
+
+    expect(removeSpy).not.toHaveBeenCalled();
+  });
+
+  it('keeps blank inputs on blur when keepBlank is set', () => {
+    const { component } = createComponent();
+    component.field.props = { keepBlank: true };
+    const removeSpy = vi.spyOn(component, 'remove').mockImplementation(() => undefined);
+    const event = {
+      target: {
+        tagName: 'INPUT',
+        classList: { contains: () => false },
+        value: '',
+      },
+    } as any;
+
+    component.maybeRemove(event, 1);
+
+    expect(removeSpy).not.toHaveBeenCalled();
+  });
+
+  it('removes blank middle inputs on Backspace and Delete when keepBlank is set', () => {
+    const { component } = createComponent();
+    (component.field as any).model = ['alpha', '', 'gamma'];
+    component.field.fieldGroup = [{ id: 'field-0' }, { id: 'field-1' }, { id: 'field-2' }];
+    component.field.props = { keepBlank: true };
+    const removeSpy = vi.spyOn(component, 'remove').mockImplementation(() => undefined);
+    const focusSpy = vi.spyOn(component, 'focus').mockImplementation(() => undefined);
+    const key = (key: string) => ({ key, shiftKey: false, repeat: false, preventDefault: vi.fn() }) as any;
+
+    component.keydown(key('Backspace'), 1);
+    expect(removeSpy).toHaveBeenLastCalledWith(1);
+    expect(focusSpy).toHaveBeenLastCalledWith(0, true);
+
+    component.keydown(key('Delete'), 1);
+    expect(removeSpy).toHaveBeenCalledTimes(2);
+    expect(focusSpy).toHaveBeenLastCalledWith(1, true);
+  });
+
+  describe('location seeding', () => {
+    function createLocationList(values: any[], ring = false) {
+      const component = newList();
+      const formControl = { length: values.length, value: values } as any;
+      component.field = {
+        fieldArray: { type: 'location' },
+        fieldGroup: values.map((_, i) => ({ id: `field-${i}` })),
+        model: values,
+        formControl,
+      } as any;
+      if (ring) closedRings.add(formControl);
+      const addSpy = vi.spyOn(FieldArrayType.prototype, 'add').mockImplementation(() => undefined);
+      return { component, addSpy };
+    }
+
+    afterEach(() => vi.restoreAllMocks());
+
+    it('splits the closing edge of a closed ring', () => {
+      const { component, addSpy } = createLocationList([[0, 10], [10, 10], [10, 0], [0, 10]], true);
+      component.add();
+      expect(addSpy).toHaveBeenCalledWith(3, [5, 5], undefined);
+    });
+
+    it('copies the previous point in an open list', () => {
+      const { component, addSpy } = createLocationList([[1, 2], [3, 4]]);
+      component.add();
+      expect(addSpy).toHaveBeenCalledWith(undefined, [3, 4], undefined);
+    });
+
+    it('copies the next point when inserting first', () => {
+      const { component, addSpy } = createLocationList([[1, 2], [3, 4]]);
+      component.add(0);
+      expect(addSpy).toHaveBeenCalledWith(0, [1, 2], undefined);
+    });
+
+    it('leaves the point unset without valid neighbours', () => {
+      const { component, addSpy } = createLocationList([[0, 0]]);
+      component.add();
+      expect(addSpy).toHaveBeenCalledWith(undefined, undefined, undefined);
+    });
+  });
+
+  describe('ring closure', () => {
+    function createRing(values: any[]) {
+      const component = newList();
+      const formControl = new FormArray(values.map(v => new FormControl(v)));
+      const model = [...values];
+      component.field = {
+        fieldArray: { type: 'location' },
+        fieldGroup: values.map((_, i) => ({ id: `field-${i}` })),
+        model,
+        formControl,
+        props: { ring: true },
+      } as any;
+      vi.spyOn(FieldArrayType.prototype, 'add').mockImplementation(function(this: any, index?: number, initialModel?: any) {
+        const i = index ?? this.formControl.length;
+        this.model.splice(i, 0, initialModel);
+        this.formControl.insert(i, new FormControl(initialModel));
+      });
+      component.ngOnInit();
+      return { component, formControl };
+    }
+
+    afterEach(() => vi.restoreAllMocks());
+
+    it('mirrors an edited first position into the closing position', () => {
+      const { component, formControl } = createRing([[0, 0], [1, 0], [1, 1], [0, 0]]);
+      formControl.at(0).setValue([2, 2]);
+      (component as any).closeRing();
+      expect(formControl.value).toEqual([[2, 2], [1, 0], [1, 1], [2, 2]]);
+      component.ngOnDestroy();
+    });
+
+    it('appends a closing position when the whole ring is replaced', () => {
+      const { component, formControl } = createRing([[0, 0], [1, 0], [1, 1], [0, 0]]);
+      formControl.setValue([[0, 0], [1, 0], [1, 1], [0, 1]]);
+      (component as any).closeRing();
+      expect(formControl.value).toEqual([[0, 0], [1, 0], [1, 1], [0, 1], [0, 0]]);
+      expect(closedRings.has(formControl)).toBe(true);
+      component.ngOnDestroy();
+    });
   });
 });

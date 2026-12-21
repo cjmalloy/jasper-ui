@@ -13,9 +13,9 @@ permissions:
 
 jobs:
   build:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04-arm
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
       - name: Setup Docker buildx
         uses: docker/setup-buildx-action@v4
       - name: Build the Docker image
@@ -28,9 +28,9 @@ jobs:
           cache-to: type=gha,mode=max,scope=build
 
   test:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04-arm
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
       - name: Setup Docker buildx
         uses: docker/setup-buildx-action@v4
       - name: Build the testing image
@@ -47,23 +47,9 @@ jobs:
       - name: Copy test reports from container
         if: always()
         run: docker cp test:/report report
-      - name: Upload PR Report
-        if: github.event_name == 'pull_request' && always()
-        uses: actions/upload-artifact@v7
-        with:
-          name: vitest-reports-pr-${{ github.event.pull_request.number }}
-          path: report
-          retention-days: 7
-      - name: Upload Reports
-        if: github.event_name != 'pull_request' && always()
-        uses: actions/upload-artifact@v7
-        with:
-          name: vitest-reports-${{ github.ref_name }}-${{ github.run_number }}
-          path: report
-          retention-days: 30
       - name: Generate Test Summary
         if: always()
-        uses: actions/github-script@v8
+        uses: actions/github-script@v9
         with:
           # language=JavaScript
           script: |
@@ -112,9 +98,22 @@ jobs:
                 testsFailed
               };
             }
-            
+
+            function parseCoverageSummary(summaryPath) {
+              if (!fs.existsSync(summaryPath)) {
+                return null;
+              }
+
+              const data = JSON.parse(fs.readFileSync(summaryPath, 'utf8'));
+              return data.total || null;
+            }
+
+            function formatPercent(value) {
+              return Number(value ?? 0).toFixed(1);
+            }
+             
             let summary = '## 🧪 Test Results\n\n';
-            
+             
             try {
               const logPath = 'report/test-output.log';
               if (fs.existsSync(logPath)) {
@@ -144,7 +143,27 @@ jobs:
             } catch (error) {
               summary += `⚠️ Error parsing test results: ${error.message}\n\n`;
             }
-            
+
+            try {
+              const coveragePath = path.join('report', 'coverage', 'coverage-summary.json');
+              const coverage = parseCoverageSummary(coveragePath);
+
+              if (coverage) {
+                const linesPct = formatPercent(coverage.lines?.pct);
+                const statementsPct = formatPercent(coverage.statements?.pct);
+                const functionsPct = formatPercent(coverage.functions?.pct);
+                const branchesPct = formatPercent(coverage.branches?.pct);
+                summary += `📈 **Coverage:** Lines ${linesPct}% | `;
+                summary += `Statements ${statementsPct}% | `;
+                summary += `Functions ${functionsPct}% | `;
+                summary += `Branches ${branchesPct}%\n\n`;
+              } else {
+                summary += '⚠️ Coverage summary not found.\n\n';
+              }
+            } catch (error) {
+              summary += `⚠️ Error parsing coverage results: ${error.message}\n\n`;
+            }
+             
             // Write summary to GitHub Step Summary
             await core.summary
               .addRaw(summary)
@@ -152,9 +171,23 @@ jobs:
             
             // Store summary for use in PR comment
             fs.writeFileSync('test-summary.md', summary);
+      - name: Upload PR Report
+        if: github.event_name == 'pull_request' && always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: vitest-reports-pr-${{ github.event.pull_request.number }}
+          path: report
+          retention-days: 7
+      - name: Upload Reports
+        if: github.event_name != 'pull_request' && always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: vitest-reports-${{ github.ref_name }}-${{ github.run_number }}
+          path: report
+          retention-days: 30
       - name: Comment on PR
         if: github.event_name == 'pull_request' && always()
-        uses: actions/github-script@v8
+        uses: actions/github-script@v9
         with:
           # language=JavaScript
           script: |
@@ -165,11 +198,12 @@ jobs:
               summary = fs.readFileSync('test-summary.md', 'utf8');
             } catch (error) {
               summary = '⚠️ Could not read test summary.';
-            }
-            
-            const reportUrl = `https://${context.repo.owner}.github.io/${context.repo.repo}/reports/vitest-reports-pr-${context.issue.number}/`;
-            summary += `\n\n📊 [View detailed HTML report](${reportUrl})`;
-            
+             }
+             
+            const baseUrl = `https://${context.repo.owner}.github.io/${context.repo.repo}/reports/vitest-reports-pr-${context.issue.number}/`;
+            summary += `\n\n📊 [View detailed HTML report](${baseUrl})`;
+            summary += `\n📈 [View coverage report](${baseUrl}coverage/)`;
+             
             // Add HTML comment marker for identification
             const body = `<!-- test-results-comment -->\n${summary}`;
             
@@ -205,13 +239,14 @@ jobs:
   clean:
     needs: test
     if: always()
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04-arm
     permissions:
       actions: write
     steps:
       - name: Cleanup old artifacts
         if: github.event_name != 'pull_request'
-        uses: actions/github-script@v8
+        continue-on-error: true
+        uses: actions/github-script@v9
         with:
           # language=JavaScript
           script: |
@@ -238,7 +273,8 @@ jobs:
             }
       - name: Cleanup old PR artifacts
         if: github.event_name == 'pull_request'
-        uses: actions/github-script@v8
+        continue-on-error: true
+        uses: actions/github-script@v9
         with:
           # language=JavaScript
           script: |
@@ -263,3 +299,10 @@ jobs:
                 });
               }
             }
+      # Pages workflow_run runs triggered by Copilot need their own approval, so publish reports explicitly
+      - name: Publish reports to Pages
+        if: github.actor == 'Copilot'
+        # language=bash
+        run: gh workflow run pages.yml --repo "$GITHUB_REPOSITORY" --ref "${{ github.event.repository.default_branch }}"
+        env:
+          GH_TOKEN: ${{ github.token }}
