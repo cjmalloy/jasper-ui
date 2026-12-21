@@ -530,6 +530,14 @@ export class ViewStore {
     return this.route.routeSnapshot()?.queryParams['search'];
   });
 
+  /**
+   * Query of the ref responses tab, or empty for all responses.
+   */
+  readonly responsesQuery = computed((): string => {
+    if (this.current() !== 'ref/responses') return '';
+    return this.route.routeSnapshot()?.queryParams['query'] || '';
+  });
+
   readonly isSearch = computed(() => {
     return !!this.search();
   });

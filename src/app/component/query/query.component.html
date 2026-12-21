@@ -17,7 +17,11 @@
     @for (breadcrumb of breadcrumbs(); track breadcrumb) {
       <span class="crumb">
         @if (breadcrumb.tag) {
-          <a class="tag" [routerLink]="['../', breadcrumb.tag]" queryParamsHandling="merge"><span (click)="click($event, breadcrumb)">{{ breadcrumb.text }}</span></a>
+          @if (refUrl()) {
+            <a class="tag" [routerLink]="['/ref', refUrl(), 'responses']" [queryParams]="{ query: breadcrumb.tag === '@*' ? null : breadcrumb.tag, pageNumber: null }" queryParamsHandling="merge"><span (click)="click($event, breadcrumb)">{{ breadcrumb.text }}</span></a>
+          } @else {
+            <a class="tag" [routerLink]="['../', breadcrumb.tag]" queryParamsHandling="merge"><span (click)="click($event, breadcrumb)">{{ breadcrumb.text }}</span></a>
+          }
         } @else {
           <span class="op" (click)="edit([breadcrumb, breadcrumb])">{{ breadcrumb.text }}</span>
         }
