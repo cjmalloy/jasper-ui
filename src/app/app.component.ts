@@ -120,6 +120,13 @@ export class AppComponent {
       if (!pipPlugin || !ref) return;
       createPip(this.vc, ref, pipPlugin.config?.windowConfig);
     });
+    this.bus.on('browse').subscribe(({ ref }) => {
+      if (!ref?.url) return;
+      const path = this.router.serializeUrl(this.router.createUrlTree(['/browse', ref.url], {
+        queryParams: { origin: ref.origin },
+      }));
+      open(new URL(path.replace(/^\//, ''), document.baseURI).href, '_blank', 'toolbar=no,menubar=no,noopener');
+    });
     window.visualViewport?.addEventListener('resize', event => {
       const vv = event?.target as VisualViewport;
       this.store.viewportHeight.set(vv.height);

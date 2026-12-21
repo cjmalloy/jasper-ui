@@ -1,3 +1,8 @@
+.browse.print-block {
+  display: block !important;
+  text-align: center;
+}
+
 .parent-placeholder > .info {
   // Emoji glyphs are taller than the text, so they would grow the row
   .no-access {

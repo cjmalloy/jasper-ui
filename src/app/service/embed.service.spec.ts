@@ -38,6 +38,12 @@ describe('EmbedService', () => {
     expect(service).toBeTruthy();
   });
 
+  it('keeps the requested tag when inheriting a template view', () => {
+    vi.spyOn(TestBed.inject(AdminService), 'view').mockReturnValue([{ tag: 'folder', origin: '', name: 'Folder', defaults: { cols: 2 } }] as any);
+
+    expect(service['getExt']('folder/work', [])).toEqual(expect.objectContaining({ tag: 'folder/work', name: 'Folder', config: expect.objectContaining({ cols: 2 }) }));
+  });
+
   describe('hashTag tokenizer', () => {
     function findHashTagToken(markdown: string): any {
       let found: any;

@@ -18,7 +18,7 @@ import { Store } from '../store/store';
 import { Type } from '../store/view';
 import { equalBundle } from '../util/diff';
 import { modId } from '../util/format';
-import { getExtension, getHost } from '../util/http';
+import { getExtension, getHost, getScheme } from '../util/http';
 import { convertFilter, validFilterColumn, validGeoFilter, validSortColumn } from '../util/query';
 import { addHierarchicalTags, directChild, hasPrefix, hasTag, localTag, tagIntersection, tagOrigin, test } from '../util/tag';
 import { PluginService } from './api/plugin.service';
@@ -638,6 +638,10 @@ export class AdminService {
     return this.pluginConfigProperty('hosts');
   });
 
+  readonly schemes = computed(() => {
+    return this.pluginConfigProperty('schemes');
+  });
+
   readonly tmplSubmit = computed(() => {
     return this.templateConfigProperty('submit');
   });
@@ -788,7 +792,7 @@ export class AdminService {
   }
 
   getPluginsForUrl(url: string) {
-    return uniq([...this.getPluginsForHost(url), ...this.getPluginsForPrefix(url), ...this.getPluginsForExtension(url)]);
+    return uniq([...this.getPluginsForHost(url), ...this.getPluginsForScheme(url), ...this.getPluginsForPrefix(url), ...this.getPluginsForExtension(url)]);
   }
 
   getPluginsForCache(ref: Ref): string[] {
@@ -802,6 +806,11 @@ export class AdminService {
   getPluginsForHost(url: string) {
     const host = getHost(url);
     return this.hosts().filter(p => p.config!.hosts!.includes(host!))
+  }
+
+  getPluginsForScheme(url: string) {
+    const scheme = getScheme(url);
+    return this.schemes().filter(p => p.config!.schemes!.includes(scheme!))
   }
 
   getPluginsForPrefix(url: string) {

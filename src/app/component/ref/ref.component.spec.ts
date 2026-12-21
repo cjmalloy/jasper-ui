@@ -5,9 +5,10 @@ import { forwardRef } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { provideRouter } from '@angular/router';
-import { of, Subject } from 'rxjs';
+import { of } from 'rxjs';
 import { SafePipe } from '../../pipe/safe.pipe';
 import { AdminService } from '../../service/admin.service';
+import { ExtService } from '../../service/api/ext.service';
 
 import { RefComponent } from './ref.component';
 
@@ -140,6 +141,20 @@ describe('RefComponent', () => {
     expect(component.recipients()).toEqual(['+support']);
   });
 
+  it('links plugin recipients to their signature unless overridden by an Ext', () => {
+    (TestBed.inject(AdminService) as any).updateStatus((status: any) => {
+      status.plugins['plugin/delta/ai/navi'] = { tag: 'plugin/delta/ai/navi', name: 'Ask Navi', config: { signature: '+plugin/delta/ai/navi' } };
+      status.plugins['+plugin/delta/ai/navi'] = { tag: '+plugin/delta/ai/navi', name: 'Navi' };
+      status.plugins['plugin/delta/ai/other'] = { tag: 'plugin/delta/ai/other', config: { signature: '+plugin/delta/ai/navi' } };
+    });
+    vi.spyOn(TestBed.inject(ExtService), 'getCachedExts').mockImplementation((tags: string[]) => of(tags.map(tag => ({
+      tag, origin: '', ...tag === 'plugin/delta/ai/other' ? { name: 'Other', modifiedString: 'x' } : {},
+    }))));
+    fixture.componentRef.setInput('ref', { url: 'comment:1', origin: '', tags: ['plugin/delta/ai/navi', 'plugin/delta/ai/other'] });
+    fixture.detectChanges();
+    expect(component.recipientTags()).toEqual(['+plugin/delta/ai/navi', 'plugin/delta/ai/other']);
+  });
+
   it('links cached file titles to the Ref', () => {
     (TestBed.inject(AdminService) as any).updateStatus((status: any) => {
       status.plugins['plugin/file'] = { tag: 'plugin/file' };
@@ -162,22 +177,6 @@ describe('RefComponent', () => {
     component.setEditing(true);
     component.editForm.get('title')!.setValue('Edited');
     expect(component.title()).toBe('Edited');
-  });
-
-  it('cancels stale tag preview requests when the Ref changes', () => {
-    const first = new Subject<any[]>();
-    const second = new Subject<any[]>();
-    vi.spyOn((component as any).editor, 'getTagsPreview')
-      .mockReturnValueOnce(first.asObservable())
-      .mockReturnValueOnce(second.asObservable());
-    fixture.componentRef.setInput('ref', { url: 'https://example.com', tags: ['alpha'] });
-    fixture.detectChanges();
-    expect(first.observed).toBe(true);
-    fixture.componentRef.setInput('ref', { url: 'https://example.org', tags: ['beta'] });
-    fixture.detectChanges();
-    expect(first.observed).toBe(false);
-    second.next([{ tag: 'beta', name: 'Beta' }]);
-    expect(component.tagExts()).toEqual([{ tag: 'beta', name: 'Beta' }]);
   });
 
   it('keeps the disabled Ref URL in thumbnail data while editing', () => {

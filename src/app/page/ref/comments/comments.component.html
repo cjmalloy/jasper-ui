@@ -1,8 +1,10 @@
 @if (store.view.ref()) {
-  <app-comment-reply #reply
-                     [to]="store.view.ref()!"
-                     [tags]="replyTags()"
-                     (save)="newComments$.next($event)" />
+  @if (!store.view.browser() || store.account.signedIn()) {
+    <app-comment-reply #reply
+                       [to]="store.view.ref()!"
+                       [tags]="replyTags()"
+                       (save)="newComments$.next($event)" />
+  }
   @if (thread.loading()) {
     <app-loading />
   } @else {

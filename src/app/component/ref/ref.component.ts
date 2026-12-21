@@ -884,24 +884,26 @@ export class RefComponent implements HasChanges {
     ]);
   });
 
-  readonly authorExts = toSignal(toObservable(computed(() =>
-    [this.authors(), this.ref().origin || ''] as const)).pipe(
-    switchMap(([tags, origin]) => this.exts.getCachedExts(tags, origin).pipe(this.admin.authorFallback)),
-  ), { initialValue: [] });
-
   readonly recipients = computed(() => {
     const lookup = this.store.origins.originMap().get(this.ref().origin || '');
-    const userRecipients = without(addressedTo(this.ref()).map(a => this.admin.recipientSignature(mapRemoteOrigin(a, this.ref().origin || '', this.store.account.origin(), lookup))), ...this.authors());
-    return uniq([
-      ...userRecipients,
-      ...this.ref().tags?.filter(t => this.admin.getPlugin(t)?.config?.signature && this.admin.getPlugin(t)?.config?.signature != t) || [],
-    ]);
+    const origin = this.ref().origin || '';
+    return uniq(without([
+      ...addressedTo(this.ref()).map(a => this.admin.recipientSignature(mapRemoteOrigin(a, origin, this.store.account.origin(), lookup))),
+      ...this.ref().tags?.filter(t => this.admin.getPlugin(t)?.config?.signature && this.admin.getPlugin(t)?.config?.signature != t)
+        .map(t => mapRemoteOrigin(t + origin, origin, this.store.account.origin(), lookup)) || [],
+    ], ...this.authors()));
   });
 
-  readonly recipientExts = toSignal(toObservable(computed(() =>
-    [this.recipients(), this.ref().origin || ''] as const)).pipe(
-    switchMap(([tags, origin]) => this.exts.getCachedExts(tags, origin).pipe(this.admin.recipientFallback)),
-  ), { initialValue: [] });
+  /**
+   * Recipients with plugin tags replaced by their signature, unless overridden by an Ext.
+   */
+  readonly recipientTags = toSignal(toObservable(this.recipients).pipe(
+    switchMap(tags => !tags.length ? of([]) : this.exts.getCachedExts(tags, this.ref().origin || '').pipe(
+      this.admin.recipientFallback,
+      map(xs => uniq(xs.map((x, i) => x.tag ? x.tag + (x.origin || '') : tags[i]))),
+      startWith(tags),
+    )),
+  ), { initialValue: [] as string[] });
 
   readonly mailboxes = computed(() => {
     return mailboxes(this.ref(), this.store.account.tag(), this.store.origins.originMap());
@@ -946,17 +948,12 @@ export class RefComponent implements HasChanges {
     return lines.join('\n');
   });
 
-  readonly tagExts = toSignal(toObservable(computed(() =>
-    [this.tags(), this.ref().origin || ''] as const)).pipe(
-    switchMap(([tags, origin]) => this.editor.getTagsPreview(tags, origin)),
-  ), { initialValue: [] });
-
   readonly url = computed(() => {
     return this.repost() ? this.ref().sources![0] : this.ref().url;
   });
 
   readonly origin = computed(() => {
-    return this.bareRef()?.origin;
+    return this.bareRef()?.origin || '';
   });
 
   readonly link = computed(() => {
