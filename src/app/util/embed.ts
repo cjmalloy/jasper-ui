@@ -183,6 +183,9 @@ export async function createPip(vc: ViewContainerRef, ref: Ref, config: PipWindo
       padding: 0;
       width: 100%;
       height: 100%;
+    }
+    body {
+      overflow: auto;
       & > .embed {
         display: contents;
         & > *:first-child {
