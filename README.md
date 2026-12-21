@@ -55,6 +55,7 @@ Markdown editor with support for rendering both markdown and HTML.
 * Links of the form `![+](www.example.com)` will add a toggle button that will expand to show the contents
   of the Ref if it exists, or attempt to show the content directly if it is an image, audio, video, and embeddable
   sites.
+* Links of the form `![-](www.example.com)` are the same as `![+]`, but start expanded.
 * Links of the form `![](/tag/query)` will add results of a tag query inline.
 
 

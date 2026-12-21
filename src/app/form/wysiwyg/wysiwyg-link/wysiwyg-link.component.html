@@ -1,0 +1,58 @@
+<div class="toastui-editor-tabs" role="tablist">
+  <button type="button" role="tab" class="tab-item" [class.active]="tab() === 'url'" [attr.aria-selected]="tab() === 'url'" (click)="setTab('url')" i18n>URL</button>
+  <button type="button" role="tab" class="tab-item" [class.active]="tab() === 'query'" [attr.aria-selected]="tab() === 'query'" (click)="setTab('query')" i18n>Query</button>
+  @if (wiki()) {
+    <button type="button" role="tab" class="tab-item" [class.active]="tab() === 'wiki'" [attr.aria-selected]="tab() === 'wiki'" (click)="setTab('wiki')" i18n>Wiki</button>
+  }
+</div>
+
+<div class="wysiwyg-link-target" role="tabpanel">
+  @switch (tab()) {
+    @case ('url') {
+      <formly-form [form]="url.form" [model]="url.model" [fields]="url.fields" />
+    }
+    @case ('query') {
+      <formly-form [form]="query.form" [model]="query.model" [fields]="query.fields" />
+    }
+    @case ('wiki') {
+      <input type="text"
+             i18n-aria-label aria-label="Page title"
+             i18n-placeholder placeholder="Page title"
+             [class.wrong]="title.touched && !title.value.trim()"
+             [formControl]="title">
+    }
+  }
+</div>
+
+@if (!embed() && tab() !== 'wiki') {
+  <label [for]="id + '-text'" i18n>Link text</label>
+  <input type="text" class="wysiwyg-link-text" [id]="id + '-text'" [formControl]="text">
+}
+
+<div class="wysiwyg-link-embed">
+  <label>
+    <input type="checkbox" [checked]="embed()" (change)="embed.set($any($event.target).checked)">
+    <ng-container i18n>Embed</ng-container>
+  </label>
+  @if (embed()) {
+    <span role="radiogroup" i18n-aria-label aria-label="Embed style">
+      <label i18n-title title="Show the full embed">
+        <input type="radio" [name]="id + '-style'" [checked]="embedStyle() === ''" (change)="embedStyle.set('')">
+        <ng-container i18n>Inline</ng-container>
+      </label>
+      <label i18n-title title="Show a small card with the title, tags and buttons">
+        <input type="radio" [name]="id + '-style'" [checked]="embedStyle() === '='" (change)="embedStyle.set('=')">
+        <ng-container i18n>Card</ng-container>
+      </label>
+      <label i18n-title title="Show a ＋ button to expand the embed">
+        <input type="radio" [name]="id + '-style'" [checked]="embedStyle() === '+'" (change)="embedStyle.set('+')">
+        <ng-container i18n>Toggle</ng-container>
+      </label>
+    </span>
+  }
+</div>
+
+<div class="toastui-editor-button-container">
+  <button type="button" class="toastui-editor-close-button" (click)="cancel.emit()" i18n>Cancel</button>
+  <button type="button" class="toastui-editor-ok-button" (click)="submit()" i18n>OK</button>
+</div>

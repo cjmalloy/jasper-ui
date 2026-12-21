@@ -365,9 +365,14 @@ $tablet-width: 948px;
   }
 
   ngx-monaco-editor,
-  ngx-monaco-diff-editor {
+  ngx-monaco-diff-editor,
+  app-wysiwyg {
     width: 100% !important;
     min-width: 0 !important;
+    max-height: 50vh;
+  }
+
+  .wysiwyg-placeholder {
     max-height: 50vh;
   }
 

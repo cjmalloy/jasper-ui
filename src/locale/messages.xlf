@@ -3327,7 +3327,7 @@ Please Reload.</source>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/formly/theme.type.ts</context>
-          <context context-type="linenumber">26,27</context>
+          <context context-type="linenumber">39,40</context>
         </context-group>
       </trans-unit>
       <trans-unit id="9005900682610436567" datatype="html">
@@ -7138,11 +7138,11 @@ Private tags start with an underscore.
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/formly/theme.type.ts</context>
-          <context context-type="linenumber">53</context>
+          <context context-type="linenumber">187</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/formly/theme.type.ts</context>
-          <context context-type="linenumber">53</context>
+          <context context-type="linenumber">187</context>
         </context-group>
       </trans-unit>
       <trans-unit id="4452868369739065019" datatype="html">
@@ -7830,6 +7830,35 @@ Private tags start with an underscore.
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/formly/stencil.type.ts</context>
           <context context-type="linenumber">415</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="7647965975154838227" datatype="html">
+        <source>Preview theme</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/formly/theme.type.ts</context>
+          <context context-type="linenumber">50,51</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="4447393170761136675" datatype="html">
+        <source>🖼️</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/formly/theme.type.ts</context>
+          <context context-type="linenumber">51,52</context>
+        </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mods/media/image.ts</context>
+          <context context-type="linenumber">44</context>
+        </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mods/media/image.ts</context>
+          <context context-type="linenumber">88</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="7304549412325220092" datatype="html">
+        <source>Theme preview</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/formly/theme.type.ts</context>
+          <context context-type="linenumber">144</context>
         </context-group>
       </trans-unit>
       <trans-unit id="1904570248489906370" datatype="html">
@@ -13339,17 +13368,6 @@ Home / End: Jump to start/end
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mods/media/image.ts</context>
           <context context-type="linenumber">46</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="4447393170761136675" datatype="html">
-        <source>🖼️</source>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/mods/media/image.ts</context>
-          <context context-type="linenumber">44</context>
-        </context-group>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/mods/media/image.ts</context>
-          <context context-type="linenumber">88</context>
         </context-group>
       </trans-unit>
       <trans-unit id="414887388288176527" datatype="html">

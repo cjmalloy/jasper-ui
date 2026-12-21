@@ -1,6 +1,7 @@
 import { DateTime } from 'luxon';
 import { Mod } from '../../model/tag';
 import { Template } from '../../model/template';
+import { mapMarkdownText } from '../../util/markdown-text';
 
 export const DEFAULT_WIKI_PREFIX = 'wiki:';
 
@@ -60,3 +61,13 @@ export const wikiMod: Mod = {
     wikiConfig,
   ]
 };
+
+/**
+ * Toast UI escapes markdown characters in text, which breaks wiki links such as [[Page_title]].
+ * Code is skipped. Escaped brackets are also unescaped, as Toast UI escapes [[A]] [[B]] as a reference link.
+ */
+const WIKI_LINK = /(\\?!)?\\?\[\\?\[((?:\\[^\n]|[^\\\]\n])+)\\?]\\?]/g;
+export function unescapeWikiLinks(markdown: string) {
+  return mapMarkdownText(markdown, text => text.replace(WIKI_LINK, (match, embed, title) =>
+    (embed ? '!' : '') + '[[' + title.replace(/\\(.)/g, '$1') + ']]'));
+}
