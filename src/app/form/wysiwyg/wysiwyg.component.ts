@@ -22,7 +22,9 @@ import { protectMath } from './math';
 import { LinkInsert, WysiwygLinkComponent } from './wysiwyg-link/wysiwyg-link.component';
 
 /** Image alt text for special embeds, which are not images. */
-const SPECIAL_EMBEDS = ['=', '+'];
+const SPECIAL_EMBEDS = ['=', '+', '-'];
+/** Image alt text for embed toggles, collapsed or expanded. */
+const TOGGLE_EMBEDS = ['+', '-'];
 
 /**
  * Markdown WYSIWYG editor form control, used by the plugin/wysiwyg editor toggle.
@@ -230,10 +232,25 @@ export class WysiwygComponent implements ControlValueAccessor {
    * linked images are wrapped so the link badge opens the link popup.
    */
   private imageView(node: ImageNode, getPos: () => number | undefined): NodeView {
-    const { dom: image, destroy } = this.renderImage(node);
+    const { dom: image, destroy: destroyImage } = this.renderImage(node);
+    let current = node;
+    const destroyToggle = this.persistToggle(image, () => current, getPos);
+    const destroy = () => {
+      destroyToggle();
+      destroyImage?.();
+    };
+    // Opening or closing a toggle only changes the alt text, so keep the rendered embed
+    // unless it no longer shows the toggle state (e.g. after undo or redo)
+    const update = (next: ImageNode) => {
+      if (!sameImage(current, next)) return false;
+      const alt = next.attrs.altText || '';
+      if (alt !== (current.attrs.altText || '') && toggleState(image) !== alt) return false;
+      current = next;
+      return true;
+    };
     const link = node.marks.find(m => m.type.name === 'link');
     // Hydrated embeds change their own DOM, which ProseMirror must not try to parse
-    if (!link) return { dom: image, stopEvent: () => true, ignoreMutation: () => true, destroy };
+    if (!link) return { dom: image, stopEvent: () => true, ignoreMutation: () => true, update, destroy };
     const dom = document.createElement('span');
     dom.className = 'image-link';
     dom.appendChild(image);
@@ -258,11 +275,32 @@ export class WysiwygComponent implements ControlValueAccessor {
       dom,
       stopEvent: () => true,
       ignoreMutation: () => true,
+      update,
       destroy: () => {
         dom.removeEventListener('mousedown', mousedown);
-        destroy?.();
+        destroy();
       },
     };
+  }
+
+  /**
+   * Write ![-] when an embed toggle is opened and ![+] when it is closed,
+   * so the post shows the embed the same way it was left in the editor.
+   * @return cleanup function
+   */
+  private persistToggle(image: HTMLElement, node: () => ImageNode, getPos: () => number | undefined) {
+    const onClick = (ev: MouseEvent) => {
+      const alt = node().attrs.altText || '';
+      if (!TOGGLE_EMBEDS.includes(alt)) return;
+      const toggle = image.querySelector<HTMLElement>('.toggle.toggle-embed');
+      if (!toggle?.contains(ev.target as Node)) return;
+      const next = toggleState(image);
+      const pos = getPos();
+      if (next === alt || pos === undefined || !this.view) return;
+      this.view.dispatch(this.view.state.tr.setNodeMarkup(pos, undefined, { ...node().attrs, altText: next }));
+    };
+    image.addEventListener('click', onClick);
+    return () => image.removeEventListener('click', onClick);
   }
 
   private renderImage({ attrs }: ImageNode): { dom: HTMLElement, destroy?: () => void } {
@@ -339,3 +377,17 @@ export class WysiwygComponent implements ControlValueAccessor {
   }
 }
 
+/** Alt text matching the displayed embed toggle: '-' if open, '+' if closed. */
+function toggleState(image: HTMLElement) {
+  const toggle = image.querySelector<HTMLElement>('.toggle.toggle-embed');
+  if (!toggle) return undefined;
+  return toggle.querySelector<HTMLElement>('.toggle-x')?.style.display === 'block' ? '-' : '+';
+}
+
+/** Same image, except for opening or closing an embed toggle. */
+function sameImage(a: ImageNode, b: ImageNode) {
+  const alt = (n: ImageNode) => n.attrs.altText || '';
+  if (alt(a) !== alt(b) && !(TOGGLE_EMBEDS.includes(alt(a)) && TOGGLE_EMBEDS.includes(alt(b)))) return false;
+  return JSON.stringify({ ...a.attrs, altText: null }) === JSON.stringify({ ...b.attrs, altText: null })
+    && JSON.stringify(a.marks.map(m => [m.type.name, m.attrs])) === JSON.stringify(b.marks.map(m => [m.type.name, m.attrs]));
+}

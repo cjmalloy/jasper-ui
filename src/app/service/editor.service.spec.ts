@@ -83,6 +83,9 @@ describe('EditorService', () => {
     expect(service.getQuery('tag:/science?view=kanban')).toBe('science');
     expect(service.getQuery('/tag/science?view=kanban')).toBe('science');
     expect(service.getQuery('tag:/science%7Cmath')).toBe('science|math');
+    expect(service.getQuery('/tag/science,math?view=carousel')).toBe('science|math');
+    expect(service.getQuery('http://localhost/tag/(science,math):!funny?view=carousel')).toBe('(science|math):!funny');
+    expect(service.getQuery('tag:/science%2Cmath')).toBe('science|math');
   });
 
   describe('HTML to Markdown', () => {
