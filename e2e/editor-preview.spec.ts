@@ -114,10 +114,16 @@ test.describe.serial('Editor plugin UI preview', () => {
     await page.locator('.editor textarea:not(.measurer)').fill('draft');
     await page.locator('.editor .toolbar button[title="Fullscreen editor"]').click();
     await expect(page.locator('.editor.fullscreen')).toBeVisible();
+    const dialogs: string[] = [];
+    page.on('dialog', dialog => {
+      dialogs.push(dialog.message());
+      return dialog.dismiss();
+    });
     await page.goBack();
     await expect(page.locator('.editor.fullscreen')).toHaveCount(0);
     await expect(page).toHaveURL(/\/submit\/text/);
     await expect(page.locator('.editor textarea:not(.measurer)')).toHaveValue('draft');
+    expect(dialogs).toEqual([]);
   });
 
   test('plays a move from the chess preview', async ({ page }) => {
