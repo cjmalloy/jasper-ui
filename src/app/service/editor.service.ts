@@ -351,12 +351,12 @@ export class EditorService {
       }
     }
     if (!ending) return url;
-    const query = ending.indexOf('?') < 0 ? ending : ending.substring(0, ending.indexOf('?'));
+    let query = ending.indexOf('?') < 0 ? ending : ending.substring(0, ending.indexOf('?'));
     try {
-      return decodeURIComponent(query);
-    } catch {
-      return query;
-    }
+      query = decodeURIComponent(query);
+    } catch { }
+    // URLs write the or operator as a comma
+    return query.replace(/,/g, '|');
   }
 
   /**
