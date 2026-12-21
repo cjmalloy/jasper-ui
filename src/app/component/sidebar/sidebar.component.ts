@@ -114,6 +114,17 @@ export class SidebarComponent {
   readonly home = input(false);
   readonly floating = input(true);
 
+  /**
+   * Query shown on the comments, thread and responses tabs of the ref page.
+   */
+  readonly responsesQuery = computed(() => {
+    switch (this.store.view.current()) {
+      case 'ref/comments': return 'plugin/comment';
+      case 'ref/thread': return 'plugin/thread';
+      case 'ref/responses': return this.store.view.responsesQuery() || '@*';
+    }
+    return '';
+  });
   readonly localTag = computed(() => this.tag() ? localTag(this.tag()) : undefined);
   readonly plugin = computed(() => this.tag() ? this.admin.getPlugin(this.tag()) : undefined);
   readonly mailPlugin = computed(() => this.tag() ? this.admin.getPlugin(getMailbox(this.tag(), this.store.account.origin())) : undefined);

@@ -12,7 +12,7 @@ import { clipboardMod } from './clipboard';
 import { commentMod } from './comment';
 import { deleteMod } from './delete';
 import { draftMod } from './draft';
-import { editorConfigMod, htmlMod, latexMod, monacoMod } from './editor';
+import { editorConfigMod, htmlMod, latexMod, monacoMod, wysiwygMod } from './editor';
 import { experimentsMod } from './experiments';
 import { backgammonMod } from './games/backgammon';
 import { chessMod } from './games/chess';
@@ -163,6 +163,7 @@ export const mods: Mod[] = [
   codeMod,
   htmlMod,
   monacoMod,
+  wysiwygMod,
   personMod,
   repostMod,
   queueMod,

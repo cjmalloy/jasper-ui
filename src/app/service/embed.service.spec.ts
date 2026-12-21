@@ -5,9 +5,10 @@ import { Component, inject, ViewContainerRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { marked } from 'marked';
-import { of, throwError } from 'rxjs';
+import { NEVER, of, throwError } from 'rxjs';
 
 import { AdminService } from './admin.service';
+import { ExtService } from './api/ext.service';
 import { RefService } from './api/ref.service';
 import { ConfigService } from './config.service';
 import { EditorService } from './editor.service';
@@ -276,6 +277,21 @@ describe('EmbedService', () => {
       expect(loadQuery).toHaveBeenCalledTimes(2);
     });
 
+    it('expands ![-] toggles by default', () => {
+      vi.spyOn(TestBed.inject(ConfigService), 'base', 'get').mockReturnValue('http://localhost/');
+      vi.spyOn(TestBed.inject(AdminService), 'getEmbedPluginsForUrl').mockReturnValue([]);
+      vi.spyOn(TestBed.inject(EditorService), 'getUrlType').mockReturnValue('tag');
+      const loadQuery = vi.spyOn(service, 'loadQuery$').mockReturnValue(NEVER);
+      const fixture = TestBed.createComponent(HostComponent);
+      const el = fixture.nativeElement as HTMLElement;
+      service.render(el, '![-](/tag/science) ![+](/tag/math)', { vc: fixture.componentInstance.vc, origin: '', mermaid: false, clipboard: false });
+      const toggles = el.querySelectorAll<HTMLElement>('.toggle.toggle-embed');
+      expect(toggles.length).toBe(2);
+      expect(loadQuery).toHaveBeenCalledTimes(1);
+      expect(toggles[0].querySelector<HTMLElement>('.toggle-x')!.style.display).toBe('block');
+      expect(toggles[1].querySelector<HTMLElement>('.toggle-plus')!.style.display).toBe('');
+    });
+
     it('adds a toggle to links to Refs with embeds', () => {
       vi.spyOn(TestBed.inject(ConfigService), 'base', 'get').mockReturnValue('http://localhost/');
       const ref = { url: 'https://example.com/paper', origin: '', tags: ['plugin/pdf'] };
@@ -339,6 +355,55 @@ describe('EmbedService', () => {
 
     it('looks up links directly followed by a toggle for another URL', () => {
       expect(lookups('[paper](https://example.com/paper)![+](https://example.com/other)')).toEqual(['https://example.com/paper']);
+    });
+  });
+
+  describe('inline refs', () => {
+    it('shows a tag card for queries', () => {
+      vi.spyOn(TestBed.inject(ConfigService), 'base', 'get').mockReturnValue('http://localhost/');
+      const getCachedExt = vi.spyOn(TestBed.inject(ExtService), 'getCachedExt').mockReturnValue(of({ tag: 'science', origin: '', name: 'Science' }));
+      const getCurrent = vi.spyOn(TestBed.inject(RefService), 'getCurrent');
+      const fixture = TestBed.createComponent(HostComponent);
+      const el = fixture.nativeElement as HTMLElement;
+      service.render(el, '![=](/tag/science)', { vc: fixture.componentInstance.vc, origin: '', mermaid: false, clipboard: false });
+      expect(getCachedExt).toHaveBeenCalledWith('science');
+      expect(getCurrent).not.toHaveBeenCalled();
+      expect(el.querySelector('.inline-ref')).toBeNull();
+      expect(el.querySelector('app-ext')).not.toBeNull();
+    });
+
+    it('keeps bookmark params on tag cards', async () => {
+      vi.spyOn(TestBed.inject(ConfigService), 'base', 'get').mockReturnValue('http://localhost/');
+      const getCachedExt = vi.spyOn(TestBed.inject(ExtService), 'getCachedExt').mockReturnValue(of({ tag: 'science', origin: '', name: 'Science' }));
+      const fixture = TestBed.createComponent(HostComponent);
+      const el = fixture.nativeElement as HTMLElement;
+      service.render(el, '![=](/tag/science?search=astronomy&filter=a&filter=b&constructor=x)', { vc: fixture.componentInstance.vc, origin: '', mermaid: false, clipboard: false });
+      fixture.detectChanges();
+      expect(getCachedExt).toHaveBeenCalledWith('science');
+      await fixture.whenStable();
+      expect(el.querySelector('app-ext .link a')!.getAttribute('href')).toBe('/tag/science?search=astronomy&filter=a&filter=b&constructor=x');
+    });
+
+    it('links tag cards to the query as written', async () => {
+      vi.spyOn(TestBed.inject(ConfigService), 'base', 'get').mockReturnValue('http://localhost/');
+      vi.spyOn(TestBed.inject(ExtService), 'getCachedExt').mockReturnValue(of({ tag: 'science', origin: '@remote', name: 'Science' }));
+      const fixture = TestBed.createComponent(HostComponent);
+      const el = fixture.nativeElement as HTMLElement;
+      service.render(el, '![=](/tag/science)', { vc: fixture.componentInstance.vc, origin: '', mermaid: false, clipboard: false });
+      fixture.detectChanges();
+      await fixture.whenStable();
+      expect(el.querySelector('app-ext .link a')!.getAttribute('href')).toBe('/tag/science');
+    });
+
+    it('loads the Ref for tag URLs', () => {
+      vi.spyOn(TestBed.inject(ConfigService), 'base', 'get').mockReturnValue('http://localhost/');
+      const getCachedExt = vi.spyOn(TestBed.inject(ExtService), 'getCachedExt');
+      const getCurrent = vi.spyOn(TestBed.inject(RefService), 'getCurrent').mockReturnValue(of(null as any));
+      const fixture = TestBed.createComponent(HostComponent);
+      const el = fixture.nativeElement as HTMLElement;
+      service.render(el, '![=](tag:/history)', { vc: fixture.componentInstance.vc, origin: '', mermaid: false, clipboard: false });
+      expect(getCurrent).toHaveBeenCalledWith('tag:/history');
+      expect(getCachedExt).not.toHaveBeenCalled();
     });
   });
 

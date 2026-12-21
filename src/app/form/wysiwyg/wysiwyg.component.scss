@@ -1,0 +1,184 @@
+@use 'sass:meta';
+
+// Embeds are rendered like the viewer, so keep Toast UI's content styles out of them
+@scope (:root) to (.wysiwyg-embed) {
+  @include meta.load-css('@toast-ui/editor/dist/toastui-editor.css');
+  @include meta.load-css('@toast-ui/editor/dist/theme/toastui-editor-dark.css');
+}
+
+app-wysiwyg {
+  display: block;
+  position: relative;
+  box-sizing: border-box;
+  .wysiwyg-container {
+    height: 100%;
+  }
+  // Toast UI's 100% height plus its border would overflow the host
+  .toastui-editor-defaultUI {
+    box-sizing: border-box;
+  }
+  // Keep the grip above Toast UI's scrolling content (z-index: 20), but below its popups
+  &.resize-handle:before {
+    z-index: 25;
+  }
+  .wysiwyg-image {
+    display: inline-block;
+    padding: 0 4px;
+    border: 1px dashed currentColor;
+    border-radius: 4px;
+    opacity: 0.7;
+  }
+  .wysiwyg-embed {
+    display: inline-block;
+    max-width: 100%;
+    vertical-align: top;
+    white-space: normal;
+    > p {
+      margin: 0;
+    }
+    // Lenses and ref embeds size to their container, like in the viewer
+    &:has(app-lens, app-viewer) {
+      width: 100%;
+    }
+  }
+  .wysiwyg-link-popup {
+    min-width: min(360px, calc(100vw - 40px));
+    max-width: calc(100vw - 40px);
+    .toastui-editor-tabs {
+      display: flex;
+      margin: 5px 0 10px;
+      .tab-item {
+        // Same as Toast UI's image popup tabs
+        min-width: 60px;
+        height: 40px;
+        padding: 0 8px;
+        border: none;
+        border-bottom: 1px solid #dadde6;
+        background: none;
+        color: #333;
+        font-size: 13px;
+        font-weight: 600;
+        cursor: pointer;
+        &:hover {
+          border-bottom-color: #cbcfdb;
+        }
+        &.active {
+          color: #00a9ff;
+          border-bottom: 2px solid #00a9ff;
+        }
+      }
+    }
+    .wysiwyg-link-target {
+      margin-bottom: 10px;
+      formly-form, formly-field, formly-group, formly-wrapper-form-field, .field {
+        display: block;
+        margin: 0;
+      }
+      // Tabs already name the field
+      formly-wrapper-form-field > label {
+        display: none;
+      }
+      .form-array {
+        display: flex;
+        margin: 0;
+      }
+    }
+    .wysiwyg-link-target input:not([type=checkbox], [type=radio]),
+    .wysiwyg-link-target .breadcrumbs,
+    .wysiwyg-link-text {
+      box-sizing: border-box;
+      width: 100%;
+      height: 32px;
+      margin: 0;
+      padding: 0 12px;
+      border: 1px solid #e1e3e9;
+      border-radius: 2px;
+      &:focus {
+        outline: 1px solid #00a9ff;
+        border-color: transparent;
+      }
+      &.wrong, &.is-invalid.ng-touched {
+        border-color: #fa2828;
+      }
+    }
+    .wysiwyg-link-target .breadcrumbs {
+      inset: 0;
+      border-color: transparent;
+      .filter-toggle {
+        opacity: 0.7;
+      }
+    }
+    .wysiwyg-link-text {
+      margin-bottom: 10px;
+    }
+    .wysiwyg-link-embed {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 4px 12px;
+      margin: 0 0 10px;
+      label {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        margin: 0;
+        cursor: pointer;
+      }
+      [role=radiogroup] {
+        display: inline-flex;
+        gap: 12px;
+      }
+    }
+  }
+  .toastui-editor-dark .wysiwyg-link-popup {
+    .wysiwyg-link-target input:not([type=checkbox], [type=radio]),
+    .wysiwyg-link-text {
+      background-color: transparent;
+      color: #eee;
+      border-color: #303238;
+      &:focus {
+        outline-color: #67ccff;
+      }
+    }
+  }
+  .toastui-editor-dark .wysiwyg-link-popup .tab-item {
+    border-bottom-color: #292e37;
+    color: #eee;
+    &:hover {
+      border-bottom-color: #3c424d;
+    }
+    &.active {
+      color: #67ccff;
+      border-bottom-color: #67ccff;
+    }
+  }
+  // Live rendered LaTeX and diagrams, see live-render.ts
+  .wysiwyg-hidden {
+    display: none;
+  }
+  .wysiwyg-math, .wysiwyg-mermaid {
+    cursor: text;
+  }
+  .wysiwyg-math-block, .wysiwyg-mermaid, .wysiwyg-mermaid-preview {
+    display: block;
+    margin: 12px 0;
+    overflow-x: auto;
+  }
+  .wysiwyg-math-editing {
+    font-family: monospace;
+  }
+  .wysiwyg-math-preview, .wysiwyg-mermaid-preview {
+    opacity: 0.7;
+    pointer-events: none;
+  }
+  .wysiwyg-math-preview:not(.wysiwyg-math-block) {
+    margin-left: 4px;
+  }
+  .wysiwyg-mermaid, .wysiwyg-mermaid-preview {
+    position: relative;
+    text-align: center;
+  }
+  &[inert] {
+    opacity: 0.6;
+  }
+}

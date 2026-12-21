@@ -109,6 +109,17 @@ test.describe.serial('Editor plugin UI preview', () => {
     expect(previewBox.y + previewBox.height).toBeLessThanOrEqual(viewport.height);
   });
 
+  test('closes fullscreen on back', async ({ page }) => {
+    await page.goto('/submit/text?debug=ADMIN', { waitUntil: 'networkidle' });
+    await page.locator('.editor textarea:not(.measurer)').fill('draft');
+    await page.locator('.editor .toolbar button[title="Fullscreen editor"]').click();
+    await expect(page.locator('.editor.fullscreen')).toBeVisible();
+    await page.goBack();
+    await expect(page.locator('.editor.fullscreen')).toHaveCount(0);
+    await expect(page).toHaveURL(/\/submit\/text/);
+    await expect(page.locator('.editor textarea:not(.measurer)')).toHaveValue('draft');
+  });
+
   test('plays a move from the chess preview', async ({ page }) => {
     await page.goto('/submit/text?tag=plugin/chess&debug=ADMIN', { waitUntil: 'networkidle' });
     const editor = page.locator('.editor textarea:not(.measurer)');

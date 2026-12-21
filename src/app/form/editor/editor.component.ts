@@ -23,10 +23,11 @@ import {
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { AbstractControl, FormBuilder, ReactiveFormsModule, UntypedFormArray, UntypedFormControl } from '@angular/forms';
 import { NavigationEnd, Router } from '@angular/router';
+import type Editor from '@toast-ui/editor';
 import Europa from 'europa';
 import { debounce, defer, delay, isEqual, sortedLastIndex, uniq, without } from 'lodash-es';
 import { MonacoEditorModule } from 'ngx-monaco-editor';
-import { catchError, filter, finalize, last, map, merge, Observable, of, Subscription, switchMap, tap } from 'rxjs';
+import { catchError, filter, finalize, fromEvent, last, map, merge, Observable, of, Subscription, switchMap, tap } from 'rxjs';
 import { v4 as uuid } from 'uuid';
 import { LoadingComponent } from '../../component/loading/loading.component';
 import { MdComponent } from '../../component/md/md.component';
@@ -46,8 +47,15 @@ import { ConfigService } from '../../service/config.service';
 import { Store } from '../../store/store';
 import { readFileAsDataURL, readFileAsString } from '../../util/async';
 import { controlState, controlValue } from '../../util/form';
+import { trackViews } from '../../util/markdown';
 import { expandedTagsInclude, hasTag, test } from '../../util/tag';
 import { BusService } from '../../service/bus.service';
+import { EditorService } from '../../service/editor.service';
+import { EmbedService } from '../../service/embed.service';
+import { WysiwygComponent } from '../wysiwyg/wysiwyg.component';
+
+/** History state marking the entry pushed for the fullscreen editor. */
+const FULLSCREEN_STATE = 'editorFullscreen';
 
 export interface EditorUpload {
   id: string;
@@ -67,7 +75,7 @@ export interface EditorUpload {
     '[class.stacked]': 'stacked()',
     '[class.fullscreen]': 'fullscreen()',
     '[class.help]': 'help()',
-    '[class.md-preview]': 'preview()',
+    '[class.md-preview]': 'mdPreview()',
     '[class.add-button]': 'addButtonClass()',
     '[class.editing]': 'editing()',
     '[style.padding.px]': 'padding()',
@@ -81,6 +89,7 @@ export interface EditorUpload {
     AutofocusDirective,
     MonacoEditorModule,
     ResizeHandleDirective,
+    WysiwygComponent,
   ],
 })
 export class EditorComponent {
@@ -88,6 +97,8 @@ export class EditorComponent {
   private accounts = inject(AccountService);
   private auth = inject(AuthzService);
   private proxy = inject(ProxyService);
+  private embeds = inject(EmbedService);
+  private editorService = inject(EditorService);
   private refs = inject(RefService);
   private ts = inject(TaggingService);
   store = inject(Store);
@@ -116,6 +127,7 @@ export class EditorComponent {
   readonly hiddenMeasure = viewChild<ElementRef<HTMLTextAreaElement>>('hiddenMeasure');
   /** monaco.editor.IStandaloneCodeEditor when the plugin/monaco toggle is on. */
   readonly monacoEditor = signal<any>(undefined);
+  readonly wysiwygRef = viewChild<string, ElementRef<HTMLElement>>('wysiwyg', { read: ElementRef });
 
   readonly helpTemplate = viewChild.required<TemplateRef<any>>('help');
   readonly refTemplate = viewChild.required<TemplateRef<any>>('ref');
@@ -178,9 +190,12 @@ export class EditorComponent {
   /** Monaco was shown, so a new textarea should keep the selection instead of autofocusing. */
   readonly editorSwitched = signal(false);
   private selectionEnd = 0;
+  /** The WYSIWYG caret can't be mapped to a markdown offset, so uploads are appended. */
+  private appendUploads = false;
   /** A pointer is dragging a selection in the editor. */
   private selecting = false;
   private blurTimeout = 0;
+  private wysiwygListeners?: AbortController;
 
   private scrollMap = new Map<number, HTMLElement>();
   private sourceMap: number[] = [];
@@ -189,6 +204,10 @@ export class EditorComponent {
     this.router.events.pipe(
       filter(event => event instanceof NavigationEnd)
     ).subscribe(() => this.toggleFullscreen(false));
+    // Back closes fullscreen instead of navigating
+    fromEvent(window, 'popstate').pipe(takeUntilDestroyed()).subscribe(() => {
+      if (this.fullscreen() && !history.state?.[FULLSCREEN_STATE]) this.toggleFullscreen(false);
+    });
     // Listen to all configured buttons so pending operations complete even if their button is hidden
     toObservable(this.admin.editorButtons).pipe(
       switchMap(configs => merge(...[...new Set(configs.flatMap(c => c.config!.editorButtons!.flatMap(b => b.eventDone || [])))].map(e => this.bus.on(e)))),
@@ -198,6 +217,9 @@ export class EditorComponent {
     });
     // Locks Monaco while the control is disabled or uploads are in progress
     effect(() => this.monacoEditor()?.updateOptions({ readOnly: !!this.uploads().length || !!this.controlDisabled() }));
+    effect(() => {
+      if (!this.wysiwygEditor()) this.wysiwygListeners?.abort();
+    });
     effect(() => {
       const height = this.store.viewportHeight() - 4;
       if (this.overlayRef) {
@@ -217,6 +239,7 @@ export class EditorComponent {
   private readonly destroyCleanup = inject(DestroyRef).onDestroy(() => {
     this.uploadSubscriptions.forEach(subscription => subscription.unsubscribe());
     this.uploadSubscriptions.clear();
+    this.wysiwygListeners?.abort();
     document.body.style.height = '';
     document.body.classList.remove('fullscreen');
     this.el.nativeElement.style.setProperty('--viewport-height', this.store.viewportHeight() + 'px');
@@ -260,6 +283,7 @@ export class EditorComponent {
       const model = editor.getModel();
       const selection = editor.getSelection();
       if (!model || !selection) return;
+      this.appendUploads = false;
       this.selectionStart = model.getOffsetAt(selection.getStartPosition());
       this.selectionEnd = model.getOffsetAt(selection.getEndPosition());
       if (!this.selecting && this.selectionEnd > this.selectionStart) this.onSelectEditor();
@@ -282,7 +306,98 @@ export class EditorComponent {
     if (this.autoFocus() || this.editing() || this.fullscreen()) editor.focus();
   }
 
-  // Syncs the saved selection and focus into the textarea when switching back from monaco
+  readonly wysiwyg = computed(() => !this.monaco() && !!this.admin.getPlugin('plugin/wysiwyg') && hasTag('plugin/wysiwyg', this.allTags()));
+
+  /** Toast UI editor when the plugin/wysiwyg toggle is on. */
+  readonly wysiwygEditor = linkedSignal<boolean, Editor | undefined>({
+    source: this.wysiwyg,
+    computation: () => undefined,
+  });
+
+  readonly wiki = computed(() => !!this.admin.getTemplate('config/wiki'));
+  /**
+   * Render special embeds, tag lenses, refs and embed plugin URLs like the viewer.
+   * Plain loadable images are left to the WYSIWYG editor.
+   */
+  readonly wysiwygEmbed = (el: HTMLElement, alt: string, url: string) => {
+    const special = ['=', '+', '-'].includes(alt) || this.editorService.getUrlType(url) === 'tag';
+    if (!special && this.wysiwygImage(url) && this.admin.getEmbedPluginsForUrl(url).every(p => p.tag === 'plugin/image')) return undefined;
+    const markdown = `![${alt.replace(/[\\\[\]]/g, '\\$&')}](<${url.replace(/[<>\s]/g, encodeURIComponent)}>)`;
+    // Destroy the cards and lenses when the image node is removed, not just the hydrator subscriptions
+    const views = trackViews(this.vc);
+    const cleanup = this.embeds.render(el, markdown, { vc: views.vc, origin: this.store.account.origin(), mermaid: false, clipboard: false });
+    return () => {
+      cleanup();
+      views.destroy();
+    };
+  };
+
+  readonly wysiwygImage = (url: string) => {
+    if (/^(data|blob):/.test(url)) return url;
+    // Same rule as the viewer: cache: always, external images only when plugin/image proxies them
+    const proxied = url.startsWith('cache:') || /^https?:/.test(url) && !!this.admin.getPlugin('plugin/image')?.config?.proxy;
+    if (proxied) return this.proxy.getFetch(url, this.store.account.origin());
+    if (/^https?:/.test(url) && this.admin.getPlugin('plugin/image')) return url;
+    return '';
+  };
+
+  private wysiwygChanged = false;
+
+  wysiwygEdited(markdown: string) {
+    this.wysiwygChanged = true;
+    this.wysiwygCaretToEnd();
+    this.setText(markdown);
+  }
+
+  // Markdown offsets can't be mapped into the WYSIWYG document, so uploads and the textarea caret go to the end
+  // The textarea keeps the form value, which may differ from Toast's normalized markdown until edited
+  private wysiwygCaretToEnd() {
+    this.appendUploads = true;
+    this.selectionStart = this.selectionEnd = (this.control()?.value || '').length;
+  }
+
+  wysiwygInit(editor: Editor) {
+    this.wysiwygEditor.set(editor);
+    this.wysiwygListeners?.abort();
+    const { signal } = this.wysiwygListeners = new AbortController();
+    this.wysiwygCaretToEnd();
+    editor.on('focus', () => {
+      this.setEditing(true);
+      this.focusText();
+    });
+    this.wysiwygChanged = false;
+    // Keep the form value as written until edited, Toast UI would normalize it
+    editor.on('blur', () => this.blurText(this.wysiwygChanged ? editor.getMarkdown() : undefined));
+    // Toolbar images go through the upload pipeline instead of being inlined as base64
+    editor.addHook('addImageBlobHook', (blob, callback) => {
+      if (this.admin.getPlugin('plugin/code') || this.admin.getPlugin('plugin/file')) {
+        this.upload([blob as File]);
+        // The upload inserts the image itself, so the callback that would close the popup is never called
+        editor.eventEmitter.emit('closePopup');
+      } else {
+        readFileAsDataURL(blob as File).subscribe(url => callback(url, (blob as File).name || ''));
+      }
+    });
+    const dom = this.wysiwygRef()?.nativeElement;
+    if (dom) {
+      // Capture files before the WYSIWYG editor inlines them as base64 images
+      // Popup inputs, such as the link URL, handle their own files
+      const inPopup = (event: Event) => !!(event.target as Element | null)?.closest?.('.toastui-editor-popup');
+      dom.addEventListener('paste', (event: ClipboardEvent) => inPopup(event) || this.drop(event, event.clipboardData?.items), { capture: true, signal });
+      dom.addEventListener('drop', (event: DragEvent) => inPopup(event) || this.drop(event, event.dataTransfer?.items), { capture: true, signal });
+      // The contenteditable is not labelable, so external labels focus it and name it
+      const label = document.querySelector<HTMLLabelElement>(`label[for="${CSS.escape(this.id())}"]`);
+      if (label) {
+        const name = label.textContent?.trim().replace(/:$/, '');
+        if (name) dom.querySelectorAll('[contenteditable]').forEach(el => el.setAttribute('aria-label', name));
+        label.addEventListener('click', () => editor.focus(), { signal });
+      }
+    }
+    this.editorSwitched.set(true);
+    if (this.autoFocus() || this.editing() || this.fullscreen()) editor.focus();
+  }
+
+  // Syncs the saved selection and focus into the textarea when switching back from monaco or wysiwyg
   private readonly restoreTextarea = afterRenderEffect(() => {
     const textarea = this.editor()?.nativeElement;
     if (!textarea || !untracked(() => this.editorSwitched())) return;
@@ -292,38 +407,47 @@ export class EditorComponent {
 
   focusEditor() {
     const monaco = this.monacoEditor();
+    const wysiwyg = this.wysiwygEditor();
     if (monaco) {
       monaco.focus();
+    } else if (wysiwyg) {
+      wysiwyg.focus();
     } else {
       this.editor()?.nativeElement.focus();
     }
   }
 
   private editorElement(): HTMLElement | undefined {
-    return this.monacoEditor()?.getDomNode() || this.editor()?.nativeElement;
+    return this.monacoEditor()?.getDomNode() || this.wysiwygRef()?.nativeElement || this.editor()?.nativeElement;
   }
 
   private editorValue(): string {
-    return this.monacoEditor()?.getValue() ?? this.editor()?.nativeElement.value ?? '';
+    return this.monacoEditor()?.getValue() ?? this.wysiwygEditor()?.getMarkdown() ?? this.editor()?.nativeElement.value ?? '';
   }
 
   private getEditorScrollTop(): number {
     const monaco = this.monacoEditor();
     if (monaco) return monaco.getScrollTop();
+    const wysiwyg = this.wysiwygEditor();
+    if (wysiwyg) return wysiwyg.getScrollTop();
     return this.editor()?.nativeElement.scrollTop || 0;
   }
 
   private setEditorScrollTop(top: number) {
     const monaco = this.monacoEditor();
+    const wysiwyg = this.wysiwygEditor();
     const editor = this.editor();
     if (monaco) {
       monaco.setScrollTop(top);
+    } else if (wysiwyg) {
+      wysiwyg.setScrollTop(top);
     } else if (editor) {
       editor.nativeElement.scrollTop = top;
     }
   }
 
   private restoreSelection() {
+    if (this.wysiwygEditor()) return;
     const monaco = this.monacoEditor();
     if (monaco) {
       const model = monaco.getModel();
@@ -367,6 +491,7 @@ export class EditorComponent {
   }
 
   private syncSelection() {
+    this.appendUploads = false;
     const monaco = this.monacoEditor();
     if (monaco) {
       const model = monaco.getModel();
@@ -425,6 +550,7 @@ export class EditorComponent {
       if (model) monaco.revealLineInCenter(model.getPositionAt(start).lineNumber);
       return;
     }
+    if (this.wysiwygEditor()) return;
     const editor = this.editor();
     const hiddenMeasure = this.hiddenMeasure();
     if (!hiddenMeasure || !editor) return;
@@ -500,7 +626,10 @@ export class EditorComponent {
   });
 
   readonly uiPreview = computed(() => this.admin.hasPluginUi(this.allTags()));
-  readonly showPreview = computed(() => this.preview() && (this.fullscreen() || !!this.currentText() || this.uiPreview()));
+  // The WYSIWYG editor is already a Markdown preview, but not a plugin UI preview
+  readonly previewable = computed(() => !this.wysiwyg() || this.uiPreview());
+  readonly mdPreview = computed(() => this.preview() && this.previewable());
+  readonly showPreview = computed(() => this.mdPreview() && (this.fullscreen() || !!this.currentText() || this.uiPreview()));
 
   updateTags(tags: string[]) {
     if (!this.tags()) {
@@ -547,7 +676,7 @@ export class EditorComponent {
     }
   }
 
-  blurText(value: string) {
+  blurText(value?: string) {
     if (this.focused()) {
       this.focused.set(undefined);
       this.blurTimeout = delay(() => {
@@ -555,7 +684,7 @@ export class EditorComponent {
         this.blurTimeout = 0;
       }, 400);
     }
-    this.setText(value);
+    if (value !== undefined) this.setText(value);
   }
 
   setText = debounce((value: string) => {
@@ -630,6 +759,7 @@ export class EditorComponent {
         this.el.nativeElement.style.setProperty('--viewport-height', height);
       }
       document.body.classList.add('fullscreen');
+      history.pushState({ ...history.state, [FULLSCREEN_STATE]: true }, '');
       this.overlayRef = this.overlay.create({
         height,
         width: '100vw',
@@ -660,6 +790,8 @@ export class EditorComponent {
       document.body.style.height = '';
       this.el.nativeElement.style.setProperty('--viewport-height', this.store.viewportHeight() + 'px');
       document.body.classList.remove('fullscreen');
+      // Drop the history entry pushed for fullscreen, unless back already did
+      if (history.state?.[FULLSCREEN_STATE]) history.back();
       editor.scrollIntoView({ block: 'center', inline: 'center' });
       if (this.focused()) {
         this.focusEditor();
@@ -755,7 +887,7 @@ export class EditorComponent {
     this.upload(files);
   }
 
-  upload(files?: FileList | null) {
+  upload(files?: FileList | File[] | null) {
     if (!files) return;
     this.uploadErrors.set([]);
     const hasActiveUploads = this.uploads().some(upload => !upload.completed && !upload.error);
@@ -865,6 +997,8 @@ export class EditorComponent {
     if (!refs.length) return;
     for (const ref of refs) this.addSource.emit(ref!.url);
     const text = this.currentText();
+    // Toast's normalized markdown may differ in length from the current text
+    if (this.appendUploads) this.selectionStart = this.selectionEnd = text.length;
     const embed = (ref: Ref) => hasTag('plugin/audio', ref) || hasTag('plugin/video', ref) || hasTag('plugin/image', ref) || hasTag('plugin/pdf', ref);
     if (refs.length === 1) {
       if (!refs[0]) return;

@@ -8,6 +8,7 @@ import { QueryStore } from '../../../store/query';
 import { Store } from '../../../store/store';
 import { getTitle } from '../../../util/format';
 import { getArgs, UrlFilter } from '../../../util/query';
+import { localTag, queryPrefix, topAnds } from '../../../util/tag';
 
 @Component({
   selector: 'app-ref-responses',
@@ -30,10 +31,12 @@ export class RefResponsesComponent implements HasChanges {
     const store = this.store;
     store.view.defaultSort.set(['published']);
     this.query.watch(() => {
-      const hideInternal = !this.admin.getPlugins(this.store.view.queryTags()).length;
+      const query = this.store.view.responsesQuery();
+      const queryTags = uniq([...topAnds(query).map(queryPrefix), ...this.store.view.queryTags()]);
+      const hideInternal = !this.admin.getPlugins(queryTags.map(localTag)).length;
       return {
         ...getArgs(
-          '',
+          query === '@*' ? '' : query,
           this.store.view.sort(),
           uniq([...hideInternal ? ['query/!internal', 'query/!plugin/delete', 'user/!plugin/user/hide'] : ['query/!plugin/delete', 'user/!plugin/user/hide'], ...this.store.view.filter() || []]) as UrlFilter[],
           this.store.view.search(),

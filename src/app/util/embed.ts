@@ -2,6 +2,7 @@ import { ComponentRef, InjectionToken, Injector, Type, ViewContainerRef } from '
 import { flatten, uniq } from 'lodash-es';
 import { CommentComponent } from '../component/comment/comment.component';
 import { EmbedPlaceholderComponent } from '../component/embed-placeholder/embed-placeholder.component';
+import { ExtComponent } from '../component/ext/ext.component';
 import { LensComponent } from '../component/lens/lens.component';
 import { NavComponent } from '../component/nav/nav.component';
 import { RefComponent } from '../component/ref/ref.component';
@@ -142,6 +143,15 @@ export function createRef(vc: ViewContainerRef, ref: Ref, showToggle?: boolean) 
       c.setInput('expandInline', hasTag('plugin/thread', ref));
     });
   }
+}
+
+/** Card for a tag or query, used by ref embeds of /tag/ URLs. */
+export function createExt(vc: ViewContainerRef, ext: Ext, queryParams?: Record<string, string | string[]>, link?: string) {
+  return createNestedComponent(vc, ExtComponent, c => {
+    c.setInput('ext', ext);
+    c.setInput('queryParams', queryParams);
+    c.setInput('link', link);
+  });
 }
 
 export function createLens(vc: ViewContainerRef, params: any, page: Page<Ref>, tag: string, ext?: Ext, args?: RefPageArgs) {
