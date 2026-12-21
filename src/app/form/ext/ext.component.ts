@@ -89,6 +89,7 @@ export class ExtFormComponent {
     // Sync the Ext config into the formly form state
     effect(() => {
       this.options.formState.config = this.ext()?.config;
+      this.options.formState.origin = this.ext()?.origin;
     });
     toObservable(this.config).pipe(
       switchMap(config => config.valueChanges),

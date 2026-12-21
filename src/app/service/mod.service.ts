@@ -42,11 +42,17 @@ export class ModService {
 
 
   nesting = CSS && CSS.supports('selector(& > *)');
+  /**
+   * Running inside a theme preview frame, where the opener sets the theme CSS.
+   */
+  readonly themePreview = isThemePreview();
 
   constructor() {
     this.exposeApi();
     setLibRefFetcher((ref, origin) => firstValueFrom(this.http.get(this.proxy.getFetch(ref, origin, 'lib.js', false, false), { responseType: 'arraybuffer' })));
+    // Sync the user or tag page theme into the document head
     effect(() => {
+      if (this.themePreview) return;
       const css = this.store.account.config().userTheme ? this.getUserCss() : this.getExtCss();
       untracked(() => this.setCustomCss('custom-css', ...css));
     });
@@ -95,7 +101,7 @@ export class ModService {
   private load() {
     document.documentElement.style.overflowY = 'scroll';
     this.setTheme(localStorage.getItem('theme') || this.systemTheme);
-    this.setCustomCss('custom-css', ...(this.store.account.config().userTheme ? this.getUserCss() : this.getExtCss()));
+    if (!this.themePreview) this.setCustomCss('custom-css', ...(this.store.account.config().userTheme ? this.getUserCss() : this.getExtCss()));
     this.admin.configProperty('css').forEach(p => this.setCustomCss(p.type + '-' + p.tag, p.config!.css));
     this.admin.configProperty('snippet').forEach(p => this.addSnippet(p.type + '-' + p.tag, p.config!.snippet));
     this.admin.configProperty('banner').forEach(p => this.addBanner(p.type + '-' + p.tag, p.config!.banner));
@@ -237,17 +243,30 @@ export class ModService {
 `;
   }
 
-  private getTheme(id: string, sources: Record<string, string>[]) {
-    if (!id) return [];
-    return sources.filter(ts => ts[id])
-      .map(ts => ts[id] as string);
-  }
-
   private getUserCss() {
-    return this.getTheme(this.store.account.config().userTheme!, [this.store.account.config().themes || {}, ...this.admin.themes().map(p => p.config!.themes!)]);
+    return getTheme(this.store.account.config().userTheme!, [this.store.account.config().themes || {}, ...this.admin.themes().map(p => p.config!.themes!)]);
   }
 
   private getExtCss() {
-    return this.getTheme(this.store.view.ext()?.config?.theme, [this.store.view.ext()?.config?.themes || {}, ...this.admin.themes().map(p => p.config!.themes!)]);
+    return getTheme(this.store.view.ext()?.config?.theme, [this.store.view.ext()?.config?.themes || {}, ...this.admin.themes().map(p => p.config!.themes!)]);
+  }
+}
+
+/**
+ * CSS of each source defining the theme, in order.
+ */
+export function getTheme(id: string | undefined, sources: (Record<string, string> | undefined)[]) {
+  if (!id) return [];
+  return sources.filter(ts => ts?.[id])
+    .map(ts => ts![id] as string);
+}
+
+export const THEME_PREVIEW_CLASS = 'theme-preview-frame';
+
+function isThemePreview() {
+  try {
+    return !!window.frameElement?.classList.contains(THEME_PREVIEW_CLASS);
+  } catch {
+    return false;
   }
 }

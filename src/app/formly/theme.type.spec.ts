@@ -1,20 +1,23 @@
 /// <reference types="vitest/globals" />
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { FormGroup } from '@angular/forms';
+import { FormControl, FormGroup } from '@angular/forms';
 import { By } from '@angular/platform-browser';
+import { provideRouter } from '@angular/router';
 import { FormlyFieldConfig, FormlyForm } from '@ngx-formly/core';
 import { ThemesFormComponent } from '../form/themes/themes.component';
 import { AdminService } from '../service/admin.service';
 import { provideJasperFormly } from './formly.config';
+import { FormlyFieldTheme } from './theme.type';
 
 @Component({
-  template: `<formly-form [form]="form" [fields]="fields" [model]="model" />`,
+  template: `<formly-form [form]="form" [fields]="fields" [model]="model" [options]="options" />`,
   imports: [FormlyForm],
 })
 class FormlyHost {
   form = new FormGroup<any>({});
   model: any = {};
+  options: any = {};
   fields: FormlyFieldConfig[] = [
     { key: 'theme', type: 'theme' },
     { key: 'themes', type: 'themes' },
@@ -26,6 +29,7 @@ describe('theme type', () => {
     TestBed.configureTestingModule({
       providers: [
         provideJasperFormly(),
+        provideRouter([]),
         { provide: AdminService, useValue: { themes: signal([{ config: { themes: { installed: '' } } }]) } },
       ],
     });
@@ -47,6 +51,7 @@ describe('theme type', () => {
     TestBed.configureTestingModule({
       providers: [
         provideJasperFormly(),
+        provideRouter([]),
         { provide: AdminService, useValue: { themes: signal([]) } },
       ],
     });
@@ -67,6 +72,7 @@ describe('theme type', () => {
     TestBed.configureTestingModule({
       providers: [
         provideJasperFormly(),
+        provideRouter([]),
         { provide: AdminService, useValue: { themes: signal([]) } },
       ],
     });
@@ -98,6 +104,7 @@ describe('theme type', () => {
     TestBed.configureTestingModule({
       providers: [
         provideJasperFormly(),
+        provideRouter([]),
         { provide: AdminService, useValue: { themes: signal([]) } },
       ],
     });
@@ -114,5 +121,51 @@ describe('theme type', () => {
     editor.addTheme('other', '');
     await fixture.whenStable();
     expect(themes.value).toEqual({ other: '' });
+  });
+
+  it('previews the selected theme with unsaved edits on the Ext tag page', async () => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideJasperFormly(),
+        provideRouter([]),
+        { provide: AdminService, useValue: { themes: signal([{ config: { themes: { installed: 'a {}' } } }]), local: signal([]) } },
+      ],
+    });
+    const fixture = TestBed.createComponent(FormlyHost);
+    const host = fixture.componentInstance;
+    const ext = new FormGroup<any>({ tag: new FormControl('science'), config: host.form });
+    host.model = { theme: 'custom', themes: { custom: 'body {}' } };
+    await fixture.whenStable();
+    const theme = fixture.debugElement.query(By.directive(FormlyFieldTheme)).componentInstance as FormlyFieldTheme;
+    expect(theme.css()).toBe('body {}');
+    expect(new URL(theme.previewUrl).pathname).toBe('/tag/science');
+
+    host.form.get('themes')!.setValue({ custom: 'b {}' });
+    await fixture.whenStable();
+    expect(theme.css()).toBe('b {}');
+
+    host.form.get('theme')!.setValue('installed');
+    await fixture.whenStable();
+    expect(theme.css()).toBe('a {}');
+
+    ext.get('tag')!.setValue('');
+    expect(new URL(theme.previewUrl).pathname).toBe('/tag/@*');
+  });
+
+  it('previews the tag page on the origin of the Ext', async () => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideJasperFormly(),
+        provideRouter([]),
+        { provide: AdminService, useValue: { themes: signal([]), local: signal([]) } },
+      ],
+    });
+    const fixture = TestBed.createComponent(FormlyHost);
+    const host = fixture.componentInstance;
+    new FormGroup<any>({ tag: new FormControl('science'), config: host.form });
+    host.options = { formState: { origin: '@home.remote' } };
+    await fixture.whenStable();
+    const theme = fixture.debugElement.query(By.directive(FormlyFieldTheme)).componentInstance as FormlyFieldTheme;
+    expect(new URL(theme.previewUrl).pathname).toBe('/tag/science@home.remote');
   });
 });

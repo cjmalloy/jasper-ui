@@ -9922,6 +9922,14 @@ Each response contains the converted Markdown from a specific source format.</so
       <trans-unit id="8652485418991083880" datatype="html">
         <source>SAML</source>
       </trans-unit>
+      <trans-unit id="7647965975154838227" datatype="html">
+        <source>Preview theme</source>
+        <target>テーマをプレビュー</target>
+      </trans-unit>
+      <trans-unit id="7304549412325220092" datatype="html">
+        <source>Theme preview</source>
+        <target>テーマのプレビュー</target>
+      </trans-unit>
     </body>
   </file>
 </xliff>
