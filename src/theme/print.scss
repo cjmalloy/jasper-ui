@@ -26,6 +26,8 @@
   app-comment-reply,
   .mobile-tab-select,
   .markdown-clipboard-toolbar,
+  .maplibregl-ctrl-group,
+  .maplibregl-ctrl-geocoder,
   footer {
     display: none !important;
   }
@@ -50,7 +52,7 @@
     min-height: 0;
     background-color: unset !important;
     .logo {
-      background-image: url("../assets/jasper-light.png") !important;
+      background-image: url("assets/jasper-light.png") !important;
     }
   }
 

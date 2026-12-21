@@ -77,4 +77,34 @@ describe('SettingsRefPage', () => {
       expect(component.plugin()!.tag).toBe('+plugin/secret');
     });
   }
+
+  function route(tag: string) {
+    component.store.view.route.routeSnapshot.set({
+      queryParams: {},
+      firstChild: {
+        routeConfig: { path: 'settings' },
+        params: {},
+        url: [{ path: 'settings' }],
+        firstChild: {
+          routeConfig: { path: 'ref/:tag' },
+          params: { tag },
+        },
+      },
+    } as any);
+  }
+
+  it('fires the defaults event of each plugin after confirming', () => {
+    component.store.view.settingsTabs.set([
+      { tag: '+plugin/oembed', origin: '', config: { settings: 'defaults', defaultsEvent: 'post:fn/oembed/defaults' } },
+      { tag: '+plugin/scrape', origin: '', config: { settings: 'defaults', defaultsConfirm: 'Sure?', defaultsEvent: 'post:fn/scrape/defaults' } },
+    ] as any);
+    route('+plugin/oembed');
+    const post = vi.spyOn(component.bus, 'fire');
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
+
+    component.loadDefaults();
+
+    expect(post.mock.calls.map(c => c[0])).toEqual(['post:fn/oembed/defaults', 'post:fn/scrape/defaults']);
+    expect(confirm).toHaveBeenCalledTimes(1);
+  });
 });

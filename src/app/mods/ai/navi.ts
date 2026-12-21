@@ -2,13 +2,15 @@ import { DateTime } from 'luxon';
 import { Plugin } from '../../model/plugin';
 import { Ref } from '../../model/ref';
 import { Mod } from '../../model/tag';
+import { Template } from '../../model/template';
+import { aiIdentityFields, llmPlugin } from './ai';
 
 export const naviQueryPlugin: Plugin = {
   tag: 'plugin/delta/ai/navi',
   name: $localize`👻️💭️ Ask Navi`,
   config: {
     mod: $localize`👻️ Navi Chat`,
-    version: 7,
+    version: 10,
     type: 'tool',
     default: false,
     add: true,
@@ -29,7 +31,11 @@ export const naviQueryPlugin: Plugin = {
     timeoutMs: 300_000,
     language: 'javascript',
     subDiff: ['script'],
-    adminForm: [{
+    adminForm: [...aiIdentityFields, {
+      key: 'llm',
+      fieldGroup: [...llmPlugin.config?.form || [], ...llmPlugin.config?.advancedForm || []]
+        .map(field => ({ ...field, defaultValue: undefined })),
+    }, {
       key: 'script',
       type: 'code',
       props: {
@@ -46,17 +52,32 @@ const ref = JSON.parse(require('fs').readFileSync(0, 'utf-8'));
 const origin = ref.origin || ''
 const followup = ref.tags.includes('+plugin/delta/ai');
 const authors = ref.tags.filter(tag => tag === '+user' || tag === '_user' || tag.startsWith('+user/') || tag.startsWith('_user/'));
-const loadDefaults = async () => (await axios.get(process.env.JASPER_API + '/api/v1/plugin', {
+const loadPlugin = async tag => (await axios.get(process.env.JASPER_API + '/api/v1/plugin', {
   headers: {
     'Local-Origin': origin || 'default',
     'User-Tag': authors[0] || '',
   },
-  params: { tag: 'plugin/llm' + origin },
+  params: { tag: tag + origin },
 }).catch(e => {
-  console.error('Could not load plugin/llm defaults', e.response?.status || e.message);
-  return { data: {} };
-})).data?.defaults || {};
-const config = { ...ref.plugins?.['plugin/llm'] || await loadDefaults() };
+  // The AI Generation mod may not be installed
+  if (e.response?.status !== 404) throw e;
+  console.error('Could not load ' + tag, 404);
+  return {};
+})).data;
+// Switching providers drops the model and keys chosen for the lower layer's provider.
+const layer = (config, overrides = {}) => {
+  if (overrides.provider && overrides.provider !== config.provider) {
+    for (const key of ['model', 'apiKeyTag', 'region']) delete config[key];
+  }
+  if ('imageProvider' in overrides && overrides.imageProvider !== config.imageProvider) {
+    for (const key of ['imageModel', 'imageApiKeyTag']) delete config[key];
+  }
+  return Object.assign(config, overrides);
+};
+const config = [
+  (await loadPlugin('plugin/delta/ai/navi'))?.config?.llm,
+  ref.plugins?.['plugin/llm'],
+].reduce(layer, { ...(await loadPlugin('plugin/llm'))?.defaults });
 config.maxSources ||= 2000;
 config.maxContext ||= 7;
 const existingResponse = (await axios.get(process.env.JASPER_API + '/api/v1/ref/page', {
@@ -177,7 +198,7 @@ const response = {
   plugins: {
     'plugin/llm': {
       ...config,
-      json: true,
+      json: config.json ?? true,
     }
   }
 };
@@ -220,7 +241,7 @@ export const naviPlugin: Plugin = {
   name: $localize`👻️ Navi`,
   config: {
     mod: $localize`👻️ Navi Chat`,
-    version: 2,
+    version: 4,
     type: 'tool',
     default: false,
     genId: true,
@@ -454,8 +475,9 @@ For example:
 
 Spatial columns (\`:geo\`) read GeoJSON geometries, \`Feature\` and \`FeatureCollection\` objects (such as the
 \`plugin/geo/*\` plugins), or \`{lat, lng}\` / \`{lat, lon}\` / \`{latitude, longitude}\` objects (WGS84, SRID 4326).
-A \`Point\` at \`[0, 0]\` is treated as unset. On PostgreSQL, spatial queries need PostGIS (without it they return
-\`400 Bad Request\`). SQLite uses approximate unindexed functions instead.
+A \`Point\` at \`[0, 0]\` is treated as unset, and invalid shapes such as unclosed rings are repaired. On PostgreSQL,
+PostGIS is enabled automatically when available. Without PostGIS, PostgreSQL uses approximate unindexed PL/pgSQL
+functions, and SQLite uses the same approximation as in-process functions.
 
 Filters and sorts on private plugins or tags (\`_plugin/...\`) need read access, otherwise filters are rejected with
 \`403 Forbidden\` and sorts are ignored.
@@ -475,7 +497,7 @@ A filter and a sort on the same column use the same index. To index them on Post
   (the \`tags->\` prefix is optional).
 - \`hotPlugins\` for plugin data, for example \`{"hotPlugins": ["plugin/test->size:num", "plugin/test->ids:len"]}\`
   (the \`plugins->\` prefix is optional). Add \`:geo\` spatial columns, such as \`"plugin/geo/point:geo"\`, to build
-  GiST indexes for \`bbox\` and \`near\` filters and \`:geo(lon;lat)\` distance sorts (needs PostGIS).
+  GiST indexes for \`bbox\` and \`near\` filters and \`:geo(lon;lat)\` distance sorts (with PostGIS).
 - \`hotResponses\` for counts of responses from the same origin (\`metadata->plugins->{plugin}\`), and
   \`hotRemoteResponses\` for counts of responses from all origins (\`metadata->remotePlugins->{plugin}\`),
   for example \`{"hotRemoteResponses": ["plugin/user/read"]}\`.
@@ -949,6 +971,7 @@ It supports the following configuration options:
 | \`JASPER_OVERRIDE_SERVER_MAX_SOURCES\`                | Override the server max sources.                                                                                               |                                                                                                                                                                                                               |
 | \`JASPER_OVERRIDE_SERVER_MOD_SEALS\`                  | Override the server mod seals.                                                                                                 |                                                                                                                                                                                                               |
 | \`JASPER_OVERRIDE_SERVER_EDITOR_SEALS\`               | Override the server editor seals.                                                                                              |                                                                                                                                                                                                               |
+| \`JASPER_OVERRIDE_SERVER_CURSOR_SEALS\`               | Override the server cursor seals.                                                                                              |                                                                                                                                                                                                               |
 | \`JASPER_OVERRIDE_SERVER_WEB_ORIGINS\`                | Override the server origins with web access.                                                                                   |                                                                                                                                                                                                               |
 | \`JASPER_OVERRIDE_SERVER_MAX_REPL_ENTITY_BATCH\`      | Override the server maximum batch size for replicate controller.                                                               |                                                                                                                                                                                                               |
 | \`JASPER_OVERRIDE_SERVER_SSH_ORIGINS\`                | Override the server origins with SSH access.                                                                                   |                                                                                                                                                                                                               |
@@ -972,6 +995,7 @@ It supports the following configuration options:
 | \`JASPER_OVERRIDE_SECURITY_BASE64_SECRET\`            | Override the security base64Secret for all origins.                                                                            |                                                                                                                                                                                                               |
 | \`JASPER_OVERRIDE_SECURITY_SECRET\`                   | Override the security secret for all origins.                                                                                  |                                                                                                                                                                                                               |
 | \`JASPER_OVERRIDE_SECURITY_JWKS_URI\`                 | Override the security jwksUri for all origins.                                                                                 |                                                                                                                                                                                                               |
+| \`JASPER_OVERRIDE_SECURITY_SAML_CERTIFICATE\`         | Override the security samlCertificate for all origins.                                                                         |                                                                                                                                                                                                               |
 | \`JASPER_OVERRIDE_SECURITY_USERNAME_CLAIM\`           | Override the security usernameClaim for all origins.                                                                           |                                                                                                                                                                                                               |
 | \`JASPER_OVERRIDE_SECURITY_VERIFIED_EMAIL_CLAIM\`     | Override the security verifiedEmailClaim for all origins.                                                                      | \`unset\`                                                                                                                                                                                                       |
 | \`JASPER_OVERRIDE_SECURITY_DEFAULT_USER\`             | Override the security defaultUser for all origins.                                                                             |                                                                                                                                                                                                               |
@@ -1003,8 +1027,10 @@ different nodes to run different workloads.
 | \`emailHost\`                | Email host used for sending emails.                                                             | \`jasper.local\`                             |
 | \`maxSources\`               | Maximum number of sources allowed per Ref.                                                      | \`1000\`                                     |
 | \`fuzzySearch\`              | Fuzzy and substring matching in Ref search.                                                     | \`true\`                                     |
-| \`modSeals\`                 | List of tags that act as mod seals (protected tags that only mods can add/remove).              | \`["seal", "+seal", "_seal", "_moderated"]\` |
+| \`modSeals\`                 | List of tags that act as mod seals (protected tags that only mods can add/remove).              | \`["_moderated"]\`                           |
 | \`editorSeals\`              | List of tags that act as editor seals.                                                          | \`["plugin/qc"]\`                            |
+| \`cursorSeals\`              | Seals removed on every non-admin edit. System edits (e.g. replication) keep them.               | \`["seal", "+seal", "_seal"]\`               |
+| \`audit\`                    | Record the editor as \`_seal/user/...\`, or \`_seal/system/[<worker>/]<timestamp>\` for system edits. | \`false\`                                    |
 | \`webOrigins\`               | Whitelist of origins allowed web access. Supports wildcards.                                    | \`[""]\` (root origin only)                  |
 | \`maxReplEntityBatch\`       | Maximum batch size for the replicate controller.                                                | \`500\`                                      |
 | \`sshOrigins\`               | Whitelist of origins allowed to open SSH tunnels.                                               | \`[""]\` (root origin only)                  |
@@ -1030,13 +1056,22 @@ The \`_config/security\` template is installed per-origin to configure authentic
 settings. Each tenant can have their own security configuration. It is automatically used with default
 values if it does not exist. Security settings are inherited from parent origins if not set.
 
+Additional identity providers can be installed to \`_config/security/*\` templates in the same origin, such as
+\`_config/security/saml\` and \`_config/security/okta\`. Each is layered on top of the \`_config/security\` settings,
+so it only needs the fields that differ (\`mode\`, credentials, \`clientId\`, claims, ...). Identity providers without a
+\`mode\` are skipped. Tokens are checked against \`_config/security\` first (if it has a \`mode\`), then each
+\`_config/security/*\` identity provider in tag order, and the first one that validates the token is used for its
+claims. Sub-origins use the identity providers of the nearest origin with any security templates.
+\`JASPER_OVERRIDE_SECURITY_*\` overrides apply to \`_config/security\`, fields set in a \`_config/security/*\` template win.
+
 | Field                    | Description                                                                                      | Default Value                             |
 |--------------------------|--------------------------------------------------------------------------------------------------|-------------------------------------------|
-| \`mode\`                   | Authentication mode (\`jwt\` or \`jwks\`).                                                           | \`""\` (none)                               |
-| \`clientId\`               | Client ID for OAuth2/JWT authentication.                                                         | \`""\`                                      |
+| \`mode\`                   | Authentication mode (\`jwt\`, \`jwks\` or \`saml\`).                                                   | \`""\` (none)                               |
+| \`clientId\`               | Client ID for OAuth2/JWT authentication, or the SAML Audience (SP entity ID).                    | \`""\`                                      |
 | \`base64Secret\`           | Base64 encoded secret for JWT validation.                                                        | \`""\`                                      |
 | \`secret\`                 | Plain text secret for JWT validation (alternative to base64Secret).                              | \`""\`                                      |
 | \`jwksUri\`                | URI to JWKS endpoint for token validation.                                                       | \`""\`                                      |
+| \`samlCertificate\`        | PEM encoded X.509 certificates of the SAML identity provider.                                    | \`""\`                                      |
 | \`tokenEndpoint\`          | OAuth2 token endpoint.                                                                           | \`""\`                                      |
 | \`scimEndpoint\`           | SCIM endpoint for user management.                                                               | \`""\`                                      |
 | \`usernameClaim\`          | JWT claim to use as the username.                                                                | \`sub\`                                     |
@@ -1062,6 +1097,7 @@ values if it does not exist. Security settings are inherited from parent origins
 | \`defaultTagWriteAccess\`  | Default tag write access tags for all users.                                                     | \`null\`                                    |
 | \`maxRequests\`            | Maximum HTTP requests per origin every \`maxRequestsPeriod\` for this origin.                    | \`50\`                                      |
 | \`maxRequestsPeriod\`      | Refresh period for the per origin \`maxRequests\` rate limit (ISO-8601 duration).               | \`"PT0.0000005S"\` (500 nanoseconds)        |
+| \`maxConcurrentRequests\`  | Maximum concurrent HTTP requests per origin. Requests over the limit get 429. \`0\` is unlimited. | \`0\`                                       |
 | \`maxConcurrentScripts\`   | Maximum concurrent script executions per origin.                                                 | \`5\`                                       |
 | \`scriptLimits\`           | Per-origin script execution limits. Map of selector patterns to max concurrent value.            | \`{}\` (empty)                              |
 
@@ -1079,6 +1115,7 @@ and each disabled index is dropped.
 | \`responses\`         | GIN index on responses metadata (PostgreSQL only).                               | \`true\`        |
 | \`internalResponses\` | GIN index on internal responses metadata (PostgreSQL only).                      | \`true\`        |
 | \`fulltext\`          | Full text search index.                                                          | \`true\`        |
+| \`fulltextLanguage\`  | PostgreSQL text search configuration (\`simple\`, \`japanese\`, ...). Changing it rewrites and locks the \`ref\` table (PostgreSQL only). | \`"english"\` |
 | \`fuzzy\`             | Fuzzy and substring search indices: \`pg_trgm\` GIN on Ref title/comment/URL and Ext/User/Plugin/Template tag/name (PostgreSQL only). | \`true\` |
 | \`published\`         | Index on the published date.                                                     | \`true\`        |
 | \`modified\`          | Index on the modified date.                                                      | \`true\`        |
@@ -1126,6 +1163,25 @@ or set the environment variable overrides:
 - Set \`JASPER_OVERRIDE_SECURITY_CLIENT_ID\`
 - For \`jwt\` set \`JASPER_OVERRIDE_SECURITY_BASE64_SECRET\`
 - For \`jwks\` set \`JASPER_OVERRIDE_SECURITY_JWKS_URI\`
+
+To enable SAML Authentication activate the \`saml\` profile and set the \`_config/security\` template:
+\`\`\`json
+{
+  "mode": "saml",
+  "samlCertificate": "-----BEGIN CERTIFICATE-----\\n...\\n-----END CERTIFICATE-----",
+  "clientId": "",
+  "verifiedEmailClaim": ""
+}
+\`\`\`
+or set \`JASPER_OVERRIDE_SECURITY_MODE\` to \`saml\` and \`JASPER_OVERRIDE_SECURITY_SAML_CERTIFICATE\`.
+Send the base64 encoded SAML 2.0 Response or Assertion from the identity provider as the \`Bearer\` token.
+The Response or Assertion must be signed by one of the \`samlCertificate\` certificates, and encrypted
+assertions are not supported. SAML reuses the same fields as JWT: \`clientId\` is the required Audience
+(SP entity ID, when blank the assertion must have no Audience), and SAML attributes are read as claims by
+\`usernameClaim\`, \`verifiedEmailClaim\`, \`authoritiesClaim\` and the \`*AccessClaim\` fields. The subject NameID
+is the \`sub\` claim, so the default \`usernameClaim\` uses it. Multiple attribute values are joined with commas
+and the AuthnInstant is the login time. Activate both the \`jwt\` and \`saml\` profiles to use \`jwt\`, \`jwks\` and \`saml\`
+identity providers in the same origin, for example \`_config/security\` with \`jwks\` and \`_config/security/saml\` with \`saml\`.
 
 If your user management server supports SCIM, you can enable the \`scim\` profile to manage users.
 Requires the \`_config/security\` clientId, secret, and scimEndpoint set. Or
@@ -1709,7 +1765,8 @@ You could respond:
     }],
     "ext": []
 }
-Also include any other entities (refs, exts) in your response and they will be created.
+Also include any other entities (refs, exts) in your response and they will be created
+with the same permissions as your Jasper tool calls. Failed writes are logged, not reported as created.
 However, the first Ref should be considered your response and is the only required response.
 When asked to create a Ref, do not use the first Ref to fulfil the request. Always use the first
 Ref to reply to the request, acknowledging it and providing links so the user can find what you have created.
@@ -1815,6 +1872,9 @@ All date times are ISO format Zulu time like: "2023-04-22T20:38:19.480464Z"
 Always add the "+plugin/delta/ai/navi" tag, as that is your signature.
 Never include a tag like "+user/chris", as that is impersonation.
 You may only use public tags (starting with a lowercase letter or number) and your protected signature tag: +plugin/delta/ai/navi
+Any other protected (+) or private (_) tags you add will be stripped. When a Ref needs them (e.g. a \`+plugin/scrape\` config),
+reply with a \`plugin/editing\` draft if that plugin is installed. Otherwise, include the complete Ref as a JSON code block in your
+comment, and tell the user they can select it, then drag and drop it onto the page to upload. Never claim such a Ref was saved.
 Do not add the unprefixed plugin/delta/ai/navi tag to an ordinary or final response. It triggers another AI pass.
 Add it only when deliberately requesting the one permitted context-loading follow-up for sources not already in the
 conversation; never use it for images or sources already attached. Otherwise include only the +plugin/delta/ai/navi
@@ -1958,15 +2018,38 @@ question or topic at hand.
 `,
 };
 
+export const naviDefaultsFnTemplate: Template = {
+  tag: 'fn/navi/defaults',
+  name: $localize`👻️ Navi Defaults Function`,
+  config: {
+    mod: $localize`👻️ Navi Chat`,
+    version: 3,
+    type: 'tool',
+    generated: $localize`Generated by jasper-ui ${DateTime.now().toISO()}`,
+    description: $localize`Enable restoring the default Navi system prompts with /api/v1/fn/navi/defaults.`,
+    auth: ['+system/prompt'],
+    defaultsEvent: 'post:fn/navi/defaults',
+    defaultsConfirm: $localize`Warning!
+ This will load in the default system prompts.
+ If you have customized a default system prompt your changes will be overwritten.`,
+    language: 'javascript',
+    // language=JavaScript
+    script: `
+if (JSON.parse(require('fs').readFileSync(0, 'utf-8')).httpMethod !== 'POST') {
+  console.log(JSON.stringify({ response: { statusCode: 405, headers: { Allow: 'POST' }, body: 'Method Not Allowed' } }));
+  return;
+}
+console.log(JSON.stringify(${JSON.stringify({ ref: [systemPrompt, modPrompt, extPrompt, appPrompt] })}));
+`,
+  },
+};
+
 export const naviMod: Mod = {
-  ref: [
-    systemPrompt,
-    modPrompt,
-    extPrompt,
-    appPrompt,
-  ],
   plugin: [
     naviPlugin,
     naviQueryPlugin,
+  ],
+  template: [
+    naviDefaultsFnTemplate,
   ],
 };

@@ -20,7 +20,7 @@ import { catchError, Observable, of, Subscription, throwError } from 'rxjs';
 import { Ref } from '../../model/ref';
 import { ActionService } from '../../service/action.service';
 import { ConfigService } from '../../service/config.service';
-import { Store } from '../../store/store';
+import { BusService } from '../../service/bus.service';
 
 export type PieceType = 'p' | 'n' | 'b' | 'r' | 'q' | 'k';
 export type PieceColor = 'b' | 'w';
@@ -43,7 +43,7 @@ type AnimationState = { from: Square; to: Square; capture?: { square: Square; pi
 export class ChessComponent {
   config = inject(ConfigService);
   private actions = inject(ActionService);
-  private store = inject(Store);
+  private bus = inject(BusService);
   private el = inject<ElementRef<HTMLDivElement>>(ElementRef);
 
 
@@ -95,14 +95,14 @@ export class ChessComponent {
   private retry: string[] = [];
 
   constructor() {
-    this.store.eventBus.events.pipe(takeUntilDestroyed()).subscribe(event => {
-      if (event.event === 'flip' && event.ref?.url === this.ref()?.url) {
+    this.bus.on('flip').pipe(takeUntilDestroyed()).subscribe(event => {
+      if (event.ref?.url === this.ref()?.url) {
         this.flip.set(true);
         delay(() => {
           this.flip.set(false);
           this.white.update(white => !white);
         }, 1000);
-        defer(() => this.store.eventBus.fire('flip-done'));
+        defer(() => this.bus.fire('flip-done'));
       }
     });
     let first = true;

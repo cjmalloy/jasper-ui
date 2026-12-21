@@ -65,7 +65,7 @@ services:
       test: "curl -f http://localhost/management/health/readiness"
     environment:
       SPRING_LOGGING_LEVEL_ROOT: WARN
-      SPRING_PROFILES_ACTIVE: prod,jwt,storage,file-cache,scripts
+      SPRING_PROFILES_ACTIVE: prod,jwt,storage,file-cache,scripts,fn,webhook
       SPRING_DATASOURCE_URL: jdbc:postgresql://db/jasper
       SPRING_DATASOURCE_USERNAME: jasper
       SPRING_DATASOURCE_PASSWORD: jasper
@@ -81,8 +81,12 @@ services:
       JASPER_OVERRIDE_SECURITY_BASE64_SECRET: 'MjY0ZWY2ZTZhYmJhMTkyMmE5MTAxMTg3Zjc2ZDlmZWUwYjk0MDgzODA0MDJiOTgyNTk4MmNjYmQ4Yjg3MmVhYjk0MmE0OGFmNzE2YTQ5ZjliMTEyN2NlMWQ4MjA5OTczYjU2NzAxYTc4YThkMzYxNzdmOTk5MTIxODZhMTkwMDM='
       JASPER_HEAP: 512m
       JASPER_CACHE_API: http://web
+      # Allow replication and the cache API to reach the other private containers
+      JASPER_OVERRIDE_SERVER_JASPER_WHITELIST: 'web,repl-web'
       # Each spec file runs in its own sub origin (Local-Origin header), see e2e/setup.ts
       JASPER_OVERRIDE_SERVER_WEB_ORIGINS: '@,@*'
+      # Record editors as _seal/user/... audit seals (ref-seal.spec.ts)
+      JASPER_OVERRIDE_SERVER_AUDIT: 'true'
       # Cron, user run and pull watchers only start for origins listed explicitly (fixedOriginSpecs in e2e/setup.ts),
       # first attempt and retry
       JASPER_OVERRIDE_SERVER_SCRIPT_SELECTORS: '@,@*,@pluginoriginaliasesr0,@pluginoriginaliasesr1,@pluginoriginpullr0,@pluginoriginpullr1,@pluginoriginpushr0,@pluginoriginpushr1,@pluginoutboxr0,@pluginoutboxr1'
@@ -132,7 +136,10 @@ services:
       JASPER_DEFAULT_ROLE: ROLE_ADMIN # TODO: create remote user instead
       # Each spec file runs in its own sub origin (Local-Origin header), see e2e/setup.ts
       JASPER_OVERRIDE_SERVER_WEB_ORIGINS: '@repl,@repl.*'
+      JASPER_OVERRIDE_SERVER_AUDIT: 'true'
       JASPER_OVERRIDE_SERVER_SSH_ORIGINS: '@repl'
+      # Allow replication to reach the main server's private container
+      JASPER_OVERRIDE_SERVER_JASPER_WHITELIST: 'web,repl-web'
       JASPER_OVERRIDE_SERVER_SCRIPT_SELECTORS: '@repl,@repl.*,@repl.pluginoriginaliasesr0,@repl.pluginoriginaliasesr1,@repl.pluginoutboxr0,@repl.pluginoutboxr1'
       JASPER_OVERRIDE_SECURITY_MODE: 'jwt'
       JASPER_OVERRIDE_SECURITY_CLIENT_ID: ''

@@ -1,16 +1,19 @@
 import { FloatingDirective } from '../../../directive/floating.directive';
 import { HttpErrorResponse } from '@angular/common/http';
 import {
+  afterNextRender,
   Component,
   computed,
   DestroyRef,
   effect,
   forwardRef,
   inject,
+  Injector,
   input,
   linkedSignal,
   signal,
   untracked,
+  viewChild,
 } from '@angular/core';
 import { rxResource, takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ReactiveFormsModule, UntypedFormBuilder, UntypedFormGroup } from '@angular/forms';
@@ -37,7 +40,6 @@ import {
   Visibility,
   visible
 } from '../../../model/tag';
-import { deleteNotice } from '../../../mods/delete';
 import { getMailbox, mailboxes, mapRemoteOrigin } from '../../../mods/mailbox';
 import { findArchive } from '../../../mods/tools/archive';
 import { RelativePipe } from '../../../pipe/relative.pipe';
@@ -54,15 +56,16 @@ import { downloadRef } from '../../../util/download';
 import { controlState, scrollToFirstInvalid } from '../../../util/form';
 import { authors, clickableLink, formatAuthor, interestingTags } from '../../../util/format';
 import { getScheme, printError } from '../../../util/http';
+import { printElement } from '../../../util/print';
 import { hasTag, isAuthorTag, pluginResponses, removeTag, tagOrigin } from '../../../util/tag';
 import { ActionListComponent } from '../../action/action-list/action-list.component';
-import { ConfirmActionComponent } from '../../action/confirm-action/confirm-action.component';
 import { InlineTagComponent } from '../../action/inline-tag/inline-tag.component';
 import { CommentReplyComponent } from '../../comment/comment-reply/comment-reply.component';
 import { ThreadSummaryComponent } from '../../comment/thread-summary/thread-summary.component';
 import { LoadingComponent } from '../../loading/loading.component';
 import { NavComponent } from '../../nav/nav.component';
 import { ViewerComponent } from '../../viewer/viewer.component';
+import { BusService } from '../../../service/bus.service';
 
 @Component({
   selector: 'app-blog-entry',
@@ -79,7 +82,6 @@ import { ViewerComponent } from '../../viewer/viewer.component';
     NavComponent,
     RouterLink,
     TitleDirective,
-    ConfirmActionComponent,
     InlineTagComponent,
     ActionListComponent,
     ReactiveFormsModule,
@@ -90,6 +92,7 @@ export class BlogEntryComponent implements HasChanges {
   private config = inject(ConfigService);
   admin = inject(AdminService);
   store = inject(Store);
+  bus = inject(BusService);
   private auth = inject(AuthzService);
   private editor = inject(EditorService);
   private refs = inject(RefService);
@@ -98,8 +101,10 @@ export class BlogEntryComponent implements HasChanges {
   private ts = inject(TaggingService);
   private router = inject(Router);
   private fb = inject(UntypedFormBuilder);
-
+  private injector = inject(Injector);
   private destroyRef = inject(DestroyRef);
+
+  readonly viewer = viewChild<ViewerComponent>('viewer');
 
   readonly blog = input<Ext>();
   readonly refInput = input.required<Ref>({ alias: 'ref' });
@@ -126,7 +131,9 @@ export class BlogEntryComponent implements HasChanges {
   readonly submitted = linkedSignal({ source: this.ref, computation: () => false });
   readonly icons = computed(() => uniqueConfigs(sortOrder(this.admin.getIcons(this.ref().tags, this.ref().plugins, getScheme(this.ref().url)))));
   readonly actions = computed(() => uniqueConfigs(sortOrder(this.admin.getActions(this.ref().tags, this.ref().plugins))));
+  readonly advancedActions = computed(() => uniqueConfigs(sortOrder(this.admin.getAdvancedActions(this.ref().tags, this.ref().plugins))));
   readonly groupedActions = computed(() => groupBy(this.actions().filter(a => this.showAction(a)), a => (a as any)[this.label(a)]));
+  readonly groupedAdvancedActions = computed(() => groupBy(this.advancedActions().filter(a => this.showAction(a)), a => (a as any)[this.label(a)]));
   readonly editing = linkedSignal({ source: this.refKey, computation: () => false });
   readonly viewSource = linkedSignal({ source: this.refKey, computation: () => false });
   readonly deleted = linkedSignal({ source: this.ref, computation: () => false });
@@ -153,17 +160,14 @@ export class BlogEntryComponent implements HasChanges {
       this.refInput();
       untracked(() => this.submittingSubscription?.unsubscribe());
     });
-    this.store.eventBus.events.pipe(takeUntilDestroyed()).subscribe(event => {
-      if (event.event === 'refresh') {
-        if (this.ref()?.url && this.store.eventBus.isRef(event, this.ref())) {
-          if (event.ref) this.ref.set(event.ref);
-        }
-      }
-      if (event.event === 'error') {
-        if (this.ref()?.url && this.store.eventBus.isRef(event, this.ref())) {
-          this.serverError.set(event.errors);
-        }
-      }
+    this.bus.on('refresh').pipe(takeUntilDestroyed()).subscribe(event => {
+      if (this.ref()?.url && this.bus.isRef(event, this.ref()) && event.ref) this.ref.set(event.ref);
+    });
+    this.bus.on('errors').pipe(takeUntilDestroyed()).subscribe(event => {
+      if (this.ref()?.url && this.bus.isRef(event, this.ref())) this.serverError.set(event.errors || []);
+    });
+    this.bus.on('deleted').pipe(takeUntilDestroyed()).subscribe(event => {
+      if (this.ref()?.url && this.bus.isRef(event, this.ref())) this.deleted.set(true);
     });
   }
 
@@ -320,7 +324,7 @@ export class BlogEntryComponent implements HasChanges {
 
   tag$ = (tag: string) => {
     this.serverError.set([]);
-    return this.store.eventBus.runAndReload$(this.ts.create(tag, this.ref().url, this.ref().origin!), this.ref());
+    return this.bus.runAndReload$(this.ts.create(tag, this.ref().url, this.ref().origin!), this.ref());
   }
 
   visible(v: Visibility) {
@@ -353,6 +357,11 @@ export class BlogEntryComponent implements HasChanges {
 
   showAction(a: Action) {
     if (!this.visible(a)) return false;
+    if ('event' in a) {
+      if (a.event === 'download:media' || a.event === 'copy') return false;
+      if (a.event === 'delete' && !this.store.account.mod && !this.taggingAccess()) return false;
+      if (a.event === 'force-delete' && !this.deleteAccess()) return false;
+    }
     if ('scheme' in a) {
       if (a.scheme !== getScheme(this.repostRef()?.url || this.ref().url)) return false;
     }
@@ -437,29 +446,14 @@ export class BlogEntryComponent implements HasChanges {
     this.formKey.set(this.refKey());
   }
 
-  forceDelete$ = () => {
-    this.serverError.set([]);
-    return this.refs.delete(this.ref().url, this.ref().origin).pipe(
-      tap(() => this.deleted.set(true)),
-      catchError((err: HttpErrorResponse) => {
-        this.serverError.set(printError(err));
-        return throwError(() => err);
-      }),
-    );
-  }
-
-  delete$ = () => {
-    this.serverError.set([]);
-    return (this.admin.getPlugin('plugin/delete')
-        ? this.refs.update(deleteNotice(this.ref()))
-        : this.refs.delete(this.ref().url, this.ref().origin).pipe(map(() => ''))
-    ).pipe(
-      tap(() => this.deleted.set(true)),
-      catchError((err: HttpErrorResponse) => {
-        this.serverError.set(printError(err));
-        return throwError(() => err);
-      }),
-    );
+  printViewer() {
+    if (this.editing()) return;
+    this.viewSource.set(false);
+    afterNextRender(() => {
+      const viewer = this.viewer();
+      if (!viewer) return;
+      printElement(viewer.el.nativeElement, this.ref().title || this.url());
+    }, { injector: this.injector });
   }
 
   protected goToComments() {

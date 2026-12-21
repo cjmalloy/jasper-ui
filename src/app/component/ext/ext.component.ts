@@ -36,6 +36,7 @@ import { controlState, scrollToFirstInvalid } from '../../util/form';
 import { tagLink } from '../../util/format';
 import { printError } from '../../util/http';
 import { hasPrefix, parentTag } from '../../util/tag';
+import { ActionListComponent } from '../action/action-list/action-list.component';
 import { ConfirmActionComponent } from '../action/confirm-action/confirm-action.component';
 
 @Component({
@@ -50,7 +51,7 @@ import { ConfirmActionComponent } from '../action/confirm-action/confirm-action.
     '[class.upload]': "uploadedFile()",
     '[class.exists]': "existsFile()",
   },
-  imports: [FloatingDirective, 
+  imports: [ActionListComponent, FloatingDirective, 
     RelativePipe,
     FakeLinkDirective,
     forwardRef(() => ExtFormComponent),
@@ -91,6 +92,10 @@ export class ExtComponent implements HasChanges {
   });
   private readonly extKey = computed(() => this.extInput().tag + this.extInput().origin);
   readonly useEditPage = input(false);
+  /** Query params for the title link, such as from an embedded bookmark. */
+  readonly queryParams = input<Record<string, string | string[]> | undefined>();
+  /** Query for the title link, such as an embedded query as written, instead of the Ext's qualified tag. */
+  readonly link = input<string>();
 
   readonly editForm = signal<UntypedFormGroup>(undefined as unknown as UntypedFormGroup);
   protected readonly editFormValid = controlState(() => this.editForm(), c => c.valid);
@@ -155,7 +160,7 @@ export class ExtComponent implements HasChanges {
 
   init() {
     if (this.ext()) {
-      const editForm = extForm(this.fb, this.ext(), this.admin, true);
+      const editForm = extForm(this.fb, true);
       editForm.patchValue(this.ext());
       this.editForm.set(editForm);
       this.formKey.set(this.extKey());

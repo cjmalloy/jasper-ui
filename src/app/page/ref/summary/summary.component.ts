@@ -22,6 +22,7 @@ import { ThreadStore } from '../../../store/thread';
 import { getTitle } from '../../../util/format';
 import { getArgs } from '../../../util/query';
 import { hasTag, pluginResponses, removeTag, top, updateMetadata } from '../../../util/tag';
+import { BusService } from '../../../service/bus.service';
 
 @Component({
   selector: 'app-ref-summary',
@@ -35,6 +36,7 @@ export class RefSummaryComponent implements HasChanges {
   private stomp = inject(StompService);
   admin = inject(AdminService);
   store = inject(Store);
+  bus = inject(BusService);
   thread = inject(ThreadStore);
   query = inject(QueryStore);
 
@@ -75,7 +77,7 @@ export class RefSummaryComponent implements HasChanges {
       toObservable(this.store.view.url).pipe(
         switchMap(url => url ? this.stomp.watchResponses(url) : EMPTY),
         takeUntilDestroyed(),
-      ).subscribe(({ ref, isNew }) => isNew ? this.addResponse(ref) : this.store.eventBus.refresh(ref));
+      ).subscribe(({ ref, isNew }) => isNew ? this.addResponse(ref) : this.bus.refresh(ref));
     }
   }
 
@@ -115,7 +117,7 @@ export class RefSummaryComponent implements HasChanges {
 
   readonly replyTags = computed((): string[] => {
     const tags = [
-      ...this.comments() ? ['plugin/comment'] : this.threads() ? ['plugin/thread'] : [],
+      ...this.comments() ? ['plugin/comment', 'internal'] : this.threads() ? ['plugin/thread', 'internal'] : [],
       ...this.admin.reply().filter(p => hasTag(p.tag, this.store.view.ref())).flatMap(p => p.config!.reply as string[]),
       ...this.mailboxes(),
     ];
@@ -133,11 +135,12 @@ export class RefSummaryComponent implements HasChanges {
     if (ref && this.store.view.ref() && !this.config.websockets) {
       updateMetadata(this.store.view.ref()!, ref);
     }
-    this.store.eventBus.reload(ref);
+    this.bus.reload(ref);
     if (ref) this.addResponse(ref);
   }
 
   private addResponse(ref: Ref) {
+    if (hasTag('+plugin/placeholder', ref)) return;
     this.store.view.addResponse(ref);
     if (hasTag('plugin/comment', ref)) {
       this.newComment$.next(ref);

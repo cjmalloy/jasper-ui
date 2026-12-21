@@ -19,6 +19,7 @@ import { isApple } from './util/keyboard';
 import { trackTextareaResize } from './util/resize';
 import { trackAndroidKeyboard } from './util/virtual-keyboard';
 import { isInvalidModelsJson, isModelsJson, notModelsError } from './util/zip';
+import { BusService } from './service/bus.service';
 
 @Component({
   selector: 'app-root',
@@ -41,6 +42,7 @@ import { isInvalidModelsJson, isModelsJson, notModelsError } from './util/zip';
 export class AppComponent {
   config = inject(ConfigService);
   store = inject(Store);
+  bus = inject(BusService);
   private admin = inject(AdminService);
   private proxy = inject(ProxyService);
   private origins = inject(OriginService);
@@ -81,38 +83,42 @@ export class AppComponent {
         document.body.classList.toggle('hotkey', hotkey);
       }
     }, { capture: true });
-    window.addEventListener('pointerenter', event => {
+    // Key events inside an iframe or outside the window never reach us, so resync when
+    // the pointer crosses those boundaries or is pressed. Other boundary events are ignored:
+    // Chrome fires them without modifier keys when a drag reflows elements under the pointer.
+    const syncHotkey = (event: PointerEvent) => {
       const hotkey = this.hotkeyActive(event);
       if (this.store.hotkey() !== hotkey) {
         this.store.hotkey.set(hotkey);
         document.body.classList.toggle('hotkey', hotkey);
       }
-    }, { capture: true });
-    window.addEventListener('pointerout', event => {
-      const hotkey = this.hotkeyActive(event);
-      if (this.store.hotkey() !== hotkey) {
-        this.store.hotkey.set(hotkey);
-        document.body.classList.toggle('hotkey', hotkey);
-      }
-    }, { capture: true });
-    this.store.eventBus.events.subscribe(({ event, ref, repost }) => {
+    };
+    const syncBoundary = (event: PointerEvent) => {
+      const related = event.relatedTarget as Element | null;
+      if (!related || related.tagName === 'IFRAME') syncHotkey(event);
+    };
+    window.addEventListener('pointerover', syncBoundary, { capture: true });
+    window.addEventListener('pointerout', syncBoundary, { capture: true });
+    window.addEventListener('pointerdown', syncHotkey, { capture: true });
+    this.bus.on('pdf').subscribe(({ ref, repost }) => {
       const pdfPlugin = this.pdfPlugin();
+      if (!pdfPlugin) return;
+      let pdf = pdfUrl(pdfPlugin, ref, repost);
+      if (!pdf) return;
+      if (pdf.url.startsWith('cache:') || pdfPlugin.config?.proxy) pdf.url = this.proxy.getFetch(pdf.url, pdf.origin, (pdf.title || '') + (pdf.title?.toLowerCase().endsWith('.pdf') ? '' : '.pdf'));
+      open(pdf.url, '_blank');
+    });
+    this.bus.on('archive').subscribe(({ ref, repost }) => {
       const archivePlugin = this.archivePlugin();
+      if (!archivePlugin) return;
+      let url = archiveUrl(archivePlugin, ref, repost);
+      if (!url) return;
+      open(url, '_blank');
+    });
+    this.bus.on('pip').subscribe(({ ref }) => {
       const pipPlugin = this.pipPlugin();
-      if (event === 'pdf' && pdfPlugin) {
-        let pdf = pdfUrl(pdfPlugin, ref, repost);
-        if (!pdf) return;
-        if (pdf.url.startsWith('cache:') || pdfPlugin.config?.proxy) pdf.url = this.proxy.getFetch(pdf.url, pdf.origin, (pdf.title || '') + (pdf.title?.toLowerCase().endsWith('.pdf') ? '' : '.pdf'));
-        open(pdf.url, '_blank');
-      }
-      if (event === 'archive' && archivePlugin) {
-        let url = archiveUrl(archivePlugin, ref, repost);
-        if (!url) return;
-        open(url, '_blank');
-      }
-      if (event === 'pip' && pipPlugin) {
-        createPip(this.vc, ref!, pipPlugin.config?.windowConfig);
-      }
+      if (!pipPlugin || !ref) return;
+      createPip(this.vc, ref, pipPlugin.config?.windowConfig);
     });
     window.visualViewport?.addEventListener('resize', event => {
       const vv = event?.target as VisualViewport;

@@ -88,6 +88,10 @@ The first `npx playwright test` fails with `Executable doesn't exist at ~/.cache
 npx playwright install --with-deps chromium
 ```
 
+## Testing Scope
+
+**Strongly prefer spot testing.** Run only the specs related to your change: the single unit spec (`--include`) and the one or two E2E spec files that cover the feature. Let the PR's CI run the full unit and E2E suites. Don't run `npm test` without `--include` or the full `npx playwright test` locally unless absolutely necessary, for example to reproduce a CI-only failure that can't be isolated to a few specs.
+
 ## Build & Unit Test
 
 | Task | Command | Verified time |
@@ -259,7 +263,7 @@ The goal is a **simple, easy-to-navigate CSS tree**:
 ## CI Workflows
 
 - `pages.yml` runs on `workflow_run` after Test/Playwright, but those runs need a separate approval when Copilot triggered the original run. Each `clean` job therefore dispatches `pages.yml` itself when `github.actor == 'Copilot'` (needs `actions: write`), so approving the test runs also publishes their reports.
-- `label.yml` labels PRs for the release notes categories in `.github/release.yml`. **Start bug fix PR titles with "Fix"** (e.g. `Fix sidebar overflow on Safari`) so they get `bug`. Any other title gets `enhancement`, except `Release …` titles, which stay unlabeled. A leading `[WIP]` is ignored. Changing the title relabels the PR, and a PR still unlabeled at merge is labeled then.
+- `label.yml` labels PRs for the release notes categories in `.github/release.yml`. **Start bug fix PR titles with "Fix"** (e.g. `Fix sidebar overflow on Safari`) so they get `bug`. Any other title gets `enhancement`, except `Release …` titles, which stay unlabeled. A leading `[WIP]` is ignored. Changing the title relabels the PR. PRs from forks (and any PR still unlabeled at merge) are labeled when they merge, because `pull_request` runs from forks get a read-only token.
 
 ## Code Conventions
 
@@ -369,7 +373,7 @@ Angular i18n with XLIFF. The base file is `src/locale/messages.xlf`. Translation
    - Keep real newlines when the source has them. Never write `\n` escapes.
    - If the text is identical in every language (emoji, symbols, `LaTeX`), add a source-only `<trans-unit>` with no `<target>` so the build doesn't warn.
 4. **Verify** with `npm run build`. Your change must not add `No translation found` warnings. The baseline already has 6 (the `⚠️ Ref/Ext/User/Plugin/Template {$PH} already exists...` messages and `Playlist`).
-5. **Bump the version** of any versioned plugin or template whose strings changed.
+5. **Bump the version** of each versioned plugin or template whose strings changed by one increment per PR. Compare with the PR's base branch first. If the PR already sets or bumps that version, keep it unchanged in follow-up commits.
 
 ## Troubleshooting Quick Reference
 

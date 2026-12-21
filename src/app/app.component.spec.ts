@@ -48,15 +48,40 @@ describe('AppComponent', () => {
   });
 
   it('renders reactive progress updates', () => {
-    component.store.eventBus.clearProgress(2);
-    component.store.eventBus.progress('First step');
+    component.store.progress.clear(2);
+    component.store.progress.progress('First step');
     fixture.detectChanges();
 
     expect(fixture.nativeElement.querySelector('progress').value).toBe(1);
     expect(fixture.nativeElement.querySelector('.log').textContent).toContain('First step');
 
-    component.store.eventBus.clearProgress();
+    component.store.progress.clear();
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('.log')).toBeNull();
+  });
+
+  it('resyncs the hotkey on pointer presses and window or iframe boundaries', () => {
+    const pointer = (type: string, relatedTarget: EventTarget | null) =>
+      document.body.dispatchEvent(new MouseEvent(type, { bubbles: true, relatedTarget }));
+    component.store.hotkey.set(true);
+    document.body.classList.add('hotkey');
+
+    pointer('pointerout', document.createElement('div'));
+    pointer('pointerover', document.createElement('div'));
+    expect(component.store.hotkey()).toBe(true);
+    expect(document.body.classList.contains('hotkey')).toBe(true);
+
+    pointer('pointerover', document.createElement('iframe'));
+    expect(component.store.hotkey()).toBe(false);
+    expect(document.body.classList.contains('hotkey')).toBe(false);
+
+    component.store.hotkey.set(true);
+    pointer('pointerout', null);
+    expect(component.store.hotkey()).toBe(false);
+
+    pointer('pointerdown', document.createElement('div'));
+    expect(component.store.hotkey()).toBe(false);
+    document.body.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, ctrlKey: true, metaKey: true }));
+    expect(component.store.hotkey()).toBe(true);
   });
 });

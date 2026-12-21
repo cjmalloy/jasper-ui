@@ -76,6 +76,40 @@ describe('formly schema', () => {
     });
   });
 
+  it('generates schemas for tag page fields', () => {
+    const fields: FormlyFieldConfig[] = [
+      { key: 'defaultSort', type: 'sorts' },
+      { key: 'defaultFilter', type: 'filters' },
+      { key: 'modmail', type: 'modmail' },
+      { key: 'theme', type: 'theme' },
+      { key: 'themes', type: 'themes' },
+    ];
+    const schema = formlySchema(config, fields);
+    expect(isValidSchema(schema)).toBe(true);
+    expect(schema).toEqual({
+      optionalProperties: {
+        defaultSort: { elements: { type: 'string' } },
+        defaultFilter: { elements: { type: 'string' } },
+        modmail: { type: 'boolean' },
+        theme: { type: 'string' },
+        themes: { values: { type: 'string' } },
+      },
+    });
+    const value = {
+      defaultSort: ['published', 'tag:len,desc'],
+      defaultFilter: ['query/public', 'modified/after/PT15M'],
+      modmail: true,
+      theme: 'dark',
+      themes: { dark: 'body {}' },
+    };
+    expect(validate(schema, value)).toEqual([]);
+    expect(validate(schema, { defaultSort: 'published' })).not.toEqual([]);
+    expect(validate(schema, { defaultFilter: [1] })).not.toEqual([]);
+    expect(validate(schema, { themes: ['body {}'] })).not.toEqual([]);
+    expect(validate(schema, { themes: { dark: 1 } })).not.toEqual([]);
+    expect(formlyDefaults(config, builder, fields, value)).toEqual(value);
+  });
+
   it('generates schemas for lists of groups, nested groups and dotted keys', () => {
     const fields: FormlyFieldConfig[] = [{
       key: 'filters',
@@ -167,6 +201,17 @@ describe('formly schema', () => {
     });
     expect(validate(schema, { timeout: 'PT1M', every: null })).toEqual([]);
     expect(validate(schema, { timeout: 60 })).not.toEqual([]);
+  });
+
+  it('is an object of integers for a map, with tag origin selector keys', () => {
+    const schema = formlySchema(config, [{ key: 'scriptLimits', type: 'tagOriginSelectorMap' }]);
+    expect(schema).toEqual({ optionalProperties: { scriptLimits: { values: { type: 'int32' } } } });
+    expect(validate(schema, { scriptLimits: { '@myorg': 20, '+plugin/delta@myorg': 15 } })).toEqual([]);
+    const form = new FormGroup<any>({});
+    builder.build({ form, model: { scriptLimits: { '@myorg': 20 } }, fieldGroup: [{ key: 'scriptLimits', type: 'tagOriginSelectorMap' }] });
+    expect(form.valid).toBe(true);
+    form.get('scriptLimits')!.setValue({ 'Not Valid': 1 });
+    expect(form.valid).toBe(false);
   });
 
   it('uses the map schemas for geo styles and geometries', () => {

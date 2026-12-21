@@ -1,4 +1,3 @@
-import { KeyValuePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { afterNextRender, Component, computed, DestroyRef, effect, ElementRef, inject, input, signal, untracked } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
@@ -12,7 +11,7 @@ import { patchPlugins } from '../../form/plugins/plugins.component';
 import { Ext } from '../../model/ext';
 import { Plugin } from '../../model/plugin';
 import { Ref } from '../../model/ref';
-import { Action, active, sortOrder, uniqueConfigs, visible } from '../../model/tag';
+import { Action, active, resolveActions, sortOrder, uniqueConfigs, visible } from '../../model/tag';
 import { Template } from '../../model/template';
 import { User } from '../../model/user';
 import { deleteNotice, isDeletorTag, tagDeleteNotice } from '../../mods/delete';
@@ -44,18 +43,20 @@ import { ConfirmActionComponent } from '../action/confirm-action/confirm-action.
 import { InlineButtonComponent } from '../action/inline-button/inline-button.component';
 import { InlinePluginComponent } from '../action/inline-plugin/inline-plugin.component';
 import { InlineTagComponent } from '../action/inline-tag/inline-tag.component';
+import { BusService } from '../../service/bus.service';
 
 @Component({
   selector: 'app-bulk',
   templateUrl: './bulk.component.html',
   styleUrls: ['./bulk.component.scss'],
   host: { 'class': 'bulk actions' },
-  imports: [FakeLinkDirective, RouterLink, InlineTagComponent, ConfirmActionComponent, InlinePluginComponent, TitleDirective, InlineButtonComponent, KeyValuePipe]
+  imports: [FakeLinkDirective, RouterLink, InlineTagComponent, ConfirmActionComponent, InlinePluginComponent, TitleDirective, InlineButtonComponent]
 })
 export class BulkComponent {
   admin = inject(AdminService);
   auth = inject(AuthzService);
   store = inject(Store);
+  bus = inject(BusService);
   query = inject(QueryStore);
   ext = inject(ExtStore);
   user = inject(UserStore);
@@ -94,12 +95,14 @@ export class BulkComponent {
   readonly actions = computed(() => {
     const content = this.bulkSelectedContent();
     const commonTags = intersection(...content.map(ref => 'tags' in ref ? ref.tags || [] : []));
+    const singleRefEvents = ['print', 'download', 'download:media', 'copy', 'delete', 'force-delete'];
     return uniqueConfigs([
       ...sortOrder(this.admin.getActions(commonTags).filter(a => !('tag' in a) || this.auth.canAddTag(a.tag))),
       ...sortOrder(this.admin.getAdvancedActions(commonTags)),
-    ]);
+    ]).filter(a => !('event' in a && singleRefEvents.includes(a.event)));
   });
   readonly groupedActions = computed(() => groupBy(this.actions(), a => this.label(a)));
+  readonly visibleActions = computed(() => resolveActions(this.groupedActions(), this.store.hotkey()));
   readonly batchRunning = signal(false);
   readonly batchProgress = signal(0);
   readonly batchTotal = signal(0);
@@ -209,7 +212,7 @@ export class BulkComponent {
 
   toggle() {
     this.toggled = !this.toggled;
-    this.store.eventBus.fire(this.toggled ? 'toggle-all-open' : 'toggle-all-closed');
+    this.bus.fire(this.toggled ? 'toggle-all-open' : 'toggle-all-closed');
   }
 
   get downloadExts() {
@@ -252,8 +255,13 @@ export class BulkComponent {
     return this.batch$<Ref>(ref => this.ts.create(tag, ref.url, ref.origin!));
   }
 
-  doAction$ = (as: Action[]) => () => {
-    return this.batch$<Ref>(ref => this.acts.apply$(as.filter(a => this.showAction(ref, a)), ref));
+  doAction$ = (label: string) => () => {
+    const hotkey = this.store.hotkey();
+    const group = this.groupedActions()[label] || [];
+    return this.batch$<Ref>(ref => {
+      const resolved = resolveActions({ [label]: group.filter(a => this.showAction(ref, a)) }, hotkey);
+      return resolved.length ? this.acts.apply$(resolved[0].actions, ref) : of(null);
+    });
   }
 
   showAction(ref: Ref, a: Action) {

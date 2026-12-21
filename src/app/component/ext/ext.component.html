@@ -1,8 +1,8 @@
 <div class="link" [class.remote]="!local()">
   @if (preview(); as p) {
-    <a [routerLink]="['/tag', extLink()]" [appTitle]="ext()">{{ p.name || '#' + p.tag }}</a>
+    <a [routerLink]="['/tag', link() || extLink()]" [queryParams]="queryParams()" [appTitle]="ext()">{{ p.name || '#' + p.tag }}</a>
   } @else {
-    <a [routerLink]="['/tag', extLink()]" [appTitle]="ext()">{{ ext().name || template()?.name || plugin()?.name || '#' + ext().tag }}</a>
+    <a [routerLink]="['/tag', link() || extLink()]" [queryParams]="queryParams()" [appTitle]="ext()">{{ ext().name || template()?.name || plugin()?.name || '#' + ext().tag }}</a>
   }
   @if (ext().name) {
     <span class="host">({{ qualifiedTag() }})</span>
@@ -50,6 +50,9 @@
     @if (store.account.mod || writeAccess()) {
       <app-confirm-action [action]="delete$" i18n>delete</app-confirm-action>
     }
+    @if (ext().modified) {
+      <app-action-list [entity]="ext()" type="ext" (error)="serverError.set($event)" />
+    }
   }
   @if (store.account.user && ext().upload) {
     <a class="fake-link" (click)="upload()" i18n>upload</a>
@@ -86,6 +89,9 @@
   </span>
   </form>
 } @else if (viewSource()) {
+  @for (e of serverError(); track e) {
+    <div class="error">{{ e }}</div>
+  }
   <form class="form" [formGroup]="editForm()">
     <app-ext-form [group]="editForm()" [ext]="ext()" />
   </form>

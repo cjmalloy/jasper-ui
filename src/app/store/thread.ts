@@ -40,6 +40,8 @@ export class ThreadStore {
     stream: ({ params }) => this.refs.page(params),
   });
 
+  /** True while the first page is loading. */
+  readonly loading = computed(() => this.first.isLoading());
   readonly error = linkedSignal<HttpErrorResponse | undefined>(() => this.first.error() as HttpErrorResponse | undefined);
   /** Pages loaded so far. Reset when the args change. */
   readonly pages = linkedSignal<Page<Ref>[]>(() => {
@@ -71,18 +73,18 @@ export class ThreadStore {
     return this.pages().length < this.pages()[0].page.totalPages;
   });
 
-  private loading?: Subscription;
+  private request?: Subscription;
 
   /**
    * Load the comment thread for the given args until the calling component is destroyed.
    * Must be called in an injection context.
    */
   watch(args: () => ThreadArgs | undefined) {
-    this.loading?.unsubscribe();
+    this.request?.unsubscribe();
     this.source.set(args);
     inject(DestroyRef).onDestroy(() => {
       if (this.source() !== args) return;
-      this.loading?.unsubscribe();
+      this.request?.unsubscribe();
       this.source.set(() => undefined);
     });
   }
@@ -94,7 +96,7 @@ export class ThreadStore {
   loadMore() {
     const args = this.args();
     if (!args) return;
-    this.loading = this.refs.page({ ...args, page: this.pages().length }).pipe(
+    this.request = this.refs.page({ ...args, page: this.pages().length }).pipe(
       catchError((err: HttpErrorResponse) => {
         if (this.args() === args) this.error.set(err);
         return EMPTY;
@@ -117,7 +119,7 @@ export class ThreadStore {
       args.size = 20;
       args.page = Math.floor(existing / 20);
     }
-    this.loading = this.refs.page(args).pipe(
+    this.request = this.refs.page(args).pipe(
       catchError((err: HttpErrorResponse) => {
         if (this.args() === current) this.error.set(err);
         return EMPTY;

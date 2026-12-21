@@ -29,6 +29,14 @@ describe('InlineTagComponent', () => {
     expect(component).toBeTruthy();
   });
 
+  it('focuses the tag field during the click so iOS opens the keyboard', () => {
+    const el: HTMLElement = fixture.nativeElement;
+    el.querySelector<HTMLElement>('a')!.click();
+    const input = el.querySelector('input');
+    expect(input).toBeTruthy();
+    expect(document.activeElement).toBe(input);
+  });
+
   it('prefers a plugin over a template with the same tag', () => {
     vi.useFakeTimers();
     vi.spyOn(component['exts'], 'page').mockReturnValue(of({

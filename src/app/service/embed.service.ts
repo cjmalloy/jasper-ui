@@ -10,7 +10,7 @@ import { Ref, RefPageArgs, RefSort } from '../model/ref';
 import { wikiUriFormat } from '../mods/org/wiki';
 import { OembedStore } from '../store/oembed';
 import { Store } from '../store/store';
-import { createEmbed, createLens, createLink, createRef, dataUrl, embedUrl, listenToIframe, parseSrc, setIframeSrc } from '../util/embed';
+import { createEmbed, createExt, createLens, createLink, createRef, dataUrl, embedUrl, listenToIframe, parseSrc, setIframeSrc } from '../util/embed';
 import { getArray, parseBookmarkParams } from '../util/http';
 import {
   assignSourceMap,
@@ -185,8 +185,8 @@ export class EmbedService {
    * Load KaTeX on first use. Until it has loaded LaTeX renders as text.
    */
   loadKatex(): Promise<void> {
-    return katexLoaded ??= import('marked-katex-extension').then(m => {
-      marked.use(gatedKatex(m.default));
+    return katexLoaded ??= import('../util/katex').then(m => {
+      marked.use(gatedKatex(m.markedKatex));
     });
   }
 
@@ -441,6 +441,8 @@ export class EmbedService {
           return `<div class="loading inline-ref" title="${escapeHtml(token.title || '')}">${escapeHtml(token.href)}</div>`;
         } else if (token.text?.trim() === '+') {
           return `<span class="toggle toggle-embed" title="${escapeHtml(token.href)}"><span class="toggle-plus">＋</span></span>`;
+        } else if (token.text?.trim() === '-') {
+          return `<span class="toggle toggle-embed toggle-expanded" title="${escapeHtml(token.href)}"><span class="toggle-x">✕</span></span>`;
         } else {
           return `<div class="loading inline-embed" title="${escapeHtml(token.title || '')}">${escapeHtml(token.href)}</div>`;
         }
@@ -527,6 +529,22 @@ export class EmbedService {
     const subscriptions: Subscription[] = [];
     host.querySelectorAll<HTMLElement>('.inline-ref').forEach(t => {
       const url = t.textContent || '';
+      // tag:/ URLs may be Refs, only tag pages are shown as cards
+      if (this.editor.getUrlType(url) === 'tag' && !/^(unsafe:)?tag:\//i.test(url)) {
+        const query = this.editor.getQuery(url);
+        // Keep the bookmark filters for the card link
+        const search = url.includes('?') ? url.substring(url.indexOf('?') + 1).split('#')[0] : '';
+        // Null prototype, so any parameter name works
+        let params: Record<string, string[]> | undefined;
+        for (const [k, v] of new URLSearchParams(search)) (params ??= Object.create(null) as Record<string, string[]>)[k] = [...params[k] || [], v];
+        subscriptions.push(this.exts.getCachedExt(query).pipe(
+          catchError(() => of(this.exts.defaultExt(query))),
+        ).subscribe(ext => {
+          this.insert(t, createExt(vc, ext, params, query).location.nativeElement);
+          t.remove();
+        }));
+        return;
+      }
       subscriptions.push(this.refs.getCurrent(this.editor.getRefUrl(url)).pipe(
         retry(1),
         catchError(() => of(null)),
@@ -608,9 +626,10 @@ export class EmbedService {
    * Wire up a toggle button with plus and x faces.
    * @param t toggle element
    * @param expand called to expand, must call done with the inserted element
+   * @param open expand immediately
    * @return cleanup function
    */
-  private toggle(t: HTMLElement, expand: (done: (el?: Node) => void) => Subscription | void) {
+  private toggle(t: HTMLElement, expand: (done: (el?: Node) => void) => Subscription | void, open = false) {
     t.innerHTML = '<span class="toggle-plus">＋</span><span class="toggle-x" style="display: none">✕</span>';
     const plus = t.querySelector<HTMLElement>('.toggle-plus')!;
     const x = t.querySelector<HTMLElement>('.toggle-x')!;
@@ -650,6 +669,7 @@ export class EmbedService {
       }
     };
     t.addEventListener('click', onClick);
+    if (open) onClick();
     return () => {
       t.removeEventListener('click', onClick);
       loading?.unsubscribe();
@@ -724,7 +744,7 @@ export class EmbedService {
             done(createLens(vc, params, page, this.editor.getQuery(url), ext, args).location.nativeElement));
         }
         return this.refOrWarning$(url, vc, true).subscribe(el => done(el));
-      }));
+      }, t.classList.contains('toggle-expanded')));
     });
     return () => cleanup.forEach(fn => fn());
   }

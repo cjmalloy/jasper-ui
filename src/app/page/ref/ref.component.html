@@ -66,6 +66,12 @@
        i18n-title title="Versions"
        i18n>versions</a>
   }
+  @if (store.hotkey() && !responses() && store.view.current() !== 'ref/responses') {
+    <a routerLink="responses" [queryParams]="internalResponsesParams()" routerLinkActive="current-tab"
+       (click)="internalResponses($event)"
+       i18n-title title="Responses"
+       i18n>responses</a>
+  }
 </app-tabs>
 <app-sidebar [ext]="store.view.viewExt()"
              [tag]="store.view.tag()"
@@ -74,7 +80,7 @@
   @if (parentUrl()) {
     @if (parent(); as parent) {
       <app-ref class="print-hide"
-               [class.thread]="thread()"
+               [class.thread]="parentThreadStyle()"
                [class.parent-ref]="true"
                [ref]="parent"
                [showToggle]="false"
@@ -82,7 +88,7 @@
                (copied)="reload()" />
     } @else {
       <div class="ref list-item parent-ref parent-placeholder print-hide"
-           [class.thread]="thread()"
+           [class.thread]="parentThreadStyle()"
            [class.unavailable]="parentFailed() === parentUrl()">
         <div class="link">
           <a [routerLink]="['/ref', parentUrl()]">{{ parentUrl() }}</a>
@@ -106,11 +112,11 @@
     }
   }
   <app-ref #ref class="full-page"
-           [class.thread]="thread()"
+           [class.thread]="threadStyle()"
            [ref]="store.view.ref()"
-           [showToggle]="!thread()"
-           [expandInline]="!config.mobile() || !!thread()"
-           [expanded]="expandedOnLoad() || !!thread()"
+           [showToggle]="!threadStyle()"
+           [expandInline]="!config.mobile() || threadStyle()"
+           [expanded]="expandedOnLoad() || threadStyle()"
            (copied)="reload()" />
   @if (newResponses()) {
     <div class="warning print-hide" i18n>

@@ -98,6 +98,16 @@ describe('SidebarComponent', () => {
     expect(component.inSubs()).toBe(true);
   });
 
+  it('should bookmark the all page only with a filter', () => {
+    const store = TestBed.inject(Store);
+    fixture.componentRef.setInput('tag', '@*');
+    store.view.route.url.set('/tag/@*?pageSize=20');
+    expect(component.bookmarkParams()).toBe('');
+
+    store.view.route.url.set('/tag/@*?filter=query/science&pageSize=20');
+    expect(component.bookmark()).toBe('@*?filter=query/science');
+  });
+
   it('should not split the submit button for a single plugin', () => {
     fixture.componentRef.setInput('group', [{ tag: '+plugin/secret', config: { submit: 'secret' } }]);
     expect(component.pluginSubmits()).toEqual([]);

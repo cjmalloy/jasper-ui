@@ -33,6 +33,7 @@ export function typeGroups(): [string, [string, string][]][] {
       ['integer', $localize`Integer`],
       ['range', $localize`Slider`],
       ['duration', $localize`Duration`],
+      ['map', $localize`Integer Map`],
     ]],
     [$localize`Date and Time`, [
       ['date', $localize`Date`],
@@ -69,6 +70,7 @@ export function typeGroups(): [string, [string, string][]][] {
       ['selectors', $localize`Tag Selectors`],
       ['tagOriginSelector', $localize`Tag or Origin Selector`],
       ['tagOriginSelectors', $localize`Tag or Origin Selectors`],
+      ['tagOriginSelectorMap', $localize`Tag or Origin Selector Map`],
       ['plugin', $localize`Plugin`],
       ['template', $localize`Template`],
       ['stencil', $localize`Stencil`],
@@ -91,6 +93,13 @@ export function typeGroups(): [string, [string, string][]][] {
       ['bbox', $localize`Bounding Box`],
       ['geometries', $localize`Features (Points, Lines, Polygons)`],
       ['geo-style', $localize`Map Style`],
+    ]],
+    [$localize`Tag Page`, [
+      ['sorts', $localize`Sorts`],
+      ['filters', $localize`Filters`],
+      ['theme', $localize`Theme`],
+      ['themes', $localize`Custom Themes`],
+      ['modmail', $localize`Modmail`],
     ]],
     [$localize`Other`, [
       ['formly', $localize`Form`],
@@ -117,7 +126,7 @@ export function typeOptions(names: string[]): { value: string, label: string, gr
 /**
  * Field types which have the form-field wrapper, but ignore the placeholder.
  */
-const NO_PLACEHOLDER_TYPES = ['range', 'checkbox', 'radio', 'multicheckbox', 'location', 'bbox', 'code'];
+const NO_PLACEHOLDER_TYPES = ['range', 'checkbox', 'radio', 'multicheckbox', 'location', 'bbox', 'code', 'sorts', 'filters', 'theme', 'themes'];
 
 /**
  * How a field type is rendered, to show only the builder options it uses.

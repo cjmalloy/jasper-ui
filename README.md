@@ -55,6 +55,7 @@ Markdown editor with support for rendering both markdown and HTML.
 * Links of the form `![+](www.example.com)` will add a toggle button that will expand to show the contents
   of the Ref if it exists, or attempt to show the content directly if it is an image, audio, video, and embeddable
   sites.
+* Links of the form `![-](www.example.com)` are the same as `![+]`, but start expanded.
 * Links of the form `![](/tag/query)` will add results of a tag query inline.
 
 
@@ -151,7 +152,34 @@ source of this Ref is the URL to be reposted.
 30. **AI:** Send Refs to an AI for responses, including images, audio, video, and PDFs.
 Includes support for DALL·E and Neo Banana image generation, a Navi chat assistant,
 automatic summarization, and translation. Configurable LLM settings with optional web search
-context.
+context. In **Settings → Setup → config**, edit a mod's admin settings alongside its default
+values. Navi merges `plugin/llm` defaults, the admin-only `plugin/delta/ai/navi.config.llm`
+overrides, and the Ref's `plugin/llm` settings in that order. Navi and AI prompts with explicit permissions
+can call Jasper under `/api/v1/` and `/pub/api/v1/`. Writes under `/api/v1/` send a
+matching CSRF cookie and header, since the script is not a browser.
+The `jasper_docs` tool returns condensed YAML docs for those endpoints, inlined in `tools.ts`.
+By default tools have the access of an anonymous request, so the server's
+`JASPER_DEFAULT_ROLE` and default access lists are the floor for every tool call; the
+development Compose files set `ROLE_ADMIN` and should not be used with tools. Set `role`, `read`, `write`, `tagRead`, and `tagWrite`
+for restricted grants capped at the author's permissions. Only the AI and Navi admin forms
+control the `User-Tag` sent to Jasper. **Inherit user tag** (`inheritUserTag`) lets the AI
+act on the author's behalf with all of the author's permissions. Turn it off to select a fixed
+`+user/...` or `_user/...` account (`aiUserTag`) instead. Jasper grants the full permissions
+of the selected account, and permission requests are disabled. Since anyone who can add
+the author's user tag to a Ref can prompt as that author, only inherit the user tag when user tags
+are not shared. Leave both options unset to use restricted grants.
+Use a least-privileged account: tool results are sent to the provider and can appear in replies.
+Extra Refs and Exts returned in the AI bundle are saved through the same
+capped `jasper` tool, and failures are attached as logs.
+The model can call `request_auth` before making a Jasper call or after a denial.
+Denied calls return the error and suggested permissions, but the model decides
+which permissions to request, if any. Only `request_auth`
+adds `plugin/llm/request` to the original prompt; it never grants access. In the plugin UI
+on that prompt, the author can choose **OK** to merge the listed permissions into the Ref's `plugin/llm`
+settings or **Cancel** to dismiss the request without changing permissions. Set
+`plugin/llm.config.askPermission` to `false` to return only the error and disable `request_auth`.
+Stored Responses conversations resume from the private `_plugin/ai` on the parent reply
+only when the author, AI configuration, and permission scope match.
 31. **Delta:** Apply server-side scripts to transform Refs. Includes a scheduler for running
 scripts on configurable intervals.
 32. **RSS/Atom Feed:** Import entries from an RSS or Atom feed. The feed will be scraped on an
@@ -195,30 +223,19 @@ each row. Chord lines above and lyrics or other annotations below a staff stay a
 Chord sheets are supported too: chords stay above their lyrics as lines reflow, and section
 headers, chord fingerings and lines wrapped by copy and paste are recognized. Prints cleanly.
 
-### Mod Libraries
-Mods can share libraries without patching the client. Bundled libraries are loaded on demand from
-the client's own lazy chunks: `d3`, `hls.js`, `jsqr`, `jszip`, `katex`, `luxon`, `prismjs` and `xlsx`.
-Mods can also load their own scripts from a Ref (fetched through the API proxy, so no CSP changes are
-needed) or from a URL (which must be allowed by `CSP_CONNECT_SRC`). Scripts are run as CommonJS, where
-`require()` resolves libraries that have already loaded. A `name` can only be registered once, and
-bundled names cannot be replaced. Names cannot include a version (ex. `d3@7`).
+### Mod API
+Mod scripts can use the `window.jasper` global, which is set before mods load:
 
-```js
-const d3 = await jasper.lib('d3@7'); // optional major version check
-const lodash = await jasper.lib({ ref: 'cache:...', integrity: 'sha384-...', name: 'lodash' });
-const chart = await jasper.lib([{ url: 'https://example.com/chart.js' }, { ref: 'cache:...' }]); // fallbacks
-jasper.libSync('d3'); // undefined if not loaded yet
-jasper.libs(); // { d3: '7.9.2', ... }
-```
-
-In Handlebars templates, `{{lib 'name'}}` starts loading a library and returns a
-stand-in that forwards to it once loaded. Use it inside `{{defer}}`, which waits for loading
-libraries. To use a library synchronously, list it in the Plugin or Template `config.libs` to load it
-before snippets run:
-
-```json
-{ "libs": ["d3@7", { "ref": "cache:...", "integrity": "sha384-...", "name": "lodash" }] }
-```
+| Field     | Description                                                                                         |
+|-----------|-----------------------------------------------------------------------------------------------------|
+| `lib`     | Load shared libraries                              .                                                |
+| `libSync` | Get a library that has already loaded, or `undefined`.                                              |
+| `libs`    | Versions of the loaded libraries, by name.                                                          |
+| `config`  | Client config, such as the `api` URL.                                                               |
+| `store`   | App state as Angular signals, such as `store.account` and `store.origins`.                          |
+| `bus`     | Fire app events.                                                                                    |
+| `actions` | UI operations which fire events and refresh views, such as `event`, `tag`, `respond` and `download`. |
+| `api`     | Raw server API: `refs`, `exts`, `users`, `plugins`, `templates`, `tagging`, `fn`, `origins`, `proxy`, `graph`, `backups` and `profiles`. |
 
 ## Coming Soon
 1. **Voting:** Enables voting and sorting by vote when installed. Requires additions to the user

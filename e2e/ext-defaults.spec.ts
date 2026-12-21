@@ -178,4 +178,14 @@ test.describe.serial('Ext defaults', () => {
     await expect.poll(() => dialogs).toEqual(['Discard draft?']);
     await expect(page).toHaveURL(/\/ext\/config\/home/);
   });
+
+  test('shows the tag page fields in the setup config', async ({ page }) => {
+    await page.goto('/settings/setup?debug=ADMIN', { waitUntil: 'networkidle' });
+    await page.locator('.mod-row').filter({ has: page.locator('#mod-root') }).locator('.mod-config-link').click();
+    const panel = page.locator('.mod-config-panel');
+    await expect(panel.locator('.default-sort-create')).toBeVisible();
+    await expect(panel.locator('.default-filter-create')).toBeVisible();
+    await expect(panel.locator('.theme-field select')).toBeVisible();
+    await expect(panel.locator('.themes-field details')).toBeVisible();
+  });
 });

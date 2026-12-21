@@ -60,6 +60,11 @@ export class QueryComponent {
   }));
 
   readonly query = input('');
+
+  /**
+   * URL of the Ref whose responses are being queried.
+   */
+  readonly refUrl = computed(() => this.store.view.current()?.startsWith('ref/') ? this.store.view.url() : '');
   readonly editor = viewChild<ElementRef<HTMLInputElement>>('editor');
 
   constructor() {
@@ -133,7 +138,9 @@ export class QueryComponent {
       .replace(/\(\|+/g, '(')
       .replace(/\|+\)/g, ')')
       .replace(/^\|+|\|+$/g, '');
-    if (this.store.view.current() === 'tags') {
+    if (this.refUrl()) {
+      this.router.navigate(['/ref', this.refUrl(), 'responses'], { queryParams: { query: query && query !== '@*' ? query : null, pageNumber: null }, queryParamsHandling: 'merge' });
+    } else if (this.store.view.current() === 'tags') {
       this.router.navigate(['/tags', query], { queryParams: { pageNumber: null }, queryParamsHandling: 'merge' });
     } else {
       this.router.navigate(['/tag', query], { queryParams: { pageNumber: null }, queryParamsHandling: 'merge' });

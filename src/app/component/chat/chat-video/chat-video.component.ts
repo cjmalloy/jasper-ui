@@ -87,6 +87,7 @@ export class ChatVideoComponent {
           return;
         }
         let transferred = false;
+        // TODO: This makes the whole user response public just so others can see the lobby tag
         this.ts.respond(['public', 'plugin/user/lobby'], this.url())
           .pipe(
             takeUntilDestroyed(this.destroyRef),

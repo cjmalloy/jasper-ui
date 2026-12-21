@@ -46,7 +46,7 @@ describe('RefPage', () => {
     vi.spyOn(component['refs'], 'count').mockReturnValue(EMPTY);
     vi.spyOn(component['stomp'], 'watchRef').mockReturnValue(updates);
     vi.spyOn(component['stomp'], 'watchResponse').mockReturnValue(EMPTY);
-    const refresh = vi.spyOn(component.store.eventBus, 'refresh');
+    const refresh = vi.spyOn(component.bus, 'refresh');
 
     component.reload(url);
     updates.next({
@@ -79,11 +79,13 @@ describe('RefPage', () => {
     const placeholder = () => fixture.nativeElement.querySelector('.parent-placeholder');
     expect(placeholder()).toBeTruthy();
     expect(placeholder().classList).not.toContain('unavailable');
+    expect(placeholder().classList).not.toContain('thread');
     expect(placeholder().querySelector('.link a').textContent).toBe(parent);
 
     top.error({ status: 404 });
     fixture.detectChanges();
     expect(placeholder().classList).toContain('unavailable');
+    expect(placeholder().classList).not.toContain('thread');
     expect(component.store.view.ref()?.url).toBe(url);
   });
 

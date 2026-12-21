@@ -18,6 +18,7 @@ import { Store } from '../../store/store';
 import { downloadTag } from '../../util/download';
 import { controlState, scrollToFirstInvalid } from '../../util/form';
 import { printError } from '../../util/http';
+import { ActionListComponent } from '../action/action-list/action-list.component';
 import { ConfirmActionComponent } from '../action/confirm-action/confirm-action.component';
 import { InlineButtonComponent } from '../action/inline-button/inline-button.component';
 import { LoadingComponent } from '../loading/loading.component';
@@ -26,7 +27,7 @@ import { LoadingComponent } from '../loading/loading.component';
   selector: 'app-template',
   templateUrl: './template.component.html',
   styleUrls: ['./template.component.scss'],
-  imports: [FloatingDirective, 
+  imports: [ActionListComponent, FloatingDirective, 
     RelativePipe,FakeLinkDirective, RouterLink, ConfirmActionComponent, InlineButtonComponent, ReactiveFormsModule, TemplateFormComponent, LoadingComponent, DiffComponent],
   host: {
     '[attr.tabindex]': '0',

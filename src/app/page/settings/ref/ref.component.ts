@@ -8,6 +8,7 @@ import { ModService } from '../../../service/mod.service';
 import { QueryStore } from '../../../store/query';
 import { Store } from '../../../store/store';
 import { getArgs } from '../../../util/query';
+import { BusService } from '../../../service/bus.service';
 
 @Component({
   selector: 'app-settings-ref-page',
@@ -20,6 +21,7 @@ export class SettingsRefPage implements HasChanges {
   private admin = inject(AdminService);
   private auth = inject(AuthzService);
   store = inject(Store);
+  bus = inject(BusService);
   query = inject(QueryStore);
 
 
@@ -34,7 +36,7 @@ export class SettingsRefPage implements HasChanges {
   });
   readonly plugin = computed(() => this.plugins()[0]);
   readonly writeAccess = computed(() => this.plugins().some(p => this.auth.canAddTag(p.tag)) || this.auth.canAddTag(this.store.view.settingsTag()));
-  readonly hasDefaults = computed(() => this.plugins().some(p => p.config?.hasDefaults));
+  readonly defaults = computed(() => this.plugins().filter(p => p.config?.defaultsEvent));
   readonly hasClearCache = computed(() => this.plugins().find(p => p.config?.hasClearCache)?.config?.hasClearCache);
   readonly settingsQuery = computed(() => {
     const remotes = this.store.view.showRemotes();
@@ -69,17 +71,13 @@ export class SettingsRefPage implements HasChanges {
   }
 
   loadDefaults() {
-    for (const p of this.plugins().filter(p => p.config?.hasDefaults)) {
-      if (!p.config?.defaultsConfirm || confirm(p.config.defaultsConfirm)) {
-        this.store.eventBus.fire(p.tag + ':defaults');
-      }
-    }
+    for (const p of this.defaults()) this.admin.loadDefaults(p);
   }
 
   clearCache() {
     for (const p of this.plugins().filter(p => p.config?.hasClearCache)) {
       if (!p.config?.clearCacheConfirm || confirm(p.config.clearCacheConfirm)) {
-        this.store.eventBus.fire(p.tag + ':clear-cache');
+        this.bus.fire(p.tag + ':clear-cache');
       }
     }
   }

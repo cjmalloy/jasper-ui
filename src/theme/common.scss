@@ -47,6 +47,10 @@ body.fullscreen {
   & > .cdk-overlay-container {
     display: block;
   }
+  // Drag previews are appended to the body
+  & > .cdk-drag-preview {
+    display: revert-layer;
+  }
 }
 
 .cdk-overlay-backdrop.hide {
@@ -1395,22 +1399,25 @@ formly-field-geometries .geometry-item > formly-field > formly-group {
   max-width: 600px;
 }
 
-.form:has(.fill-editor > :is(textarea, ngx-monaco-editor)) {
+.form:has(.fill-editor > :is(textarea, ngx-monaco-editor, app-wysiwyg)) {
   min-width: min-content;
 }
 
-.form:has(.fill-editor > :is(textarea, ngx-monaco-editor):is([style^="width"], [style*=" width"], [style*=";width"])) {
+.form:has(.fill-editor > :is(textarea, ngx-monaco-editor, app-wysiwyg):is([style^="width"], [style*=" width"], [style*=";width"])) {
   width: fit-content;
   max-width: none;
 }
 
 .fill-editor {
   & > textarea,
-  & > ngx-monaco-editor {
+  & > ngx-monaco-editor,
+  & > app-wysiwyg,
+  & > .wysiwyg-placeholder {
     width: 100%;
     min-width: min(504px, 100vw - 32px);
   }
-  & > ngx-monaco-editor {
+  & > ngx-monaco-editor,
+  & > app-wysiwyg {
     contain: inline-size;
   }
 }
@@ -1648,6 +1655,25 @@ formly-list-section .form-array:not(:nth-child(2)) > formly-field > formly-group
   .field,
   button {
     visibility: hidden;
+  }
+}
+
+formly-field-theme > select {
+  justify-self: start;
+}
+
+// Custom Themes toggle on the same line as the theme select before it
+formly-field:has(> formly-wrapper-form-field > formly-field-theme) + formly-field > formly-wrapper-form-field:has(> formly-field-themes) {
+  & > label {
+    display: none;
+  }
+  details.mini {
+    grid-column: 2;
+  }
+  details.mini:not([open]) {
+    justify-self: end;
+    float: none;
+    margin-top: -32px !important;
   }
 }
 
@@ -2203,7 +2229,7 @@ formly-field-radio, formly-field-multicheckbox {
   }
 }
 
-.hotkey .action.force-delete .fake-link {
+.hotkey .action.hotkey-action .fake-link {
   color: var(--active) !important;
 }
 
@@ -2658,6 +2684,7 @@ footer {
 ngx-monaco-editor,
 ngx-monaco-diff-editor {
   position: relative;
+  box-sizing: border-box;
   border: 1px solid var(--border-accent);
   border-radius: 4px;
   .overflow-guard, .monaco-editor {

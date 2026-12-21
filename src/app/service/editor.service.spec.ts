@@ -8,6 +8,7 @@ import { Marked } from 'marked';
 import { firstValueFrom, Subject } from 'rxjs';
 import { AdminService } from './admin.service';
 import { ExtService } from './api/ext.service';
+import { ConfigService } from './config.service';
 
 import { EditorService } from './editor.service';
 
@@ -71,6 +72,20 @@ describe('EditorService', () => {
     const name = async (tag: string) => (await firstValueFrom(service.getTagPreview(tag)))?.name;
     expect(await name('+plugin/secret/key')).toBe('Secret / +key');
     expect(await name('_plugin/secret/key')).toBe('Secret / _key');
+  });
+
+  it('should treat tag:/ and /tag/ URLs as tag queries', () => {
+    vi.spyOn(TestBed.inject(ConfigService), 'base', 'get').mockReturnValue('http://localhost/');
+    expect(service.getUrlType('/tag/science')).toBe('tag');
+    expect(service.getUrlType('tag:/science')).toBe('tag');
+    expect(service.getUrlType('tag:/science?view=kanban')).toBe('tag');
+    expect(service.getUrlType('/ref/x')).toBe('ref');
+    expect(service.getQuery('tag:/science?view=kanban')).toBe('science');
+    expect(service.getQuery('/tag/science?view=kanban')).toBe('science');
+    expect(service.getQuery('tag:/science%7Cmath')).toBe('science|math');
+    expect(service.getQuery('/tag/science,math?view=carousel')).toBe('science|math');
+    expect(service.getQuery('http://localhost/tag/(science,math):!funny?view=carousel')).toBe('(science|math):!funny');
+    expect(service.getQuery('tag:/science%2Cmath')).toBe('science|math');
   });
 
   describe('HTML to Markdown', () => {

@@ -1,4 +1,17 @@
+:host {
+  display: block;
+}
+
+app-list-editor {
+  display: block;
+  margin: 4px 0;
+}
+
 app-code {
   display: block;
   margin-top: 8px;
+}
+
+fieldset {
+  display: contents;
 }

@@ -32,7 +32,6 @@ import {
   Visibility,
   visible
 } from '../../model/tag';
-import { deleteNotice } from '../../mods/delete';
 import { getMailbox, mailboxes, mapRemoteOrigin } from '../../mods/mailbox';
 import { score } from '../../mods/vote';
 import { RelativePipe } from '../../pipe/relative.pipe';
@@ -47,14 +46,15 @@ import { Store } from '../../store/store';
 import { ThreadStore } from '../../store/thread';
 import { authors, formatAuthor, interestingTags } from '../../util/format';
 import { getScheme } from '../../util/http';
+import { printElement } from '../../util/print';
 import { addPluginResponse, hasTag, hasUserUrlResponse, pluginResponses, removeTag, tagOrigin } from '../../util/tag';
 import { ActionListComponent } from '../action/action-list/action-list.component';
-import { ConfirmActionComponent } from '../action/confirm-action/confirm-action.component';
 import { InlineTagComponent } from '../action/inline-tag/inline-tag.component';
 import { ViewerComponent } from '../viewer/viewer.component';
 import { CommentEditComponent } from './comment-edit/comment-edit.component';
 import { CommentReplyComponent } from './comment-reply/comment-reply.component';
 import { CommentThreadComponent } from './comment-thread/comment-thread.component';
+import { BusService } from '../../service/bus.service';
 
 @Component({
   selector: 'app-comment',
@@ -69,7 +69,6 @@ import { CommentThreadComponent } from './comment-thread/comment-thread.componen
     RouterLink,
     TitleDirective,
     CommentEditComponent,
-    ConfirmActionComponent,
     InlineTagComponent,
     ActionListComponent,
     CommentReplyComponent,
@@ -78,6 +77,7 @@ import { CommentThreadComponent } from './comment-thread/comment-thread.componen
 export class CommentComponent implements HasChanges {
   admin = inject(AdminService);
   store = inject(Store);
+  bus = inject(BusService);
   thread = inject(ThreadStore);
   private auth = inject(AuthzService);
   private refs = inject(RefService);
@@ -92,6 +92,7 @@ export class CommentComponent implements HasChanges {
   readonly replyComponent = viewChild<CommentReplyComponent>('replyComponent');
   readonly editComponent = viewChild<CommentEditComponent>('editComponent');
   readonly threadComponent = viewChild<CommentThreadComponent>('threadComponent');
+  readonly viewer = viewChild<ViewerComponent>('viewer');
 
   readonly refInput = input.required<Ref>({ alias: 'ref' });
   readonly ref = linkedSignal(() => this.refInput());
@@ -106,7 +107,9 @@ export class CommentComponent implements HasChanges {
   newComments$ = new Subject<Ref | undefined>();
   readonly icons = computed(() => uniqueConfigs(sortOrder(this.admin.getIcons(this.ref().tags, this.ref().plugins, getScheme(this.ref().url)))));
   readonly actions = computed(() => uniqueConfigs(sortOrder(this.admin.getActions(this.ref().tags, this.ref().plugins))));
+  readonly advancedActions = computed(() => uniqueConfigs(sortOrder(this.admin.getAdvancedActions(this.ref().tags, this.ref().plugins))));
   readonly groupedActions = computed(() => groupBy(this.actions().filter(a => this.showAction(a)), a => (a as any)[this.label(a)]));
+  readonly groupedAdvancedActions = computed(() => groupBy(this.advancedActions().filter(a => this.showAction(a)), a => (a as any)[this.label(a)]));
   readonly collapsed = linkedSignal(() => !this.store.local.isRefToggled('comment:' + this.ref().url, true));
   readonly replying = linkedSignal({ source: this.refInput, computation: () => false });
   readonly editing = linkedSignal({ source: this.ref, computation: () => false });
@@ -120,17 +123,11 @@ export class CommentComponent implements HasChanges {
       this.ref();
       untracked(() => this.init());
     });
-    this.store.eventBus.events.pipe(takeUntilDestroyed()).subscribe(event => {
-      if (event.event === 'refresh') {
-        if (this.ref()?.url && this.store.eventBus.isRef(event, this.ref())) {
-          if (event.ref) this.ref.set(event.ref);
-        }
-      }
-      if (event.event === 'error') {
-        if (this.ref()?.url && this.store.eventBus.isRef(event, this.ref())) {
-          this.serverError.set(event.errors);
-        }
-      }
+    this.bus.on('refresh').pipe(takeUntilDestroyed()).subscribe(event => {
+      if (this.ref()?.url && this.bus.isRef(event, this.ref()) && event.ref) this.ref.set(event.ref);
+    });
+    this.bus.on('errors').pipe(takeUntilDestroyed()).subscribe(event => {
+      if (this.ref()?.url && this.bus.isRef(event, this.ref())) this.serverError.set(event.errors || []);
     });
     this.newComments$.pipe(
       takeUntilDestroyed(),
@@ -286,7 +283,7 @@ export class CommentComponent implements HasChanges {
 
   tag$ = (tag: string) => {
     this.serverError.set([]);
-    return this.store.eventBus.runAndReload$(this.ts.create(tag, this.ref().url, this.ref().origin!), this.ref());
+    return this.bus.runAndReload$(this.ts.create(tag, this.ref().url, this.ref().origin!), this.ref());
   }
 
   visible(v: Visibility) {
@@ -319,6 +316,11 @@ export class CommentComponent implements HasChanges {
 
   showAction(a: Action) {
     if (!this.visible(a)) return false;
+    if ('event' in a) {
+      if (a.event === 'download' || a.event === 'download:media' || a.event === 'copy') return false;
+      if (a.event === 'delete' && !this.store.account.mod && !this.taggingAccess()) return false;
+      if (a.event === 'force-delete' && !this.deleteAccess()) return false;
+    }
     if ('scheme' in a) {
       if (a.scheme !== getScheme(this.ref().url)) return false;
     }
@@ -352,7 +354,7 @@ export class CommentComponent implements HasChanges {
     }
     const updated = { ...ref, metadata: { ...ref.metadata, userUrls } };
     this.ref.set(updated);
-    this.store.eventBus.runAndRefresh(request, updated);
+    this.bus.runAndRefresh(request, updated);
   }
 
   voteDown() {
@@ -371,17 +373,14 @@ export class CommentComponent implements HasChanges {
     }
     const updated = { ...ref, metadata: { ...ref.metadata, userUrls } };
     this.ref.set(updated);
-    this.store.eventBus.runAndRefresh(request, updated);
+    this.bus.runAndRefresh(request, updated);
   }
 
-  forceDelete$ = () => {
-    const deleted = { ...deleteNotice(this.ref()), sources: this.ref().sources, tags: ['plugin/comment', 'plugin/delete', 'internal'] };
-    return this.store.eventBus.runAndReload$(this.refs.delete(this.ref().url, this.ref().origin), deleted);
-  }
-
-  delete$ = () => {
-    const deleted = { ...deleteNotice(this.ref()), sources: this.ref().sources, tags: ['plugin/comment', 'plugin/delete', 'internal'] };
-    return this.store.eventBus.runAndReload$(this.refs.update(deleted), deleted);
+  printViewer() {
+    if (this.editing()) return;
+    const viewer = this.viewer();
+    if (!viewer) return;
+    printElement(viewer.el.nativeElement, this.ref().title || this.ref().url);
   }
 
   loadMore() {

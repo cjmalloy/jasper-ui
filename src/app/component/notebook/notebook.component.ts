@@ -18,11 +18,11 @@ import { Page } from '../../model/page';
 import { Ref } from '../../model/ref';
 import { AccountService } from '../../service/account.service';
 import { RefService } from '../../service/api/ref.service';
-import { Store } from '../../store/store';
 import { LoadingComponent } from '../loading/loading.component';
 import { PageControlsComponent } from '../page-controls/page-controls.component';
 import { RefComponent } from '../ref/ref.component';
 import { NoteComponent } from './note/note.component';
+import { BusService } from '../../service/bus.service';
 
 @Component({
   selector: 'app-notebook',
@@ -38,7 +38,7 @@ import { NoteComponent } from './note/note.component';
 export class NotebookComponent implements HasChanges {
   private accounts = inject(AccountService);
   private router = inject(Router);
-  private store = inject(Store);
+  private bus = inject(BusService);
   private refs = inject(RefService);
 
   private destroyRef = inject(DestroyRef);
@@ -129,6 +129,6 @@ export class NotebookComponent implements HasChanges {
         return;
       }
     }
-    this.store.eventBus.refresh(ref);
+    this.bus.refresh(ref);
   }
 }

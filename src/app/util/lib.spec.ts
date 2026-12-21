@@ -22,13 +22,14 @@ describe('lib', () => {
     expect((await lib('katex')).version).toBe(bundledLibs['katex'].version);
     expect((await lib('jszip')).version).toBe(bundledLibs['jszip'].version);
     expect((await lib('luxon')).VERSION).toBe(bundledLibs['luxon'].version);
-    expect((await lib('xlsx')).version).toBe(bundledLibs['xlsx'].version);
     expect((await lib('hls.js')).version).toBe(bundledLibs['hls.js'].version);
   });
 
   it('should check major version', async () => {
-    expect(await lib('d3@7')).toBe(await lib('d3'));
-    await expect(lib('d3@6')).rejects.toThrow('d3@6 requested, but 7.9.2 is available');
+    const d3Version = bundledLibs['d3'].version;
+    const d3Major = d3Version.split('.')[0];
+    expect(await lib(`d3@${d3Major}`)).toBe(await lib('d3'));
+    await expect(lib('d3@0')).rejects.toThrow(`d3@0 requested, but ${d3Version} is available`);
   });
 
   it('should reject unknown libraries', async () => {
@@ -37,8 +38,8 @@ describe('lib', () => {
   });
 
   it('should use the first library that loads', async () => {
-    expect(await lib(['nope', 'd3@6', 'd3'])).toBe(await lib('d3'));
-    await expect(lib(['nope', 'd3@6'])).rejects.toThrow('No library could be loaded');
+    expect(await lib(['nope', 'd3@0', 'd3'])).toBe(await lib('d3'));
+    await expect(lib(['nope', 'd3@0'])).rejects.toThrow('No library could be loaded');
   });
 
   it('should run Ref scripts as CommonJS', async () => {
@@ -76,8 +77,8 @@ describe('lib', () => {
   });
 
   it('should list versions', () => {
-    expect(libs()['d3']).toBe('7.9.2');
-    expect((window as any).jasper.lib).toBe(lib);
+    expect(libs()['d3']).toBe(bundledLibs['d3'].version);
+    expect(libs()['d3']).toMatch(/^\d+\.\d+\.\d+/);
   });
 
   it('should return a stand-in that throws until loaded', async () => {

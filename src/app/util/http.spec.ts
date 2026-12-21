@@ -1,7 +1,27 @@
 import { banlistConfig } from '../mods/system/banlist';
-import { encodeBookmarkParams, fixUrl, getTitleFromFilename, parseBookmarkParams, stripParams } from './http';
+import { HttpErrorResponse } from '@angular/common/http';
+import { encodeBookmarkParams, fixUrl, getTitleFromFilename, parseBookmarkParams, printError, resolveUrl, stripParams } from './http';
 
 describe('HTTP Utils', () => {
+  describe('resolveUrl', () => {
+    it('resolves relative and protocol-relative URLs against a base', () => {
+      expect(resolveUrl('/@channelName', 'https://www.youtube.com/')).toBe('https://www.youtube.com/@channelName');
+      expect(resolveUrl('/@channelName', 'https://www.youtube.com/playlist?list=PL123')).toBe('https://www.youtube.com/@channelName');
+      expect(resolveUrl('//cdn.example.com/thumb.jpg', 'https://www.youtube.com/')).toBe('https://cdn.example.com/thumb.jpg');
+    });
+
+    it('keeps absolute URLs and custom schemes unchanged', () => {
+      expect(resolveUrl('https://www.youtube.com/@channelName', 'https://www.youtube.com/')).toBe('https://www.youtube.com/@channelName');
+      expect(resolveUrl('https://example.com', 'https://other.example/')).toBe('https://example.com');
+      expect(resolveUrl('cache:abc123', 'https://www.youtube.com/')).toBe('cache:abc123');
+    });
+
+    it('returns the original string when base is missing or invalid', () => {
+      expect(resolveUrl('/@channelName')).toBe('/@channelName');
+      expect(resolveUrl('/@channelName', 'not-a-url')).toBe('/@channelName');
+    });
+  });
+
   describe('fixUrl', () => {
     it('should strip youtube tracking params', () => {
       expect(fixUrl('https://www.youtube.com/watch?v=abc&pp=xyz', banlistConfig)).toBe('https://www.youtube.com/watch?v=abc');
@@ -156,6 +176,12 @@ describe('HTTP Utils', () => {
   });
 
   describe('getTitleFromFilename', () => {
+    it('should return null for a missing or empty URL', () => {
+      expect(getTitleFromFilename(undefined)).toBeNull();
+      expect(getTitleFromFilename(null)).toBeNull();
+      expect(getTitleFromFilename('')).toBeNull();
+    });
+
     it('should extract filename from URL', () => {
       const title = getTitleFromFilename('https://example.com/document.pdf');
       expect(title).toBe('document.pdf');
@@ -261,6 +287,34 @@ describe('HTTP Utils', () => {
     it('should handle tag: scheme with single segment', () => {
       const title = getTitleFromFilename('tag:mytag');
       expect(title).toBeNull();
+    });
+  });
+
+  describe('printError', () => {
+    const err = (error: any) => new HttpErrorResponse({ error, status: 400, url: 'http://jasper.test/api/v1/fn' });
+
+    it('shows a plain text error body', () => {
+      expect(printError(err('Origin local is blank, not a sub-origin.'))).toEqual(['Origin local is blank, not a sub-origin.']);
+    });
+
+    it('falls back to the response message for a blank body', () => {
+      expect(printError(err('  '))).toEqual([err('  ').message]);
+      expect(printError(err(null))).toEqual([err(null).message]);
+    });
+
+    it('shows structured server errors', () => {
+      expect(printError(err({ detail: 'Bad thing' }))).toEqual(['Bad thing']);
+      expect(printError(err({ fieldErrors: [{ objectName: 'ref', field: 'url', message: 'invalid' }] }))).toEqual(['Error: ref url invalid']);
+      expect(printError(err({ violations: [{ field: 'url', message: 'invalid' }] }))).toEqual(['Error: url invalid']);
+    });
+
+    it('parses JSON problem text bodies', () => {
+      expect(printError(err('{"detail":"Bad thing"}'))).toEqual(['Bad thing']);
+      expect(printError(err('{"violations":[{"field":"url","message":"invalid"}]}'))).toEqual(['Error: url invalid']);
+    });
+
+    it('hides HTML error pages', () => {
+      expect(printError(err('<html><body>502 Bad Gateway</body></html>'))).toEqual([err('').message]);
     });
   });
 });

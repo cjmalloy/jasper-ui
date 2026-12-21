@@ -22,6 +22,7 @@ import { FormlyFieldChildPlugin } from './child-plugin.type';
 import { FormlyFieldCode } from './code.type';
 import { FormlyFieldDuration } from './duration.type';
 import { FormlyFieldEditor } from './editor.type';
+import { FormlyFieldFilters } from './filters.type';
 import { FormlyWrapperFormField } from './form-field.wrapper';
 import { FormlyWrapperFormGroup } from './form-group.wrapper';
 import { formlyType } from './formly.type';
@@ -30,16 +31,20 @@ import { FormlyFieldGeometries } from './geometries.type';
 import { FormlyFieldInput } from './input.type';
 import { ListTypeComponent } from './list.type';
 import { FormlyFieldLocation } from './location.type';
+import { FormlyFieldModmail } from './modmail.type';
 import { FormlyFieldMultiCheckbox } from './multicheckbox.type';
 import { FormlyFieldQueryInput } from './query.type';
 import { FormlyFieldRadio } from './radio.type';
 import { FormlyFieldRange } from './range.type';
 import { FormlyFieldRefInput } from './ref.type';
 import { FormlyFieldSelect } from './select.type';
+import { FormlyFieldSorts } from './sorts.type';
 import { matchesInputTag, parseInputTag } from '../util/input-tag';
 import { FormlyFieldStencil } from './stencil.type';
 import { FormlyFieldTagInput } from './tag.type';
 import { FormlyFieldTextArea } from './textarea.type';
+import { FormlyFieldTheme, FormlyFieldThemes } from './theme.type';
+import { FormlyFieldMap } from './map.type';
 import { FormlyFieldUserMap } from './user-map.type';
 
 export class IdPrefixExtension implements FormlyExtension {
@@ -562,6 +567,35 @@ tags start with an underscore.
         },
       },
     }, {
+      name: 'map',
+      component: FormlyFieldMap,
+      wrappers: ['form-field'],
+      defaultOptions: {
+        props: {
+          addText: $localize`+ Add another entry`,
+        },
+        validators: {
+          integers: {
+            expression: (c: AbstractControl) => Object.values(c.value || {}).every(v => Number.isInteger(v)),
+            message: $localize`Values must be whole numbers.`,
+          },
+        },
+      },
+    }, {
+      name: 'tagOriginSelectorMap',
+      extends: 'map',
+      defaultOptions: {
+        props: {
+          keyPlaceholder: $localize`Tag or origin selector`,
+        },
+        validators: {
+          selectors: {
+            expression: (c: AbstractControl) => Object.keys(c.value || {}).every(k => TAG_ORIGIN_SELECTOR_REGEX.test(k)),
+            message: $localize`Keys must be tags or origins, such as "@origin", "+plugin/delta@origin" or "_plugin/delta".`,
+          },
+        },
+      },
+    }, {
       name: 'quser',
       extends: 'user',
       defaultOptions: {
@@ -817,6 +851,41 @@ Private tags start with an underscore.
           label: $localize`Bounds: `,
         },
       },
+    }, {
+      name: 'sorts',
+      component: FormlyFieldSorts,
+      wrappers: ['form-field'],
+      defaultOptions: {
+        props: {
+          label: $localize`Sorts:`,
+        },
+      },
+    }, {
+      name: 'filters',
+      component: FormlyFieldFilters,
+      wrappers: ['form-field'],
+      defaultOptions: {
+        props: {
+          label: $localize`Filters:`,
+        },
+      },
+    }, {
+      name: 'theme',
+      component: FormlyFieldTheme,
+      wrappers: ['form-field'],
+      defaultOptions: {
+        props: {
+          label: $localize`Theme:`,
+        },
+      },
+    }, {
+      name: 'themes',
+      component: FormlyFieldThemes,
+      wrappers: ['form-field'],
+    }, {
+      name: 'modmail',
+      extends: 'checkbox',
+      component: FormlyFieldModmail,
     }],
   };
   return provideFormlyCore([config, {

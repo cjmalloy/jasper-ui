@@ -1,5 +1,5 @@
 import { expect, type Page } from '@playwright/test';
-import { adminHeaders, localOrigin, mod, openTextSubmit, test } from './setup';
+import { adminHeaders, debugJwt, localOrigin, mod, openSidebar, openTextSubmit, test } from './setup';
 
 test.describe.serial('Thread Plugin', () => {
   let page: Page;
@@ -13,7 +13,7 @@ test.describe.serial('Thread Plugin', () => {
   });
 
   test('enable mods', async () => {
-    await mod(page, '[id="mod-plugin/thread"]', '[id="mod-plugin/delete"]');
+    await mod(page, '#mod-root', '[id="mod-plugin/thread"]', '[id="mod-plugin/delete"]');
   });
 
   test('keeps the top deleted after deleting a response', async () => {
@@ -219,5 +219,129 @@ test.describe.serial('Thread Plugin', () => {
     await page.goto(`/ref/e/${encodeURIComponent(replyUrl)}?debug=ADMIN`, { waitUntil: 'networkidle' });
     await expect(page.locator('.ref.parent-ref:not(.parent-placeholder) .link a')).toHaveText('Hidden Thread');
     await expect(page.locator('.parent-placeholder')).toHaveCount(0);
+  });
+
+  test('does not draw a non-thread top like a thread', async ({ request }) => {
+    const api = (process.env.MAIN_API || 'http://localhost:8081') + '/api/v1';
+    const headers = async () => {
+      await request.get(`${api}/plugin/page`);
+      const { cookies } = await request.storageState();
+      const xsrf = cookies.find(c => c.name === 'XSRF-TOKEN')?.value || '';
+      return { Authorization: 'Bearer ' + adminHeaders.jwt, 'X-XSRF-TOKEN': xsrf };
+    };
+    const topUrl = 'comment:thread-plain-top-' + Date.now();
+    const replyUrl = 'comment:thread-plain-reply-' + Date.now();
+    let res = await request.post(`${api}/ref`, { headers: await headers(), data: {
+      url: topUrl, title: 'Plain Top', tags: ['public'], origin: localOrigin(),
+    } });
+    expect(res.ok(), await res.text()).toBeTruthy();
+    res = await request.post(`${api}/ref`, { headers: await headers(), data: {
+      url: replyUrl, comment: 'Thread Reply', sources: [topUrl], tags: ['public', 'plugin/thread'], origin: localOrigin(),
+    } });
+    expect(res.ok(), await res.text()).toBeTruthy();
+
+    await page.goto(`/ref/thread/e/${encodeURIComponent(topUrl)}?debug=ADMIN`, { waitUntil: 'networkidle' });
+    const top = page.locator('.full-page.ref');
+    await expect(top.locator('.link a')).toHaveText('Plain Top');
+    await expect(top).not.toHaveClass(/\bthread\b/);
+    await expect(page.locator('.ref-list .ref').filter({ hasText: 'Thread Reply' })).toBeVisible();
+
+    await page.goto(`/ref/thread/e/${encodeURIComponent(replyUrl)}?debug=ADMIN`, { waitUntil: 'networkidle' });
+    const parent = page.locator('.ref.parent-ref:not(.parent-placeholder)');
+    await expect(parent.locator('.link a')).toHaveText('Plain Top');
+    await expect(parent).not.toHaveClass(/\bthread\b/);
+    await expect(top).toHaveClass(/\bthread\b/);
+  });
+
+  test('marks streamed edits read', async ({ browser, request }) => {
+    await mod(page, '#mod-root', '#mod-user', '#mod-mailbox', '[id="mod-plugin/thread"]', '[id="mod-plugin/delete"]');
+    const api = (process.env.MAIN_API || 'http://localhost:8081') + '/api/v1';
+    const headers = async () => {
+      await request.get(`${api}/plugin/page`);
+      const { cookies } = await request.storageState();
+      const xsrf = cookies.find(c => c.name === 'XSRF-TOKEN')?.value || '';
+      return { Authorization: 'Bearer ' + debugJwt('bob', 'ROLE_MOD'), 'X-XSRF-TOKEN': xsrf };
+    };
+    const topUrl = 'comment:thread-read-top-' + Date.now();
+    const replyUrl = 'comment:thread-read-reply-' + Date.now();
+    let res = await request.post(`${api}/ref`, { headers: await headers(), data: {
+      url: topUrl, title: 'Read Thread', tags: ['public', 'plugin/thread', '+user/bob'], origin: localOrigin(),
+    } });
+    expect(res.ok(), await res.text()).toBeTruthy();
+
+    const reader = await browser.newPage();
+    const subscribed = reader.waitForEvent('websocket').then(ws => ws.waitForEvent('framesent', {
+      predicate: frame => String(frame.payload).includes('/topic/response/'),
+    }));
+    await reader.goto(`/ref/thread/e/${encodeURIComponent(topUrl)}?debug=USER&tag=alice`, { waitUntil: 'networkidle' });
+    await subscribed;
+    res = await request.post(`${api}/ref`, { headers: await headers(), data: {
+      url: replyUrl, comment: 'Thinking...', sources: [topUrl], tags: ['public', 'plugin/thread', '+user/bob', '+plugin/placeholder', 'plugin/inbox/user/alice'], origin: localOrigin(),
+    } });
+    expect(res.ok(), await res.text()).toBeTruthy();
+    await expect(reader.locator('.ref-list .ref').filter({ hasText: 'Thinking...' })).toBeVisible();
+
+    // Filling in the placeholder is an edit, which must also be marked read while viewing the thread
+    await reader.waitForTimeout(1_500);
+    res = await request.get(`${api}/ref`, { headers: await headers(), params: { url: replyUrl, origin: localOrigin() } });
+    expect(res.ok(), await res.text()).toBeTruthy();
+    const { url, origin, sources, modified } = await res.json();
+    const cleared = reader.waitForResponse(resp => resp.url().includes('/api/v1/ref?') && resp.request().method() === 'PATCH' && resp.ok());
+    res = await request.put(`${api}/ref`, { headers: await headers(), data: {
+      url, origin, sources, modified, comment: 'Read Answer', tags: ['public', 'plugin/thread', '+user/bob', 'plugin/inbox/user/alice'],
+    } });
+    expect(res.ok(), await res.text()).toBeTruthy();
+    await expect(reader.locator('.ref-list .ref').filter({ hasText: 'Read Answer' })).toBeVisible();
+    await cleared;
+    await reader.reload({ waitUntil: 'networkidle' });
+    await expect(reader.locator('.settings .author')).toHaveText('alice');
+    await expect(reader.locator('.settings .notification')).toHaveCount(0);
+    await reader.close();
+  });
+
+  test('queries responses from the sidebar', async ({ request }) => {
+    const api = (process.env.MAIN_API || 'http://localhost:8081') + '/api/v1';
+    const headers = async () => {
+      await request.get(`${api}/plugin/page`);
+      const { cookies } = await request.storageState();
+      const xsrf = cookies.find(c => c.name === 'XSRF-TOKEN')?.value || '';
+      return { Authorization: 'Bearer ' + adminHeaders.jwt, 'X-XSRF-TOKEN': xsrf };
+    };
+    const topUrl = 'comment:thread-query-top-' + Date.now();
+    let res = await request.post(`${api}/ref`, { headers: await headers(), data: {
+      url: topUrl, title: 'Query Top', tags: ['public'], origin: localOrigin(),
+    } });
+    expect(res.ok(), await res.text()).toBeTruthy();
+    res = await request.post(`${api}/ref`, { headers: await headers(), data: {
+      url: 'comment:thread-query-reply-' + Date.now(), comment: 'Threaded Reply', sources: [topUrl], tags: ['public', 'plugin/thread'], origin: localOrigin(),
+    } });
+    expect(res.ok(), await res.text()).toBeTruthy();
+    res = await request.post(`${api}/ref`, { headers: await headers(), data: {
+      url: 'comment:thread-query-plain-' + Date.now(), comment: 'Plain Reply', sources: [topUrl], tags: ['public'], origin: localOrigin(),
+    } });
+    expect(res.ok(), await res.text()).toBeTruthy();
+
+    const query = page.locator('.responses-query');
+    await page.goto(`/ref/e/${encodeURIComponent(topUrl)}/responses?debug=ADMIN`, { waitUntil: 'networkidle' });
+    await openSidebar(page);
+    await query.locator('.query-edit-button').click();
+    await expect(query.locator('.query-editor')).toHaveValue('@*');
+    await expect(page.locator('.ref-list .ref').filter({ hasText: 'Plain Reply' })).toBeVisible();
+    await expect(page.locator('.ref-list .ref').filter({ hasText: 'Threaded Reply' })).toBeVisible();
+
+    await page.goto(`/ref/e/${encodeURIComponent(topUrl)}/thread?debug=ADMIN`, { waitUntil: 'networkidle' });
+    await openSidebar(page);
+    await query.locator('.query-edit-button').click();
+    await expect(query.locator('.query-editor')).toHaveValue('plugin/thread');
+    await query.locator('.query-search-button').click();
+    await expect(page).toHaveURL(/\/ref\/responses\/.*[?&]query=plugin\/thread/);
+    await expect(page.locator('.ref-list .ref').filter({ hasText: 'Threaded Reply' })).toBeVisible();
+    await expect(page.locator('.ref-list .ref').filter({ hasText: 'Plain Reply' })).toHaveCount(0);
+
+    await query.locator('.query-edit-button').click();
+    await query.locator('.query-editor').fill('@*');
+    await query.locator('.query-editor').press('Enter');
+    await expect(page).not.toHaveURL(/query=/);
+    await expect(page.locator('.ref-list .ref').filter({ hasText: 'Plain Reply' })).toBeVisible();
   });
 });

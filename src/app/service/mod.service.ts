@@ -5,12 +5,26 @@ import { Title } from '@angular/platform-browser';
 import flatten from 'css-flatten';
 import { marked } from 'marked';
 import { firstValueFrom, from, map } from 'rxjs';
+import type { Jasper } from '../jasper';
 import { Plugin } from '../model/plugin';
 import { Store } from '../store/store';
-import { lib, setLibRefFetcher } from '../util/lib';
+import { lib, libs, libSync, setLibRefFetcher } from '../util/lib';
 import { AccountService } from './account.service';
+import { ActionService } from './action.service';
 import { AdminService } from './admin.service';
+import { BackupService } from './api/backup.service';
+import { ExtService } from './api/ext.service';
+import { FnService } from './api/fn.service';
+import { GraphService } from './api/graph.service';
+import { OriginService } from './api/origin.service';
+import { PluginService } from './api/plugin.service';
+import { ProfileService } from './api/profile.service';
 import { ProxyService } from './api/proxy.service';
+import { RefService } from './api/ref.service';
+import { TaggingService } from './api/tagging.service';
+import { TemplateService } from './api/template.service';
+import { UserService } from './api/user.service';
+import { BusService } from './bus.service';
 import { ConfigService } from './config.service';
 
 @Injectable({
@@ -30,11 +44,41 @@ export class ModService {
   nesting = CSS && CSS.supports('selector(& > *)');
 
   constructor() {
+    this.exposeApi();
     setLibRefFetcher((ref, origin) => firstValueFrom(this.http.get(this.proxy.getFetch(ref, origin, 'lib.js', false, false), { responseType: 'arraybuffer' })));
     effect(() => {
       const css = this.store.account.config().userTheme ? this.getUserCss() : this.getExtCss();
       untracked(() => this.setCustomCss('custom-css', ...css));
     });
+  }
+
+  /**
+   * Expose the window.jasper modding API before libs and snippets load.
+   */
+  private exposeApi() {
+    window.jasper = {
+      lib,
+      libSync,
+      libs,
+      config: this.config,
+      store: this.store,
+      bus: inject(BusService),
+      actions: inject(ActionService),
+      api: {
+        refs: inject(RefService),
+        exts: inject(ExtService),
+        users: inject(UserService),
+        plugins: inject(PluginService),
+        templates: inject(TemplateService),
+        tagging: inject(TaggingService),
+        fn: inject(FnService),
+        origins: inject(OriginService),
+        proxy: this.proxy,
+        graph: inject(GraphService),
+        backups: inject(BackupService),
+        profiles: inject(ProfileService),
+      },
+    } satisfies Jasper;
   }
 
   get init$() {

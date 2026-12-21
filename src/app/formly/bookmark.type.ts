@@ -116,6 +116,19 @@ import { getErrorMessage } from './errors';
         }
       }
     }
+    .filter-toggle.editing {
+      position: absolute;
+      inset-inline-end: 8px;
+      top: 50%;
+      transform: translateY(-50%);
+      z-index: 1;
+      opacity: 0.35;
+      cursor: pointer;
+      user-select: none;
+      &:hover, &.active {
+        opacity: 1;
+      }
+    }
     .params-panel {
       background: var(--card);
       border: 1px dashed var(--border);
@@ -143,7 +156,7 @@ import { getErrorMessage } from './errors';
     }
   `,
   template: `
-    <div class="form-array skip-margin">
+    <div #paramAnchor class="form-array skip-margin">
       <input class="preview grow"
              type="text"
              [style.display]="preview() ? 'block' : 'none'">
@@ -163,8 +176,7 @@ import { getErrorMessage } from './errors';
             </span>
           }
         </span>
-        <span #paramAnchor
-              [class]="hasParams() ? 'filter-preview' : 'filter-toggle'"
+        <span [class]="hasParams() ? 'filter-preview' : 'filter-toggle'"
               (click)="toggleParams(); $event.stopPropagation()">{{ hasParams() ? paramSummary() : '🪄️' }}</span>
       </div>
       <datalist [id]="listId">
@@ -180,14 +192,22 @@ import { getErrorMessage } from './errors';
              autocapitalize="none"
              [attr.list]="listId"
              [class.hidden-without-removing]="preview()"
-             [value]="formControl.value || ''"
-             (input)="onQueryInput(input.value)"
+             [value]="hideParams() ? queryPart : (formControl.value || '')"
+             (input)="onQueryInput(input)"
              (blur)="blur(input)"
              (focusin)="edit(input, false)"
              (focus)="edit(input, false)"
              (focusout)="getPreview(queryPart)"
              [formlyAttributes]="field"
              [class.is-invalid]="showError">
+      @if (!preview()) {
+        <!-- Keep focus in the input while editing -->
+        <span class="filter-toggle editing"
+              [class.active]="hasParams()"
+              [title]="hasParams() ? paramSummary() : ''"
+              (mousedown)="$event.preventDefault()"
+              (click)="toggleParams(); $event.stopPropagation()">🪄️</span>
+      }
     </div>
     <ng-template #paramsPanel>
       <div class="params-panel form-group" (click)="$event.stopPropagation()">
@@ -219,6 +239,16 @@ import { getErrorMessage } from './errors';
             <button type="button" (click)="removeSort(i)" i18n>&ndash;</button>
           </span>
         }
+        <select class="big"
+                [ngModel]="viewParam()"
+                (ngModelChange)="setView($event)"
+                i18n-title title="View">
+          <option class="unselected" value="" i18n>☰ view</option>
+          <option value="list" i18n>list</option>
+          @for (v of allViews(); track v.value) {
+            <option [value]="v.value" [title]="v.title">{{ v.label }}</option>
+          }
+        </select>
         <select class="big"
                 (input)="addFilter($any($event.target).value); $any($event.target).selectedIndex = 0"
                 i18n-title title="Filter">
@@ -277,18 +307,21 @@ export class FormlyFieldBookmarkInput extends FieldType<FieldTypeConfig> {
   private vcr = inject(ViewContainerRef);
 
 
-  readonly paramAnchor = viewChild.required<ElementRef<HTMLSpanElement>>('paramAnchor');
+  readonly paramAnchor = viewChild.required<ElementRef<HTMLDivElement>>('paramAnchor');
 
   readonly paramsPanel = viewChild.required<TemplateRef<any>>('paramsPanel');
 
   listId = 'list-' + uuid();
   readonly breadcrumbs = signal<Crumb[]>([]);
   readonly editing = signal(false);
+  /** Params are hidden from the input while typing the query, so autocomplete can match it. */
+  readonly hideParams = signal(false);
   readonly autocomplete = signal<{ value: string, label: string }[]>([]);
 
   readonly sorts = signal<string[]>([]);
   readonly filters = signal<string[]>([]);
   readonly searchText = signal('');
+  readonly viewParam = signal('');
   readonly allFilters = signal<FilterGroup[]>([]);
   private readonly tagNames = signal(new Map<string, string>());
 
@@ -321,6 +354,7 @@ export class FormlyFieldBookmarkInput extends FieldType<FieldTypeConfig> {
           this.sorts.set([]);
           this.filters.set([]);
           this.searchText.set('');
+          this.viewParam.set('');
           this.buildAllFilters();
         }
       }
@@ -362,8 +396,13 @@ export class FormlyFieldBookmarkInput extends FieldType<FieldTypeConfig> {
   readonly hasParams = computed<boolean>(() => {
     return this.sorts().filter(s => !!s && !s.startsWith(',')).length > 0
       || this.filters().filter(f => !!f).length > 0
-      || !!this.searchText();
+      || !!this.searchText()
+      || !!this.viewParam();
   });
+
+  readonly allViews = computed(() => this.admin.view()
+    .filter(t => t.config?.global)
+    .map(t => ({ value: t.tag, label: t.config?.tab || t.config?.view || t.name || t.tag, title: t.name || t.tag })));
 
   readonly paramSummary = computed<string>(() => {
     const parts: string[] = [];
@@ -377,6 +416,11 @@ export class FormlyFieldBookmarkInput extends FieldType<FieldTypeConfig> {
     }
     if (this.searchText()) {
       parts.push('🔍️ ' + this.searchText());
+    }
+    if (this.viewParam()) {
+      parts.push(this.viewParam() === 'list'
+        ? $localize`list`
+        : this.allViews().find(v => v.value === this.viewParam())?.label || this.viewParam());
     }
     if (this.filters().filter(f => !!f).length) {
       parts.push('🪄️' + this.filters().filter(f => !!f).length);
@@ -628,6 +672,7 @@ export class FormlyFieldBookmarkInput extends FieldType<FieldTypeConfig> {
       this.sorts.set([]);
       this.filters.set([]);
       this.searchText.set('');
+      this.viewParam.set('');
       this.buildAllFilters();
       return;
     }
@@ -635,6 +680,7 @@ export class FormlyFieldBookmarkInput extends FieldType<FieldTypeConfig> {
     this.sorts.set(fixSorts('ref', [params['sort']].flat().filter(Boolean)));
     this.filters.set([params['filter']].flat().filter(Boolean));
     this.searchText.set(params['search'] || '');
+    this.viewParam.set([params['view']].flat()[0] || '');
     this.buildAllFilters();
   }
 
@@ -645,6 +691,7 @@ export class FormlyFieldBookmarkInput extends FieldType<FieldTypeConfig> {
     if (sorts.length) p['sort'] = sorts;
     if (filters.length) p['filter'] = filters;
     if (this.searchText()) p['search'] = this.searchText();
+    if (this.viewParam()) p['view'] = this.viewParam();
     return encodeBookmarkParams(p);
   }
 
@@ -655,8 +702,19 @@ export class FormlyFieldBookmarkInput extends FieldType<FieldTypeConfig> {
     this.formControl.markAsDirty();
   }
 
-  onQueryInput(value: string) {
+  onQueryInput(input: HTMLInputElement) {
     this.editing.set(true);
+    let value = input.value;
+    const q = value.indexOf('?');
+    const caret = input.selectionStart ?? value.length;
+    if (q !== -1 && caret <= q) {
+      // Editing the query, params stay in the wand
+      this.syncParams(value);
+      value = value.substring(0, q);
+      input.value = value;
+      input.setSelectionRange(caret, caret);
+      this.hideParams.set(true);
+    }
     // If user typed a ? directly, sync params from it and store as-is
     if (value.includes('?')) {
       this.syncParams(value);
@@ -678,6 +736,7 @@ export class FormlyFieldBookmarkInput extends FieldType<FieldTypeConfig> {
 
   blur(input: HTMLInputElement) {
     this.formControl.markAsTouched();
+    this.hideParams.set(false);
     if (this.showError && !this.showedError) {
       this.showedError = true;
       defer(() => this.validate(input));
@@ -719,6 +778,7 @@ export class FormlyFieldBookmarkInput extends FieldType<FieldTypeConfig> {
 
   edit(input: HTMLInputElement, select: boolean | Crumb) {
     this.editing.set(true);
+    this.hideParams.set(false);
     input.focus();
     if (select === true) {
       input.select();
@@ -815,6 +875,11 @@ export class FormlyFieldBookmarkInput extends FieldType<FieldTypeConfig> {
   // Search management
   setSearch(value: string) {
     this.searchText.set(value);
+    this.updateFormValue();
+  }
+
+  setView(value: string) {
+    this.viewParam.set(value);
     this.updateFormValue();
   }
 

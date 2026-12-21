@@ -4,31 +4,29 @@ import { Schema, validate } from 'jtd';
 import { identity, intersection, isEqual, reduce, uniq } from 'lodash-es';
 import { catchError, concat, defer, EMPTY, expand, finalize, forkJoin, last, map, Observable, of, retry, share, shareReplay, switchMap, throwError, toArray } from 'rxjs';
 import { tap } from 'rxjs/operators';
-import { v4 as uuid } from 'uuid';
 import { Ext } from '../model/ext';
 import { Page } from '../model/page';
 import { Plugin } from '../model/plugin';
 import { Ref } from '../model/ref';
-import { bundleSize, clear, condition, Config, EditorButton, Mod, TagPageArgs } from '../model/tag';
+import { actionType, bundleSize, clear, condition, Config, EditorButton, Mod, TagPageArgs } from '../model/tag';
 import { Template } from '../model/template';
-import { User } from '../model/user';
 import { tagDeleteNotice } from '../mods/delete';
 import { pdfEmbedUrl } from '../mods/media/pdf';
 import { DEFAULT_WIKI_PREFIX } from '../mods/org/wiki';
-import { progress } from '../store/bus';
+import { progress } from '../store/progress';
 import { Store } from '../store/store';
+import { Type } from '../store/view';
 import { equalBundle } from '../util/diff';
 import { modId } from '../util/format';
 import { getExtension, getHost } from '../util/http';
 import { convertFilter, validFilterColumn, validGeoFilter, validSortColumn } from '../util/query';
 import { addHierarchicalTags, directChild, hasPrefix, hasTag, localTag, tagIntersection, tagOrigin, test } from '../util/tag';
-import { ExtService } from './api/ext.service';
 import { PluginService } from './api/plugin.service';
 import { RefService } from './api/ref.service';
 import { TemplateService } from './api/template.service';
-import { UserService } from './api/user.service';
 import { AuthzService } from './authz.service';
 import { ConfigService } from './config.service';
+import { BusService } from './bus.service';
 
 export interface AdminStatus {
   plugins: Record<string, Plugin>;
@@ -71,11 +69,10 @@ export class AdminService {
   private config = inject(ConfigService);
   private auth = inject(AuthzService);
   private refs = inject(RefService);
-  private exts = inject(ExtService);
-  private users = inject(UserService);
   private plugins = inject(PluginService);
   private templates = inject(TemplateService);
   private store = inject(Store);
+  private bus = inject(BusService);
 
 
   private readonly _status = signal<AdminStatus>(emptyStatus());
@@ -146,18 +143,15 @@ export class AdminService {
   }
 
   constructor() {
-    const store = this.store;
-
-    this.store.eventBus.events.subscribe(event => {
+    this.bus.on('install').subscribe(event => {
       const mod = event.ref?.plugins?.['plugin/mod'];
-      if (event.event === 'install') {
-        store.eventBus.clearProgress(bundleSize(mod));
-        this.install$(event.ref?.title || '', mod, (msg, p = 0) => store.eventBus.progress(msg, p))
-          .subscribe(mod => {
-            this.pluginToStatus(mod.plugin || []);
-            this.templateToStatus(mod.template || []);
-          });
-      }
+      if (!mod) return;
+      this.store.progress.clear(bundleSize(mod));
+      this.install$(event.ref?.title || '', mod, (msg, p = 0) => this.store.progress.progress(msg, p))
+        .subscribe(mod => {
+          this.pluginToStatus(mod.plugin || []);
+          this.templateToStatus(mod.template || []);
+        });
     });
   }
 
@@ -296,9 +290,18 @@ export class AdminService {
     return concat(...installs).pipe(
       toArray(),
       switchMap(() => this.init$),
-      tap(() => this.store.eventBus.fire('*:defaults')),
+      tap(() => this.runDefaultsFns()),
       switchMap(() => this.logDefaultReceipts$()),
     );
+  }
+
+  /**
+   * Run the fn/{path}/defaults functions of the default mods. Only on the first run.
+   */
+  private runDefaultsFns() {
+    for (const t of this.defaultTemplates.filter(t => t.tag.startsWith('fn/') && t.tag.endsWith('/defaults'))) {
+      this.bus.fire('post:' + t.tag);
+    }
   }
 
   private logDefaultReceipts$(): Observable<any> {
@@ -562,6 +565,13 @@ export class AdminService {
     return !!this.home();
   }
 
+  /**
+   * Plain value for formly string expressions, which cannot call functions.
+   */
+  get hasInbox() {
+    return !!this.getPlugin('plugin/inbox');
+  }
+
   get defaultPlugins() {
     return Object.values(this.def.plugins).filter(p => p?.config?.default) as Plugin[];
   }
@@ -803,22 +813,31 @@ export class AdminService {
     return this.extensions().filter(p => p.config!.extensions!.includes(type))
   }
 
-  getActions(tags?: string[], config?: any) {
-    const match = ['plugin', ...(tags || [])];
-    return this.actions()
-      .flatMap(p => p.config!.actions!.filter(a => {
-        if (a.condition && !condition(a.condition, config?.[p.tag])) return false;
-        if (a.global) return true;
-        return hasTag(p.tag, match);
-      }).map(addParent(p)))
-      .filter(a => !a.role || this.auth.hasRole(a.role));
+  /**
+   * Actions for a Ref, or for an Ext, User, Plugin or Template when type is set.
+   * Ref config is the Ref plugins, entity config is the entity config.
+   * Set remote to include remote actions.
+   */
+  getActions(tags?: string[], config?: any, type: Type = 'ref', remote = false) {
+    return this.filterActions(this.actions(), 'actions', tags, config, type, remote);
   }
 
-  getAdvancedActions(tags?: string[], config?: any) {
+  /**
+   * Advanced actions for a Ref, or for an Ext, User, Plugin or Template when type is set.
+   * Ref config is the Ref plugins, entity config is the entity config.
+   * Set remote to include remote actions.
+   */
+  getAdvancedActions(tags?: string[], config?: any, type: Type = 'ref', remote = false) {
+    return this.filterActions(this.advancedActions(), 'advancedActions', tags, config, type, remote);
+  }
+
+  private filterActions(configs: Config[], key: 'actions' | 'advancedActions', tags: string[] | undefined, config: any, type: Type, remote: boolean) {
     const match = ['plugin', ...(tags || [])];
-    return this.advancedActions()
-      .flatMap(p => p.config!.advancedActions!.filter(a => {
-        if (a.condition && !condition(a.condition, config?.[p.tag])) return false;
+    return configs
+      .flatMap(p => p.config![key]!.filter(a => {
+        if (actionType(a) !== type) return false;
+        if (a.remote && !remote) return false;
+        if (a.condition && !condition(a.condition, type === 'ref' ? config?.[p.tag] : config)) return false;
         if (a.global) return true;
         return hasTag(p.tag, match);
       }).map(addParent(p)))
@@ -1085,53 +1104,12 @@ export class AdminService {
     return result;
   }
 
-  installRef$(def: Ref, _: progress) {
-    return of(null).pipe(
-      tap(() => _('\u00A0'.repeat(4) + $localize`Installing ${def.title || def.url} ref...`)),
-      switchMap(() => this.refs.create({
-        ...def,
-        origin: this.store.account.origin(),
-        url: def.url || ('comment:' + uuid()),
-      })),
-      catchError(err => {
-        if (err.status === 409) {
-          _('\u00A0'.repeat(4) + $localize`⚠️ Ref ${def.title || def.url} already exists...`);
-          return of(null);
-        }
-        return throwError(() => err);
-      }),
-      tap(() => _('', 1)),
-    );
-  }
-
-  installExt$(def: Ext, _: progress) {
-    return of(null).pipe(
-      tap(() => _('\u00A0'.repeat(4) + $localize`Installing ${def.name || def.tag} ext...`)),
-      switchMap(() => this.exts.create({ ...def, origin: this.store.account.origin() })),
-      catchError(err => {
-        if (err.status === 409) {
-          _('\u00A0'.repeat(4) + $localize`⚠️ Ext ${def.name || def.tag} already exists...`);
-          return of(null);
-        }
-        return throwError(() => err);
-      }),
-      tap(() => _('', 1)),
-    );
-  }
-
-  installUser$(def: User, _: progress) {
-    return of(null).pipe(
-      tap(() => _('\u00A0'.repeat(4) + $localize`Installing ${def.name || def.tag} user...`)),
-      switchMap(() => this.users.create({ ...def, origin: this.store.account.origin() })),
-      catchError(err => {
-        if (err.status === 409) {
-          _('\u00A0'.repeat(4) + $localize`⚠️ User ${def.name || def.tag} already exists...`);
-          return of(null);
-        }
-        return throwError(() => err);
-      }),
-      tap(() => _('', 1)),
-    );
+  /**
+   * Fire the defaults event after the user confirms.
+   */
+  loadDefaults(config: Config) {
+    if (config.config?.defaultsConfirm && !confirm(config.config.defaultsConfirm)) return;
+    this.bus.fire(config.config!.defaultsEvent!);
   }
 
   installPlugin$(def: Plugin, _: progress) {
@@ -1188,9 +1166,6 @@ export class AdminService {
     if (!bundle) return of(null);
     return concat(...[
       of(null).pipe(tap(() => _($localize`Installing ${mod} mod...`))),
-      ...(bundle.ref || []).map(p => this.installRef$(p, _)),
-      ...(bundle.ext || []).map(p => this.installExt$(p, _)),
-      ...(bundle.user || []).map(p => this.installUser$(p, _)),
       ...(bundle.plugin || []).map(p => this.installPlugin$(p, _)),
       ...(bundle.template || []).map(t => this.installTemplate$(t, _)),
     ]).pipe(
@@ -1414,6 +1389,15 @@ export function hotIndexSuggestions(plugins: Plugin[], templates: Template[]): H
   };
 }
 
+/**
+ * Text search configurations built into PostgreSQL, and languages the server indexes as character bigrams.
+ */
+const FULLTEXT_LANGUAGES = [
+  'simple', 'arabic', 'armenian', 'basque', 'catalan', 'chinese', 'danish', 'dutch', 'english', 'finnish', 'french',
+  'german', 'greek', 'hindi', 'hungarian', 'indonesian', 'irish', 'italian', 'japanese', 'korean', 'lithuanian', 'nepali',
+  'norwegian', 'portuguese', 'romanian', 'russian', 'serbian', 'spanish', 'swedish', 'tamil', 'thai', 'turkish', 'yiddish',
+];
+
 const indexConfigAdminForm: FormlyFieldConfig[] = [
   { key: 'tags', type: 'boolean', defaultValue: true, props: { label: $localize`Tags:` } },
   { key: 'sources', type: 'boolean', defaultValue: true, props: { label: $localize`Sources:` } },
@@ -1421,6 +1405,16 @@ const indexConfigAdminForm: FormlyFieldConfig[] = [
   { key: 'responses', type: 'boolean', defaultValue: true, props: { label: $localize`Responses:` } },
   { key: 'internalResponses', type: 'boolean', defaultValue: true, props: { label: $localize`Internal Responses:` } },
   { key: 'fulltext', type: 'boolean', defaultValue: true, props: { label: $localize`Full Text:` } },
+  {
+    key: 'fulltextLanguage',
+    type: 'string',
+    defaultValue: 'english',
+    props: {
+      label: $localize`Full Text Language:`,
+      hint: $localize`PostgreSQL text search configuration. Changing it rewrites and locks the ref table.`,
+      suggestions: () => of(FULLTEXT_LANGUAGES),
+    },
+  },
   { key: 'fuzzy', type: 'boolean', defaultValue: true, props: { label: $localize`Fuzzy:` } },
   { key: 'published', type: 'boolean', defaultValue: true, props: { label: $localize`Published:` } },
   { key: 'modified', type: 'boolean', defaultValue: true, props: { label: $localize`Modified:` } },
@@ -1432,10 +1426,10 @@ const indexConfigAdminForm: FormlyFieldConfig[] = [
   { key: 'ignored', type: 'boolean', defaultValue: true, props: { label: $localize`Ignored:` } },
   { key: 'cascade', type: 'boolean', defaultValue: true, props: { label: $localize`Cascade:` } },
   { key: 'regen', type: 'boolean', defaultValue: true, props: { label: $localize`Regen:` } },
-  strings('hotTags', $localize`Hot Tags:`, $localize`+ Add another hot tag`, admin => admin.hotIndexSuggestions$().pipe(map(s => s.tags))),
-  strings('hotPlugins', $localize`Hot Plugins:`, $localize`+ Add another hot plugin`, admin => admin.hotIndexSuggestions$().pipe(map(s => s.plugins))),
-  strings('hotResponses', $localize`Hot Responses:`, $localize`+ Add another hot response`, admin => admin.hotIndexSuggestions$().pipe(map(s => s.responses))),
-  strings('hotRemoteResponses', $localize`Hot Remote Responses:`, $localize`+ Add another hot remote response`, admin => admin.hotIndexSuggestions$().pipe(map(s => s.remoteResponses))),
+  { ...strings('hotTags', $localize`Hot Tags:`, $localize`+ Add another hot tag`, admin => admin.hotIndexSuggestions$().pipe(map(s => s.tags))), className: 'hot-index' },
+  { ...strings('hotPlugins', $localize`Hot Plugins:`, $localize`+ Add another hot plugin`, admin => admin.hotIndexSuggestions$().pipe(map(s => s.plugins))), className: 'hot-index' },
+  { ...strings('hotResponses', $localize`Hot Responses:`, $localize`+ Add another hot response`, admin => admin.hotIndexSuggestions$().pipe(map(s => s.responses))), className: 'hot-index' },
+  { ...strings('hotRemoteResponses', $localize`Hot Remote Responses:`, $localize`+ Add another hot remote response`, admin => admin.hotIndexSuggestions$().pipe(map(s => s.remoteResponses))), className: 'hot-index' },
 ];
 
 const securityConfigAdminForm: FormlyFieldConfig[] = [
@@ -1448,13 +1442,23 @@ const securityConfigAdminForm: FormlyFieldConfig[] = [
         { value: '', label: $localize`None` },
         { value: 'jwt', label: $localize`JWT` },
         { value: 'jwks', label: $localize`JWKS` },
+        { value: 'saml', label: $localize`SAML` },
       ],
     },
   },
-  { key: 'clientId', type: 'string', props: { label: $localize`Client ID:` } },
+  { key: 'clientId', type: 'string', props: { label: $localize`Client ID:`, hint: $localize`OAuth2/JWT Client ID, or the SAML Audience (SP entity ID).` } },
   { key: 'base64Secret', type: 'string', props: { label: $localize`Base64 Secret:`, type: 'password' } },
   { key: 'secret', type: 'string', props: { label: $localize`Secret:`, type: 'password' } },
   { key: 'jwksUri', type: 'url', props: { label: $localize`JWKS URI:` } },
+  {
+    key: 'samlCertificate',
+    type: 'textarea',
+    props: {
+      label: $localize`SAML Certificate:`,
+      hint: $localize`PEM encoded X.509 certificates of the SAML identity provider.`,
+      rows: 6,
+    },
+  },
   { key: 'tokenEndpoint', type: 'url', props: { label: $localize`Token Endpoint:` } },
   { key: 'scimEndpoint', type: 'url', props: { label: $localize`SCIM Endpoint:` } },
   { key: 'usernameClaim', type: 'string', props: { label: $localize`Username Claim:` } },
@@ -1487,7 +1491,38 @@ const securityConfigAdminForm: FormlyFieldConfig[] = [
     },
   },
   rateLimitPeriod($localize`Refresh period for the per origin Max Requests limit. The default (500 ns) is effectively unlimited.`),
-  { key: 'maxConcurrentScripts', type: 'integer', props: { label: $localize`Max Concurrent Scripts:` } },
+  {
+    key: 'maxConcurrentRequests',
+    type: 'integer',
+    props: {
+      label: $localize`Max Concurrent Requests (per origin):`,
+      hint: $localize`Maximum concurrent HTTP requests per origin. Requests over the limit get 429. 0 is unlimited.`,
+    },
+  },
+  {
+    key: 'maxConcurrentScripts',
+    type: 'integer',
+    props: {
+      label: $localize`Max Concurrent Scripts (per origin):`,
+      hint: $localize`Maximum concurrent script executions per origin.`,
+    },
+  },
+  {
+    key: 'scriptLimits',
+    type: 'tagOriginSelectorMap',
+    props: {
+      label: $localize`Script Limits:`,
+      addText: $localize`+ Add another script limit`,
+      valuePlaceholder: $localize`Max`,
+      hint: $localize`Max concurrent scripts by origin or tag and origin. If more than one matches, the smallest limit is used.`,
+    },
+  },
+];
+
+const storageProviders = [
+  { value: 'local', label: $localize`Local` },
+  { value: 'gcs', label: $localize`Google Cloud Storage` },
+  { value: 's3', label: $localize`S3` },
 ];
 
 const serverConfigAdminForm: FormlyFieldConfig[] = [
@@ -1496,8 +1531,37 @@ const serverConfigAdminForm: FormlyFieldConfig[] = [
   { key: 'fuzzySearch', type: 'boolean', defaultValue: true, props: { label: $localize`Fuzzy Search:` } },
   { key: 'modSeals', type: 'tags', props: { label: $localize`Mod Seals:` } },
   { key: 'editorSeals', type: 'tags', props: { label: $localize`Editor Seals:` } },
+  { key: 'cursorSeals', type: 'tags', props: { label: $localize`Cursor Seals:` } },
+  {
+    key: 'audit',
+    type: 'boolean',
+    props: {
+      label: $localize`Audit:`,
+      hint: $localize`Record the editor of each Ref as an audit seal.`,
+    },
+  },
   { key: 'webOrigins', type: 'originSelectorList', props: { label: $localize`Web Origins:` } },
   origins('sshOrigins', $localize`SSH Origins:`),
+  {
+    key: 'keyType',
+    type: 'select',
+    props: {
+      label: $localize`SSH Key Type:`,
+      options: [
+        { value: 'rsa', label: $localize`RSA` },
+        { value: 'ecdsa', label: $localize`ECDSA` },
+        { value: 'ed25519', label: $localize`Ed25519` },
+      ],
+    },
+  },
+  {
+    key: 'keySize',
+    type: 'integer',
+    props: {
+      label: $localize`SSH Key Size:`,
+      hint: $localize`Bits for generated ECDSA (256, 384 or 521, default 521) and RSA (default 4096) keys.`,
+    },
+  },
   { key: 'scriptSelectors', type: 'tagOriginSelectors', props: { label: $localize`Script Selectors:` } },
   strings('scriptWhitelist', $localize`Script Whitelist:`, $localize`+ Add another script hash`),
   strings('hostWhitelist', $localize`Host Whitelist:`, $localize`+ Add another host`),
@@ -1523,14 +1587,34 @@ const serverConfigAdminForm: FormlyFieldConfig[] = [
     type: 'select',
     props: {
       label: $localize`Storage:`,
-      options: [
-        { value: 'local', label: $localize`Local` },
-        { value: 'gcs', label: $localize`Google Cloud Storage` },
-        { value: 's3', label: $localize`S3` },
-      ],
+      options: storageProviders,
     },
   },
   { key: 'storageBucket', type: 'string', props: { label: $localize`Storage Bucket:` } },
+  {
+    key: 'storageRoutes',
+    type: 'list',
+    props: {
+      label: $localize`Storage Routes:`,
+      addText: $localize`+ Add another storage route`,
+    },
+    fieldArray: {
+      fieldGroup: [
+        {
+          key: 'storage',
+          type: 'select',
+          props: {
+            label: $localize`Storage:`,
+            options: [{ value: '', label: $localize`Default` }, ...storageProviders],
+          },
+        },
+        { key: 'bucket', type: 'string', props: { label: $localize`Bucket:` } },
+        strings('namespaces', $localize`Namespaces:`, $localize`+ Add another namespace`),
+        strings('tenants', $localize`Tenants:`, $localize`+ Add another tenant`),
+        { key: 'cdnBaseUrl', type: 'url', props: { label: $localize`CDN Base URL:` } },
+      ],
+    },
+  },
 ];
 
 /**
@@ -1538,7 +1622,7 @@ const serverConfigAdminForm: FormlyFieldConfig[] = [
  */
 function configAdminFallback(tag: string): FormlyFieldConfig[] | undefined {
   if (tag === '_config/index') return indexConfigAdminForm;
-  if (tag === '_config/security') return securityConfigAdminForm;
+  if (tag === '_config/security' || tag.startsWith('_config/security/')) return securityConfigAdminForm;
   if (tag === '_config/server' || tag.startsWith('_config/server/')) return serverConfigAdminForm;
   return undefined;
 }

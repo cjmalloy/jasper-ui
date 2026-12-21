@@ -21,7 +21,7 @@ import {
 import { takeUntilDestroyed, toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { ReactiveFormsModule, UntypedFormBuilder, UntypedFormGroup } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
-import { defer, delay, groupBy, pick, uniq, without } from 'lodash-es';
+import { defer, delay, groupBy, uniq, without } from 'lodash-es';
 import { DateTime } from 'luxon';
 import { catchError, map, Observable, of, startWith, Subscription, switchMap, throwError } from 'rxjs';
 import { tap } from 'rxjs/operators';
@@ -35,7 +35,6 @@ import { HasChanges } from '../../guard/pending-changes.guard';
 import { getPluginScope } from '../../model/plugin';
 import { equalsRef, isRef, Ref } from '../../model/ref';
 import { Action, active, hydrate, Icon, sortOrder, uniqueConfigs, visible } from '../../model/tag';
-import { deleteNotice } from '../../mods/delete';
 import { addressedTo, getMailbox, mailboxes, mapRemoteOrigin } from '../../mods/mailbox';
 import { CssUrlPipe } from '../../pipe/css-url.pipe';
 import { RelativePipe } from '../../pipe/relative.pipe';
@@ -62,10 +61,11 @@ import {
   getTitle,
   hasComment,
   interestingTags,
+  seals,
   templates,
   urlSummary
 } from '../../util/format';
-import { emptyObject, getExtension, getScheme, printError } from '../../util/http';
+import { emptyObject, getExtension, getScheme } from '../../util/http';
 import { printElement } from '../../util/print';
 import { markRead, readRef } from '../../util/response';
 import {
@@ -100,6 +100,7 @@ import { LoadingComponent } from '../loading/loading.component';
 import { MdComponent } from '../md/md.component';
 import { NavComponent } from '../nav/nav.component';
 import { ViewerComponent } from '../viewer/viewer.component';
+import { BusService } from '../../service/bus.service';
 
 @Component({
   selector: 'app-ref',
@@ -160,6 +161,7 @@ export class RefComponent implements HasChanges {
   accounts = inject(AccountService);
   admin = inject(AdminService);
   store = inject(Store);
+  bus = inject(BusService);
   private auth = inject(AuthzService);
   private injector = inject(Injector);
   private editor = inject(EditorService);
@@ -315,48 +317,47 @@ export class RefComponent implements HasChanges {
       style.textContent = animation.keyframes;
       document.head.appendChild(style);
     });
-    this.store.eventBus.events.pipe(takeUntilDestroyed()).subscribe(event => {
-      if (event.event === 'refresh') {
-        if (this.ref()?.url && this.store.eventBus.isRef(event, this.ref())) {
-          if (event.ref) this.latestRef.set(event.ref);
-          if (this.holding()) {
-            this.remoteEdits.set(true);
-            return;
-          }
-          this.ref.set(event.ref!);
-          this.remoteEdits.set(false);
-          this.init();
-          if (this.refreshTap) {
-            this.refreshTap();
-            delete this.refreshTap;
-          }
-        }
+    this.bus.on('refresh').pipe(takeUntilDestroyed()).subscribe(event => {
+      if (!(this.ref()?.url && this.bus.isRef(event, this.ref()))) return;
+      if (event.ref) this.latestRef.set(event.ref);
+      if (this.holding()) {
+        this.remoteEdits.set(true);
+        return;
       }
-      if (this.ref()?.upload && event.event === 'refresh:uploads') {
-        if (this.holding()) {
-          // TODO: show somewhere
-          console.warn('Ignoring Ref edit.');
-          return;
-        }
-        this.init();
-      }
-      if (event.event === 'error') {
-        if (this.ref()?.url && this.store.eventBus.isRef(event, this.ref())) {
-          this.serverError.set(event.errors);
-        }
-      }
-      if (event.event === 'toggle') {
-        if (this.ref()?.url && this.store.eventBus.isRef(event, this.ref())) {
-          this.expanded.set(!this.expanded());
-        }
-      }
-      if (event.event === 'toggle-all-open') {
-        this.expanded.set(true);
-      }
-      if (event.event === 'toggle-all-closed') {
-        this.expanded.set(false);
+      this.ref.set(event.ref!);
+      this.remoteEdits.set(false);
+      this.init();
+      if (this.refreshTap) {
+        this.refreshTap();
+        delete this.refreshTap;
       }
     });
+    this.bus.on('refresh:uploads').pipe(takeUntilDestroyed()).subscribe(() => {
+      if (!this.ref()?.upload) return;
+      if (this.holding()) {
+        // TODO: show somewhere
+        console.warn('Ignoring Ref edit.');
+        return;
+      }
+      this.init();
+    });
+    this.bus.on('errors').pipe(takeUntilDestroyed()).subscribe(event => {
+      if (this.ref()?.url && this.bus.isRef(event, this.ref())) this.serverError.set(event.errors || []);
+    });
+    this.bus.on('deleted').pipe(takeUntilDestroyed()).subscribe(event => {
+      if (this.ref()?.url && this.bus.isRef(event, this.ref())) this.deleted.set(true);
+    });
+    this.bus.on('copied').pipe(takeUntilDestroyed()).subscribe(event => {
+      if (this.ref()?.url && this.bus.isRef(event, this.ref()) && event.repost) {
+        this.ref.set(event.repost);
+        this.init();
+      }
+    });
+    this.bus.on('toggle').pipe(takeUntilDestroyed()).subscribe(event => {
+      if (this.ref()?.url && this.bus.isRef(event, this.ref())) this.expanded.set(!this.expanded());
+    });
+    this.bus.on('toggle-all-open').pipe(takeUntilDestroyed()).subscribe(() => this.expanded.set(true));
+    this.bus.on('toggle-all-closed').pipe(takeUntilDestroyed()).subscribe(() => this.expanded.set(false));
   }
 
   saveChanges() {
@@ -933,6 +934,18 @@ export class RefComponent implements HasChanges {
     return interestingTags(this.ref().tags);
   });
 
+  readonly seals = computed(() => seals(this.ref()));
+
+  readonly sealTitle = computed(() => {
+    const s = this.seals();
+    const lines = [];
+    if (s.sealed.length) lines.push($localize`Sealed: ${s.sealed.join(', ')}`);
+    if (s.editors.length) lines.push($localize`Edited by: ${s.editors.map(e => formatAuthor(e.substring('_seal/'.length))).join(', ')}`);
+    if (s.system && s.worker) lines.push($localize`System edit by ${s.worker}:worker:: ${s.system.toLocal().toLocaleString(DateTime.DATETIME_MED)}:time:`);
+    else if (s.system) lines.push($localize`System edit: ${s.system.toLocal().toLocaleString(DateTime.DATETIME_MED)}`);
+    return lines.join('\n');
+  });
+
   readonly tagExts = toSignal(toObservable(computed(() =>
     [this.tags(), this.ref().origin || ''] as const)).pipe(
     switchMap(([tags, origin]) => this.editor.getTagsPreview(tags, origin)),
@@ -1121,7 +1134,7 @@ export class RefComponent implements HasChanges {
       if (this.store.hotkey() && this.admin.getPlugin('plugin/fullscreen')) {
         this.openFullscreen();
       } else if (this.pipRequired()) {
-        this.store.eventBus.fire('pip', this.ref());
+        this.bus.fire('pip', this.ref());
         read = true;
       } else {
         this.expanded.set(!this.expanded());
@@ -1178,7 +1191,7 @@ export class RefComponent implements HasChanges {
    */
   pip(event?: MouseEvent) {
     if (this.admin.pip()) {
-      this.store.eventBus.fire('pip', this.ref());
+      this.bus.fire('pip', this.ref());
       this.markRead();
     } else if (this.canFallbackFullscreen()) {
       if (navigator.userActivation?.isActive ?? true) {
@@ -1252,7 +1265,7 @@ export class RefComponent implements HasChanges {
       this.init();
       return of(null);
     } else {
-      return this.store.eventBus.runAndReload$(this.ts.create(tag, this.ref().url, this.ref().origin!).pipe(
+      return this.bus.runAndReload$(this.ts.create(tag, this.ref().url, this.ref().origin!).pipe(
         tap(cursor => this.accounts.clearNotificationsIfNone(DateTime.fromISO(cursor), this.ref().origin)),
       ), this.ref());
     }
@@ -1283,6 +1296,12 @@ export class RefComponent implements HasChanges {
 
   showAction(a: Action) {
     if (!visible(this.ref(), a, this.isAuthor(), this.isRecipient())) return false;
+    if ('event' in a) {
+      if (a.event === 'download:media' && !this.mediaAttachment()) return false;
+      if (a.event === 'copy' && (this.ref().upload || this.local())) return false;
+      if (a.event === 'delete' && (this.ref().upload || (!this.store.account.mod && !this.taggingAccess()))) return false;
+      if (a.event === 'force-delete' && (this.ref().upload || !this.deleteAccess())) return false;
+    }
     if ('scheme' in a) {
       if (a.scheme !== getScheme(this.repostRef()?.url || this.ref().url)) return false;
     }
@@ -1318,7 +1337,7 @@ export class RefComponent implements HasChanges {
     }
     const updated = { ...ref, metadata: { ...ref.metadata, userUrls } };
     this.ref.set(updated);
-    this.store.eventBus.runAndRefresh(request, updated);
+    this.bus.runAndRefresh(request, updated);
   }
 
   voteDown() {
@@ -1337,7 +1356,7 @@ export class RefComponent implements HasChanges {
     }
     const updated = { ...ref, metadata: { ...ref.metadata, userUrls } };
     this.ref.set(updated);
-    this.store.eventBus.runAndRefresh(request, updated);
+    this.bus.runAndRefresh(request, updated);
   }
 
   save() {
@@ -1372,7 +1391,7 @@ export class RefComponent implements HasChanges {
     } else {
       this.refreshTap = () => this.publishChanged.set(+published! !== +this.ref().published!);
       this.submitting.set(true);
-    this.submittingSubscription = this.store.eventBus.runAndReload(this.refs.update(ref).pipe(
+    this.submittingSubscription = this.bus.runAndReload(this.refs.update(ref).pipe(
         tap(cursor => {
           this.accounts.clearNotificationsIfNone(DateTime.fromISO(cursor), ref.origin);
           this.editForm.reset();
@@ -1397,56 +1416,6 @@ export class RefComponent implements HasChanges {
       ), ref);
     this.submittingSubscription?.add(() => this.submitting.set(false));
     }
-  }
-
-  copy$ = () => {
-    const tags = uniq([
-      ...(this.store.account.localTag() ? [this.store.account.localTag()] : []),
-      ...(this.ref().tags || [])
-        .filter(t => hasPrefix(t, 'plugin') || !t.startsWith('+') && !t.startsWith('_'))
-        .filter(t => !hasPrefix(t, 'user'))
-        .filter(t => this.auth.canAddTag(t))
-    ]);
-    const copied: Ref = {
-      ...this.ref(),
-      origin: this.store.account.origin(),
-      tags,
-    };
-    copied.plugins = pick(copied.plugins, tags || []);
-    if (hasTag('+plugin/origin', copied)) {
-      const origin = subOrigin(this.ref().origin, copied.plugins['+plugin/origin']?.local);
-      copied.plugins['+plugin/origin'] = {
-        ...copied.plugins['+plugin/origin'],
-        local: origin,
-        remote: origin,
-        proxy: this.store.origins.lookup().get(this.ref().origin || ''),
-      };
-    }
-    if (hasTag('+plugin/origin/tunnel', copied)) {
-      copied.plugins['+plugin/origin/tunnel'] = this.store.origins.tunnelLookup().get(this.ref().origin || '');
-    }
-    return this.refs.create(copied).pipe(
-      catchError((err: HttpErrorResponse) => {
-        if (err.status === 409) {
-          return this.refs.get(this.ref().url, this.store.account.origin()).pipe(
-            switchMap(existing => {
-              if (equalsRef(existing, copied) || confirm($localize`An old version already exists. Overwrite it?`)) {
-                return this.refs.update({ ...copied, modifiedString: existing.modifiedString });
-              } else {
-                return throwError(() => $localize`Cancelled`);
-              }
-            })
-          );
-        }
-        this.serverError.set(printError(err));
-        return throwError(() => err);
-      }),
-      switchMap(() => this.refs.get(this.ref().url, this.store.account.origin())),
-      tap(ref => {
-        this.ref.set(ref);
-        this.init();
-      })
-    );
   }
 
   diff() {
@@ -1491,7 +1460,7 @@ export class RefComponent implements HasChanges {
     ref.origin = this.store.account.origin();
     ref.modifiedString = this.overwrite() ? this.overwrittenModified : this.ref().modifiedString;
     this.submitting.set(true);
-    this.submittingSubscription = this.store.eventBus.runAndReload(this.refs.update(ref).pipe(
+    this.submittingSubscription = this.bus.runAndReload(this.refs.update(ref).pipe(
       tap(cursor => {
         this.accounts.clearNotificationsIfNone(DateTime.fromISO(cursor), ref.origin);
         this.submitting.set(false);
@@ -1518,7 +1487,7 @@ export class RefComponent implements HasChanges {
 
   upload$ = () => {
     const original = this.ref();
-    return this.store.eventBus.catchError$(this.uploadCache.restore$(original, this.store.account.origin()), original).pipe(
+    return this.bus.catchError$(this.uploadCache.restore$(original, this.store.account.origin()), original).pipe(
       switchMap((restored: Ref) => {
         const ref: Ref = {
           ...restored,
@@ -1526,7 +1495,7 @@ export class RefComponent implements HasChanges {
           tags: restored.tags?.filter(t => this.auth.canAddTag(t)),
         };
         ref.plugins = pickPlugins(ref.plugins, ref.tags);
-        return this.store.eventBus.runAndReload$(
+        return this.bus.runAndReload$(
           (this.store.submit.overwrite() || ref.url !== original.url
             ? this.refs.update(ref)
             : this.refs.create(ref).pipe(
@@ -1557,38 +1526,6 @@ export class RefComponent implements HasChanges {
     );
   }
 
-  forceDelete$ = () => {
-    this.serverError.set([]);
-    return this.refs.delete(this.ref().url, this.ref().origin).pipe(
-      tap(() => this.deleted.set(true)),
-      catchError((err: HttpErrorResponse) => {
-        this.serverError.set(printError(err));
-        return throwError(() => err);
-      }),
-    );
-  }
-
-  delete$ = () => {
-    this.serverError.set([]);
-    return (this.local() && hasTag('locked', this.ref())
-        ? this.ts.patch(['plugin/delete', 'internal'], this.ref().url, this.ref().origin)
-        : this.local() && !hasTag('plugin/delete', this.ref()) && this.admin.getPlugin('plugin/delete')
-          ? this.refs.update(deleteNotice(this.ref()))
-          : this.refs.delete(this.ref().url, this.ref().origin).pipe(map(() => ''))
-    ).pipe(
-      tap((cursor: string) => {
-        this.deleted.set(true);
-        if (this.store.account.mod && cursor) {
-          this.store.eventBus.reload(this.ref());
-        }
-      }),
-      catchError((err: HttpErrorResponse) => {
-        this.serverError.set(printError(err));
-        return throwError(() => err);
-      }),
-    );
-  }
-
   remove$ = () => {
     this.serverError.set([]);
     this.store.submit.removeRef(this.ref());
@@ -1603,7 +1540,7 @@ export class RefComponent implements HasChanges {
   onReply(ref?: Ref) {
     this.replying.set(false);
     if (!ref) return;
-    this.store.eventBus.reload(this.ref());
+    this.bus.reload(this.ref());
   }
 }
 

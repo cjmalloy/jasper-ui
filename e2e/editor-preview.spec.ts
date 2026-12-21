@@ -15,11 +15,11 @@ test.describe.serial('Editor preview', () => {
   test('keeps an embed when typing in the same paragraph', async ({ page }) => {
     const editor = page.locator('.editor textarea:not(.measurer)');
     const preview = page.locator('.editor .md');
-    await editor.fill('Before\n<img src="/assets/icons/icon-128x128.png">');
+    await editor.fill('Before\n<img src="/assets/default-thumbnail.png">');
     const embed = preview.locator('.embed');
     await expect(embed).toHaveCount(1);
     await expect(embed.locator('.image-expand')).toBeVisible();
-    await expect(preview.locator('a[href*="icon-128x128"]')).toHaveCount(0);
+    await expect(preview.locator('a[href*="default-thumbnail"]')).toHaveCount(0);
     await embed.evaluate(el => el.setAttribute('data-e2e-marker', 'kept'));
 
     await editor.press('End');
@@ -32,18 +32,18 @@ test.describe.serial('Editor preview', () => {
   test('recreates an embed when its URL changes', async ({ page }) => {
     const editor = page.locator('.editor textarea:not(.measurer)');
     const preview = page.locator('.editor .md');
-    await editor.fill('Before\n<img src="/assets/icons/icon-128x128.png">\nafter');
+    await editor.fill('Before\n<img src="/assets/default-thumbnail.png">\nafter');
     const embed = preview.locator('.embed');
     await expect(embed).toHaveCount(1);
     await expect(embed.locator('.image-expand')).toBeVisible();
     await embed.evaluate(el => el.setAttribute('data-e2e-marker', 'old'));
 
-    await editor.fill('Before\n<img src="/assets/icons/icon-1024x1024.png">\nafter');
+    await editor.fill('Before\n<img src="/assets/default-thumbnail.png?v=2">\nafter');
 
     await expect(preview.locator('[data-e2e-marker="old"]')).toHaveCount(0);
     await expect(preview.locator('.embed')).toHaveCount(1);
     await expect(preview.locator('.embed .image-expand')).toBeVisible();
-    await expect(preview.locator('a[href*="icon-1024x1024"]')).toHaveCount(0);
+    await expect(preview.locator('a[href*="default-thumbnail"]')).toHaveCount(0);
   });
 });
 
@@ -107,6 +107,17 @@ test.describe.serial('Editor plugin UI preview', () => {
     expect(editorBox.x + editorBox.width).toBeLessThanOrEqual(viewport.width);
     expect(previewBox.x + previewBox.width).toBeLessThanOrEqual(editorBox.x);
     expect(previewBox.y + previewBox.height).toBeLessThanOrEqual(viewport.height);
+  });
+
+  test('closes fullscreen on back', async ({ page }) => {
+    await page.goto('/submit/text?debug=ADMIN', { waitUntil: 'networkidle' });
+    await page.locator('.editor textarea:not(.measurer)').fill('draft');
+    await page.locator('.editor .toolbar button[title="Fullscreen editor"]').click();
+    await expect(page.locator('.editor.fullscreen')).toBeVisible();
+    await page.goBack();
+    await expect(page.locator('.editor.fullscreen')).toHaveCount(0);
+    await expect(page).toHaveURL(/\/submit\/text/);
+    await expect(page.locator('.editor textarea:not(.measurer)')).toHaveValue('draft');
   });
 
   test('plays a move from the chess preview', async ({ page }) => {

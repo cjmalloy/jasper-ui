@@ -20,6 +20,7 @@ import { HasChanges } from '../../../guard/pending-changes.guard';
 import { Page } from '../../../model/page';
 import { Ref } from '../../../model/ref';
 import { getMailbox, mailboxes } from '../../../mods/mailbox';
+import { AccountService } from '../../../service/account.service';
 import { AdminService } from '../../../service/admin.service';
 import { StompService } from '../../../service/api/stomp.service';
 import { ConfigService } from '../../../service/config.service';
@@ -29,6 +30,7 @@ import { Store } from '../../../store/store';
 import { getTitle } from '../../../util/format';
 import { getArgs } from '../../../util/query';
 import { hasTag, pluginResponses, removeTag, top } from '../../../util/tag';
+import { BusService } from '../../../service/bus.service';
 
 @Component({
   selector: 'app-ref-thread',
@@ -42,8 +44,10 @@ export class RefThreadComponent implements HasChanges {
   private mod = inject(ModService);
   admin = inject(AdminService);
   store = inject(Store);
+  bus = inject(BusService);
   query = inject(QueryStore);
   private stomp = inject(StompService);
+  private accounts = inject(AccountService);
 
 
   private readonly injector = inject(Injector);
@@ -137,7 +141,9 @@ export class RefThreadComponent implements HasChanges {
               if (isNew) {
                 if (hasTag('plugin/thread', ref)) this.newRefs$.next(ref);
               } else {
-                this.store.eventBus.refresh(ref);
+                // New responses are marked read when they are added to the list
+                if (hasTag('plugin/thread', ref)) this.accounts.clearNotificationsIfNone(ref.modified, ref.origin);
+                this.bus.refresh(ref);
                 this.updateTo(ref);
               }
             });

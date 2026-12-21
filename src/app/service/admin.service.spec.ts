@@ -3,6 +3,7 @@ import { provideHttpClient, withInterceptorsFromDi, withXhr } from '@angular/com
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
+import { config as rxConfig } from 'rxjs';
 import { llmPlugin } from '../mods/ai/ai';
 import { blogTemplate } from '../mods/blog';
 import { mods } from '../mods/bundle';
@@ -11,14 +12,15 @@ import { durationPlugin } from '../mods/media/duration';
 import { cachePlugin } from '../mods/system/cache';
 import { scrapePlugin } from '../mods/sync/scrape';
 import { userTemplate } from '../mods/user';
-import { modId, ORIGIN_WILDCARD_REGEX, TAG_ORIGIN_SELECTOR_REGEX } from '../util/format';
+import { configGroups, modId, ORIGIN_WILDCARD_REGEX, TAG_ORIGIN_SELECTOR_REGEX } from '../util/format';
 import { validFilterColumn, validSortColumn } from '../util/query';
-import { catchError, defer, firstValueFrom, of, Subject, throwError } from 'rxjs';
+import { catchError, firstValueFrom, of, Subject, throwError } from 'rxjs';
 import { Store } from '../store/store';
 import { AdminService, hotIndexSuggestions } from './admin.service';
 import { PluginService } from './api/plugin.service';
 import { TemplateService } from './api/template.service';
 import { ConfigService } from './config.service';
+import { BusService } from './bus.service';
 
 describe('AdminService', () => {
   let service: AdminService;
@@ -56,6 +58,18 @@ describe('AdminService', () => {
       expect.arrayContaining(['PT0.0000005S', 'PT0.1S', 'PT1S', 'PT10S', 'PT1M', 'PT1H']));
   });
 
+  it('ignores install events without a mod bundle', async () => {
+    const unhandled = vi.fn();
+    rxConfig.onUnhandledError = unhandled;
+    try {
+      TestBed.inject(BusService).fireEntity('install', { user: { tag: '+user/bob' } as any });
+      await new Promise(r => setTimeout(r));
+    } finally {
+      rxConfig.onUnhandledError = null;
+    }
+    expect(unhandled).not.toHaveBeenCalled();
+  });
+
   it('should not install default mods when installDefaults is disabled', async () => {
     TestBed.inject(ConfigService).installDefaults = false;
     TestBed.inject(Store).account.admin = true;
@@ -89,26 +103,35 @@ describe('AdminService', () => {
     expect(create).toHaveBeenCalled();
   });
 
-  it('should load defaults after installing default mods', async () => {
+  it('should run the default mods defaults functions on the first run', async () => {
     await firstValueFrom(service.loadBundled$());
-    const store = TestBed.inject(Store);
-    store.account.admin = true;
-    const calls: string[] = [];
-    vi.spyOn(TestBed.inject(PluginService), 'create').mockImplementation(() => defer(() => {
-      calls.push('install');
-      return of(null as any);
-    }));
-    vi.spyOn(TestBed.inject(TemplateService), 'create').mockImplementation(() => defer(() => {
-      calls.push('install');
-      return of(null as any);
-    }));
-    store.eventBus.events.subscribe(({ event }) => {
-      if (event === '*:defaults') calls.push('defaults');
-    });
+    vi.spyOn(TestBed.inject(PluginService), 'create').mockReturnValue(of(null as any));
+    vi.spyOn(TestBed.inject(TemplateService), 'create').mockReturnValue(of(null as any));
     vi.spyOn(service, 'init$', 'get').mockReturnValue(of(null));
-    service.firstRun$.subscribe();
-    expect(calls.length).toBeGreaterThan(1);
-    expect(calls.indexOf('defaults')).toBe(calls.length - 1);
+    const post = vi.spyOn(TestBed.inject(BusService), 'fire').mockImplementation(() => {});
+    service.installDefaults$().subscribe();
+    expect(post.mock.calls.map(c => c[0])).toEqual(expect.arrayContaining(['post:fn/oembed/defaults', 'post:fn/scrape/defaults']));
+    expect(post.mock.calls.map(c => c[0])).not.toContain('post:fn/navi/defaults');
+  });
+
+  it('should show each defaults function in the same setup group as its mod', async () => {
+    await firstValueFrom(service.loadBundled$());
+    const all = { ...service.def.plugins, ...service.def.templates };
+    for (const t of Object.values(service.def.templates).filter(t => t.tag.startsWith('fn/') && t.tag.endsWith('/defaults'))) {
+      const groups = Object.values(configGroups(Object.fromEntries(Object.entries(all).filter(([, c]) => modId(c) === modId(t)))));
+      expect(groups.flat().length, t.tag).toBe(1);
+    }
+  });
+
+  it('should only load defaults after confirming', () => {
+    const config = { tag: 'plugin/a', config: { defaultsEvent: 'post:fn/a/defaults', defaultsConfirm: 'Sure?' } };
+    const post = vi.spyOn(TestBed.inject(BusService), 'fire').mockImplementation(() => {});
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    service.loadDefaults(config);
+    expect(post).not.toHaveBeenCalled();
+    confirm.mockReturnValue(true);
+    service.loadDefaults(config);
+    expect(post).toHaveBeenCalledWith('post:fn/a/defaults');
   });
 
   it('should only report no mods when nothing but _config templates are installed', () => {
@@ -307,10 +330,12 @@ describe('AdminService', () => {
 
   it('should fall back to hard coded config admin forms', () => {
     expect(service.getTemplateAdminForm('_config/index').map(f => f.key)).toEqual([
-      'tags', 'sources', 'alts', 'responses', 'internalResponses', 'fulltext', 'fuzzy', 'published', 'modified', 'created', 'title', 'origin', 'newResponse', 'newReaction',
+      'tags', 'sources', 'alts', 'responses', 'internalResponses', 'fulltext', 'fulltextLanguage', 'fuzzy', 'published', 'modified', 'created', 'title', 'origin', 'newResponse', 'newReaction',
       'ignored', 'cascade', 'regen', 'hotTags', 'hotPlugins', 'hotResponses', 'hotRemoteResponses',
     ]);
     expect(service.getTemplateAdminForm('_config/security').map(f => f.key)).toContain('minRole');
+    expect(service.getTemplateAdminForm('_config/security/saml').map(f => f.key)).toContain('samlCertificate');
+    expect(service.getTemplateAdminForm('_config/security').find(f => f.key === 'mode')?.props?.options).toContainEqual(expect.objectContaining({ value: 'saml' }));
     expect(service.getTemplateAdminForm('_config/server').map(f => f.key)).toContain('scriptSelectors');
     expect(service.getTemplateAdminForm('_config/server/worker').map(f => f.key)).toContain('scriptSelectors');
     expect(service.getTemplateAdminForm('_config/server', 'advancedAdminForm')).toEqual([]);
@@ -319,6 +344,21 @@ describe('AdminService', () => {
       status.templates['_config/server'] = { tag: '_config/server', config: { adminForm: [{ key: 'a' }] } };
     });
     expect(service.getTemplateAdminForm('_config/server').map(f => f.key)).toEqual(['a']);
+  });
+
+  it('should edit the per origin concurrent request limit in the security config fallback form', () => {
+    expect(service.getTemplateAdminForm('_config/security').map(f => f.key)).toContain('maxConcurrentRequests');
+  });
+
+  it('should edit per origin script limits in the security config fallback form', () => {
+    expect(service.getTemplateAdminForm('_config/security').find(f => f.key === 'scriptLimits')?.type).toBe('tagOriginSelectorMap');
+  });
+
+  it('should edit audit, SSH keys and storage routes in the server config fallback form', () => {
+    const form = service.getTemplateAdminForm('_config/server');
+    expect(form.map(f => f.key)).toEqual(expect.arrayContaining(['audit', 'keyType', 'keySize', 'storageRoutes']));
+    const routes = form.find(f => f.key === 'storageRoutes')!;
+    expect((routes.fieldArray as any).fieldGroup.map((f: any) => f.key)).toEqual(['storage', 'bucket', 'namespaces', 'tenants', 'cdnBaseUrl']);
   });
 
   it('should allow wildcard web origins in the server config fallback form', () => {
@@ -372,5 +412,28 @@ describe('AdminService', () => {
     const buttons = service.getEditorButtons(['plugin/test']);
     expect(buttons[0].toggle).toBe('plugin/test');
     expect(button).toEqual({ label: '🧪️', ribbon: true });
+  });
+
+  it('should only show actions on their type', () => {
+    (service as any).updateStatus((status: any) => status.templates['fn/test'] = {
+      tag: 'fn/test',
+      config: {
+        actions: [{ event: 'test', label: 'ref', global: true }, { type: 'user', event: 'test', label: 'user', global: true }],
+        advancedActions: [{ type: 'ext', event: 'test', label: 'ext', global: true }],
+      },
+    });
+    expect(service.getActions([]).map((a: any) => a.label)).toEqual(['ref']);
+    expect(service.getActions(['+user/bob'], undefined, 'user').map((a: any) => a.label)).toEqual(['user']);
+    expect(service.getActions(['bob'], undefined, 'ext')).toEqual([]);
+    expect(service.getAdvancedActions(['bob'], undefined, 'ext').map((a: any) => a.label)).toEqual(['ext']);
+  });
+
+  it('should only show remote actions when remote', () => {
+    (service as any).updateStatus((status: any) => status.templates['fn/test'] = {
+      tag: 'fn/test',
+      config: { actions: [{ type: 'user', remote: true, event: 'test', label: 'test', global: true }] },
+    });
+    expect(service.getActions(['+user/bob'], undefined, 'user', true).map((a: any) => a.label)).toEqual(['test']);
+    expect(service.getActions(['+user/bob'], undefined, 'user')).toEqual([]);
   });
 });
