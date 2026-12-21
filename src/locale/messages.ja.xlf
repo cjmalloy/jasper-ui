@@ -489,6 +489,10 @@ Please Reload.</source>
         <source>bob</source>
         <target>ボブ</target>
       </trans-unit>
+      <trans-unit id="6556444319421068034" datatype="html">
+        <source>Select <x id="INTERPOLATION" equiv-text="{{ ext.name || ext.tag }}"/></source>
+        <target><x id="INTERPOLATION" equiv-text="{{ ext.name || ext.tag }}"/>を選択</target>
+      </trans-unit>
       <trans-unit id="2236371857137398396" datatype="html">
         <source> No results found </source>
         <target> 結果が見つかりませんでした </target>
@@ -7171,9 +7175,9 @@ Each response contains the converted Markdown from a specific source format.</so
         <source>+ Add Point</source>
         <target>+ ポイントを追加</target>
       </trans-unit>
-      <trans-unit id="7555460108901779611" datatype="html">
-        <source>Bulk actions will only affect all Refs in the current page.</source>
-        <target>一括操作は現在のページのすべてのRefにのみ影響します。</target>
+      <trans-unit id="3054975007420431816" datatype="html">
+        <source>Bulk actions will only affect checked items in the current page, or all items in the current page when there are no checkboxes.</source>
+        <target>一括操作は現在のページでチェックされた項目にのみ影響します。チェックボックスがない場合は、現在のページのすべての項目に影響します。</target>
       </trans-unit>
       <trans-unit id="7906934084797865975" datatype="html">
         <source>Clear all help message history from local storage</source>

@@ -55,6 +55,36 @@ export abstract class PageStore<A, T> {
   });
   readonly error = computed(() => this.resource.error() as HttpErrorResponse | undefined);
 
+  /**
+   * When bulk tools are open, items in {@link page} can be unchecked to exclude them from bulk actions.
+   */
+  private readonly _bulkToolsOpen = signal(false);
+  readonly bulkToolsOpen = this._bulkToolsOpen.asReadonly();
+
+  /**
+   * Pages loaded from args keep their bulk selection when refreshed and reset when results for
+   * new args are shown, while pages shown by a component are scoped to the page object.
+   */
+  private readonly bulkScope = computed(() => this.shown() ? this.page() : this.pageArgs());
+
+  /**
+   * Keys of unchecked items, reset when the shown results change or bulk tools are toggled.
+   */
+  private readonly bulkDeselected = linkedSignal<unknown, Set<string>>({
+    source: () => this.bulkScope(),
+    computation: () => new Set<string>(),
+  });
+
+  /**
+   * Items in {@link page} that bulk actions apply to.
+   */
+  readonly bulkSelectedContent = computed(() => {
+    const content = this.page()?.content || [];
+    if (!this.bulkToolsOpen()) return content;
+    const deselected = this.bulkDeselected();
+    return content.filter(item => !deselected.has(this.bulkKey(item)));
+  });
+
   protected abstract load(args: A): Observable<Page<T>>;
 
   /**
@@ -82,5 +112,33 @@ export abstract class PageStore<A, T> {
 
   refresh() {
     this.resource.reload();
+  }
+
+  setBulkToolsOpen(open: boolean) {
+    if (this._bulkToolsOpen() === open) return;
+    this._bulkToolsOpen.set(open);
+    this.bulkDeselected.set(new Set<string>());
+  }
+
+  isBulkSelected(item: T) {
+    return !this.bulkDeselected().has(this.bulkKey(item));
+  }
+
+  setBulkSelected(item: T, selected: boolean) {
+    const key = this.bulkKey(item);
+    this.bulkDeselected.update(keys => {
+      const result = new Set(keys);
+      if (selected) {
+        result.delete(key);
+      } else {
+        result.add(key);
+      }
+      return result;
+    });
+  }
+
+  protected bulkKey(item: T) {
+    const i = item as { origin?: string, url?: string, tag?: string };
+    return (i.origin || '') + '@' + (i.url ?? i.tag);
   }
 }

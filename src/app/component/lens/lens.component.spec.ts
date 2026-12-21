@@ -25,7 +25,7 @@ describe('LensComponent', () => {
         provideHttpClient(withXhr(), withInterceptorsFromDi()),
         provideHttpClientTesting(),
         provideRouter([]),
-        { provide: QueryStore, useValue: { sourcesOf: signal<Ref | undefined>(undefined), responseOf: signal<Ref | undefined>(undefined), refresh: vi.fn() } },
+        { provide: QueryStore, useValue: { sourcesOf: signal<Ref | undefined>(undefined), responseOf: signal<Ref | undefined>(undefined), refresh: vi.fn(), bulkToolsOpen: signal(false) } },
       ],
       deferBlockBehavior: DeferBlockBehavior.Playthrough,
     });

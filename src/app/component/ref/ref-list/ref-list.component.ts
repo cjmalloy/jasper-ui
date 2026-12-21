@@ -68,7 +68,7 @@ export class RefListComponent implements HasChanges {
   private store = inject(Store);
   private bus = inject(BusService);
   private refs = inject(RefService);
-  private query = inject(QueryStore);
+  query = inject(QueryStore);
 
   private destroyRef = inject(DestroyRef);
 
@@ -177,6 +177,21 @@ export class RefListComponent implements HasChanges {
     if (this.colsInput()) return this.colsInput();
     return this.ext()?.config?.defaultCols;
   });
+
+  /**
+   * Lists default to 0 cols, so only positive cols or an Ext with defaultCols (including 0 for
+   * CSS screen size detection) configure a multi-column layout.
+   */
+  readonly hasConfiguredColumns = computed(() =>
+    !!this.colsInput() || this.ext()?.config?.defaultCols !== undefined);
+
+  /**
+   * Bulk selection checkboxes get their own grid column, so they are disabled for multi-column layouts.
+   */
+  readonly bulkSelectable = computed(() =>
+    this.query.bulkToolsOpen() && this.page() === this.query.page() && !this.hasConfiguredColumns());
+
+  readonly gridTemplateColumns = computed(() => this.bulkSelectable() ? 'min-content min-content auto' : this.colStyle());
 
   readonly expanded = computed<boolean>(() => {
     if (this.expandedInput() === undefined) return !!this.ext()?.config?.defaultExpanded;

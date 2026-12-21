@@ -1,8 +1,9 @@
-import { Component, effect, inject, input, viewChildren } from '@angular/core';
+import { Component, computed, effect, inject, input, viewChildren } from '@angular/core';
 import { Router } from '@angular/router';
 import { HasChanges } from '../../../guard/pending-changes.guard';
 import { Ext } from '../../../model/ext';
 import { Page } from '../../../model/page';
+import { ExtStore } from '../../../store/ext';
 import { LoadingComponent } from '../../loading/loading.component';
 import { PageControlsComponent } from '../../page-controls/page-controls.component';
 import { ExtComponent } from '../ext.component';
@@ -20,11 +21,16 @@ import { ExtComponent } from '../ext.component';
 })
 export class ExtListComponent implements HasChanges {
   private router = inject(Router);
+  query = inject(ExtStore);
 
 
   readonly list = viewChildren(ExtComponent);
 
   readonly page = input<Page<Ext> | undefined>(undefined);
+
+  readonly bulkSelectable = computed(() => this.query.bulkToolsOpen() && this.page() === this.query.page());
+
+  readonly gridTemplateColumns = computed(() => this.bulkSelectable() ? 'min-content min-content auto' : '');
 
   constructor() {
     effect(() => {
