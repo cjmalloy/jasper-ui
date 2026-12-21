@@ -9922,36 +9922,137 @@ Each response contains the converted Markdown from a specific source format.</so
       <trans-unit id="8652485418991083880" datatype="html">
         <source>SAML</source>
       </trans-unit>
-      <trans-unit id="1172622527269118932" datatype="html">
-        <source>Invalid JSON</source>
-        <target>無効なJSONです</target>
-      </trans-unit>
       <trans-unit id="202060170652119060" datatype="html">
         <source>Actions:</source>
         <target>アクション：</target>
       </trans-unit>
-      <trans-unit id="2742664813202759813" datatype="html">
-        <source>JSON</source>
+      <trans-unit id="6102642171010008061" datatype="html">
+        <source>Ext</source>
+        <target>Ext</target>
       </trans-unit>
-      <trans-unit id="4614693877739454046" datatype="html">
-        <source>+ Load defaults</source>
-        <target>+ デフォルトを読み込む</target>
+      <trans-unit id="4077520913910941990" datatype="html">
+        <source>Label</source>
+        <target>ラベル</target>
       </trans-unit>
-      <trans-unit id="8202491557443910397" datatype="html">
-        <source>Load the server defaults to edit</source>
-        <target>編集するためにサーバーのデフォルトを読み込む</target>
+      <trans-unit id="285478408426665838" datatype="html">
+        <source>Scheme</source>
+        <target>スキーム</target>
       </trans-unit>
-      <trans-unit id="6940069049725449600" datatype="html">
-        <source>Replace the filters added by mods. Leave blank to use the server filters.</source>
-        <target>MODが追加したフィルターを置き換えます。サーバーのフィルターを使う場合は空欄にしてください。</target>
+      <trans-unit id="6552449600024516046" datatype="html">
+        <source>Response</source>
+        <target>レスポンス</target>
       </trans-unit>
-      <trans-unit id="9140994215764543192" datatype="html">
-        <source>Replace the Ref sorts added by mods. Leave blank to use the server sorts.</source>
-        <target>MODが追加したRefの並べ替えを置き換えます。サーバーの並べ替えを使う場合は空欄にしてください。</target>
+      <trans-unit id="5597090539986543328" datatype="html">
+        <source>User Response</source>
+        <target>ユーザーレスポンス</target>
       </trans-unit>
-      <trans-unit id="7727045674568215325" datatype="html">
-        <source>Replace the actions added by mods, keyed by the tag of the mod. Leave blank to use the server actions.</source>
-        <target>MODが追加したアクションをMODのタグごとに置き換えます。サーバーのアクションを使う場合は空欄にしてください。</target>
+      <trans-unit id="6069001982745292979" datatype="html">
+        <source>Sort Column</source>
+        <target>並べ替え列</target>
+      </trans-unit>
+      <trans-unit id="4820528532769775314" datatype="html">
+        <source>Field</source>
+        <target>フィールド</target>
+      </trans-unit>
+      <trans-unit id="961091021145824430" datatype="html">
+        <source>Geo</source>
+        <target>位置</target>
+      </trans-unit>
+      <trans-unit id="1218334388194408974" datatype="html">
+        <source>Before</source>
+        <target>以前</target>
+      </trans-unit>
+      <trans-unit id="6371576811194810854" datatype="html">
+        <source>After</source>
+        <target>以後</target>
+      </trans-unit>
+      <trans-unit id="6424246633820870206" datatype="html">
+        <source>Equals</source>
+        <target>等しい</target>
+      </trans-unit>
+      <trans-unit id="5043267031742419850" datatype="html">
+        <source>Near</source>
+        <target>付近</target>
+      </trans-unit>
+      <trans-unit id="3304972143698843178" datatype="html">
+        <source>Event</source>
+        <target>イベント</target>
+      </trans-unit>
+      <trans-unit id="7061965351371130801" datatype="html">
+        <source>Emit</source>
+        <target>送出</target>
+      </trans-unit>
+      <trans-unit id="3099741642167775297" datatype="html">
+        <source>Download</source>
+        <target>ダウンロード</target>
+      </trans-unit>
+      <trans-unit id="4249791702988579707" datatype="html">
+        <source>Label On</source>
+        <target>オンのラベル</target>
+      </trans-unit>
+      <trans-unit id="754214941541523732" datatype="html">
+        <source>Label Off</source>
+        <target>オフのラベル</target>
+      </trans-unit>
+      <trans-unit id="9178182467454450952" datatype="html">
+        <source>Confirm</source>
+        <target>確認</target>
+      </trans-unit>
+      <trans-unit id="3437679369074503203" datatype="html">
+        <source>Global</source>
+        <target>グローバル</target>
+      </trans-unit>
+      <trans-unit id="3902151573361279229" datatype="html">
+        <source>+ Add action</source>
+        <target>+ アクションを追加</target>
+      </trans-unit>
+      <trans-unit id="1619477798320673424" datatype="html">
+        <source>+ Add all</source>
+        <target>+ すべて追加</target>
+      </trans-unit>
+      <trans-unit id="1028468381443281067" datatype="html">
+        <source>Using the server defaults.</source>
+        <target>サーバーのデフォルトを使用しています。</target>
+      </trans-unit>
+      <trans-unit id="2736992671985948393" datatype="html">
+        <source>Tag of the mod this action belongs to</source>
+        <target>このアクションが属するMODのタグ</target>
+      </trans-unit>
+      <trans-unit id="6599752784987327249" datatype="html">
+        <source>Kind</source>
+        <target>種類</target>
+      </trans-unit>
+      <trans-unit id="9078490538773320179" datatype="html">
+        <source>Add the <x id="PH" equiv-text="this.missing().length"/> items from the server that are missing</source>
+        <target>サーバーにあって不足している<x id="PH" equiv-text="this.missing().length"/>件の項目を追加</target>
+      </trans-unit>
+      <trans-unit id="5434744056750466986" datatype="html">
+        <source>Required value missing</source>
+        <target>必須の値がありません</target>
+      </trans-unit>
+      <trans-unit id="8850134749540351773" datatype="html">
+        <source>Sort Options</source>
+        <target>並べ替えオプション</target>
+      </trans-unit>
+      <trans-unit id="6116431777503568524" datatype="html">
+        <source>Filter Options</source>
+        <target>フィルターオプション</target>
+      </trans-unit>
+      <trans-unit id="3193976279273491157" datatype="html">
+        <source>Actions</source>
+        <target>アクション</target>
+      </trans-unit>
+      <trans-unit id="500634162647260285" datatype="html">
+        <source>Replace the filters added by mods. Leave empty to use the server filters.</source>
+        <target>MODが追加したフィルターを置き換えます。サーバーのフィルターを使う場合は空にしてください。</target>
+      </trans-unit>
+      <trans-unit id="7363493137995597082" datatype="html">
+        <source>Replace the Ref sorts added by mods. Leave empty to use the server sorts.</source>
+        <target>MODが追加したRefの並べ替えを置き換えます。サーバーの並べ替えを使う場合は空にしてください。</target>
+      </trans-unit>
+      <trans-unit id="3384374503061604500" datatype="html">
+        <source>Replace the actions added by mods, keyed by the tag of the mod. Leave empty to use the server actions.</source>
+        <target>MODが追加したアクションをMODのタグごとに置き換えます。サーバーのアクションを使う場合は空にしてください。</target>
       </trans-unit>
     </body>
   </file>

@@ -96,7 +96,7 @@ function valueSchema(config: FormlyConfig, field: FormlyFieldConfig): Schema {
   if (chain.includes('geometries')) return cloneDeep(geoFeaturesSchema());
   // Has no key, so it stores nothing
   if (chain.includes('child-plugin')) return {};
-  if (chain.includes('json')) return {};
+  if (chain.includes('configs')) return props.configs === 'actions' ? { values: { elements: {} } } : { elements: {} };
   if (!chain.length) return {};
   return { type: 'string' };
 }

@@ -14,10 +14,8 @@ test.describe.serial('User overrides', () => {
     return { Authorization: 'Bearer ' + adminHeaders.jwt, 'X-XSRF-TOKEN': xsrf };
   }
 
-  async function replaceJson(page: Page, field: Locator, json: any) {
-    await field.locator('.monaco-editor .view-lines').click();
-    await page.keyboard.press('ControlOrMeta+A');
-    await page.keyboard.insertText(JSON.stringify(json));
+  function values(inputs: Locator) {
+    return inputs.evaluateAll(els => els.map(el => (el as HTMLInputElement).value));
   }
 
   async function openUserExt(page: Page) {
@@ -41,30 +39,44 @@ test.describe.serial('User overrides', () => {
     expect(res.ok(), await res.text()).toBeTruthy();
   });
 
-  test('loads the server defaults into blank overrides', async ({ page }) => {
+  test('adds all the missing server items', async ({ page }) => {
     await openUserExt(page);
 
     for (const key of ['filters', 'sorts', 'actions']) {
       const field = page.locator(`.${key}-override`);
-      await expect(field.locator('.monaco-editor')).toBeVisible();
-      await expect(field.locator('.view-lines')).toHaveText('');
-      await expect(field.locator('.json-defaults')).toBeEnabled();
+      await expect(field.locator('.configs-empty')).toBeVisible();
+      await expect(field.locator('.configs-add-all')).toBeEnabled();
     }
 
     const sorts = page.locator('.sorts-override');
-    await sorts.locator('.json-defaults').click();
-    await expect(sorts.locator('.view-lines')).toContainText('"modified"');
-    await expect(sorts.locator('.json-defaults')).toBeDisabled();
+    await sorts.locator('.configs-add-all').click();
+    await expect.poll(() => values(sorts.locator('.configs-sort'))).toContain('modified');
+    await expect(sorts.locator('.configs-add-all')).toBeDisabled();
+    await sorts.locator('.configs-row').first().locator('.configs-remove').click();
+    await expect(sorts.locator('.configs-add-all')).toBeEnabled();
+    await sorts.locator('.configs-add-all').click();
+    await expect(sorts.locator('.configs-add-all')).toBeDisabled();
+
     const actions = page.locator('.actions-override');
-    await actions.locator('.json-defaults').click();
-    await expect(actions.locator('.view-lines')).toContainText('"copy"');
+    await actions.locator('.configs-add-all').click();
+    await expect.poll(() => values(actions.locator('.configs-value'))).toContain('copy');
   });
 
   test('saves and uses the overrides', async ({ page }) => {
     await openUserExt(page);
-    await replaceJson(page, page.locator('.filters-override'), [{ query: tag, label: 'only overrides' }]);
-    await replaceJson(page, page.locator('.sorts-override'), [{ sort: 'title', label: 'only title' }]);
-    await replaceJson(page, page.locator('.actions-override'), { '': [{ event: 'custom', label: 'custom', global: true }] });
+    const filters = page.locator('.filters-override');
+    await filters.locator('.configs-add').click();
+    await filters.locator('.configs-value').fill(tag);
+    await filters.locator('.configs-label').fill('only overrides');
+    const sorts = page.locator('.sorts-override');
+    await sorts.locator('.configs-add').click();
+    await sorts.locator('.configs-sort').fill('title');
+    await sorts.locator('.configs-label').fill('only title');
+    const actions = page.locator('.actions-override');
+    await actions.locator('.configs-add').click();
+    await actions.locator('.configs-value').fill('custom');
+    await actions.locator('.configs-label').fill('custom');
+    await actions.locator('.configs-global input').check();
 
     const save = page.waitForResponse(response => (
       response.url().includes('/api/v1/ext') &&
@@ -89,14 +101,12 @@ test.describe.serial('User overrides', () => {
     await expect(page.locator('.filter select.big')).not.toContainText('https:');
   });
 
-  test('clearing an override restores the server defaults', async ({ page }) => {
+  test('emptying an override restores the server defaults', async ({ page }) => {
     await openUserExt(page);
     const sorts = page.locator('.sorts-override');
-    await expect(sorts.locator('.view-lines')).toContainText('only title');
-    await sorts.locator('.monaco-editor .view-lines').click();
-    await page.keyboard.press('ControlOrMeta+A');
-    await page.keyboard.press('Delete');
-    await expect(sorts.locator('.json-defaults')).toBeEnabled();
+    await expect(sorts.locator('.configs-label')).toHaveValue('only title');
+    await sorts.locator('.configs-remove').click();
+    await expect(sorts.locator('.configs-empty')).toBeVisible();
 
     const save = page.waitForResponse(response => (
       response.url().includes('/api/v1/ext') &&

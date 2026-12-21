@@ -241,30 +241,27 @@ If you receive such a message, simply respond 'ACK', so that we can silently hid
       }
     }, {
       key: 'filters',
-      type: 'json',
+      type: 'filter-configs',
       className: 'filters-override',
       props: {
         label: $localize`Filters:`,
-        title: $localize`Replace the filters added by mods. Leave blank to use the server filters.`,
-        defaults: 'filters',
+        title: $localize`Replace the filters added by mods. Leave empty to use the server filters.`,
       },
     }, {
       key: 'sorts',
-      type: 'json',
+      type: 'sort-configs',
       className: 'sorts-override',
       props: {
         label: $localize`Sorts:`,
-        title: $localize`Replace the Ref sorts added by mods. Leave blank to use the server sorts.`,
-        defaults: 'sorts',
+        title: $localize`Replace the Ref sorts added by mods. Leave empty to use the server sorts.`,
       },
     }, {
       key: 'actions',
-      type: 'json',
+      type: 'action-configs',
       className: 'actions-override',
       props: {
         label: $localize`Actions:`,
-        title: $localize`Replace the actions added by mods, keyed by the tag of the mod. Leave blank to use the server actions.`,
-        defaults: 'actions',
+        title: $localize`Replace the actions added by mods, keyed by the tag of the mod. Leave empty to use the server actions.`,
       },
     }, {
       key: 'defaults',
