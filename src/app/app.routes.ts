@@ -140,8 +140,8 @@ export class CustomUrlSerializer implements UrlSerializer {
     }
     if (tree.root.children.primary?.segments[0]?.path === 'browse' && tree.root.children.primary.segments.length === 2) {
       const target = tree.root.children.primary.segments[1].path;
-      // The browser would normalize dot segments in a raw target
-      if (!this.getExtras(url) && !/(^|\/)(\.|%2e){1,2}(\/|$)/i.test(target.split(/[?#]/)[0])) {
+      // The browser would normalize dot segments, backslashes and characters it percent-encodes in a raw target
+      if (!this.getExtras(url) && !/(^|\/)(\.|%2e){1,2}(\/|$)/i.test(target.split(/[?#]/)[0]) && !/[\x00-\x20"'<>`{}\\\x7F-\uFFFF]/.test(target)) {
         return '/browse/' + tree.root.children.primary.segments[1].path;
       } else {
         return '/browse/e/' + this.encodeBrowseParam(tree.root.children.primary.segments[1].path) + this.getExtras(url);

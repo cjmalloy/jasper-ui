@@ -95,13 +95,13 @@
       @for (t of tags(); track t) {
         <app-nav css="tag"
                  [url]="'tag:/' + t"
-                 [origin]="origin()" />
+                 [origin]="ref().origin || ''" />
       }
     </span>
   }
-  @if (recipients().length) {
+  @if (recipientTags().length) {
     <span i18n> to
-      @for (t of recipients(); track t) {
+      @for (t of recipientTags(); track t) {
         <app-nav css="user tag"
                  [url]="'tag:/' + t"
                  [title]="formatAuthor(t)"
@@ -136,7 +136,7 @@
   @if (ref().created && !local()) {
     <span i18n>
       on
-      <app-nav css="origin tag" [url]="'tag:/' + (origin() || '*')" />
+      <app-nav css="origin tag" [url]="'tag:/' + (ref().origin || '*')" />
     </span>
   }
   @if (local()) {

@@ -64,7 +64,7 @@ test.describe.serial('Ref Browse', () => {
 
   test('follows comment permalink inside the browser', async () => {
     await page.locator('.comment', { hasText: 'Browse comment' }).locator('.actions a', { hasText: 'permalink' }).first().click();
-    await expect(page).toHaveURL(/\/browse\/comment:/);
+    await expect(page).toHaveURL(/\/browse\/e\/comment%3A[^/]*\/comments/);
     await expect(page.locator('h1.browse')).toBeVisible();
     await expect(page.locator('.browse .md-container').first()).toContainText('Browse comment');
     await expect(page.locator('.full-page.ref')).toHaveCount(0);

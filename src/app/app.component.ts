@@ -123,7 +123,7 @@ export class AppComponent {
     this.bus.on('browse').subscribe(({ ref }) => {
       if (!ref?.url) return;
       const path = this.router.serializeUrl(this.router.createUrlTree(['/browse', ref.url], {
-        queryParams: { origin: ref.origin !== this.store.account.origin() ? ref.origin : undefined },
+        queryParams: { origin: ref.origin },
       }));
       open(new URL(path.replace(/^\//, ''), document.baseURI).href, '_blank', 'toolbar=no,menubar=no,noopener');
     });

@@ -175,6 +175,13 @@ describe('CustomUrlSerializer', () => {
       expect(Location.prototype.normalize.call(location, '/browse/https://example.com/')).toBe('/browse/https://example.com/');
     });
 
+    for (const url of [`https://example.com/search?q=O'Reilly`, 'https://example.com/a b', 'https://example.com/a\\b', 'https://example.com/caf\u00e9']) {
+      it(`escapes characters the browser would normalize in ${url}`, () => {
+        expect(serializer.serialize(browse(url))).toMatch(/^\/browse\/e\//);
+        expect(paths(roundTrip(browse(url)))).toEqual(['browse', url]);
+      });
+    }
+
     it('keeps dots in a raw query', () => {
       expect(serializer.serialize(browse('https://example.com/a?b=../c'))).toBe('/browse/https://example.com/a?b=../c');
     });

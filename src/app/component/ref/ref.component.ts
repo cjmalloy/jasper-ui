@@ -41,6 +41,7 @@ import { RelativePipe } from '../../pipe/relative.pipe';
 import { isInlineSvg, ThumbnailPipe } from '../../pipe/thumbnail.pipe';
 import { AccountService } from '../../service/account.service';
 import { AdminService } from '../../service/admin.service';
+import { ExtService } from '../../service/api/ext.service';
 import { ProxyService } from '../../service/api/proxy.service';
 import { RefService } from '../../service/api/ref.service';
 import { TaggingService } from '../../service/api/tagging.service';
@@ -165,6 +166,7 @@ export class RefComponent implements HasChanges {
   private injector = inject(Injector);
   private editor = inject(EditorService);
   private refs = inject(RefService);
+  private exts = inject(ExtService);
   private bookmarks = inject(BookmarkService);
   private proxy = inject(ProxyService);
   private uploadCache = inject(UploadCacheService);
@@ -891,6 +893,17 @@ export class RefComponent implements HasChanges {
         .map(t => mapRemoteOrigin(t + origin, origin, this.store.account.origin(), lookup)) || [],
     ], ...this.authors()));
   });
+
+  /**
+   * Recipients with plugin tags replaced by their signature, unless overridden by an Ext.
+   */
+  readonly recipientTags = toSignal(toObservable(this.recipients).pipe(
+    switchMap(tags => !tags.length ? of([]) : this.exts.getCachedExts(tags, this.ref().origin || '').pipe(
+      this.admin.recipientFallback,
+      map(xs => uniq(xs.map((x, i) => x.tag ? x.tag + (x.origin || '') : tags[i]))),
+      startWith(tags),
+    )),
+  ), { initialValue: [] as string[] });
 
   readonly mailboxes = computed(() => {
     return mailboxes(this.ref(), this.store.account.tag(), this.store.origins.originMap());

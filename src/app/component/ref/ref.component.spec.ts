@@ -8,6 +8,7 @@ import { provideRouter } from '@angular/router';
 import { of } from 'rxjs';
 import { SafePipe } from '../../pipe/safe.pipe';
 import { AdminService } from '../../service/admin.service';
+import { ExtService } from '../../service/api/ext.service';
 
 import { RefComponent } from './ref.component';
 
@@ -138,6 +139,20 @@ describe('RefComponent', () => {
     });
     fixture.componentRef.setInput('ref', { url: 'comment:1', origin: '', tags: ['plugin/inbox/support', 'plugin/inbox/help'] });
     expect(component.recipients()).toEqual(['+support']);
+  });
+
+  it('links plugin recipients to their signature unless overridden by an Ext', () => {
+    (TestBed.inject(AdminService) as any).updateStatus((status: any) => {
+      status.plugins['plugin/delta/ai/navi'] = { tag: 'plugin/delta/ai/navi', name: 'Ask Navi', config: { signature: '+plugin/delta/ai/navi' } };
+      status.plugins['+plugin/delta/ai/navi'] = { tag: '+plugin/delta/ai/navi', name: 'Navi' };
+      status.plugins['plugin/delta/ai/other'] = { tag: 'plugin/delta/ai/other', config: { signature: '+plugin/delta/ai/navi' } };
+    });
+    vi.spyOn(TestBed.inject(ExtService), 'getCachedExts').mockImplementation((tags: string[]) => of(tags.map(tag => ({
+      tag, origin: '', ...tag === 'plugin/delta/ai/other' ? { name: 'Other', modifiedString: 'x' } : {},
+    }))));
+    fixture.componentRef.setInput('ref', { url: 'comment:1', origin: '', tags: ['plugin/delta/ai/navi', 'plugin/delta/ai/other'] });
+    fixture.detectChanges();
+    expect(component.recipientTags()).toEqual(['+plugin/delta/ai/navi', 'plugin/delta/ai/other']);
   });
 
   it('links cached file titles to the Ref', () => {
