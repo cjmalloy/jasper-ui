@@ -7,7 +7,7 @@ import { afterNextRender, Component, computed, DestroyRef, inject, Injector, sig
 import { FormControl, FormGroup, ReactiveFormsModule, UntypedFormBuilder, UntypedFormGroup } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { FormlyConfig, FormlyFieldConfig, FormlyFormBuilder } from '@ngx-formly/core';
-import { cloneDeep, forOwn, sortBy, uniq } from 'lodash-es';
+import { cloneDeep, sortBy, uniq } from 'lodash-es';
 import { catchError, concat, EMPTY, last, Observable, of, Subscription, switchMap, tap, throwError } from 'rxjs';
 import { LoadingComponent } from '../../../component/loading/loading.component';
 import { FakeLinkDirective } from '../../../directive/fake-link.directive';
@@ -292,9 +292,19 @@ export class SettingsSetupPage {
 
   selectAll() {
     this.selectAllToggle.set(!this.selectAllToggle());
-    forOwn((this.adminForm.get('mods') as UntypedFormGroup).controls, c => {
-      c.setValue(this.selectAllToggle());
-    });
+    const mods = this.adminForm.get('mods') as UntypedFormGroup;
+    this.getVisibleModFormNames().forEach(formName => mods.get(formName)?.setValue(this.selectAllToggle()));
+  }
+
+  private getVisibleModFormNames() {
+    return Object.values(this.modGroups)
+      .flatMap(group => group
+        .filter(([, mod]) => this.isVisibleMod(mod))
+        .map(([formName]) => formName));
+  }
+
+  private isVisibleMod(config: Config) {
+    return this.experiments || !config.config?.experimental || !!this.installed(config);
   }
 
   updateMod(config: Config) {
