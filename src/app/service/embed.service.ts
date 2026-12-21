@@ -10,7 +10,7 @@ import { Ref, RefPageArgs, RefSort } from '../model/ref';
 import { wikiUriFormat } from '../mods/org/wiki';
 import { OembedStore } from '../store/oembed';
 import { Store } from '../store/store';
-import { createEmbed, createLens, createLink, createRef, dataUrl, embedUrl, listenToIframe, parseSrc, setIframeSrc } from '../util/embed';
+import { createEmbed, createExt, createLens, createLink, createRef, dataUrl, embedUrl, listenToIframe, parseSrc, setIframeSrc } from '../util/embed';
 import { getArray, parseBookmarkParams } from '../util/http';
 import {
   assignSourceMap,
@@ -527,6 +527,22 @@ export class EmbedService {
     const subscriptions: Subscription[] = [];
     host.querySelectorAll<HTMLElement>('.inline-ref').forEach(t => {
       const url = t.textContent || '';
+      // tag:/ URLs may be Refs, only tag pages are shown as cards
+      if (this.editor.getUrlType(url) === 'tag' && !/^(unsafe:)?tag:\//i.test(url)) {
+        const query = this.editor.getQuery(url);
+        // Keep the bookmark filters for the card link
+        const search = url.includes('?') ? url.substring(url.indexOf('?') + 1).split('#')[0] : '';
+        // Null prototype, so any parameter name works
+        let params: Record<string, string[]> | undefined;
+        for (const [k, v] of new URLSearchParams(search)) (params ??= Object.create(null) as Record<string, string[]>)[k] = [...params[k] || [], v];
+        subscriptions.push(this.exts.getCachedExt(query).pipe(
+          catchError(() => of(this.exts.defaultExt(query))),
+        ).subscribe(ext => {
+          this.insert(t, createExt(vc, ext, params, query).location.nativeElement);
+          t.remove();
+        }));
+        return;
+      }
       subscriptions.push(this.refs.getCurrent(this.editor.getRefUrl(url)).pipe(
         retry(1),
         catchError(() => of(null)),

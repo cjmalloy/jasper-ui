@@ -34,6 +34,7 @@
     "@ngx-formly/core": "11.4.1",
     "@stomp/rx-stomp": "^2.4.0",
     "@stomp/stompjs": "^7.5.0",
+    "@toast-ui/editor": "^3.2.3",
     "abcjs": "^6.7.3",
     "ag-grid-angular": "^37.0.0",
     "ag-grid-community": "^37.0.0",
@@ -65,8 +66,7 @@
     "qrcode": "^1.5.4",
     "rxjs": "^7.4.0",
     "tslib": "^2.9.1",
-    "uuid": "^14.0.3",
-    "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz"
+    "uuid": "^14.0.3"
   },
   "devDependencies": {
     "@angular/build": "22.3.2",
