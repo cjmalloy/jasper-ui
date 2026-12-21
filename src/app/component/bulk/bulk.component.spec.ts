@@ -112,6 +112,26 @@ describe('BulkComponent', () => {
     expect(urls).toEqual(['checked']);
   });
 
+  it('does not add the open ref back when it is unchecked in the list', () => {
+    const open = { url: 'open', origin: 'origin' } as Ref;
+    const other = { url: 'other', origin: 'origin' } as Ref;
+    refPage.set(Page.of([open, other]));
+    component.store.view.ref.set(open);
+    component.query.setBulkToolsOpen(true);
+    component.query.setBulkSelected(open, false);
+
+    expect(component.items().content).toEqual([other]);
+  });
+
+  it('prepends the open ref when it is not in the list', () => {
+    const open = { url: 'open', origin: 'origin' } as Ref;
+    const other = { url: 'other', origin: 'origin' } as Ref;
+    refPage.set(Page.of([other]));
+    component.store.view.ref.set(open);
+
+    expect(component.items().content).toEqual([open, other]);
+  });
+
   it('is empty when all refs are unchecked', () => {
     const ref = { url: 'unchecked', origin: 'origin' } as Ref;
     refPage.set(Page.of([ref]));

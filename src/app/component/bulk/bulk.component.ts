@@ -136,7 +136,7 @@ export class BulkComponent {
   }
 
   private readonly afterViewInit = afterNextRender(() => {
-    this.help.pushStep(this.el?.nativeElement, $localize`Bulk actions will only affect all Refs in the current page.`);
+    this.help.pushStep(this.el?.nativeElement, $localize`Bulk actions will only affect checked items in the current page.`);
   });
 
   readonly urls = computed(() => uniq(this.query.bulkSelectedContent().map(ref => ref.url)));
@@ -238,7 +238,8 @@ export class BulkComponent {
     const result = this.queryStore().page()!;
     const content = this.bulkSelectedContent();
     const ref = this.store.view.ref();
-    return { ...result, content: this.type() === 'ref' && ref ? [ref, ...content] : content } as typeof result;
+    const listed = (result.content as Ref[]).some(r => r.url === ref?.url && r.origin === ref?.origin);
+    return { ...result, content: this.type() === 'ref' && ref && !listed ? [ref, ...content] : content } as typeof result;
   });
 
   plugin$ = (value: any) => {

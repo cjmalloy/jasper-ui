@@ -52,6 +52,16 @@ describe('RefListComponent', () => {
     expect(component.query.bulkSelectedContent()).toEqual([]);
   });
 
+  it('shows bulk-selection checkboxes with the default 0 cols input', () => {
+    const page = Page.of([{ url: 'https://example.com', origin: '' } as Ref]);
+    TestBed.runInInjectionContext(() => component.query.show(signal(page)));
+    fixture.componentRef.setInput('page', page);
+    fixture.componentRef.setInput('cols', 0);
+    component.query.setBulkToolsOpen(true);
+
+    expect(component.bulkSelectable()).toBe(true);
+  });
+
   it('disables bulk-selection checkboxes when columns are configured', () => {
     const page = Page.of([{ url: 'https://example.com', origin: '' } as Ref]);
     TestBed.runInInjectionContext(() => component.query.show(signal(page)));

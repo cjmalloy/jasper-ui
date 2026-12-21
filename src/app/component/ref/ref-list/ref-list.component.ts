@@ -178,8 +178,12 @@ export class RefListComponent implements HasChanges {
     return this.ext()?.config?.defaultCols;
   });
 
+  /**
+   * Lists default to 0 cols, so only positive cols or an Ext with defaultCols (including 0 for
+   * CSS screen size detection) configure a multi-column layout.
+   */
   readonly hasConfiguredColumns = computed(() =>
-    this.colsInput() !== undefined || this.ext()?.config?.defaultCols !== undefined);
+    !!this.colsInput() || this.ext()?.config?.defaultCols !== undefined);
 
   /**
    * Bulk selection checkboxes get their own grid column, so they are disabled for multi-column layouts.

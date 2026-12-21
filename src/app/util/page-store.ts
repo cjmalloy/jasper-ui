@@ -61,10 +61,19 @@ export abstract class PageStore<A, T> {
   readonly bulkToolsOpen = signal(false);
 
   /**
-   * Keys of unchecked items, reset when the page changes or bulk tools are toggled.
+   * Pages loaded from args keep their bulk selection when refreshed, while pages shown by
+   * a component are scoped to the page object.
+   */
+  private readonly bulkScope = computed(() => ({
+    page: this.shown() ? this.page() : this.args(),
+    open: this.bulkToolsOpen(),
+  }), { equal: (a, b) => a.page === b.page && a.open === b.open });
+
+  /**
+   * Keys of unchecked items, reset when the query or page changes or bulk tools are toggled.
    */
   private readonly bulkDeselected = linkedSignal<unknown, Set<string>>({
-    source: () => [this.page(), this.bulkToolsOpen()],
+    source: () => this.bulkScope(),
     computation: () => new Set<string>(),
   });
 
