@@ -441,6 +441,8 @@ export class EmbedService {
           return `<div class="loading inline-ref" title="${escapeHtml(token.title || '')}">${escapeHtml(token.href)}</div>`;
         } else if (token.text?.trim() === '+') {
           return `<span class="toggle toggle-embed" title="${escapeHtml(token.href)}"><span class="toggle-plus">＋</span></span>`;
+        } else if (token.text?.trim() === '-') {
+          return `<span class="toggle toggle-embed toggle-expanded" title="${escapeHtml(token.href)}"><span class="toggle-x">✕</span></span>`;
         } else {
           return `<div class="loading inline-embed" title="${escapeHtml(token.title || '')}">${escapeHtml(token.href)}</div>`;
         }
@@ -624,9 +626,10 @@ export class EmbedService {
    * Wire up a toggle button with plus and x faces.
    * @param t toggle element
    * @param expand called to expand, must call done with the inserted element
+   * @param open expand immediately
    * @return cleanup function
    */
-  private toggle(t: HTMLElement, expand: (done: (el?: Node) => void) => Subscription | void) {
+  private toggle(t: HTMLElement, expand: (done: (el?: Node) => void) => Subscription | void, open = false) {
     t.innerHTML = '<span class="toggle-plus">＋</span><span class="toggle-x" style="display: none">✕</span>';
     const plus = t.querySelector<HTMLElement>('.toggle-plus')!;
     const x = t.querySelector<HTMLElement>('.toggle-x')!;
@@ -666,6 +669,7 @@ export class EmbedService {
       }
     };
     t.addEventListener('click', onClick);
+    if (open) onClick();
     return () => {
       t.removeEventListener('click', onClick);
       loading?.unsubscribe();
@@ -740,7 +744,7 @@ export class EmbedService {
             done(createLens(vc, params, page, this.editor.getQuery(url), ext, args).location.nativeElement));
         }
         return this.refOrWarning$(url, vc, true).subscribe(el => done(el));
-      }));
+      }, t.classList.contains('toggle-expanded')));
     });
     return () => cleanup.forEach(fn => fn());
   }

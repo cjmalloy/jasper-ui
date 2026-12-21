@@ -213,6 +213,7 @@ There are a few other ways to embed:
 - `![=](address)` shows a small card, with its title, tags and buttons. This works for posts,
   tag pages like `![=](/tag/science)` and wiki pages like `![=](wiki:Page_title)`.
 - `![+](address)` shows a ＋ button. Press it to show the embed, and press ✕ to hide it again.
+- `![-](address)` is the same as `![+]`, but starts with the embed shown.
 
 Normal links to things that can be embedded also get a ＋ button after them.
 

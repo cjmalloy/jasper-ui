@@ -9,6 +9,7 @@ declare module '@toast-ui/editor' {
     dom: HTMLElement;
     stopEvent?: () => boolean;
     ignoreMutation?: () => boolean;
+    update?: (node: ImageNode) => boolean;
     destroy?: () => void;
   }
 

@@ -15,6 +15,7 @@ test.describe.serial('PDF Plugin', () => {
   const external = `https://example.com/pdf-${runId}/external.pdf`;
   const webPdf = `https://example.com/pdf-${runId}/web/`;
   const proxyUrl = `comment:pdf-proxy-${runId}`;
+  const expandedUrl = `comment:pdf-expanded-${runId}`;
 
   async function headers(request: APIRequestContext) {
     await request.get(`${api}/plugin/page`);
@@ -39,6 +40,7 @@ test.describe.serial('PDF Plugin', () => {
       { url: paper, title: 'Paper', tags: ['public', 'plugin/pdf'], plugins: { 'plugin/pdf': { url: pdf } } },
       { url: page2, title: 'Page', tags: ['public'] },
       { url, title: 'Links', tags: ['public'], comment: `[paper](${paper}) [page](${page2})` },
+      { url: expandedUrl, title: 'Expanded', tags: ['public'], comment: `![-](${paper})\n\n![+](${paper})` },
     ]) {
       const res = await request.post(`${api}/ref`, {
         headers: await headers(request),
@@ -59,6 +61,26 @@ test.describe.serial('PDF Plugin', () => {
     await expect(md.locator('.embed-container iframe')).toHaveCount(1);
     await toggle.click();
     await expect(md.locator('.embed-container iframe')).toHaveCount(0);
+  });
+
+  test('starts ![-] embed toggles expanded', async ({ page }) => {
+    await page.goto(`${app}/ref/e/${encodeURIComponent(expandedUrl)}?debug=USER`, { waitUntil: 'networkidle' });
+    const md = page.locator('.full-page.ref .md');
+    const toggles = md.locator('.toggle.toggle-embed');
+    const iframes = md.locator('.embed-container iframe');
+    await expect(toggles).toHaveCount(2);
+    const expanded = toggles.nth(0);
+    const collapsed = toggles.nth(1);
+    await expect(expanded.locator('.toggle-x')).toBeVisible();
+    await expect(collapsed.locator('.toggle-plus')).toBeVisible();
+    await expect(iframes).toHaveCount(1);
+    await expanded.click();
+    await expect(expanded.locator('.toggle-plus')).toBeVisible();
+    await expect(iframes).toHaveCount(0);
+    await expanded.click();
+    await expect(expanded.locator('.toggle-x')).toBeVisible();
+    await expect(iframes).toHaveCount(1);
+    await expect(collapsed.locator('.toggle-plus')).toBeVisible();
   });
 
   test('hides toggles for external PDFs without the proxy', async ({ page, request }) => {
