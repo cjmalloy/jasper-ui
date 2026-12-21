@@ -24,6 +24,7 @@ export function typeGroups(): [string, [string, string][]][] {
       ['textarea', $localize`Text Area`],
       ['editor', $localize`Markdown Editor`],
       ['code', $localize`Code`],
+      ['json', $localize`JSON`],
       ['email', $localize`Email`],
       ['tel', $localize`Phone Number`],
       ['color', $localize`Color`],
@@ -126,7 +127,7 @@ export function typeOptions(names: string[]): { value: string, label: string, gr
 /**
  * Field types which have the form-field wrapper, but ignore the placeholder.
  */
-const NO_PLACEHOLDER_TYPES = ['range', 'checkbox', 'radio', 'multicheckbox', 'location', 'bbox', 'code', 'sorts', 'filters', 'theme', 'themes'];
+const NO_PLACEHOLDER_TYPES = ['range', 'checkbox', 'radio', 'multicheckbox', 'location', 'bbox', 'code', 'json', 'sorts', 'filters', 'theme', 'themes'];
 
 /**
  * How a field type is rendered, to show only the builder options it uses.

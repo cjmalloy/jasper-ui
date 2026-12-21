@@ -9922,6 +9922,37 @@ Each response contains the converted Markdown from a specific source format.</so
       <trans-unit id="8652485418991083880" datatype="html">
         <source>SAML</source>
       </trans-unit>
+      <trans-unit id="1172622527269118932" datatype="html">
+        <source>Invalid JSON</source>
+        <target>無効なJSONです</target>
+      </trans-unit>
+      <trans-unit id="202060170652119060" datatype="html">
+        <source>Actions:</source>
+        <target>アクション：</target>
+      </trans-unit>
+      <trans-unit id="2742664813202759813" datatype="html">
+        <source>JSON</source>
+      </trans-unit>
+      <trans-unit id="4614693877739454046" datatype="html">
+        <source>+ Load defaults</source>
+        <target>+ デフォルトを読み込む</target>
+      </trans-unit>
+      <trans-unit id="8202491557443910397" datatype="html">
+        <source>Load the server defaults to edit</source>
+        <target>編集するためにサーバーのデフォルトを読み込む</target>
+      </trans-unit>
+      <trans-unit id="6940069049725449600" datatype="html">
+        <source>Replace the filters added by mods. Leave blank to use the server filters.</source>
+        <target>MODが追加したフィルターを置き換えます。サーバーのフィルターを使う場合は空欄にしてください。</target>
+      </trans-unit>
+      <trans-unit id="9140994215764543192" datatype="html">
+        <source>Replace the Ref sorts added by mods. Leave blank to use the server sorts.</source>
+        <target>MODが追加したRefの並べ替えを置き換えます。サーバーの並べ替えを使う場合は空欄にしてください。</target>
+      </trans-unit>
+      <trans-unit id="7727045674568215325" datatype="html">
+        <source>Replace the actions added by mods, keyed by the tag of the mod. Leave blank to use the server actions.</source>
+        <target>MODが追加したアクションをMODのタグごとに置き換えます。サーバーのアクションを使う場合は空欄にしてください。</target>
+      </trans-unit>
     </body>
   </file>
 </xliff>

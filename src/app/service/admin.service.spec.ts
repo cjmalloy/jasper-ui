@@ -436,4 +436,33 @@ describe('AdminService', () => {
     expect(service.getActions(['+user/bob'], undefined, 'user', true).map((a: any) => a.label)).toEqual(['test']);
     expect(service.getActions(['+user/bob'], undefined, 'user')).toEqual([]);
   });
+
+  it('should replace mod filters, sorts and actions with the user Ext overrides', () => {
+    (service as any).updateStatus((status: any) => {
+      status.plugins['plugin/test'] = {
+        tag: 'plugin/test',
+        config: {
+          sorts: [{ sort: 'title' }],
+          filters: [{ query: 'science' }],
+          actions: [{ event: 'server', label: 'server' }],
+        },
+      };
+    });
+    expect(service.refSorts().map(s => s.sort)).toEqual(['title']);
+    expect(service.filters().map(f => f.query)).toEqual(['science']);
+    expect(service.getActions(['plugin/test']).map((a: any) => a.label)).toEqual(['server']);
+    expect(service.serverActions()).toEqual({ 'plugin/test': [{ event: 'server', label: 'server' }] });
+
+    TestBed.inject(Store).account.ext.set({ tag: '+user/bob', config: {
+      sorts: [{ sort: 'url' }, { sort: 'tag:len' }],
+      filters: [{ query: 'funny' }],
+      actions: { 'plugin/test': [{ event: 'mine', label: 'mine' }] },
+    } });
+    expect(service.refSorts().map(s => s.sort)).toEqual(['url']);
+    expect(service.filters().map(f => f.query)).toEqual(['funny']);
+    expect(service.getActions(['plugin/test']).map((a: any) => a.label)).toEqual(['mine']);
+    expect(service.getActions(['plugin/test'])[0]._parent?.tag).toBe('plugin/test');
+    expect(service.getActions(['science'])).toEqual([]);
+    expect(service.serverRefSorts().map(s => s.sort)).toEqual(['title']);
+  });
 });

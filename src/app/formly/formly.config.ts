@@ -29,6 +29,7 @@ import { formlyType } from './formly.type';
 import { FormlyFieldGeoStyle } from './geo-style.type';
 import { FormlyFieldGeometries } from './geometries.type';
 import { FormlyFieldInput } from './input.type';
+import { FormlyFieldJson, invalidJson } from './json.type';
 import { ListTypeComponent } from './list.type';
 import { FormlyFieldLocation } from './location.type';
 import { FormlyFieldModmail } from './modmail.type';
@@ -788,6 +789,18 @@ Private tags start with an underscore.
       name: 'code',
       component: FormlyFieldCode,
       wrappers: ['form-field'],
+    }, {
+      name: 'json',
+      component: FormlyFieldJson,
+      wrappers: ['form-field'],
+      defaultOptions: {
+        validators: {
+          json: {
+            expression: (c: AbstractControl) => !invalidJson.has(c),
+            message: $localize`Invalid JSON`,
+          },
+        },
+      },
     }, {
       name: 'checkbox',
       component: FormlyFieldCheckbox,

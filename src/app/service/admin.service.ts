@@ -6,9 +6,9 @@ import { catchError, concat, defer, EMPTY, expand, finalize, forkJoin, last, map
 import { tap } from 'rxjs/operators';
 import { Ext } from '../model/ext';
 import { Page } from '../model/page';
-import { Plugin } from '../model/plugin';
+import { Plugin, SortConfig } from '../model/plugin';
 import { Ref } from '../model/ref';
-import { actionType, bundleSize, clear, condition, Config, EditorButton, Mod, TagPageArgs } from '../model/tag';
+import { Action, actionType, bundleSize, clear, condition, Config, EditorButton, FilterConfig, Mod, TagPageArgs } from '../model/tag';
 import { Template } from '../model/template';
 import { tagDeleteNotice } from '../mods/delete';
 import { pdfEmbedUrl } from '../mods/media/pdf';
@@ -695,21 +695,42 @@ export class AdminService {
     return this.pluginConfigProperty('bulkForm');
   });
 
-  readonly actions = computed(() => {
-    return this.configProperty('actions');
+  /**
+   * Actions added by the installed mods, keyed by the tag of the Plugin or Template.
+   */
+  readonly serverActions = computed((): Record<string, Action[]> => {
+    return Object.fromEntries(this.configProperty('actions').map(p => [p.tag, p.config!.actions!]));
   });
 
-  readonly advancedActions = computed(() => {
-    return this.configProperty('advancedActions');
+  /**
+   * Actions with the Plugin or Template that added them. The user Ext can override the installed actions.
+   */
+  readonly actions = computed((): [Config, Action[]][] => {
+    const actions = this.store.account.config().actions || this.serverActions();
+    return Object.entries(actions).map(([tag, as]) => [this.getPlugin(tag) || this.getTemplate(tag) || { tag }, as || []]);
+  });
+
+  readonly advancedActions = computed((): [Config, Action[]][] => {
+    return this.configProperty('advancedActions').map(p => [p, p.config!.advancedActions!]);
   });
 
   readonly themes = computed(() => {
     return this.configProperty('themes');
   });
 
+  /**
+   * Filters added by the installed mods.
+   */
+  readonly serverFilters = computed((): FilterConfig[] => {
+    return this.configProperty('filters').flatMap(p => p.config!.filters!);
+  });
+
+  /**
+   * Filters for the filter dropdown. The user Ext can override the installed filters.
+   */
   readonly filters = computed(() => {
-    return this.configProperty('filters')
-      .flatMap(p => p.config?.filters!)
+    return (this.store.account.config().filters || this.serverFilters())
+      .filter(f => !!f)
       .filter(f => !f.user || this.auth.hasRole('ROLE_USER'))
       .filter(f => !f.sort && !f.field || validFilterColumn('ref', f.sort || f.field))
       .filter(f => !f.geo || !!validGeoFilter('ref', convertFilter(f).filter));
@@ -720,9 +741,18 @@ export class AdminService {
    */
   readonly geo = computed(() => !!this.getPlugin('plugin/geo'));
 
+  /**
+   * Ref sorts added by the installed mods.
+   */
+  readonly serverRefSorts = computed((): SortConfig[] => {
+    return this.pluginConfigProperty('sorts').flatMap(p => p.config!.sorts!);
+  });
+
+  /**
+   * Ref sorts for the sort dropdown. The user Ext can override the installed sorts.
+   */
   readonly refSorts = computed(() => {
-    return this.pluginConfigProperty('sorts')
-      .flatMap(p => p.config?.sorts!)
+    return (this.store.account.config().sorts || this.serverRefSorts())
       .filter(s => validSortColumn('ref', s?.sort));
   });
 
@@ -819,7 +849,7 @@ export class AdminService {
    * Set remote to include remote actions.
    */
   getActions(tags?: string[], config?: any, type: Type = 'ref', remote = false) {
-    return this.filterActions(this.actions(), 'actions', tags, config, type, remote);
+    return this.filterActions(this.actions(), tags, config, type, remote);
   }
 
   /**
@@ -828,13 +858,14 @@ export class AdminService {
    * Set remote to include remote actions.
    */
   getAdvancedActions(tags?: string[], config?: any, type: Type = 'ref', remote = false) {
-    return this.filterActions(this.advancedActions(), 'advancedActions', tags, config, type, remote);
+    return this.filterActions(this.advancedActions(), tags, config, type, remote);
   }
 
-  private filterActions(configs: Config[], key: 'actions' | 'advancedActions', tags: string[] | undefined, config: any, type: Type, remote: boolean) {
+  private filterActions(configs: [Config, Action[]][], tags: string[] | undefined, config: any, type: Type, remote: boolean) {
     const match = ['plugin', ...(tags || [])];
     return configs
-      .flatMap(p => p.config![key]!.filter(a => {
+      .flatMap(([p, actions]) => actions.filter(a => {
+        if (!a) return false;
         if (actionType(a) !== type) return false;
         if (a.remote && !remote) return false;
         if (a.condition && !condition(a.condition, type === 'ref' ? config?.[p.tag] : config)) return false;
