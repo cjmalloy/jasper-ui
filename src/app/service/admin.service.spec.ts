@@ -14,7 +14,6 @@ import { scrapePlugin } from '../mods/sync/scrape';
 import { userTemplate } from '../mods/user';
 import { configGroups, modId, ORIGIN_WILDCARD_REGEX, TAG_ORIGIN_SELECTOR_REGEX } from '../util/format';
 import { builtinFilter, validFilterColumn, validSortColumn } from '../util/query';
-import { BUILTIN_ACTIONS } from '../model/tag';
 import { catchError, firstValueFrom, of, Subject, throwError } from 'rxjs';
 import { Store } from '../store/store';
 import { AdminService, hotIndexSuggestions } from './admin.service';
@@ -457,9 +456,7 @@ describe('AdminService', () => {
     expect(service.filters().some(f => f.origins)).toBe(true);
     expect(service.getActions(['plugin/test']).map((a: any) => a.label)).toEqual(['server']);
     expect(service.getAdvancedActions(['plugin/test']).map((a: any) => a.label)).toEqual(['more']);
-    expect(service.builtin('reply')).toBe(true);
     expect(service.serverActions()).toEqual({
-      '': BUILTIN_ACTIONS.map(builtin => ({ builtin })),
       'plugin/test': [{ event: 'server', label: 'server' }, { event: 'more', label: 'more', advanced: true }],
     });
 
@@ -467,7 +464,6 @@ describe('AdminService', () => {
       sorts: [{ sort: 'url' }, { sort: 'tag:len' }],
       filters: [{ query: 'funny' }],
       actions: {
-        '': [{ builtin: 'permalink' }],
         'plugin/test': [{ event: 'mine', label: 'mine' }, { event: 'extra', label: 'extra', advanced: true }],
       },
     } });
@@ -475,8 +471,6 @@ describe('AdminService', () => {
     expect(service.filters()).toEqual([{ query: 'funny' }]);
     expect(service.getActions(['plugin/test']).map((a: any) => a.label)).toEqual(['mine']);
     expect(service.getAdvancedActions(['plugin/test']).map((a: any) => a.label)).toEqual(['extra']);
-    expect(service.builtin('permalink')).toBe(true);
-    expect(service.builtin('reply')).toBe(false);
     expect(service.getActions(['plugin/test'])[0]._parent?.tag).toBe('plugin/test');
     expect(service.getActions(['science'])).toEqual([]);
     expect(service.serverRefSorts().map(s => s.sort)).toEqual(['title']);

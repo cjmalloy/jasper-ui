@@ -1,6 +1,6 @@
 import { DateTime } from 'luxon';
 import { Plugin, SortConfig } from '../model/plugin';
-import { Action, BuiltinAction, FilterConfig, Mod } from '../model/tag';
+import { Action, FilterConfig, Mod } from '../model/tag';
 import { Template } from '../model/template';
 import { RootConfig } from './root';
 
@@ -261,7 +261,7 @@ If you receive such a message, simply respond 'ACK', so that we can silently hid
       className: 'actions-override',
       props: {
         label: $localize`Actions:`,
-        title: $localize`Replace the actions, advanced actions and built-in links shown on Refs. Leave empty to use the server actions.`,
+        title: $localize`Replace the actions and advanced actions added by mods. Leave empty to use the server actions.`,
       },
     }, {
       key: 'defaults',
@@ -312,10 +312,9 @@ export interface UserConfig extends RootConfig {
    */
   sorts?: SortConfig[];
   /**
-   * Replaces the actions and advanced actions added by mods, and the built-in links,
-   * keyed by the tag of the Plugin or Template.
+   * Replaces the actions and advanced actions added by mods, keyed by the tag of the Plugin or Template.
    */
-  actions?: Record<string, (Action | BuiltinAction)[]>;
+  actions?: Record<string, Action[]>;
 
   // TODO: move to ref `tag:/user/chris?url=tag:/kanban with plugin/settings/kanban
   kanbanLoadSize?: number;

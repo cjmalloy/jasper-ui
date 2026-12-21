@@ -116,22 +116,16 @@ describe('configs type', () => {
     expect(form.value.actions['plugin/new']).toEqual([{ event: 'hello' }]);
   });
 
-  it('picks built-in links and flag kinds without a mod or typed value', async () => {
+  it('marks advanced actions and picks flag kinds without a typed value', async () => {
     const { fixture, actions, filters, form } = await setup({
       actions: { 'plugin/test': [{ event: 'mine', label: 'mine' }] },
       filters: [{ query: 'funny' }],
     });
-    const kind = actions.querySelector<HTMLSelectElement>('.configs-kind')!;
-    kind.value = 'builtin';
-    kind.dispatchEvent(new Event('change'));
+    const advanced = actions.querySelector<HTMLInputElement>('.configs-advanced input')!;
+    advanced.checked = true;
+    advanced.dispatchEvent(new Event('change'));
     await fixture.whenStable();
-    expect(actions.querySelector('.configs-mod')).toBeNull();
-    expect(actions.querySelector('.configs-advanced')).toBeNull();
-    const value = actions.querySelector<HTMLSelectElement>('select.configs-value')!;
-    value.value = 'reply';
-    value.dispatchEvent(new Event('change'));
-    await fixture.whenStable();
-    expect(form.value.actions).toEqual({ '': [{ builtin: 'reply' }] });
+    expect(form.value.actions).toEqual({ 'plugin/test': [{ event: 'mine', label: 'mine', advanced: true }] });
 
     const filterKind = filters.querySelector<HTMLSelectElement>('.configs-kind')!;
     filterKind.value = 'obsolete';

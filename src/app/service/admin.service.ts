@@ -11,16 +11,12 @@ import { Ref } from '../model/ref';
 import {
   Action,
   actionType,
-  BUILTIN_ACTIONS,
-  BuiltinAction,
-  BuiltinActionName,
   bundleSize,
   clear,
   condition,
   Config,
   EditorButton,
   FilterConfig,
-  isBuiltinAction,
   Mod,
   TagPageArgs,
 } from '../model/tag';
@@ -712,10 +708,10 @@ export class AdminService {
 
   /**
    * Actions added by the installed mods, keyed by the tag of the Plugin or Template.
-   * Advanced actions are marked advanced, and the built-in links are listed under the root tag.
+   * Advanced actions are marked advanced.
    */
-  readonly serverActions = computed((): Record<string, (Action | BuiltinAction)[]> => {
-    const result: Record<string, (Action | BuiltinAction)[]> = { '': BUILTIN_ACTIONS.map(builtin => ({ builtin })) };
+  readonly serverActions = computed((): Record<string, Action[]> => {
+    const result: Record<string, Action[]> = {};
     for (const p of this.configProperty('actions')) (result[p.tag] ||= []).push(...p.config!.actions!);
     for (const p of this.configProperty('advancedActions')) {
       (result[p.tag] ||= []).push(...p.config!.advancedActions!.map(a => ({ ...a, advanced: true })));
@@ -726,7 +722,7 @@ export class AdminService {
   /**
    * The user Ext actions override, or the installed actions.
    */
-  private readonly allActions = computed((): [Config, (Action | BuiltinAction)[]][] => {
+  private readonly allActions = computed((): [Config, Action[]][] => {
     const actions = this.store.account.config().actions || this.serverActions();
     return Object.entries(actions).map(([tag, as]) => [this.getPlugin(tag) || this.getTemplate(tag) || { tag }, (as || []).filter(a => !!a)]);
   });
@@ -735,24 +731,12 @@ export class AdminService {
    * Actions with the Plugin or Template that added them. The user Ext can override the installed actions.
    */
   readonly actions = computed((): [Config, Action[]][] => {
-    return this.allActions().map(([p, as]) => [p, as.filter(a => !isBuiltinAction(a) && !a.advanced) as Action[]]);
+    return this.allActions().map(([p, as]) => [p, as.filter(a => !a.advanced)]);
   });
 
   readonly advancedActions = computed((): [Config, Action[]][] => {
-    return this.allActions().map(([p, as]) => [p, as.filter(a => !isBuiltinAction(a) && a.advanced) as Action[]]);
+    return this.allActions().map(([p, as]) => [p, as.filter(a => a.advanced)]);
   });
-
-  /**
-   * Built-in links to show, such as permalink or reply.
-   */
-  readonly builtinActions = computed(() => new Set(this.allActions()
-    .flatMap(([, as]) => as)
-    .filter(isBuiltinAction)
-    .map(a => a.builtin)));
-
-  builtin(name: BuiltinActionName) {
-    return this.builtinActions().has(name);
-  }
 
   readonly themes = computed(() => {
     return this.configProperty('themes');

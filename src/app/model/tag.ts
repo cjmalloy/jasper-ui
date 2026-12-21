@@ -536,28 +536,6 @@ export type Action = (TagAction | ResponseAction | EmitAction | DownloadAction |
 };
 
 /**
- * Links shown on every Ref, such as permalink or reply.
- */
-export const BUILTIN_ACTIONS = [
-  'submit', 'permalink', 'top', 'parent', 'reply', 'errors', 'comments', 'responses', 'sources',
-  'tag', 'repost', 'edit', 'source', 'diff', 'upload', 'remove', 'invoice',
-] as const;
-
-export type BuiltinActionName = typeof BUILTIN_ACTIONS[number];
-
-/**
- * A built-in link, such as permalink or reply.
- * Only used by the user Ext actions override, to choose which links are shown.
- */
-export interface BuiltinAction {
-  builtin: BuiltinActionName;
-}
-
-export function isBuiltinAction(a: Action | BuiltinAction): a is BuiltinAction {
-  return 'builtin' in a;
-}
-
-/**
  * The type of entity an action is shown on.
  */
 export function actionType(a: Action): Type {

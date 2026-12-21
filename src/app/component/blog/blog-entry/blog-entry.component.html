@@ -63,34 +63,30 @@
           }
         </div>
         <div class="actions">
-          @if (admin.builtin('permalink')) {
-            <a [routerLink]="['/ref', ref().url]" [queryParams]="{ origin: nonLocalOrigin() }" (click)="saveRef()" i18n>permalink</a>
-          }
-          @if (admin.builtin('reply') && store.account.user) {
+          <a [routerLink]="['/ref', ref().url]" [queryParams]="{ origin: nonLocalOrigin() }" (click)="saveRef()" i18n>permalink</a>
+          @if (store.account.user) {
             <a class="fake-link" (click)="replying.set(!replying())" i18n>reply</a>
           }
-          @if (admin.builtin('comments') && comments()) {
+          @if (comments()) {
             <a [routerLink]="['/ref', ref().url, 'comments']" [queryParams]="{ origin: nonLocalOrigin() }" (click)="saveRef()" i18n>{comments(), plural, =1 {1&thinsp;comment} other {{{ comments() }}&thinsp;comments}}</a>
           }
-          @if (admin.builtin('responses') && responses()) {
+          @if (responses()) {
             <a [routerLink]="['/ref', ref().url, 'responses']" [queryParams]="{ origin: nonLocalOrigin() }" (click)="saveRef()" i18n>{responses(), plural, =1 {1&thinsp;citation} other {{{ responses() }}&thinsp;citations}}</a>
           }
-          @if (admin.builtin('parent') && sources() === 1) {
+          @if (sources() === 1) {
             <a [routerLink]="['/ref', ref().sources?.[0]]" [queryParams]="{ origin: nonLocalOrigin() }" i18n>parent</a>
-          } @else if (admin.builtin('sources') && sources() > 1) {
+          } @else if (sources() > 1) {
             <a [routerLink]="['/ref', ref().url, 'sources']" [queryParams]="{ origin: nonLocalOrigin() }" (click)="saveRef()" i18n>{{ sources() }}&thinsp;sources</a>
           }
-          @if (admin.builtin('tag') && taggingAccess()) {
+          @if (taggingAccess()) {
             <app-inline-tag [action]="tag$" [tags]="ref().tags" i18n>tag</app-inline-tag>
           }
           @if (writeAccess()) {
-            @if (admin.builtin('edit')) {
-              <a class="fake-link" (click)="toggleEditing()" i18n>@if (draft()) {*edit*} @else {edit}</a>
-            }
-          } @else if (admin.builtin('source')) {
+            <a class="fake-link" (click)="toggleEditing()" i18n>@if (draft()) {*edit*} @else {edit}</a>
+          } @else {
             <a class="fake-link" (click)="toggleViewSource()" i18n>source</a>
           }
-          @if (admin.builtin('invoice') && canInvoice()) {
+          @if (canInvoice()) {
             <a [routerLink]="['/submit/invoice']" [queryParams]="{url: ref().url}" i18n>invoice</a>
           }
           <app-action-list [ref]="ref()"

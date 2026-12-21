@@ -59,6 +59,8 @@ test.describe.serial('User overrides', () => {
 
     // Only the drag handle follows the pointer, like the tag lists
     const handle = sorts.locator('.configs-row').first().locator('.drag-handle');
+    await handle.scrollIntoViewIfNeeded();
+    await handle.hover();
     const box = (await handle.boundingBox())!;
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
     await page.mouse.down();
@@ -74,8 +76,7 @@ test.describe.serial('User overrides', () => {
     const actions = page.locator('.actions-override');
     await actions.locator('.configs-add-all').click();
     await expect.poll(() => values(actions.locator('.configs-value'))).toContain('copy');
-    // Built-in links and advanced actions can be overridden too
-    await expect.poll(() => values(actions.locator('.configs-value'))).toContain('permalink');
+    // Advanced actions can be overridden too
     await expect(actions.locator('.configs-advanced input:checked').first()).toBeAttached();
 
     await page.locator('.filters-override .configs-add-all').click();
@@ -102,9 +103,6 @@ test.describe.serial('User overrides', () => {
     await actions.locator('.configs-value').fill('custom');
     await actions.locator('.configs-label').fill('custom');
     await actions.locator('.configs-global input').check();
-    await actions.locator('.configs-add').click();
-    await actions.locator('.configs-kind').nth(1).selectOption('builtin');
-    await actions.locator('select.configs-value').selectOption('permalink');
 
     const save = page.waitForResponse(response => (
       response.url().includes('/api/v1/ext') &&
@@ -115,18 +113,13 @@ test.describe.serial('User overrides', () => {
     const config = (await save).request().postDataJSON().config;
     expect(config.filters).toEqual([{ query: tag, label: 'only overrides' }]);
     expect(config.sorts).toEqual([{ sort: 'title', label: 'only title' }]);
-    expect(config.actions).toEqual({ '': [{ event: 'custom', label: 'custom', global: true }, { builtin: 'permalink' }] });
+    expect(config.actions).toEqual({ '': [{ event: 'custom', label: 'custom', global: true }] });
 
     await page.goto(`/tag/${tag}?${debug}`, { waitUntil: 'networkidle' });
     const ref = page.locator('.ref-list-item.ref');
     await expect(ref.locator('.link a')).toHaveText('Override me');
     await expect(ref.locator('.actions .fake-link', { hasText: 'custom' })).toBeVisible();
     await expect(ref.locator('.actions .fake-link', { hasText: 'delete' })).toHaveCount(0);
-    await expect(ref.locator('.actions a', { hasText: 'permalink' })).toBeVisible();
-    for (const builtin of ['reply', 'edit', 'source']) {
-      await expect(ref.locator('.actions a', { hasText: new RegExp(`^${builtin}$`) })).toHaveCount(0);
-    }
-    await expect(ref.locator('.actions app-inline-tag')).toHaveCount(0);
     await expect(ref.locator('.actions .show-more')).toHaveCount(0);
     await openSidebar(page);
     await expect(page.locator('.sort select.big')).toContainText('only title');

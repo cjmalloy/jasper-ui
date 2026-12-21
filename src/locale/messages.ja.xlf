@@ -10078,10 +10078,6 @@ Each response contains the converted Markdown from a specific source format.</so
         <source>now</source>
         <target>現在</target>
       </trans-unit>
-      <trans-unit id="5810608815268928163" datatype="html">
-        <source>Built-in</source>
-        <target>組み込み</target>
-      </trans-unit>
       <trans-unit id="4868610145033037502" datatype="html">
         <source>Show in the advanced actions menu</source>
         <target>詳細アクションメニューに表示</target>
@@ -10090,9 +10086,9 @@ Each response contains the converted Markdown from a specific source format.</so
         <source>Replace the Ref filters, including the built-in filters. Leave empty to use the server filters.</source>
         <target>組み込みフィルターを含むRefフィルターを置き換えます。空のままにするとサーバーのフィルターを使用します。</target>
       </trans-unit>
-      <trans-unit id="1846214795899492100" datatype="html">
-        <source>Replace the actions, advanced actions and built-in links shown on Refs. Leave empty to use the server actions.</source>
-        <target>Refに表示されるアクション、詳細アクション、組み込みリンクを置き換えます。空のままにするとサーバーのアクションを使用します。</target>
+      <trans-unit id="6381537992641094584" datatype="html">
+        <source>Replace the actions and advanced actions added by mods. Leave empty to use the server actions.</source>
+        <target>Modが追加したアクションと詳細アクションを置き換えます。空のままにするとサーバーのアクションを使用します。</target>
       </trans-unit>
     </body>
   </file>

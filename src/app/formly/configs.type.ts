@@ -3,7 +3,6 @@ import { NgTemplateOutlet } from '@angular/common';
 import { Component, computed, inject } from '@angular/core';
 import { FieldType, FieldTypeConfig, FormlyFieldProps } from '@ngx-formly/core';
 import { isEqual, omit } from 'lodash-es';
-import { BUILTIN_ACTIONS } from '../model/tag';
 import { AdminService } from '../service/admin.service';
 import { controlState, controlValue } from '../util/form';
 
@@ -30,10 +29,6 @@ interface KindOption extends Option {
    * The kind has no value, it is set to true.
    */
   flag?: boolean;
-  /**
-   * Grouped items of this kind do not belong to a mod.
-   */
-  noMod?: boolean;
 }
 
 interface ConfigField {
@@ -89,10 +84,6 @@ const DATE_OPTIONS = (): Option[] => [
   { value: 'published', label: $localize`Published` },
   { value: 'created', label: $localize`Created` },
 ];
-
-const BUILTIN_OPTIONS = (): Option[] => BUILTIN_ACTIONS.map(value => ({ value, label: value }));
-
-const NOT_BUILTIN = ['event', 'tag', 'response', 'emit', 'download'];
 
 const TYPE_OPTIONS = (): Option[] => [
   { value: '', label: $localize`Ref` },
@@ -153,17 +144,16 @@ export function configsSpec(kind?: ConfigsKind): ConfigsSpec | undefined {
         { value: 'response', label: $localize`Response` },
         { value: 'emit', label: $localize`Emit` },
         { value: 'download', label: $localize`Download` },
-        { value: 'builtin', label: $localize`Built-in`, values: BUILTIN_OPTIONS(), noMod: true },
       ],
       fields: [
         { section: 'options', key: 'type', label: $localize`Show On`, type: 'select', options: TYPE_OPTIONS(), kinds: ['event', 'response', 'emit', 'download'] },
         { key: 'label', label: $localize`Label`, kinds: ['event', 'emit', 'download'] },
         { key: 'labelOn', label: $localize`Label On`, kinds: ['tag', 'response'] },
         { key: 'labelOff', label: $localize`Label Off`, kinds: ['tag', 'response'] },
-        { key: 'title', label: $localize`Title`, kinds: NOT_BUILTIN },
-        { section: 'options', key: 'confirm', label: $localize`Confirm Message`, kinds: NOT_BUILTIN },
-        { section: 'options', key: 'global', label: $localize`Global`, title: $localize`Show on every Ref, not just Refs with the tag of the mod`, type: 'checkbox', kinds: NOT_BUILTIN },
-        { section: 'options', key: 'advanced', label: $localize`Advanced`, title: $localize`Show in the advanced actions menu`, type: 'checkbox', kinds: NOT_BUILTIN },
+        { key: 'title', label: $localize`Title` },
+        { section: 'options', key: 'confirm', label: $localize`Confirm Message` },
+        { section: 'options', key: 'global', label: $localize`Global`, title: $localize`Show on every Ref, not just Refs with the tag of the mod`, type: 'checkbox' },
+        { section: 'options', key: 'advanced', label: $localize`Advanced`, title: $localize`Show in the advanced actions menu`, type: 'checkbox' },
       ],
       cosmetic: ['label', 'labelOn', 'labelOff', 'title', 'confirm'],
       server: admin => admin.serverActions(),
@@ -532,7 +522,7 @@ export class FormlyFieldConfigs extends FieldType<FieldTypeConfig<ConfigsProps>>
   }
 
   grouped(row: ConfigRow) {
-    return !!this.spec()?.grouped && !this.kindOption(row)?.noMod;
+    return !!this.spec()?.grouped;
   }
 
   fields(row: ConfigRow, section: ConfigField['section']) {
@@ -615,7 +605,6 @@ export class FormlyFieldConfigs extends FieldType<FieldTypeConfig<ConfigsProps>>
       }
       // Keep typed values when switching between kinds that are typed
       r.item[kind] = next.flag ? true : !old.flag && !old.values && !next.values ? value : '';
-      if (next.noMod) r.mod = '';
     });
   }
 }
