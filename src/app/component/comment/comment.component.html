@@ -116,36 +116,40 @@
                     [ref]="ref()" />
       }
       <div class="actions">
-        <a [routerLink]="['/ref', ref().url, 'comments']"
-           [queryParams]="{ origin: nonLocalOrigin() }"
-           (click)="store.view.preloadRef(ref())"
-           i18n>permalink</a>
-        <a class="fake-link"
-           (click)="replying.set(!replying())"
-           i18n>reply</a>
-        @if (responses()) {
+        @if (admin.builtin('permalink')) {
+          <a [routerLink]="['/ref', ref().url, 'comments']"
+             [queryParams]="{ origin: nonLocalOrigin() }"
+             (click)="store.view.preloadRef(ref())"
+             i18n>permalink</a>
+        }
+        @if (admin.builtin('reply')) {
+          <a class="fake-link"
+             (click)="replying.set(!replying())"
+             i18n>reply</a>
+        }
+        @if (admin.builtin('responses') && responses()) {
           <a [routerLink]="['/ref', ref().url, 'responses']"
              [queryParams]="{ origin: nonLocalOrigin() }"
              (click)="store.view.preloadRef(ref())"
              i18n>{responses(), plural, =1 {1&thinsp;citation} other {{{ responses() }}&thinsp;citations}}</a>
         }
-        @if (sources() > 2) {
+        @if (admin.builtin('sources') && sources() > 2) {
           <a [routerLink]="['/ref', ref().url, 'sources']"
              [queryParams]="{ origin: nonLocalOrigin() }"
              (click)="store.view.preloadRef(ref())"
              i18n>{{ sources() }}&thinsp;sources</a>
         }
-        @if (writeAccess()) {
+        @if (admin.builtin('edit') && writeAccess()) {
           <a class="fake-link"
              (click)="editing.set(!editing())" i18n>edit</a>
         }
-        @if (taggingAccess()) {
+        @if (admin.builtin('tag') && taggingAccess()) {
           <app-inline-tag
                           [action]="tag$"
                           [tags]="ref().tags"
                           i18n>tag</app-inline-tag>
         }
-        @if (canInvoice()) {
+        @if (admin.builtin('invoice') && canInvoice()) {
           <a [routerLink]="['/submit/invoice']"
              [queryParams]="{ url: ref().url }"
              i18n>invoice</a>

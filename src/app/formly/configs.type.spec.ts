@@ -39,8 +39,8 @@ describe('configs type', () => {
     fixture.componentInstance.model = model;
     await fixture.whenStable();
     const el = fixture.nativeElement as HTMLElement;
-    const filters = el.querySelector('.configs-field')!;
-    const actions = el.querySelectorAll('.configs-field')[1];
+    const filters = el.querySelector('formly-field-configs')!;
+    const actions = el.querySelectorAll('formly-field-configs')[1];
     return { fixture, el, filters, actions, form: fixture.componentInstance.form };
   }
 
@@ -114,5 +114,31 @@ describe('configs type', () => {
     values[3].dispatchEvent(new Event('input'));
     await fixture.whenStable();
     expect(form.value.actions['plugin/new']).toEqual([{ event: 'hello' }]);
+  });
+
+  it('picks built-in links and flag kinds without a mod or typed value', async () => {
+    const { fixture, actions, filters, form } = await setup({
+      actions: { 'plugin/test': [{ event: 'mine', label: 'mine' }] },
+      filters: [{ query: 'funny' }],
+    });
+    const kind = actions.querySelector<HTMLSelectElement>('.configs-kind')!;
+    kind.value = 'builtin';
+    kind.dispatchEvent(new Event('change'));
+    await fixture.whenStable();
+    expect(actions.querySelector('.configs-mod')).toBeNull();
+    expect(actions.querySelector('.configs-advanced')).toBeNull();
+    const value = actions.querySelector<HTMLSelectElement>('select.configs-value')!;
+    value.value = 'reply';
+    value.dispatchEvent(new Event('change'));
+    await fixture.whenStable();
+    expect(form.value.actions).toEqual({ '': [{ builtin: 'reply' }] });
+
+    const filterKind = filters.querySelector<HTMLSelectElement>('.configs-kind')!;
+    filterKind.value = 'obsolete';
+    filterKind.dispatchEvent(new Event('change'));
+    await fixture.whenStable();
+    expect(filters.querySelector('.configs-value')).toBeNull();
+    expect(form.value.filters).toEqual([{ obsolete: true }]);
+    expect(form.valid).toBe(true);
   });
 });

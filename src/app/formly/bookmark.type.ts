@@ -32,6 +32,7 @@ import { encodeBookmarkParams, parseBookmarkParams } from '../util/http';
 import {
   columnLabel,
   columnTags,
+  builtinFilter,
   convertFilter,
   convertSort,
   defaultDesc,
@@ -511,7 +512,7 @@ export class FormlyFieldBookmarkInput extends FieldType<FieldTypeConfig> {
     }, {
       label: $localize`Templates 🎨️`, filters: [],
     });
-    for (const f of this.admin.filters()) this.loadFilter(f);
+    for (const f of this.admin.filters().filter(f => !builtinFilter(f))) this.loadFilter(f);
     const coreFilters: FilterItem[] = [
       { filter: 'obsolete' as UrlFilter, label: $localize`⏮️ obsolete`, title: $localize`Show older versions` },
     ];

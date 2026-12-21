@@ -397,6 +397,22 @@ export interface FilterConfig {
    */
   geo?: `plugins->${string}:geo`;
   /**
+   * Filter based on a built-in date column.
+   * Set before or after to the date to compare against, or leave it empty for the current time.
+   * If set, no other filter types must be set.
+   */
+  date?: 'modified' | 'response' | 'published' | 'created';
+  /**
+   * Show older versions.
+   * If set, no other filter types must be set.
+   */
+  obsolete?: boolean;
+  /**
+   * A query filter for each origin.
+   * If set, no other filter types must be set.
+   */
+  origins?: boolean;
+  /**
    * Keep Refs that intersect this bounding box: `{minLon};{minLat};{maxLon};{maxLat}`.
    */
   bbox?: string;
@@ -512,7 +528,34 @@ export type Action = (TagAction | ResponseAction | EmitAction | DownloadAction |
    * local origin, such as Users pulled from a remote origin.
    */
   remote?: boolean;
+  /**
+   * Show in the advanced actions menu. Only used by the user Ext actions override,
+   * which lists both actions and advanced actions.
+   */
+  advanced?: boolean;
 };
+
+/**
+ * Links shown on every Ref, such as permalink or reply.
+ */
+export const BUILTIN_ACTIONS = [
+  'submit', 'permalink', 'top', 'parent', 'reply', 'errors', 'comments', 'responses', 'sources',
+  'tag', 'repost', 'edit', 'source', 'diff', 'upload', 'remove', 'invoice',
+] as const;
+
+export type BuiltinActionName = typeof BUILTIN_ACTIONS[number];
+
+/**
+ * A built-in link, such as permalink or reply.
+ * Only used by the user Ext actions override, to choose which links are shown.
+ */
+export interface BuiltinAction {
+  builtin: BuiltinActionName;
+}
+
+export function isBuiltinAction(a: Action | BuiltinAction): a is BuiltinAction {
+  return 'builtin' in a;
+}
 
 /**
  * The type of entity an action is shown on.

@@ -10038,17 +10038,9 @@ Each response contains the converted Markdown from a specific source format.</so
         <source>Actions</source>
         <target>アクション</target>
       </trans-unit>
-      <trans-unit id="500634162647260285" datatype="html">
-        <source>Replace the filters added by mods. Leave empty to use the server filters.</source>
-        <target>MODが追加したフィルターを置き換えます。サーバーのフィルターを使う場合は空にしてください。</target>
-      </trans-unit>
       <trans-unit id="7363493137995597082" datatype="html">
         <source>Replace the Ref sorts added by mods. Leave empty to use the server sorts.</source>
         <target>MODが追加したRefの並べ替えを置き換えます。サーバーの並べ替えを使う場合は空にしてください。</target>
-      </trans-unit>
-      <trans-unit id="3384374503061604500" datatype="html">
-        <source>Replace the actions added by mods, keyed by the tag of the mod. Leave empty to use the server actions.</source>
-        <target>MODが追加したアクションをMODのタグごとに置き換えます。サーバーのアクションを使う場合は空にしてください。</target>
       </trans-unit>
       <trans-unit id="66444750818497674" datatype="html">
         <source>Show On</source>
@@ -10069,6 +10061,38 @@ Each response contains the converted Markdown from a specific source format.</so
       <trans-unit id="1961496988675941063" datatype="html">
         <source>(none)</source>
         <target>（なし）</target>
+      </trans-unit>
+      <trans-unit id="3553216189604488439" datatype="html">
+        <source>Modified</source>
+        <target>更新日</target>
+      </trans-unit>
+      <trans-unit id="4207916966377787111" datatype="html">
+        <source>Created</source>
+        <target>作成日</target>
+      </trans-unit>
+      <trans-unit id="4461151215922169997" datatype="html">
+        <source>Origins</source>
+        <target>オリジン</target>
+      </trans-unit>
+      <trans-unit id="6052766076365105714" datatype="html">
+        <source>now</source>
+        <target>現在</target>
+      </trans-unit>
+      <trans-unit id="5810608815268928163" datatype="html">
+        <source>Built-in</source>
+        <target>組み込み</target>
+      </trans-unit>
+      <trans-unit id="4868610145033037502" datatype="html">
+        <source>Show in the advanced actions menu</source>
+        <target>詳細アクションメニューに表示</target>
+      </trans-unit>
+      <trans-unit id="4743869124537147921" datatype="html">
+        <source>Replace the Ref filters, including the built-in filters. Leave empty to use the server filters.</source>
+        <target>組み込みフィルターを含むRefフィルターを置き換えます。空のままにするとサーバーのフィルターを使用します。</target>
+      </trans-unit>
+      <trans-unit id="1846214795899492100" datatype="html">
+        <source>Replace the actions, advanced actions and built-in links shown on Refs. Leave empty to use the server actions.</source>
+        <target>Refに表示されるアクション、詳細アクション、組み込みリンクを置き換えます。空のままにするとサーバーのアクションを使用します。</target>
       </trans-unit>
     </body>
   </file>

@@ -8,7 +8,22 @@ import { Ext } from '../model/ext';
 import { Page } from '../model/page';
 import { Plugin, SortConfig } from '../model/plugin';
 import { Ref } from '../model/ref';
-import { Action, actionType, bundleSize, clear, condition, Config, EditorButton, FilterConfig, Mod, TagPageArgs } from '../model/tag';
+import {
+  Action,
+  actionType,
+  BUILTIN_ACTIONS,
+  BuiltinAction,
+  BuiltinActionName,
+  bundleSize,
+  clear,
+  condition,
+  Config,
+  EditorButton,
+  FilterConfig,
+  isBuiltinAction,
+  Mod,
+  TagPageArgs,
+} from '../model/tag';
 import { Template } from '../model/template';
 import { tagDeleteNotice } from '../mods/delete';
 import { pdfEmbedUrl } from '../mods/media/pdf';
@@ -697,32 +712,60 @@ export class AdminService {
 
   /**
    * Actions added by the installed mods, keyed by the tag of the Plugin or Template.
+   * Advanced actions are marked advanced, and the built-in links are listed under the root tag.
    */
-  readonly serverActions = computed((): Record<string, Action[]> => {
-    return Object.fromEntries(this.configProperty('actions').map(p => [p.tag, p.config!.actions!]));
+  readonly serverActions = computed((): Record<string, (Action | BuiltinAction)[]> => {
+    const result: Record<string, (Action | BuiltinAction)[]> = { '': BUILTIN_ACTIONS.map(builtin => ({ builtin })) };
+    for (const p of this.configProperty('actions')) (result[p.tag] ||= []).push(...p.config!.actions!);
+    for (const p of this.configProperty('advancedActions')) {
+      (result[p.tag] ||= []).push(...p.config!.advancedActions!.map(a => ({ ...a, advanced: true })));
+    }
+    return result;
+  });
+
+  /**
+   * The user Ext actions override, or the installed actions.
+   */
+  private readonly allActions = computed((): [Config, (Action | BuiltinAction)[]][] => {
+    const actions = this.store.account.config().actions || this.serverActions();
+    return Object.entries(actions).map(([tag, as]) => [this.getPlugin(tag) || this.getTemplate(tag) || { tag }, (as || []).filter(a => !!a)]);
   });
 
   /**
    * Actions with the Plugin or Template that added them. The user Ext can override the installed actions.
    */
   readonly actions = computed((): [Config, Action[]][] => {
-    const actions = this.store.account.config().actions || this.serverActions();
-    return Object.entries(actions).map(([tag, as]) => [this.getPlugin(tag) || this.getTemplate(tag) || { tag }, as || []]);
+    return this.allActions().map(([p, as]) => [p, as.filter(a => !isBuiltinAction(a) && !a.advanced) as Action[]]);
   });
 
   readonly advancedActions = computed((): [Config, Action[]][] => {
-    return this.configProperty('advancedActions').map(p => [p, p.config!.advancedActions!]);
+    return this.allActions().map(([p, as]) => [p, as.filter(a => !isBuiltinAction(a) && a.advanced) as Action[]]);
   });
+
+  /**
+   * Built-in links to show, such as permalink or reply.
+   */
+  readonly builtinActions = computed(() => new Set(this.allActions()
+    .flatMap(([, as]) => as)
+    .filter(isBuiltinAction)
+    .map(a => a.builtin)));
+
+  builtin(name: BuiltinActionName) {
+    return this.builtinActions().has(name);
+  }
 
   readonly themes = computed(() => {
     return this.configProperty('themes');
   });
 
   /**
-   * Filters added by the installed mods.
+   * Filters added by the installed mods, and the built-in filters.
    */
   readonly serverFilters = computed((): FilterConfig[] => {
-    return this.configProperty('filters').flatMap(p => p.config!.filters!);
+    return [
+      ...this.configProperty('filters').flatMap(p => p.config!.filters!),
+      ...builtinFilters(),
+    ];
   });
 
   /**
@@ -1300,6 +1343,27 @@ export class AdminService {
       tap(() => _('', 1)),
     );
   }
+}
+
+/**
+ * Filters built into the filter dropdown of Ref pages.
+ */
+export function builtinFilters(): FilterConfig[] {
+  const time = $localize`Time ⏱️`;
+  const filters = $localize`Filters 🕵️️`;
+  return [
+    { group: time, date: 'modified', before: '', label: $localize`🕓️ modified before` },
+    { group: time, date: 'modified', after: '', label: $localize`🕓️ modified after` },
+    { group: time, date: 'response', before: '', label: $localize`🧵️ response before` },
+    { group: time, date: 'response', after: '', label: $localize`🧵️ response after` },
+    { group: time, date: 'published', before: '', label: $localize`📅️ published before` },
+    { group: time, date: 'published', after: '', label: $localize`📅️ published after` },
+    { group: time, date: 'created', before: '', label: $localize`✨️ created before` },
+    { group: time, date: 'created', after: '', label: $localize`✨️ created after` },
+    { group: filters, obsolete: true, label: $localize`⏮️ obsolete`, title: $localize`Show older versions` },
+    { group: filters, query: '_plugin:!+user', label: $localize`📟️ system`, title: $localize`System configs` },
+    { group: $localize`Origins 🏛️`, origins: true },
+  ];
 }
 
 function addParent(c: Config) {

@@ -3,6 +3,7 @@ import { NgTemplateOutlet } from '@angular/common';
 import { Component, computed, inject } from '@angular/core';
 import { FieldType, FieldTypeConfig, FormlyFieldProps } from '@ngx-formly/core';
 import { isEqual, omit } from 'lodash-es';
+import { BUILTIN_ACTIONS } from '../model/tag';
 import { AdminService } from '../service/admin.service';
 import { controlState, controlValue } from '../util/form';
 
@@ -18,6 +19,21 @@ interface ConfigsProps extends FormlyFieldProps {
 interface Option {
   value: string;
   label: string;
+}
+
+interface KindOption extends Option {
+  /**
+   * Values to pick from, instead of typing.
+   */
+  values?: Option[];
+  /**
+   * The kind has no value, it is set to true.
+   */
+  flag?: boolean;
+  /**
+   * Grouped items of this kind do not belong to a mod.
+   */
+  noMod?: boolean;
 }
 
 interface ConfigField {
@@ -52,7 +68,7 @@ interface ConfigsSpec {
   /**
    * Keys of which exactly one is set, such as the query of a filter.
    */
-  kinds?: Option[];
+  kinds?: KindOption[];
   fields: ConfigField[];
   /**
    * Items are grouped by mod tag: { [tag]: item[] }.
@@ -66,6 +82,17 @@ interface ConfigsSpec {
   server: (admin: AdminService) => any;
   addText: string;
 }
+
+const DATE_OPTIONS = (): Option[] => [
+  { value: 'modified', label: $localize`Modified` },
+  { value: 'response', label: $localize`Response` },
+  { value: 'published', label: $localize`Published` },
+  { value: 'created', label: $localize`Created` },
+];
+
+const BUILTIN_OPTIONS = (): Option[] => BUILTIN_ACTIONS.map(value => ({ value, label: value }));
+
+const NOT_BUILTIN = ['event', 'tag', 'response', 'emit', 'download'];
 
 const TYPE_OPTIONS = (): Option[] => [
   { value: '', label: $localize`Ref` },
@@ -98,16 +125,21 @@ export function configsSpec(kind?: ConfigsKind): ConfigsSpec | undefined {
         { value: 'sort', label: $localize`Sort Column` },
         { value: 'field', label: $localize`Field` },
         { value: 'geo', label: $localize`Geo` },
+        { value: 'date', label: $localize`Date`, values: DATE_OPTIONS() },
+        { value: 'obsolete', label: $localize`Obsolete`, flag: true },
+        { value: 'origins', label: $localize`Origins`, flag: true },
       ],
       fields: [
         { section: 'options', key: 'before', label: $localize`Before`, kinds: ['sort'] },
         { section: 'options', key: 'after', label: $localize`After`, kinds: ['sort'] },
+        { section: 'options', key: 'before', label: $localize`Before`, kinds: ['date'], placeholder: $localize`now` },
+        { section: 'options', key: 'after', label: $localize`After`, kinds: ['date'], placeholder: $localize`now` },
         { section: 'options', key: 'equals', label: $localize`Equals`, kinds: ['field'] },
         { section: 'options', key: 'bbox', label: $localize`Bounding Box`, kinds: ['geo'] },
         { section: 'options', key: 'near', label: $localize`Near`, kinds: ['geo'] },
-        { key: 'label', label: $localize`Label` },
+        { key: 'label', label: $localize`Label`, kinds: ['query', 'scheme', 'response', 'user', 'sources', 'responses', 'sort', 'field', 'geo', 'date', 'obsolete'] },
         { key: 'group', label: $localize`Group` },
-        { key: 'title', label: $localize`Title` },
+        { key: 'title', label: $localize`Title`, kinds: ['query', 'scheme', 'response', 'user', 'sources', 'responses', 'sort', 'field', 'geo', 'date', 'obsolete'] },
       ],
       cosmetic: ['label', 'title', 'group'],
       server: admin => admin.serverFilters(),
@@ -121,15 +153,17 @@ export function configsSpec(kind?: ConfigsKind): ConfigsSpec | undefined {
         { value: 'response', label: $localize`Response` },
         { value: 'emit', label: $localize`Emit` },
         { value: 'download', label: $localize`Download` },
+        { value: 'builtin', label: $localize`Built-in`, values: BUILTIN_OPTIONS(), noMod: true },
       ],
       fields: [
         { section: 'options', key: 'type', label: $localize`Show On`, type: 'select', options: TYPE_OPTIONS(), kinds: ['event', 'response', 'emit', 'download'] },
         { key: 'label', label: $localize`Label`, kinds: ['event', 'emit', 'download'] },
         { key: 'labelOn', label: $localize`Label On`, kinds: ['tag', 'response'] },
         { key: 'labelOff', label: $localize`Label Off`, kinds: ['tag', 'response'] },
-        { key: 'title', label: $localize`Title` },
-        { section: 'options', key: 'confirm', label: $localize`Confirm Message` },
-        { section: 'options', key: 'global', label: $localize`Global`, title: $localize`Show on every Ref, not just Refs with the tag of the mod`, type: 'checkbox' },
+        { key: 'title', label: $localize`Title`, kinds: NOT_BUILTIN },
+        { section: 'options', key: 'confirm', label: $localize`Confirm Message`, kinds: NOT_BUILTIN },
+        { section: 'options', key: 'global', label: $localize`Global`, title: $localize`Show on every Ref, not just Refs with the tag of the mod`, type: 'checkbox', kinds: NOT_BUILTIN },
+        { section: 'options', key: 'advanced', label: $localize`Advanced`, title: $localize`Show in the advanced actions menu`, type: 'checkbox', kinds: NOT_BUILTIN },
       ],
       cosmetic: ['label', 'labelOn', 'labelOff', 'title', 'confirm'],
       server: admin => admin.serverActions(),
@@ -242,22 +276,39 @@ export function validConfigs(kind: ConfigsKind | undefined, value: any) {
                     }
                   </select>
                 </label>
-                <label class="configs-field configs-wide">
-                  <span class="configs-caption">{{ kindLabel(row) }}</span>
-                  <input class="configs-value"
-                         required
-                         [value]="row.item?.[kind(row)!] || ''"
-                         (input)="set(i, kind(row)!, $any($event.target).value)">
-                </label>
+                @let k = kindOption(row);
+                @if (k?.values; as values) {
+                  <label class="configs-field configs-wide">
+                    <span class="configs-caption">{{ k!.label }}</span>
+                    <select class="configs-value"
+                            required
+                            (change)="set(i, kind(row)!, $any($event.target).value)">
+                      @if (!row.item?.[kind(row)!]) {
+                        <option value="" selected></option>
+                      }
+                      @for (o of values; track o.value) {
+                        <option [value]="o.value" [selected]="o.value === row.item?.[kind(row)!]">{{ o.label }}</option>
+                      }
+                    </select>
+                  </label>
+                } @else if (!k?.flag) {
+                  <label class="configs-field configs-wide">
+                    <span class="configs-caption">{{ k?.label }}</span>
+                    <input class="configs-value"
+                           required
+                           [value]="row.item?.[kind(row)!] || ''"
+                           (input)="set(i, kind(row)!, $any($event.target).value)">
+                  </label>
+                }
               }
               @for (f of fields(row, 'id'); track f.key) {
                 <ng-container *ngTemplateOutlet="input; context: { $implicit: f, row, i }" />
               }
             </div>
             <button type="button" class="configs-remove" i18n-title title="Remove" (click)="remove(i)" i18n>&ndash;</button>
-            @if (spec()?.grouped || fields(row, 'options').length) {
+            @if (grouped(row) || fields(row, 'options').length) {
               <div class="configs-body configs-options">
-                @if (spec()?.grouped) {
+                @if (grouped(row)) {
                   <label class="configs-field">
                     <span class="configs-caption" i18n>Mod</span>
                     <input class="configs-mod"
@@ -273,11 +324,13 @@ export function validConfigs(kind: ConfigsKind | undefined, value: any) {
                 }
               </div>
             }
-            <div class="configs-body configs-display">
-              @for (f of fields(row, 'display'); track f.key) {
-                <ng-container *ngTemplateOutlet="input; context: { $implicit: f, row, i }" />
-              }
-            </div>
+            @if (fields(row, 'display').length) {
+              <div class="configs-body configs-display">
+                @for (f of fields(row, 'display'); track f.key) {
+                  <ng-container *ngTemplateOutlet="input; context: { $implicit: f, row, i }" />
+                }
+              </div>
+            }
           </fieldset>
         }
       </div>
@@ -365,6 +418,25 @@ export function validConfigs(kind: ConfigsKind | undefined, value: any) {
       > .configs-body {
         grid-column: 2 / 4;
       }
+    }
+    // Like the tag lists, only the handle follows the pointer
+    .configs-row.cdk-drag-preview {
+      border-color: transparent;
+      background: none;
+      box-shadow: none;
+      cursor: grabbing;
+      > :not(.drag-handle) {
+        visibility: hidden;
+      }
+    }
+    .configs-row.cdk-drag-placeholder {
+      opacity: 0.5;
+      > .drag-handle {
+        visibility: hidden;
+      }
+    }
+    .configs-list.cdk-drop-list-dragging .configs-row:not(.cdk-drag-placeholder) {
+      transition: transform 250ms cubic-bezier(0, 0, 0.2, 1);
     }
     .configs-head {
       display: flex;
@@ -454,9 +526,13 @@ export class FormlyFieldConfigs extends FieldType<FieldTypeConfig<ConfigsProps>>
     return itemKind(this.spec()!, row.item);
   }
 
-  kindLabel(row: ConfigRow) {
+  kindOption(row: ConfigRow) {
     const k = this.kind(row);
-    return this.spec()?.kinds?.find(o => o.value === k)?.label || '';
+    return this.spec()?.kinds?.find(o => o.value === k);
+  }
+
+  grouped(row: ConfigRow) {
+    return !!this.spec()?.grouped && !this.kindOption(row)?.noMod;
   }
 
   fields(row: ConfigRow, section: ConfigField['section']) {
@@ -529,13 +605,17 @@ export class FormlyFieldConfigs extends FieldType<FieldTypeConfig<ConfigsProps>>
 
   setKind(i: number, kind: string) {
     this.update(i, r => {
-      const old = itemKind(this.spec()!, r.item)!;
-      const value = r.item[old] ?? '';
-      delete r.item[old];
-      for (const f of this.spec()!.fields) {
-        if (f.kinds && !f.kinds.includes(kind)) delete r.item[f.key];
+      const spec = this.spec()!;
+      const old = spec.kinds!.find(k => k.value === itemKind(spec, r.item))!;
+      const next = spec.kinds!.find(k => k.value === kind)!;
+      const value = r.item[old.value] ?? '';
+      delete r.item[old.value];
+      for (const f of spec.fields) {
+        if (f.kinds && !f.kinds.includes(kind) && !spec.fields.some(o => o.key === f.key && o.kinds?.includes(kind))) delete r.item[f.key];
       }
-      r.item[kind] = value;
+      // Keep typed values when switching between kinds that are typed
+      r.item[kind] = next.flag ? true : !old.flag && !old.values && !next.values ? value : '';
+      if (next.noMod) r.mod = '';
     });
   }
 }

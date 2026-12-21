@@ -1,6 +1,6 @@
 import { DateTime } from 'luxon';
 import { Plugin, SortConfig } from '../model/plugin';
-import { Action, FilterConfig, Mod } from '../model/tag';
+import { Action, BuiltinAction, FilterConfig, Mod } from '../model/tag';
 import { Template } from '../model/template';
 import { RootConfig } from './root';
 
@@ -245,7 +245,7 @@ If you receive such a message, simply respond 'ACK', so that we can silently hid
       className: 'filters-override',
       props: {
         label: $localize`Filters:`,
-        title: $localize`Replace the filters added by mods. Leave empty to use the server filters.`,
+        title: $localize`Replace the Ref filters, including the built-in filters. Leave empty to use the server filters.`,
       },
     }, {
       key: 'sorts',
@@ -261,7 +261,7 @@ If you receive such a message, simply respond 'ACK', so that we can silently hid
       className: 'actions-override',
       props: {
         label: $localize`Actions:`,
-        title: $localize`Replace the actions added by mods, keyed by the tag of the mod. Leave empty to use the server actions.`,
+        title: $localize`Replace the actions, advanced actions and built-in links shown on Refs. Leave empty to use the server actions.`,
       },
     }, {
       key: 'defaults',
@@ -304,7 +304,7 @@ export interface UserConfig extends RootConfig {
   userTheme?: string;
   consent?: { [key: string]: boolean };
   /**
-   * Replaces the filters added by mods.
+   * Replaces the Ref filters, including the built-in filters.
    */
   filters?: FilterConfig[];
   /**
@@ -312,9 +312,10 @@ export interface UserConfig extends RootConfig {
    */
   sorts?: SortConfig[];
   /**
-   * Replaces the actions added by mods, keyed by the tag of the Plugin or Template.
+   * Replaces the actions and advanced actions added by mods, and the built-in links,
+   * keyed by the tag of the Plugin or Template.
    */
-  actions?: Record<string, Action[]>;
+  actions?: Record<string, (Action | BuiltinAction)[]>;
 
   // TODO: move to ref `tag:/user/chris?url=tag:/kanban with plugin/settings/kanban
   kanbanLoadSize?: number;

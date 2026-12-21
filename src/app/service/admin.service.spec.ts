@@ -13,7 +13,8 @@ import { cachePlugin } from '../mods/system/cache';
 import { scrapePlugin } from '../mods/sync/scrape';
 import { userTemplate } from '../mods/user';
 import { configGroups, modId, ORIGIN_WILDCARD_REGEX, TAG_ORIGIN_SELECTOR_REGEX } from '../util/format';
-import { validFilterColumn, validSortColumn } from '../util/query';
+import { builtinFilter, validFilterColumn, validSortColumn } from '../util/query';
+import { BUILTIN_ACTIONS } from '../model/tag';
 import { catchError, firstValueFrom, of, Subject, throwError } from 'rxjs';
 import { Store } from '../store/store';
 import { AdminService, hotIndexSuggestions } from './admin.service';
@@ -291,7 +292,7 @@ describe('AdminService', () => {
       { tag: 'plugin/test', config: { filters: [{ sort: 'tag:len', after: '1' }, { field: 'config->x', equals: '1' }, { sort: 'tags->plugin/x:num', after: '1' }, { field: 'title' as any, equals: 'kiwi' }, { sort: 'tags->plugin/x:len' as any, after: '1' }, { query: 'science' }] } },
     ]);
     expect(service.refSorts().map(s => s.sort)).toEqual(['tags:len', 'metadata->responses', 'title']);
-    expect(service.filters().map(f => f.sort || f.query)).toEqual(['tags->plugin/x:num', 'science']);
+    expect(service.filters().filter(f => !builtinFilter(f)).map(f => f.sort || f.query)).toEqual(['tags->plugin/x:num', 'science', '_plugin:!+user']);
   });
 
   it('should suggest hot responses from response count sorts', () => {
@@ -445,22 +446,37 @@ describe('AdminService', () => {
           sorts: [{ sort: 'title' }],
           filters: [{ query: 'science' }],
           actions: [{ event: 'server', label: 'server' }],
+          advancedActions: [{ event: 'more', label: 'more' }],
         },
       };
     });
     expect(service.refSorts().map(s => s.sort)).toEqual(['title']);
-    expect(service.filters().map(f => f.query)).toEqual(['science']);
+    expect(service.filters()[0]).toEqual({ query: 'science' });
+    expect(service.filters().some(f => f.date === 'modified')).toBe(true);
+    expect(service.filters().some(f => f.obsolete)).toBe(true);
+    expect(service.filters().some(f => f.origins)).toBe(true);
     expect(service.getActions(['plugin/test']).map((a: any) => a.label)).toEqual(['server']);
-    expect(service.serverActions()).toEqual({ 'plugin/test': [{ event: 'server', label: 'server' }] });
+    expect(service.getAdvancedActions(['plugin/test']).map((a: any) => a.label)).toEqual(['more']);
+    expect(service.builtin('reply')).toBe(true);
+    expect(service.serverActions()).toEqual({
+      '': BUILTIN_ACTIONS.map(builtin => ({ builtin })),
+      'plugin/test': [{ event: 'server', label: 'server' }, { event: 'more', label: 'more', advanced: true }],
+    });
 
     TestBed.inject(Store).account.ext.set({ tag: '+user/bob', config: {
       sorts: [{ sort: 'url' }, { sort: 'tag:len' }],
       filters: [{ query: 'funny' }],
-      actions: { 'plugin/test': [{ event: 'mine', label: 'mine' }] },
+      actions: {
+        '': [{ builtin: 'permalink' }],
+        'plugin/test': [{ event: 'mine', label: 'mine' }, { event: 'extra', label: 'extra', advanced: true }],
+      },
     } });
     expect(service.refSorts().map(s => s.sort)).toEqual(['url']);
-    expect(service.filters().map(f => f.query)).toEqual(['funny']);
+    expect(service.filters()).toEqual([{ query: 'funny' }]);
     expect(service.getActions(['plugin/test']).map((a: any) => a.label)).toEqual(['mine']);
+    expect(service.getAdvancedActions(['plugin/test']).map((a: any) => a.label)).toEqual(['extra']);
+    expect(service.builtin('permalink')).toBe(true);
+    expect(service.builtin('reply')).toBe(false);
     expect(service.getActions(['plugin/test'])[0]._parent?.tag).toBe('plugin/test');
     expect(service.getActions(['science'])).toEqual([]);
     expect(service.serverRefSorts().map(s => s.sort)).toEqual(['title']);

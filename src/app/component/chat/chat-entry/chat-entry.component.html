@@ -63,13 +63,13 @@
            [queryParams]="{ origin: nonLocalOrigin() }"
            (click)="saveRef()"
            i18n>sidebar</a>
-      } @else {
+      } @else if (admin.builtin('permalink')) {
         <a [routerLink]="['/ref', ref().url]"
            [queryParams]="{ origin: nonLocalOrigin() }"
            (click)="saveRef()"
            i18n>permalink</a>
       }
-      @if (taggingAccess()) {
+      @if (admin.builtin('tag') && taggingAccess()) {
         <app-inline-tag [action]="tag$" [tags]="ref().tags" i18n>tag</app-inline-tag>
       }
       @if (!ref().origin && store.account.mod && !approved() && !locked()) {
