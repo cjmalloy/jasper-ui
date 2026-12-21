@@ -117,6 +117,33 @@ describe('WysiwygComponent', () => {
     fixture.destroy();
   });
 
+  it('shows the embed toggle state after undo and redo', async () => {
+    const fixture = TestBed.createComponent(WysiwygComponent);
+    fixture.componentRef.setInput('renderEmbed', (el: HTMLElement, alt: string) => {
+      el.innerHTML = `<span class="toggle toggle-embed"><span class="toggle-x" style="display: ${alt === '-' ? 'block' : 'none'}">✕</span></span>`;
+      const x = el.querySelector<HTMLElement>('.toggle-x')!;
+      el.querySelector('.toggle')!.addEventListener('click', () => x.style.display = x.style.display === 'block' ? 'none' : 'block');
+      return () => {};
+    });
+    const onChange = vi.fn();
+    fixture.componentInstance.registerOnChange(onChange);
+    fixture.componentInstance.writeValue('![+](https://example.com)');
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const open = () => (fixture.nativeElement.querySelector('.toggle-x') as HTMLElement).style.display === 'block';
+    // A separate history event from loading the markdown
+    vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 1000);
+    (fixture.nativeElement.querySelector('.toggle') as HTMLElement).click();
+    expect(open()).toBe(true);
+    fixture.componentInstance['editor']()!.exec('undo');
+    expect(onChange).toHaveBeenLastCalledWith('![+](https://example.com)');
+    expect(open()).toBe(false);
+    fixture.componentInstance['editor']()!.exec('redo');
+    expect(onChange).toHaveBeenLastCalledWith('![-](https://example.com)');
+    expect(open()).toBe(true);
+    fixture.destroy();
+  });
+
   it('keeps escaped dollars after undoing a delete', async () => {
     const md = 'Price \\$5 and \\$6';
     expect(await markdown(md, true, editor => {

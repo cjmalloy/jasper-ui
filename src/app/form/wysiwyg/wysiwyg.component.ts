@@ -240,8 +240,11 @@ export class WysiwygComponent implements ControlValueAccessor {
       destroyImage?.();
     };
     // Opening or closing a toggle only changes the alt text, so keep the rendered embed
+    // unless it no longer shows the toggle state (e.g. after undo or redo)
     const update = (next: ImageNode) => {
       if (!sameImage(current, next)) return false;
+      const alt = next.attrs.altText || '';
+      if (alt !== (current.attrs.altText || '') && toggleState(image) !== alt) return false;
       current = next;
       return true;
     };
@@ -291,8 +294,7 @@ export class WysiwygComponent implements ControlValueAccessor {
       if (!TOGGLE_EMBEDS.includes(alt)) return;
       const toggle = image.querySelector<HTMLElement>('.toggle.toggle-embed');
       if (!toggle?.contains(ev.target as Node)) return;
-      const open = toggle.querySelector<HTMLElement>('.toggle-x')?.style.display === 'block';
-      const next = open ? '-' : '+';
+      const next = toggleState(image);
       const pos = getPos();
       if (next === alt || pos === undefined || !this.view) return;
       this.view.dispatch(this.view.state.tr.setNodeMarkup(pos, undefined, { ...node().attrs, altText: next }));
@@ -373,6 +375,13 @@ export class WysiwygComponent implements ControlValueAccessor {
   setDisabledState(disabled: boolean) {
     this.disabled.set(disabled);
   }
+}
+
+/** Alt text matching the displayed embed toggle: '-' if open, '+' if closed. */
+function toggleState(image: HTMLElement) {
+  const toggle = image.querySelector<HTMLElement>('.toggle.toggle-embed');
+  if (!toggle) return undefined;
+  return toggle.querySelector<HTMLElement>('.toggle-x')?.style.display === 'block' ? '-' : '+';
 }
 
 /** Same image, except for opening or closing an embed toggle. */
