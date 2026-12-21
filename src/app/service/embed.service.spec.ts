@@ -5,7 +5,7 @@ import { Component, inject, ViewContainerRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { marked } from 'marked';
-import { of, throwError } from 'rxjs';
+import { NEVER, of, throwError } from 'rxjs';
 
 import { AdminService } from './admin.service';
 import { ExtService } from './api/ext.service';
@@ -275,6 +275,21 @@ describe('EmbedService', () => {
       expect(x.style.display).toBe('none');
       toggle.click();
       expect(loadQuery).toHaveBeenCalledTimes(2);
+    });
+
+    it('expands ![-] toggles by default', () => {
+      vi.spyOn(TestBed.inject(ConfigService), 'base', 'get').mockReturnValue('http://localhost/');
+      vi.spyOn(TestBed.inject(AdminService), 'getEmbedPluginsForUrl').mockReturnValue([]);
+      vi.spyOn(TestBed.inject(EditorService), 'getUrlType').mockReturnValue('tag');
+      const loadQuery = vi.spyOn(service, 'loadQuery$').mockReturnValue(NEVER);
+      const fixture = TestBed.createComponent(HostComponent);
+      const el = fixture.nativeElement as HTMLElement;
+      service.render(el, '![-](/tag/science) ![+](/tag/math)', { vc: fixture.componentInstance.vc, origin: '', mermaid: false, clipboard: false });
+      const toggles = el.querySelectorAll<HTMLElement>('.toggle.toggle-embed');
+      expect(toggles.length).toBe(2);
+      expect(loadQuery).toHaveBeenCalledTimes(1);
+      expect(toggles[0].querySelector<HTMLElement>('.toggle-x')!.style.display).toBe('block');
+      expect(toggles[1].querySelector<HTMLElement>('.toggle-plus')!.style.display).toBe('');
     });
 
     it('adds a toggle to links to Refs with embeds', () => {
