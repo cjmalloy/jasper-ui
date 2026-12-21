@@ -303,6 +303,14 @@ export function validConfigs(kind: ConfigsKind | undefined, value: any) {
       flex-direction: column;
       gap: 8px;
       width: 100%;
+      box-sizing: border-box;
+      // Long lists scroll so the advanced section stays under its max height
+      max-height: min(300px, 50vh);
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      &:empty {
+        display: none;
+      }
     }
     .configs-row {
       display: flex;

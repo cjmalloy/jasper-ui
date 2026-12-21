@@ -60,6 +60,12 @@ test.describe.serial('User overrides', () => {
     const actions = page.locator('.actions-override');
     await actions.locator('.configs-add-all').click();
     await expect.poll(() => values(actions.locator('.configs-value'))).toContain('copy');
+
+    await page.locator('.filters-override .configs-add-all').click();
+    await expect(page.locator('.filters-override .configs-add-all')).toBeDisabled();
+    // The advanced section clips at its max height
+    const advanced = page.locator('details.advanced:not(.mini)').first();
+    await expect.poll(() => advanced.evaluate(el => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(1);
   });
 
   test('saves and uses the overrides', async ({ page }) => {
