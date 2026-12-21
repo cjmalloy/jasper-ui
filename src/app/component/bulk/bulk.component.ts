@@ -136,7 +136,7 @@ export class BulkComponent {
   }
 
   private readonly afterViewInit = afterNextRender(() => {
-    this.help.pushStep(this.el?.nativeElement, $localize`Bulk actions will only affect checked items in the current page.`);
+    this.help.pushStep(this.el?.nativeElement, $localize`Bulk actions will only affect checked items in the current page, or all items in the current page when there are no checkboxes.`);
   });
 
   readonly urls = computed(() => uniq(this.query.bulkSelectedContent().map(ref => ref.url)));

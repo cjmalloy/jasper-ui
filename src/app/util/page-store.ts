@@ -58,19 +58,17 @@ export abstract class PageStore<A, T> {
   /**
    * When bulk tools are open, items in {@link page} can be unchecked to exclude them from bulk actions.
    */
-  readonly bulkToolsOpen = signal(false);
+  private readonly _bulkToolsOpen = signal(false);
+  readonly bulkToolsOpen = this._bulkToolsOpen.asReadonly();
 
   /**
-   * Pages loaded from args keep their bulk selection when refreshed, while pages shown by
-   * a component are scoped to the page object.
+   * Pages loaded from args keep their bulk selection when refreshed and reset when results for
+   * new args are shown, while pages shown by a component are scoped to the page object.
    */
-  private readonly bulkScope = computed(() => ({
-    page: this.shown() ? this.page() : this.args(),
-    open: this.bulkToolsOpen(),
-  }), { equal: (a, b) => a.page === b.page && a.open === b.open });
+  private readonly bulkScope = computed(() => this.shown() ? this.page() : this.pageArgs());
 
   /**
-   * Keys of unchecked items, reset when the query or page changes or bulk tools are toggled.
+   * Keys of unchecked items, reset when the shown results change or bulk tools are toggled.
    */
   private readonly bulkDeselected = linkedSignal<unknown, Set<string>>({
     source: () => this.bulkScope(),
@@ -117,7 +115,9 @@ export abstract class PageStore<A, T> {
   }
 
   setBulkToolsOpen(open: boolean) {
-    this.bulkToolsOpen.set(open);
+    if (this._bulkToolsOpen() === open) return;
+    this._bulkToolsOpen.set(open);
+    this.bulkDeselected.set(new Set<string>());
   }
 
   isBulkSelected(item: T) {
