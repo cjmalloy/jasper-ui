@@ -9994,10 +9994,6 @@ Each response contains the converted Markdown from a specific source format.</so
         <source>Label Off</source>
         <target>オフのラベル</target>
       </trans-unit>
-      <trans-unit id="9178182467454450952" datatype="html">
-        <source>Confirm</source>
-        <target>確認</target>
-      </trans-unit>
       <trans-unit id="3437679369074503203" datatype="html">
         <source>Global</source>
         <target>グローバル</target>
@@ -10053,6 +10049,26 @@ Each response contains the converted Markdown from a specific source format.</so
       <trans-unit id="3384374503061604500" datatype="html">
         <source>Replace the actions added by mods, keyed by the tag of the mod. Leave empty to use the server actions.</source>
         <target>MODが追加したアクションをMODのタグごとに置き換えます。サーバーのアクションを使う場合は空にしてください。</target>
+      </trans-unit>
+      <trans-unit id="66444750818497674" datatype="html">
+        <source>Show On</source>
+        <target>表示先</target>
+      </trans-unit>
+      <trans-unit id="6225701896441719213" datatype="html">
+        <source>Confirm Message</source>
+        <target>確認メッセージ</target>
+      </trans-unit>
+      <trans-unit id="1756898677478574089" datatype="html">
+        <source>Show on every Ref, not just Refs with the tag of the mod</source>
+        <target>MODのタグが付いたRefだけでなく、すべてのRefに表示</target>
+      </trans-unit>
+      <trans-unit id="5670251735546841727" datatype="html">
+        <source>Drag to reorder</source>
+        <target>ドラッグして並べ替え</target>
+      </trans-unit>
+      <trans-unit id="1961496988675941063" datatype="html">
+        <source>(none)</source>
+        <target>（なし）</target>
       </trans-unit>
     </body>
   </file>

@@ -1,4 +1,5 @@
 import { CdkDrag, CdkDragDrop, CdkDragHandle, CdkDropList, moveItemInArray } from '@angular/cdk/drag-drop';
+import { NgTemplateOutlet } from '@angular/common';
 import { Component, computed, inject } from '@angular/core';
 import { FieldType, FieldTypeConfig, FormlyFieldProps } from '@ngx-formly/core';
 import { isEqual, omit } from 'lodash-es';
@@ -29,6 +30,14 @@ interface ConfigField {
    */
   kinds?: string[];
   required?: boolean;
+  /**
+   * id: identifies the item, shown next to the kind.
+   * options: changes what the item does.
+   * display: how the item is shown. Defaults to display.
+   */
+  section?: 'id' | 'options' | 'display';
+  placeholder?: string;
+  title?: string;
 }
 
 /**
@@ -70,7 +79,7 @@ export function configsSpec(kind?: ConfigsKind): ConfigsSpec | undefined {
   switch (kind) {
     case 'sorts': return {
       fields: [
-        { key: 'sort', label: $localize`Sort`, required: true },
+        { key: 'sort', label: $localize`Sort`, required: true, section: 'id', placeholder: 'tags->plugin/duration:dur' },
         { key: 'label', label: $localize`Label` },
         { key: 'title', label: $localize`Title` },
       ],
@@ -91,11 +100,11 @@ export function configsSpec(kind?: ConfigsKind): ConfigsSpec | undefined {
         { value: 'geo', label: $localize`Geo` },
       ],
       fields: [
-        { key: 'before', label: $localize`Before`, kinds: ['sort'] },
-        { key: 'after', label: $localize`After`, kinds: ['sort'] },
-        { key: 'equals', label: $localize`Equals`, kinds: ['field'] },
-        { key: 'bbox', label: $localize`Bounding Box`, kinds: ['geo'] },
-        { key: 'near', label: $localize`Near`, kinds: ['geo'] },
+        { section: 'options', key: 'before', label: $localize`Before`, kinds: ['sort'] },
+        { section: 'options', key: 'after', label: $localize`After`, kinds: ['sort'] },
+        { section: 'options', key: 'equals', label: $localize`Equals`, kinds: ['field'] },
+        { section: 'options', key: 'bbox', label: $localize`Bounding Box`, kinds: ['geo'] },
+        { section: 'options', key: 'near', label: $localize`Near`, kinds: ['geo'] },
         { key: 'label', label: $localize`Label` },
         { key: 'group', label: $localize`Group` },
         { key: 'title', label: $localize`Title` },
@@ -114,13 +123,13 @@ export function configsSpec(kind?: ConfigsKind): ConfigsSpec | undefined {
         { value: 'download', label: $localize`Download` },
       ],
       fields: [
-        { key: 'type', label: $localize`Type`, type: 'select', options: TYPE_OPTIONS(), kinds: ['event', 'response', 'emit', 'download'] },
+        { section: 'options', key: 'type', label: $localize`Show On`, type: 'select', options: TYPE_OPTIONS(), kinds: ['event', 'response', 'emit', 'download'] },
         { key: 'label', label: $localize`Label`, kinds: ['event', 'emit', 'download'] },
         { key: 'labelOn', label: $localize`Label On`, kinds: ['tag', 'response'] },
         { key: 'labelOff', label: $localize`Label Off`, kinds: ['tag', 'response'] },
         { key: 'title', label: $localize`Title` },
-        { key: 'confirm', label: $localize`Confirm` },
-        { key: 'global', label: $localize`Global`, type: 'checkbox' },
+        { section: 'options', key: 'confirm', label: $localize`Confirm Message` },
+        { section: 'options', key: 'global', label: $localize`Global`, title: $localize`Show on every Ref, not just Refs with the tag of the mod`, type: 'checkbox' },
       ],
       cosmetic: ['label', 'labelOn', 'labelOff', 'title', 'confirm'],
       server: admin => admin.serverActions(),
@@ -221,64 +230,91 @@ export function validConfigs(kind: ConfigsKind | undefined, value: any) {
            (cdkDropListDropped)="drop($event)">
         @for (row of rows(); track $index; let i = $index) {
           <fieldset class="configs-row" cdkDrag [disabled]="disabled()">
-            <div cdkDragHandle class="drag-handle"></div>
-            @if (spec()?.grouped) {
-              <input class="configs-mod"
-                     [value]="row.mod || ''"
-                     [attr.list]="field.id + '-mods'"
-                     i18n-placeholder placeholder="Mod"
-                     i18n-title title="Tag of the mod this action belongs to"
-                     (change)="setMod(i, $any($event.target).value)">
-            }
-            @if (spec()?.kinds; as kinds) {
-              <select class="configs-kind"
-                      i18n-title title="Kind"
-                      (change)="setKind(i, $any($event.target).value)">
-                @for (k of kinds; track k.value) {
-                  <option [value]="k.value" [selected]="k.value === kind(row)">{{ k.label }}</option>
-                }
-              </select>
-              <input class="configs-value"
-                     required
-                     [value]="row.item?.[kind(row)!] || ''"
-                     [placeholder]="kindLabel(row)"
-                     [title]="kindLabel(row)"
-                     (input)="set(i, kind(row)!, $any($event.target).value)">
-            }
-            @for (f of fields(row); track f.key) {
-              @switch (f.type) {
-                @case ('checkbox') {
-                  <label class="configs-checkbox" [class]="'configs-' + f.key">
-                    <input type="checkbox"
-                           [checked]="!!row.item?.[f.key]"
-                           (change)="set(i, f.key, $any($event.target).checked)">
-                    {{ f.label }}
-                  </label>
-                }
-                @case ('select') {
-                  <select [class]="'configs-' + f.key"
-                          [title]="f.label"
-                          (change)="set(i, f.key, $any($event.target).value)">
-                    @for (o of f.options; track o.value) {
-                      <option [value]="o.value" [selected]="o.value === (row.item?.[f.key] || '')">{{ o.label }}</option>
+            <div cdkDragHandle class="drag-handle" i18n-title title="Drag to reorder"></div>
+            <div class="configs-head">
+              @if (spec()?.kinds; as kinds) {
+                <label class="configs-field configs-kind-field">
+                  <span class="configs-caption" i18n>Kind</span>
+                  <select class="configs-kind"
+                          (change)="setKind(i, $any($event.target).value)">
+                    @for (k of kinds; track k.value) {
+                      <option [value]="k.value" [selected]="k.value === kind(row)">{{ k.label }}</option>
                     }
                   </select>
-                }
-                @default {
-                  <input [class]="'configs-' + f.key"
-                         [required]="!!f.required"
-                         [value]="row.item?.[f.key] ?? ''"
-                         [placeholder]="f.label"
-                         [title]="f.label"
-                         [attr.list]="f.key === 'sort' && !spec()?.kinds ? field.id + '-sorts' : null"
-                         (input)="set(i, f.key, $any($event.target).value)">
-                }
+                </label>
+                <label class="configs-field configs-wide">
+                  <span class="configs-caption">{{ kindLabel(row) }}</span>
+                  <input class="configs-value"
+                         required
+                         [value]="row.item?.[kind(row)!] || ''"
+                         (input)="set(i, kind(row)!, $any($event.target).value)">
+                </label>
               }
+              @for (f of fields(row, 'id'); track f.key) {
+                <ng-container *ngTemplateOutlet="input; context: { $implicit: f, row, i }" />
+              }
+            </div>
+            <button type="button" class="configs-remove" i18n-title title="Remove" (click)="remove(i)" i18n>&ndash;</button>
+            @if (spec()?.grouped || fields(row, 'options').length) {
+              <div class="configs-body configs-options">
+                @if (spec()?.grouped) {
+                  <label class="configs-field">
+                    <span class="configs-caption" i18n>Mod</span>
+                    <input class="configs-mod"
+                           [value]="row.mod || ''"
+                           [attr.list]="field.id + '-mods'"
+                           i18n-placeholder placeholder="(none)"
+                           i18n-title title="Tag of the mod this action belongs to"
+                           (change)="setMod(i, $any($event.target).value)">
+                  </label>
+                }
+                @for (f of fields(row, 'options'); track f.key) {
+                  <ng-container *ngTemplateOutlet="input; context: { $implicit: f, row, i }" />
+                }
+              </div>
             }
-            <button type="button" class="configs-remove" (click)="remove(i)" i18n>&ndash;</button>
+            <div class="configs-body configs-display">
+              @for (f of fields(row, 'display'); track f.key) {
+                <ng-container *ngTemplateOutlet="input; context: { $implicit: f, row, i }" />
+              }
+            </div>
           </fieldset>
         }
       </div>
+      <ng-template #input let-f let-row="row" let-i="i">
+        @switch (f.type) {
+          @case ('checkbox') {
+            <label class="configs-field configs-checkbox" [class]="'configs-' + f.key" [title]="f.title || ''">
+              <input type="checkbox"
+                     [checked]="!!row.item?.[f.key]"
+                     (change)="set(i, f.key, $any($event.target).checked)">
+              <span>{{ f.label }}</span>
+            </label>
+          }
+          @case ('select') {
+            <label class="configs-field">
+              <span class="configs-caption">{{ f.label }}</span>
+              <select [class]="'configs-' + f.key"
+                      (change)="set(i, f.key, $any($event.target).value)">
+                @for (o of f.options; track o.value) {
+                  <option [value]="o.value" [selected]="o.value === (row.item?.[f.key] || '')">{{ o.label }}</option>
+                }
+              </select>
+            </label>
+          }
+          @default {
+            <label class="configs-field" [class.configs-wide]="f.section === 'id'">
+              <span class="configs-caption">{{ f.label }}</span>
+              <input [class]="'configs-' + f.key"
+                     [required]="!!f.required"
+                     [value]="row.item?.[f.key] ?? ''"
+                     [placeholder]="f.placeholder || ''"
+                     [attr.list]="f.key === 'sort' && !spec()?.kinds ? field.id + '-sorts' : null"
+                     (input)="set(i, f.key, $any($event.target).value)">
+            </label>
+          }
+        }
+      </ng-template>
       <datalist [id]="field.id + '-mods'">
         @for (m of serverMods(); track m) {
           <option [value]="m"></option>
@@ -305,7 +341,7 @@ export function validConfigs(kind: ConfigsKind | undefined, value: any) {
       width: 100%;
       box-sizing: border-box;
       // Long lists scroll so the advanced section stays under its max height
-      max-height: min(300px, 50vh);
+      max-height: min(360px, 60vh);
       overflow-y: auto;
       overscroll-behavior: contain;
       &:empty {
@@ -313,24 +349,80 @@ export function validConfigs(kind: ConfigsKind | undefined, value: any) {
       }
     }
     .configs-row {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr) auto;
+      column-gap: 12px;
+      row-gap: 6px;
+      align-items: end;
+      margin: 0;
+      padding: 8px;
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      > .drag-handle {
+        grid-row: 1 / span 3;
+        align-self: center;
+      }
+      > .configs-body {
+        grid-column: 2 / 4;
+      }
+    }
+    .configs-head {
       display: flex;
       flex-wrap: wrap;
+      gap: 6px 8px;
+      align-items: flex-end;
+      > .configs-field {
+        flex: 1 1 8em;
+      }
+      > .configs-kind-field {
+        flex: 0 0 auto;
+      }
+      > .configs-wide {
+        flex: 3 1 12em;
+      }
+    }
+    .configs-body {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(7em, 1fr));
+      gap: 6px 8px;
+      align-items: end;
+    }
+    .configs-display {
+      padding-top: 6px;
+      border-top: 1px dashed var(--border);
+    }
+    .configs-field {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+      input:not([type=checkbox]),
+      select {
+        width: 100%;
+        min-width: 0;
+        box-sizing: border-box;
+        margin: 0;
+      }
+    }
+    .configs-caption {
+      font-size: 0.75em;
+      opacity: 0.75;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .configs-checkbox {
+      flex-direction: row;
       align-items: center;
       gap: 4px;
-      margin: 0;
-      padding: 4px 0;
-      border: none;
-      border-bottom: 1px dashed rgba(128, 128, 128, 0.4);
-      input:not([type=checkbox]) {
-        flex: 1 1 8em;
-        min-width: 6em;
-      }
+      min-height: 2em;
     }
     .configs-empty {
       opacity: 0.7;
     }
   `,
   imports: [
+    NgTemplateOutlet,
     CdkDropList,
     CdkDrag,
     CdkDragHandle,
@@ -367,9 +459,9 @@ export class FormlyFieldConfigs extends FieldType<FieldTypeConfig<ConfigsProps>>
     return this.spec()?.kinds?.find(o => o.value === k)?.label || '';
   }
 
-  fields(row: ConfigRow) {
+  fields(row: ConfigRow, section: ConfigField['section']) {
     const k = this.kind(row);
-    return this.spec()?.fields.filter(f => !f.kinds || k && f.kinds.includes(k)) || [];
+    return this.spec()?.fields.filter(f => (f.section || 'display') === section && (!f.kinds || k && f.kinds.includes(k))) || [];
   }
 
   private edit(rows: ConfigRow[]) {
