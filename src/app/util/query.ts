@@ -414,6 +414,13 @@ export function toggle(filter: UrlFilter): UrlFilter {
   return '!' + filter as any;
 }
 
+/**
+ * Filters the filter dropdown builds itself, which other filter pickers list separately.
+ */
+export function builtinFilter(filter: FilterConfig) {
+  return !!(filter.date || filter.obsolete || filter.origins);
+}
+
 export function convertFilter(filter: FilterConfig): FilterItem {
   if (filter.sources) {
     return { filter: `sources/${filter.sources}`, label: filter.label || filter.sources, title: filter.title };
@@ -435,6 +442,11 @@ export function convertFilter(filter: FilterConfig): FilterItem {
   } else if (filter.geo) {
     const op = filter.near !== undefined ? 'near' : 'bbox';
     return { filter: `${filter.geo}/${op}/${filter[op] ?? ''}`, label: filter.label || `${filter.geo} ${op}`, title: filter.title };
+  } else if (filter.date) {
+    const dir = filter.after !== undefined ? 'after' : 'before';
+    return { filter: `${filter.date}/${dir}/${filter[dir] || DateTime.now().toISO()}` as UrlFilter, label: filter.label || `${filter.date} ${dir}`, title: filter.title };
+  } else if (filter.obsolete) {
+    return { filter: 'obsolete' as UrlFilter, label: filter.label || 'obsolete', title: filter.title };
   }
   throw 'Can\'t convert filter';
 }

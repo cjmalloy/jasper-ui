@@ -3,7 +3,6 @@ import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { filter, isEqual, uniq } from 'lodash-es';
-import { DateTime } from 'luxon';
 import { combineLatest, map, of, startWith, switchMap } from 'rxjs';
 import { Ext } from '../../model/ext';
 import { FilterConfig } from '../../model/tag';
@@ -11,7 +10,7 @@ import { KanbanConfig } from '../../mods/org/kanban';
 import { RootConfig } from '../../mods/root';
 import { UserConfig } from '../../mods/user';
 import { AccountService } from '../../service/account.service';
-import { AdminService } from '../../service/admin.service';
+import { AdminService, builtinFilters } from '../../service/admin.service';
 import { AuthzService } from '../../service/authz.service';
 import { BookmarkService } from '../../service/bookmark.service';
 import { EditorService } from '../../service/editor.service';
@@ -68,14 +67,7 @@ export class FilterComponent {
   readonly activeExts = input<Ext[]>([]);
   readonly type = input<Type>();
 
-  modifiedBeforeFilter: FilterItem = { filter: `modified/before/${DateTime.now().toISO()}`, label: $localize`🕓️ modified before` };
-  modifiedAfterFilter: FilterItem = { filter: `modified/after/${DateTime.now().toISO()}`, label: $localize`🕓️ modified after` };
-  responseBeforeFilter: FilterItem = { filter: `response/before/${DateTime.now().toISO()}`, label: $localize`🧵️ response before` };
-  responseAfterFilter: FilterItem = { filter: `response/after/${DateTime.now().toISO()}`, label: $localize`🧵️ response after` };
-  publishedBeforeFilter: FilterItem = { filter: `published/before/${DateTime.now().toISO()}`, label: $localize`📅️ published before` };
-  publishedAfterFilter: FilterItem = { filter: `published/after/${DateTime.now().toISO()}`, label: $localize`📅️ published after` };
-  createdBeforeFilter: FilterItem = { filter: `created/before/${DateTime.now().toISO()}`, label: $localize`✨️ created before` };
-  createdAfterFilter: FilterItem = { filter: `created/after/${DateTime.now().toISO()}`, label: $localize`✨️ created after` };
+  private readonly builtinFilters: (FilterConfig & Partial<FilterItem>)[] = builtinFilters().map(f => f.origins ? f : { ...f, ...convertFilter(f) });
 
   readonly filters = linkedSignal(() => {
     const filters = this.store.view.filter();
@@ -114,7 +106,17 @@ export class FilterComponent {
         else groups[index] = { ...groups[index], filters: [...groups[index].filters, ...fg.filters] };
       }
     };
+    const originFilters = (): FilterItem[] => this.store.origins.list().map(o => ({ filter: 'query/' + (o || '*') as UrlFilter,
+      label:
+        !o ? $localize`✴️ local`
+          : o === this.store.account.origin() ? $localize`🏛️ ${o}`
+            : !this.store.account.origin() ? $localize`🏛️ ${o}`
+              : $localize`🪆 ${o}` }));
     const load = (config: FilterConfig) => {
+      if (config.origins) {
+        push({ label: config.group || '', filters: originFilters() });
+        return;
+      }
       const query = config.query || config.response || filterColumnTag(config);
       if (query && !this.auth.queryReadAccess(query)) return;
       push({ label: config.group || '', filters: [convertFilter(config)] });
@@ -141,17 +143,7 @@ export class FilterComponent {
       }, {
         label: $localize`Games 🕹️`, filters: [],
       }, {
-        label: $localize`Time ⏱️`,
-        filters: [
-          this.modifiedBeforeFilter,
-          this.modifiedAfterFilter,
-          this.responseBeforeFilter,
-          this.responseAfterFilter,
-          this.publishedBeforeFilter,
-          this.publishedAfterFilter,
-          this.createdBeforeFilter,
-          this.createdAfterFilter,
-        ],
+        label: $localize`Time ⏱️`, filters: [],
       }, {
         label: $localize`Filters 🕵️️`, filters: [],
       }, {
@@ -196,20 +188,12 @@ export class FilterComponent {
         label: $localize`Templates 🎨️`, filters: [],
       });
       for (const f of this.admin.filters()) load(f);
-      push({
-        label: $localize`Filters 🕵️️`,
-        filters: [
-          { filter: 'obsolete', label: $localize`⏮️ obsolete`, title: $localize`Show older versions` },
-          { filter: 'query/_plugin:!+user', label: $localize`📟️ system`, title: $localize`System configs` },
-        ],
-      });
     } else {
       push({
         label: $localize`Time ⏱️`,
-        filters : [
-          this.modifiedBeforeFilter,
-          this.modifiedAfterFilter,
-        ],
+        filters : this.builtinFilters
+          .filter(f => f.date === 'modified')
+          .map(f => ({ filter: f.filter!, label: f.label!, title: f.title })),
       });
       if (this.admin.getPlugin('plugin/delete')) {
         push({
@@ -219,16 +203,8 @@ export class FilterComponent {
           ],
         });
       }
+      push({ label: $localize`Origins 🏛️`, filters: originFilters() });
     }
-    push({
-      label: $localize`Origins 🏛️`,
-      filters: this.store.origins.list().map(o => ({ filter: 'query/' + (o || '*') as UrlFilter,
-        label:
-          !o ? $localize`✴️ local`
-            : o === this.store.account.origin() ? $localize`🏛️ ${o}`
-              : !this.store.account.origin() ? $localize`🏛️ ${o}`
-                : $localize`🪆 ${o}` })),
-    });
     const dates = ['modified', 'response', 'published', 'created'];
     for (const value of this.filters()) {
       const datePrefix = dates.flatMap(date => [`${date}/before/`, `${date}/after/`]).find(prefix => value.startsWith(prefix));
@@ -244,7 +220,10 @@ export class FilterComponent {
         const i = bound(item.filter);
         return !!b && i?.column === b.column && i?.dir === b.dir && !this.filters().includes(item.filter);
       };
-      if (datePrefix) {
+      if (datePrefix && !groups.some(group => group.filters.some(item => item.filter.startsWith(datePrefix)))) {
+        const f = this.builtinFilters.find(f => f.filter?.startsWith(datePrefix));
+        push({ label: f?.group || $localize`Time ⏱️`, filters: [{ filter: value, label: f?.label || datePrefix.replace('/', ' ').replace(/\/$/, ''), title: f?.title }] });
+      } else if (datePrefix) {
         groups = groups.map(group => ({ ...group, filters: group.filters.map(item =>
           item.filter.startsWith(datePrefix) ? { ...item, filter: value } : item) }));
       } else if (b && !groups.some(group => group.filters.some(item => item.filter === value)) && groups.some(group => group.filters.some(sameValueFilter))) {
@@ -262,6 +241,8 @@ export class FilterComponent {
           groups = groups.map(group => ({ ...group, filters: group.filters.map(item => item.filter === opposite
             ? { ...item, filter: value, label: item.label.startsWith(not) ? item.label.substring(not.length) : not + item.label }
             : item) }));
+        } else if (value === 'obsolete') {
+          load(this.builtinFilters.find(f => f.obsolete)!);
         } else if (v) {
           if (validFilterColumn(this.type() || 'ref', v.column) || validColumnFilter(this.type() || 'ref', value)) {
             load({ ...valueFilterConfig(v, $localize`Filters 🕵️️`), label: this.filterLabel(value) });

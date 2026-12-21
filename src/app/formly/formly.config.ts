@@ -20,6 +20,7 @@ import { FormlyFieldBookmarkInput } from './bookmark.type';
 import { FormlyFieldCheckbox } from './checkbox.type';
 import { FormlyFieldChildPlugin } from './child-plugin.type';
 import { FormlyFieldCode } from './code.type';
+import { FormlyFieldConfigs, validConfigs } from './configs.type';
 import { FormlyFieldDuration } from './duration.type';
 import { FormlyFieldEditor } from './editor.type';
 import { FormlyFieldFilters } from './filters.type';
@@ -867,6 +868,45 @@ Private tags start with an underscore.
       defaultOptions: {
         props: {
           label: $localize`Filters:`,
+        },
+      },
+    }, {
+      name: 'configs',
+      component: FormlyFieldConfigs,
+      wrappers: ['form-field'],
+      defaultOptions: {
+        validators: {
+          configs: {
+            expression: (c: AbstractControl, field: FormlyFieldConfig) => validConfigs(field.props?.configs, c.value),
+            message: $localize`Required value missing`,
+          },
+        },
+      },
+    }, {
+      name: 'sort-configs',
+      extends: 'configs',
+      defaultOptions: {
+        props: {
+          configs: 'sorts',
+          label: $localize`Sorts:`,
+        },
+      },
+    }, {
+      name: 'filter-configs',
+      extends: 'configs',
+      defaultOptions: {
+        props: {
+          configs: 'filters',
+          label: $localize`Filters:`,
+        },
+      },
+    }, {
+      name: 'action-configs',
+      extends: 'configs',
+      defaultOptions: {
+        props: {
+          configs: 'actions',
+          label: $localize`Actions:`,
         },
       },
     }, {

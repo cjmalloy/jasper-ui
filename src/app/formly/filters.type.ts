@@ -6,7 +6,7 @@ import { ValueFilterComponent } from '../component/value-filter/value-filter.com
 import { AdminService } from '../service/admin.service';
 import { Store } from '../store/store';
 import { controlValue } from '../util/form';
-import { convertFilter, FilterItem, negatable, parseValueFilter, switchFilter, toggle, UrlFilter } from '../util/query';
+import { builtinFilter, convertFilter, FilterItem, negatable, parseValueFilter, switchFilter, toggle, UrlFilter } from '../util/query';
 
 /**
  * Date filters, with the current time as the starting date.
@@ -120,7 +120,7 @@ export class FormlyFieldFilters extends FieldType<FieldTypeConfig<FormlyFieldPro
   private readonly dateFilters = dateFilters();
   readonly allFilters = computed<FilterItem[]>(() => [
     ...this.dateFilters,
-    ...this.admin.filters().map(convertFilter),
+    ...this.admin.filters().filter(f => !builtinFilter(f)).map(convertFilter),
   ]);
   readonly value = controlValue<UrlFilter[] | undefined>(() => this.formControl);
   /**

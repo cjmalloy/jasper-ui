@@ -10,7 +10,7 @@ export const OPTIONS_TYPES = ['select', 'enum', 'radio', 'multicheckbox'];
 /**
  * Field types which need props the form builder can't set, such as the parent plugin.
  */
-const SKIP_TYPES = ['child-plugin', 'userMap'];
+const SKIP_TYPES = ['child-plugin', 'userMap', 'configs'];
 
 /**
  * Groups of field types shown in the form builder, with translated names.
@@ -97,6 +97,9 @@ export function typeGroups(): [string, [string, string][]][] {
     [$localize`Tag Page`, [
       ['sorts', $localize`Sorts`],
       ['filters', $localize`Filters`],
+      ['sort-configs', $localize`Sort Options`],
+      ['filter-configs', $localize`Filter Options`],
+      ['action-configs', $localize`Actions`],
       ['theme', $localize`Theme`],
       ['themes', $localize`Custom Themes`],
       ['modmail', $localize`Modmail`],
@@ -126,7 +129,7 @@ export function typeOptions(names: string[]): { value: string, label: string, gr
 /**
  * Field types which have the form-field wrapper, but ignore the placeholder.
  */
-const NO_PLACEHOLDER_TYPES = ['range', 'checkbox', 'radio', 'multicheckbox', 'location', 'bbox', 'code', 'sorts', 'filters', 'theme', 'themes'];
+const NO_PLACEHOLDER_TYPES = ['range', 'checkbox', 'radio', 'multicheckbox', 'location', 'bbox', 'code', 'configs', 'sorts', 'filters', 'theme', 'themes'];
 
 /**
  * How a field type is rendered, to show only the builder options it uses.
