@@ -1,3 +1,4 @@
+import { DateTime } from 'luxon';
 import { writeEdit } from './ref';
 
 describe('writeEdit', () => {
@@ -13,5 +14,10 @@ describe('writeEdit', () => {
     expect(edit.sources).toEqual(['https://a.com']);
     expect(edit.alternateUrls).toEqual(['https://b.com']);
     expect(edit.origin).toBeUndefined();
+  });
+
+  it('should drop created, which the plugin schema rejects', () => {
+    const edit = writeEdit({ url: 'comment:1', created: DateTime.now() });
+    expect(edit.created).toBeUndefined();
   });
 });

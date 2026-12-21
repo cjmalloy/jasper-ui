@@ -1026,6 +1026,13 @@ Please Reload.</source>
           <context context-type="linenumber">273,275</context>
         </context-group>
       </trans-unit>
+      <trans-unit id="8494308729033416645" datatype="html">
+        <source>save for later</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/component/ref/ref.component.html</context>
+          <context context-type="linenumber">349,350</context>
+        </context-group>
+      </trans-unit>
       <trans-unit id="8640257554156088424" datatype="html">
         <source>save</source>
         <context-group purpose="location">

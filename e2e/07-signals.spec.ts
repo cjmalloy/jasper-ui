@@ -165,7 +165,7 @@ test.describe.serial('Signal and Event Bus Sanity', () => {
     await page.reload({ waitUntil: 'networkidle' });
     await row().locator('.actions .fake-link', { hasText: 'edit' }).first().click();
     await row().locator('[name=title]').fill(title + ' Edited');
-    await row().locator('form.form button', { hasText: 'save' }).click();
+    await row().locator('form.form button[type=submit]', { hasText: 'save' }).click();
     await expect(page.locator('.ref-list .ref .link a', { hasText: title + ' Edited' })).toBeVisible();
   });
 

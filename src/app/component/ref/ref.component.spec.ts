@@ -313,6 +313,56 @@ describe('RefComponent', () => {
     expect(component.sent()).toBe(true);
   });
 
+  it('saves edits for later in plugin/editing on the Ref', () => {
+    vi.spyOn(component.admin, 'getPlugin').mockReturnValue(undefined);
+    const refs = (component as any).refs;
+    const update = vi.spyOn(refs, 'update').mockReturnValue(of('2026-01-01T00:00:00Z'));
+    fixture.componentRef.setInput('ref', {
+      url: 'https://example.com',
+      origin: '',
+      title: 'First',
+      tags: ['public', '+user/chris'],
+      modifiedString: 'cursor1',
+    });
+    fixture.detectChanges();
+    component.setEditing(true);
+    component.editForm.get('title')!.setValue('Edited');
+    component.saveForLater();
+
+    const saved = update.mock.calls[0][0] as any;
+    expect(saved.title).toBe('First');
+    expect(saved.modifiedString).toBe('cursor1');
+    expect(saved.tags).toEqual(['public', '+user/chris', 'plugin/editing']);
+    expect(saved.plugins['plugin/editing'].title).toBe('Edited');
+    expect(saved.plugins['plugin/editing'].tags).toEqual(['public', '+user/chris']);
+    expect(saved.plugins['plugin/editing'].origin).toBeUndefined();
+  });
+
+  it('edits the pending edits of an edited Ref', () => {
+    fixture.componentRef.setInput('ref', {
+      url: 'https://example.com',
+      origin: '',
+      title: 'First',
+      tags: ['public', '+user/chris', 'plugin/editing'],
+      plugins: { 'plugin/editing': { url: 'https://example.com', title: 'Edited', tags: ['public', '+user/chris'] } },
+    });
+    fixture.detectChanges();
+    expect(component.editingLink()).toBeUndefined();
+    component.setEditing(true);
+    expect(component.editForm.get('title')!.value).toBe('Edited');
+    expect(component.editForm.get('tags')!.value).toEqual(['public', '+user/chris']);
+  });
+
+  it('links drafts of new Refs to the submit page', () => {
+    fixture.componentRef.setInput('ref', {
+      url: 'comment:1',
+      origin: '',
+      tags: ['+user/chris', 'plugin/editing'],
+      plugins: { 'plugin/editing': { url: 'comment:1', title: 'Draft' } },
+    });
+    expect(component.editingLink()?.routerLink).toEqual(['/submit/text']);
+  });
+
   it('updates ref when copied event is fired', () => {
     const remote = { url: 'https://example.com', origin: '@remote', title: 'Remote' };
     const local = { url: 'https://example.com', origin: '', title: 'Remote' };

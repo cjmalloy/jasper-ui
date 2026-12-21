@@ -325,6 +325,10 @@ Please Reload.</source>
         <source>invoice</source>
         <target>請求書</target>
       </trans-unit>
+      <trans-unit id="8494308729033416645" datatype="html">
+        <source>save for later</source>
+        <target>後で保存</target>
+      </trans-unit>
       <trans-unit id="8640257554156088424" datatype="html">
         <source>save</source>
         <target>保存</target>

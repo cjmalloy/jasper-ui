@@ -33,7 +33,7 @@ import { writePlugins } from '../../form/plugins/plugins.component';
 import { refForm, RefFormComponent, setRefForm } from '../../form/ref/ref.component';
 import { HasChanges } from '../../guard/pending-changes.guard';
 import { getPluginScope } from '../../model/plugin';
-import { equalsRef, isRef, Ref } from '../../model/ref';
+import { equalsRef, isRef, mapRef, Ref, writeEdit } from '../../model/ref';
 import { Action, active, hydrate, Icon, sortOrder, uniqueConfigs, visible } from '../../model/tag';
 import { addressedTo, getMailbox, mailboxes, mapRemoteOrigin } from '../../mods/mailbox';
 import { CssUrlPipe } from '../../pipe/css-url.pipe';
@@ -619,12 +619,13 @@ export class RefComponent implements HasChanges {
     }
   }
 
-  /** Fills the edit form from the Ref, unless it holds a draft for this Ref. */
+  /** Fills the edit form from the Ref or its pending edits, unless it holds a draft for this Ref. */
   syncEditor() {
     if (!this.editing() && !this.viewSource()) return;
     if (this.draft()) return;
-    setRefForm(this.fb, this.admin, this.editForm, this.ref());
-    if (this.editing()) this.editor.syncEditor(this.fb, this.editForm, this.ref().comment);
+    const ref = this.editing() && this.pendingEdit() || this.ref();
+    setRefForm(this.fb, this.admin, this.editForm, ref);
+    if (this.editing()) this.editor.syncEditor(this.fb, this.editForm, ref.comment);
     this.editForm.markAsPristine();
     this.formKey.set(this.refKey());
   }
@@ -985,8 +986,20 @@ export class RefComponent implements HasChanges {
     return this.url().toLowerCase().startsWith('tag:/');
   });
 
-  readonly editingLink = computed(() => {
+  /** Draft of a new Ref, which has only author and draft tags. An edited Ref keeps its own tags. */
+  readonly newDraft = computed(() => hasTag('plugin/editing', this.ref())
+    && !this.ref().tags!.some(t => !draftTag(t) && !/^[_+]?user(\/|$)/.test(t)));
+
+  /** Pending edits saved for later, as a Ref. */
+  readonly pendingEdit = computed((): Ref | undefined => {
     if (!hasTag('plugin/editing', this.ref())) return undefined;
+    const edit = this.ref().plugins?.['plugin/editing'];
+    if (!edit) return undefined;
+    return { ...mapRef({ ...edit }), url: this.ref().url, origin: this.ref().origin };
+  });
+
+  readonly editingLink = computed(() => {
+    if (!this.newDraft()) return undefined;
     const edit = this.ref().plugins?.['plugin/editing'];
     if (this.url().startsWith('comment:')) {
       if (hasTag('dm', edit) || hasTag('notes', edit)) {
@@ -1360,28 +1373,8 @@ export class RefComponent implements HasChanges {
   }
 
   save() {
-    this.submitted.set(true);
-    this.editForm.markAllAsTouched();
-    this.editor.syncEditor(this.fb, this.editForm);
-    if (!this.editForm.valid) {
-      scrollToFirstInvalid();
-      return;
-    }
-    const published = this.editForm.value.published ? DateTime.fromISO(this.editForm.value.published) : this.ref().published;
-    let ref = {
-      ...this.editForm.value,
-      published,
-      plugins: writePlugins(this.editForm.value.tags, this.editForm.value.plugins),
-      modifiedString: this.overwrite() ? this.overwrittenModified : this.ref().modifiedString,
-    };
-    ref = {
-      ...this.ref(),
-      ...ref,
-      plugins: writePlugins(this.editForm.value.tags, {
-        ...this.ref().plugins,
-        ...ref.plugins,
-      }),
-    };
+    const ref = this.editedValue();
+    if (!ref) return;
     if (this.ref().upload) {
       ref.upload = true;
       if (ref.url !== this.ref().url) delete ref.exists;
@@ -1389,33 +1382,75 @@ export class RefComponent implements HasChanges {
       this.editForm.reset();
       this.init();
     } else {
-      this.refreshTap = () => this.publishChanged.set(+published! !== +this.ref().published!);
-      this.submitting.set(true);
-    this.submittingSubscription = this.bus.runAndReload(this.refs.update(ref).pipe(
-        tap(cursor => {
-          this.accounts.clearNotificationsIfNone(DateTime.fromISO(cursor), ref.origin);
-          this.editForm.reset();
-          this.submitting.set(false);
-          this.setEditing(false);
-          }),
-        catchError((res: HttpErrorResponse) => {
-          this.submitting.set(false);
-          if (res.status === 400) {
-            this.invalid.set(true);
-            console.log(res.message);
-            // TODO: read res.message to find which fields to delete
-          }
-          if (res.status === 409) {
-            this.overwritten.set(true);
-            this.refs.get(this.ref().url, this.ref().origin).subscribe(x => {
-              this.overwrittenModified = x.modifiedString;
-                  });
-          }
-            return throwError(() => res);
-        }),
-      ), ref);
-    this.submittingSubscription?.add(() => this.submitting.set(false));
+      this.refreshTap = () => this.publishChanged.set(+ref.published! !== +this.ref().published!);
+      this.updateEdited(ref);
     }
+  }
+
+  /** Saves the edits to plugin/editing on this Ref, so they can be committed later. */
+  saveForLater() {
+    const edited = this.editedValue();
+    if (!edited) return;
+    const edit = writeEdit({ ...edited, tags: edited.tags?.filter(t => !draftTag(t)) });
+    this.updateEdited({
+      ...this.ref(),
+      tags: uniq([...this.ref().tags || [], 'plugin/editing']),
+      plugins: { ...this.ref().plugins, 'plugin/editing': edit },
+      modifiedString: edited.modifiedString,
+    });
+  }
+
+  private editedValue(): Ref | undefined {
+    this.submitted.set(true);
+    this.editForm.markAllAsTouched();
+    this.editor.syncEditor(this.fb, this.editForm);
+    if (!this.editForm.valid) {
+      scrollToFirstInvalid();
+      return undefined;
+    }
+    const published = this.editForm.value.published ? DateTime.fromISO(this.editForm.value.published) : this.ref().published;
+    const ref = {
+      ...this.editForm.value,
+      published,
+      plugins: writePlugins(this.editForm.value.tags, this.editForm.value.plugins),
+      modifiedString: this.overwrite() ? this.overwrittenModified : this.ref().modifiedString,
+    };
+    return {
+      ...this.ref(),
+      ...ref,
+      plugins: writePlugins(this.editForm.value.tags, {
+        ...this.ref().plugins,
+        ...ref.plugins,
+      }),
+    };
+  }
+
+  private updateEdited(ref: Ref) {
+    this.submitting.set(true);
+    this.submittingSubscription = this.bus.runAndReload(this.refs.update(ref).pipe(
+      tap(cursor => {
+        this.accounts.clearNotificationsIfNone(DateTime.fromISO(cursor), ref.origin);
+        this.editForm.reset();
+        this.submitting.set(false);
+        this.setEditing(false);
+      }),
+      catchError((res: HttpErrorResponse) => {
+        this.submitting.set(false);
+        if (res.status === 400) {
+          this.invalid.set(true);
+          console.log(res.message);
+          // TODO: read res.message to find which fields to delete
+        }
+        if (res.status === 409) {
+          this.overwritten.set(true);
+          this.refs.get(this.ref().url, this.ref().origin).subscribe(x => {
+            this.overwrittenModified = x.modifiedString;
+          });
+        }
+        return throwError(() => res);
+      }),
+    ), ref);
+    this.submittingSubscription?.add(() => this.submitting.set(false));
   }
 
   diff() {
@@ -1551,4 +1586,9 @@ function sameRef(a?: Ref, b?: Ref) {
 /** iPhone has no element Fullscreen API. */
 function fullscreenSupported(el: HTMLElement = document.documentElement) {
   return !!document.fullscreenEnabled && typeof el?.requestFullscreen === 'function';
+}
+
+function draftTag(tag: string) {
+  return tag === 'plugin/editing' || tag.startsWith('plugin/editing/')
+    || tag === 'plugin/delta/commit' || tag.startsWith('plugin/delta/commit/');
 }

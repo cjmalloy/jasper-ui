@@ -345,6 +345,9 @@
       @if (submitting()) {
         <app-loading [inline]="true" />
       }
+      @if (admin.editing() && !ref().upload) {
+        <button type="button" class="save-for-later" [disabled]="submitting() || submitted() && !editFormValid()" (click)="saveForLater()" i18n>save for later</button>
+      }
       <button type="submit" [disabled]="submitting() || submitted() && !editFormValid()" i18n>save</button>
       <button type="button" [disabled]="submitting()" (click)="discard()" i18n>cancel</button>
     </span>
