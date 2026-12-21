@@ -1658,7 +1658,8 @@ formly-list-section .form-array:not(:nth-child(2)) > formly-field > formly-group
   }
 }
 
-formly-field-theme > select {
+// Leave room for the Custom Themes toggle at the end of the row
+formly-field-theme > .form-array {
   justify-self: start;
 }
 
