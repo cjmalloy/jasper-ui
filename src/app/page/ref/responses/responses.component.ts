@@ -8,7 +8,7 @@ import { QueryStore } from '../../../store/query';
 import { Store } from '../../../store/store';
 import { getTitle } from '../../../util/format';
 import { getArgs, UrlFilter } from '../../../util/query';
-import { queryPrefix, topAnds } from '../../../util/tag';
+import { localTag, queryPrefix, topAnds } from '../../../util/tag';
 
 @Component({
   selector: 'app-ref-responses',
@@ -33,7 +33,7 @@ export class RefResponsesComponent implements HasChanges {
     this.query.watch(() => {
       const query = this.store.view.responsesQuery();
       const queryTags = uniq([...topAnds(query).map(queryPrefix), ...this.store.view.queryTags()]);
-      const hideInternal = !this.admin.getPlugins(queryTags).length;
+      const hideInternal = !this.admin.getPlugins(queryTags.map(localTag)).length;
       return {
         ...getArgs(
           query === '@*' ? '' : query,
