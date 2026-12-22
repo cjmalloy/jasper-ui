@@ -442,11 +442,19 @@ export class SidebarComponent {
   readonly allTag = computed(() => this.tag() === '*' || this.tag() === '@*');
 
   readonly rss = computed(() => {
-    const view = this.store.view.current();
-    if (!view || !['tag', 'query', 'local', 'all'].includes(view)) return '';
     if (!this.admin.getTemplate('fn/rss')) return '';
+    const view = this.store.view.current();
+    const ref = this.store.view.ref();
+    let params: URLSearchParams;
+    if (view?.startsWith('ref/') && ref) {
+      params = new URLSearchParams({ url: ref.url, base: this.config.base });
+      if (ref.title) params.set('title', ref.title);
+    } else if (view && ['tag', 'query', 'local', 'all'].includes(view)) {
+      params = new URLSearchParams({ query: fixClientQuery(this.store.view.tag()), base: this.config.base });
+    } else {
+      return '';
+    }
     const origin = this.store.account.origin();
-    const params = new URLSearchParams({ query: fixClientQuery(this.store.view.tag()), base: this.config.base });
     if (origin) params.set('origin', origin);
     return new URL(this.config.api + '/api/v1/fn/rss?' + params, this.config.base).href;
   });

@@ -52,6 +52,14 @@ describe('RSS feed function', () => {
     expect(params!.get('size')).toBe('20');
   });
 
+  it('only includes responses to the url', async () => {
+    const { params, response } = await run({ url: 'https://example.com/a', base: 'https://ui.test/' });
+    expect(params!.get('responses')).toBe('https://example.com/a');
+    expect(params!.has('query')).toBe(false);
+    expect(response.body).toContain('<title>Responses to https://example.com/a</title>');
+    expect(response.body).toContain('<link>https://ui.test/ref/https%3A%2F%2Fexample.com%2Fa</link>');
+  });
+
   it('renders escaped RSS items', async () => {
     const { response } = await run({ query: 'science', base: 'https://ui.test' }, { refs: [{
       url: 'https://example.com/a?b=1&c=2', origin: '@home', title: 'A <b>', comment: 'x < y\nz',

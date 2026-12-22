@@ -9784,11 +9784,13 @@ Each response contains the converted Markdown from a specific source format.</so
       <trans-unit id="470162283054040211" datatype="html">
         <source>📡 RSS</source>
       </trans-unit>
-      <trans-unit id="6968431888589947633" datatype="html">
+      <trans-unit id="8551720055126877368" datatype="html">
         <source>Publish a query as an RSS feed with /api/v1/fn/rss?query={query}.
+      Add url={url} to only include responses to that Ref.
       Set the filter, sort and size of the feed in this Template.
       Only public Refs are included.</source>
         <target>/api/v1/fn/rss?query={query} でクエリをRSSフィードとして公開します。
+      url={url} を追加すると、そのRefへの返信のみが含まれます。
       フィードのフィルター、並び順、件数はこのテンプレートで設定します。
       公開Refのみが含まれます。</target>
       </trans-unit>
@@ -9800,9 +9802,9 @@ Each response contains the converted Markdown from a specific source format.</so
         <source>Sort:</source>
         <target>並び順:</target>
       </trans-unit>
-      <trans-unit id="1429348999718748173" datatype="html">
-        <source>RSS feed of this query</source>
-        <target>このクエリのRSSフィード</target>
+      <trans-unit id="4124974730981857267" datatype="html">
+        <source>RSS feed</source>
+        <target>RSSフィード</target>
       </trans-unit>
       <trans-unit id="2397936724959902557" datatype="html">
         <source>rss</source>

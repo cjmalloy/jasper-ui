@@ -110,7 +110,7 @@ describe('SidebarComponent', () => {
     expect(component.bookmark()).toBe('@*?filter=query/science');
   });
 
-  it('should link to the RSS feed of the query', () => {
+  it('should link to the RSS feed of the query or ref responses', () => {
     const store = TestBed.inject(Store);
     const config = TestBed.inject(ConfigService);
     const getTemplate = vi.spyOn(TestBed.inject(AdminService), 'getTemplate').mockReturnValue({ tag: 'fn/rss' });
@@ -125,6 +125,10 @@ describe('SidebarComponent', () => {
 
     current.mockReturnValue('ref/summary');
     expect(rss()).toBe('');
+
+    store.view.ref.set({ url: 'https://example.com/a', title: 'A' });
+    expect(rss()).toBe('https://api.test/api/v1/fn/rss?url=https%3A%2F%2Fexample.com%2Fa&base=https%3A%2F%2Fui.test%2F&title=A&origin=%40home');
+    store.view.ref.set(undefined);
 
     current.mockReturnValue('query');
     getTemplate.mockReturnValue(undefined);
