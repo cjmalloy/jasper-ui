@@ -44,7 +44,7 @@ import { formatMapView } from '../../util/geo';
 import { encodeBookmarkParams, printError } from '../../util/http';
 import { getModels, getZipOrTextFile } from '../../util/zip';
 import { parseInputTag } from '../../util/input-tag';
-import { fixClientQuery, hasPrefix, hasTag, isQuery, localTag, setProtected, setPublic } from '../../util/tag';
+import { hasPrefix, hasTag, isQuery, localTag, setProtected, setPublic } from '../../util/tag';
 import { BulkComponent } from '../bulk/bulk.component';
 import { LoadingComponent } from '../loading/loading.component';
 import { ChatVideoComponent } from '../chat/chat-video/chat-video.component';
@@ -450,7 +450,10 @@ export class SidebarComponent {
       params = new URLSearchParams({ url: ref.url });
       if (ref.title) params.set('title', ref.title);
     } else if (view && ['tag', 'query', 'local', 'all'].includes(view)) {
-      params = new URLSearchParams({ query: fixClientQuery(this.store.view.tag()) });
+      // Use the same query the page loads, including filters such as !internal
+      const query = (this.query.args() ?? this.query.relatedArgs())?.query;
+      if (!query) return '';
+      params = new URLSearchParams({ query });
     } else {
       return '';
     }

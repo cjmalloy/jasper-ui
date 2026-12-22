@@ -23,7 +23,9 @@ test.describe.serial('RSS Template', () => {
     const href = await link.getAttribute('href');
     const url = new URL(href!);
     expect(url.pathname).toBe('/api/v1/fn/rss');
-    expect(url.searchParams.get('query')).toBe('rssfeed');
+    // Matches the query on the page, including the default filters
+    expect(url.searchParams.get('query')).toMatch(/^rssfeed:/);
+    expect(url.searchParams.get('query')).toContain('!internal');
     expect(url.searchParams.get('origin')).toBe(origin);
 
     const res = await page.request.get(href!);
