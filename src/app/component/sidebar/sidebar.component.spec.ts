@@ -113,7 +113,7 @@ describe('SidebarComponent', () => {
   it('should link to the RSS feed of the query or ref responses', () => {
     const store = TestBed.inject(Store);
     const config = TestBed.inject(ConfigService);
-    const getTemplate = vi.spyOn(TestBed.inject(AdminService), 'getTemplate').mockReturnValue({ tag: 'fn/rss' });
+    const getTemplate = vi.spyOn(TestBed.inject(AdminService), 'getTemplate').mockReturnValue({ tag: 'webhook/rss' });
     config.api = '//api.test';
     vi.spyOn(config, 'base', 'get').mockReturnValue('https://ui.test/');
     vi.spyOn(store.view, 'tag').mockReturnValue('+News|science');
@@ -121,13 +121,13 @@ describe('SidebarComponent', () => {
     store.account.origin.set('@home');
     // The mocks are not signals, so use a new component for each case
     const rss = () => TestBed.createComponent(SidebarComponent).componentInstance.rss();
-    expect(rss()).toBe('https://api.test/api/v1/fn/rss?query=%2Bnews%7Cscience&base=https%3A%2F%2Fui.test%2F&origin=%40home');
+    expect(rss()).toBe('https://api.test/pub/api/v1/webhook/rss?query=%2Bnews%7Cscience&base=https%3A%2F%2Fui.test%2F&origin=%40home');
 
     current.mockReturnValue('ref/summary');
     expect(rss()).toBe('');
 
     store.view.ref.set({ url: 'https://example.com/a', title: 'A' });
-    expect(rss()).toBe('https://api.test/api/v1/fn/rss?url=https%3A%2F%2Fexample.com%2Fa&base=https%3A%2F%2Fui.test%2F&title=A&origin=%40home');
+    expect(rss()).toBe('https://api.test/pub/api/v1/webhook/rss?url=https%3A%2F%2Fexample.com%2Fa&base=https%3A%2F%2Fui.test%2F&title=A&origin=%40home');
     store.view.ref.set(undefined);
 
     current.mockReturnValue('query');

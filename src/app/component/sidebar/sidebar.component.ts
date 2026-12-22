@@ -442,7 +442,7 @@ export class SidebarComponent {
   readonly allTag = computed(() => this.tag() === '*' || this.tag() === '@*');
 
   readonly rss = computed(() => {
-    if (!this.admin.getTemplate('fn/rss')) return '';
+    if (!this.admin.getTemplate('webhook/rss')) return '';
     const view = this.store.view.current();
     const ref = this.store.view.ref();
     let params: URLSearchParams;
@@ -456,7 +456,7 @@ export class SidebarComponent {
     }
     const origin = this.store.account.origin();
     if (origin) params.set('origin', origin);
-    return new URL(this.config.api + '/api/v1/fn/rss?' + params, this.config.base).href;
+    return new URL(this.config.api + '/pub/api/v1/webhook/rss?' + params, this.config.base).href;
   });
 
   readonly inBookmarks = linkedSignal<{ saving: boolean, value: boolean }, boolean>({

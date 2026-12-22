@@ -16550,42 +16550,61 @@ F: Fullscreen toggle
           <context context-type="linenumber">233</context>
         </context-group>
       </trans-unit>
-      <trans-unit id="4835378580287019845" datatype="html">
-        <source>🗞️ RSS Feed Function</source>
+      <trans-unit id="344011275505934617" datatype="html">
+        <source>🗞️ RSS Feed</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mods/sync/rss.ts</context>
-          <context context-type="linenumber">7</context>
+          <context context-type="linenumber">13</context>
         </context-group>
       </trans-unit>
       <trans-unit id="470162283054040211" datatype="html">
         <source>📡 RSS</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mods/sync/rss.ts</context>
-          <context context-type="linenumber">9</context>
+          <context context-type="linenumber">15</context>
+        </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mods/sync/rss.ts</context>
+          <context context-type="linenumber">53</context>
         </context-group>
       </trans-unit>
-      <trans-unit id="8551720055126877368" datatype="html">
-        <source>Publish a query as an RSS feed with /api/v1/fn/rss?query={query}.
+      <trans-unit id="7534118144405066262" datatype="html">
+        <source>Publish a query as an RSS feed with /pub/api/v1/webhook/rss?query={query}.
       Add url={url} to only include responses to that Ref.
       Set the filter, sort and size of the feed in this Template.
       Only public Refs are included.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mods/sync/rss.ts</context>
-          <context context-type="linenumber">12,14</context>
+          <context context-type="linenumber">18,21</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="3100431430059747233" datatype="html">
+        <source>🗞️ RSS Feed Webhook</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mods/sync/rss.ts</context>
+          <context context-type="linenumber">51</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="9146013120491805729" datatype="html">
+        <source>Run the RSS feed script for /pub/api/v1/webhook/rss.
+      The feed settings are read from the public webhook/rss Template.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mods/sync/rss.ts</context>
+          <context context-type="linenumber">56,57</context>
         </context-group>
       </trans-unit>
       <trans-unit id="9181624376281143869" datatype="html">
         <source>+ Add another filter</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mods/sync/rss.ts</context>
-          <context context-type="linenumber">26</context>
+          <context context-type="linenumber">28</context>
         </context-group>
       </trans-unit>
       <trans-unit id="2957614501673079633" datatype="html">
         <source>Sort:</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mods/sync/rss.ts</context>
-          <context context-type="linenumber">35</context>
+          <context context-type="linenumber">37</context>
         </context-group>
       </trans-unit>
       <trans-unit id="4124974730981857267" datatype="html">

@@ -9777,22 +9777,32 @@ Each response contains the converted Markdown from a specific source format.</so
         <source>Enable finding feeds of webpages with /api/v1/fn/scrape/rss.</source>
         <target>/api/v1/fn/scrape/rss でウェブページのフィード検出を有効にします。</target>
       </trans-unit>
-      <trans-unit id="4835378580287019845" datatype="html">
-        <source>🗞️ RSS Feed Function</source>
-        <target>🗞️ RSSフィード関数</target>
+      <trans-unit id="344011275505934617" datatype="html">
+        <source>🗞️ RSS Feed</source>
+        <target>🗞️ RSSフィード</target>
       </trans-unit>
       <trans-unit id="470162283054040211" datatype="html">
         <source>📡 RSS</source>
       </trans-unit>
-      <trans-unit id="8551720055126877368" datatype="html">
-        <source>Publish a query as an RSS feed with /api/v1/fn/rss?query={query}.
+      <trans-unit id="7534118144405066262" datatype="html">
+        <source>Publish a query as an RSS feed with /pub/api/v1/webhook/rss?query={query}.
       Add url={url} to only include responses to that Ref.
       Set the filter, sort and size of the feed in this Template.
       Only public Refs are included.</source>
-        <target>/api/v1/fn/rss?query={query} でクエリをRSSフィードとして公開します。
+        <target>/pub/api/v1/webhook/rss?query={query} でクエリをRSSフィードとして公開します。
       url={url} を追加すると、そのRefへの返信のみが含まれます。
       フィードのフィルター、並び順、件数はこのテンプレートで設定します。
       公開Refのみが含まれます。</target>
+      </trans-unit>
+      <trans-unit id="3100431430059747233" datatype="html">
+        <source>🗞️ RSS Feed Webhook</source>
+        <target>🗞️ RSSフィードWebhook</target>
+      </trans-unit>
+      <trans-unit id="9146013120491805729" datatype="html">
+        <source>Run the RSS feed script for /pub/api/v1/webhook/rss.
+      The feed settings are read from the public webhook/rss Template.</source>
+        <target>/pub/api/v1/webhook/rss のRSSフィードスクリプトを実行します。
+      フィードの設定は公開の webhook/rss テンプレートから読み込まれます。</target>
       </trans-unit>
       <trans-unit id="9181624376281143869" datatype="html">
         <source>+ Add another filter</source>
