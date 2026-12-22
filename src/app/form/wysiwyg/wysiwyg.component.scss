@@ -6,6 +6,172 @@
   @include meta.load-css('@toast-ui/editor/dist/theme/toastui-editor-dark.css');
 }
 
+// Space and colour the content like the viewer (browser defaults, .md and the Prism theme), instead of Toast UI's
+// :scope only matches the root, the classes are to outrank Toast UI's light and dark content styles
+@scope (app-wysiwyg .toastui-editor-ww-container .toastui-editor-contents) to (.wysiwyg-embed) {
+  :scope.toastui-editor-contents.ProseMirror {
+    padding: 8px;
+    font-family: inherit;
+    font-size: inherit;
+    line-height: normal;
+    color: var(--text);
+    overflow-wrap: break-word;
+    // Live rendered LaTeX and diagrams set their own line heights
+    :where(*:not(table, :is(.wysiwyg-math, .wysiwyg-math-preview, .wysiwyg-mermaid, .wysiwyg-mermaid-preview) *)) {
+      line-height: inherit;
+    }
+    > :first-child,
+    blockquote > :first-child {
+      margin-top: 0;
+    }
+    > :last-child,
+    blockquote > :last-child {
+      margin-bottom: 0;
+    }
+    :is(p, h1, h2, h3, h4, h5, h6, ul, ol, li, blockquote, table, th, td, div) {
+      color: inherit;
+    }
+    // Toast UI writes adjacent paragraphs as lines of one markdown paragraph, and an empty paragraph as the break between them
+    p {
+      margin: 0;
+      text-align: justify;
+    }
+    > :not(p) + p,
+    blockquote > :not(p) + p {
+      margin-top: 1em;
+    }
+    > p:has(+ :not(p)),
+    blockquote > p:has(+ :not(p)) {
+      margin-bottom: 1em;
+    }
+    p:has(> br.ProseMirror-trailingBreak:only-child) {
+      height: 1em;
+    }
+    :is(h1, h2, h3, h4, h5, h6) {
+      margin: revert;
+      padding: 0;
+      border: none;
+      font-size: revert;
+    }
+    :is(ul, ol) {
+      margin: revert;
+      padding-left: revert;
+      list-style-type: revert;
+    }
+    li:not(.task-list-item)::before {
+      content: none;
+    }
+    // Same as a checkbox after the bullet
+    li.task-list-item {
+      margin-left: 0;
+      padding: 1px 0 1px 24px;
+      list-style-type: revert;
+      &::before {
+        top: calc((1lh - 13px) / 2 + 1px);
+        left: 4px;
+        width: 13px;
+        height: 13px;
+        background-size: 13px 13px;
+      }
+    }
+    blockquote {
+      margin: 8px 40px 16px;
+      padding: 8px;
+      border: 1px dashed transparent;
+      border-left: 2px solid var(--quote);
+      border-radius: 8px;
+      box-shadow: 0 0 4px 2px rgba(0, 0, 0, 0.1);
+      color: var(--info);
+    }
+    a {
+      color: var(--link, LinkText);
+      text-decoration: underline;
+    }
+    del {
+      color: var(--info);
+    }
+    code {
+      padding: 0;
+      border: 2px solid var(--bg);
+      border-radius: 2px;
+      background: var(--bg);
+      color: inherit;
+      font-family: monospace;
+      letter-spacing: normal;
+    }
+    pre {
+      margin: 0.5em 0;
+      padding: 10px;
+      overflow-x: auto;
+      line-height: 1.5;
+      font-family: Consolas, Monaco, "Andale Mono", monospace;
+      tab-size: 4;
+      & > code {
+        border: none;
+        border-radius: unset;
+        background: transparent;
+        font-family: inherit;
+        white-space: pre;
+      }
+    }
+    .toastui-editor-ww-code-block:after {
+      top: 6px;
+      right: 6px;
+      border: 1px solid var(--border-accent);
+      background-color: var(--toggle);
+      color: var(--text);
+    }
+    table {
+      margin: 0;
+      border-collapse: collapse;
+    }
+    :is(table, th, td) {
+      border: 1px solid var(--info);
+    }
+    :is(th, td) {
+      height: auto;
+      padding: 4px;
+      & > p {
+        padding: 0;
+        text-align: inherit;
+      }
+    }
+    th {
+      background: none;
+      font-weight: bold;
+      text-align: center;
+    }
+    hr {
+      margin: revert;
+      height: 0;
+      border: none;
+      border-top: 0.5px dotted var(--border);
+    }
+  }
+}
+
+// Same as the Prism themes
+@scope (body.light-theme app-wysiwyg .toastui-editor-ww-container .toastui-editor-contents) to (.wysiwyg-embed) {
+  :scope.toastui-editor-contents.ProseMirror {
+    pre {
+      background: #f9f5d7;
+      color: #3c3836;
+    }
+  }
+}
+
+@scope (body.dark-theme app-wysiwyg .toastui-editor-ww-container .toastui-editor-contents) to (.wysiwyg-embed) {
+  :scope.toastui-editor-contents.ProseMirror {
+    pre {
+      background: #2b2b2b;
+      color: #a9b7c6;
+    }
+    blockquote {
+      background-color: var(--bg-accent);
+    }
+  }
+}
+
 app-wysiwyg {
   display: block;
   position: relative;
@@ -16,6 +182,109 @@ app-wysiwyg {
   // Toast UI's 100% height plus its border would overflow the host
   .toastui-editor-defaultUI {
     box-sizing: border-box;
+  }
+  // Use our theme colours instead of Toast UI's light and dark themes
+  .toastui-editor-defaultUI {
+    border-color: var(--border);
+    color: var(--text);
+    font-family: inherit;
+    .toastui-editor-ww-container {
+      background-color: transparent;
+    }
+    .toastui-editor-defaultUI-toolbar,
+    .toastui-editor-dropdown-toolbar {
+      border-color: var(--border-accent);
+      background-color: var(--bg);
+    }
+    .toastui-editor-defaultUI-toolbar {
+      border-bottom-color: var(--border-accent);
+    }
+    .toastui-editor-toolbar-icons {
+      border-color: transparent;
+      &:not(:disabled):hover, &.active {
+        border-color: var(--border-accent);
+        background-color: var(--bg-hover);
+      }
+    }
+    .toastui-editor-toolbar-divider {
+      background-color: var(--border-accent);
+    }
+    .toastui-editor-popup,
+    .toastui-editor-context-menu,
+    .toastui-editor-ww-code-block-language {
+      border-color: var(--border-accent);
+      background-color: var(--bg);
+      color: var(--text);
+    }
+    .toastui-editor-popup-add-heading ul li:hover,
+    .toastui-editor-context-menu li:not(.disabled):hover {
+      background-color: var(--bg-hover);
+    }
+    .toastui-editor-context-menu {
+      .menu-group {
+        border-bottom-color: var(--border-accent);
+        color: var(--text);
+      }
+      li.disabled {
+        color: var(--info);
+      }
+    }
+    .toastui-editor-popup-body label {
+      color: var(--info);
+    }
+    .toastui-editor-popup-body input[type=text],
+    .toastui-editor-ww-code-block-language input,
+    .toastui-editor-popup-body .toastui-editor-file-name {
+      border-color: var(--border-accent);
+      background-color: transparent;
+      color: var(--text);
+      &:focus {
+        outline-color: var(--active);
+      }
+      &.disabled {
+        border-color: var(--border-accent);
+        background-color: var(--bg-accent);
+        color: var(--info);
+      }
+    }
+    .toastui-editor-popup-body .toastui-editor-file-select-button,
+    .toastui-editor-popup .toastui-editor-close-button,
+    .toastui-editor-popup .toastui-editor-ok-button {
+      border: 1px solid var(--border-accent);
+      background-color: var(--toggle);
+      color: var(--text);
+      &:hover {
+        border-color: var(--border);
+        background-color: var(--toggle-accent);
+        color: var(--text);
+      }
+    }
+    .toastui-editor-popup .toastui-editor-ok-button {
+      font-weight: bold;
+    }
+    .toastui-editor-popup-add-table {
+      .toastui-editor-table-cell {
+        border-color: var(--border-accent);
+        background-color: var(--bg);
+        &.header {
+          background-color: var(--bg-accent);
+        }
+      }
+      .toastui-editor-table-description {
+        color: var(--text);
+      }
+    }
+    .toastui-editor-tabs .tab-item {
+      border-bottom-color: var(--border-accent);
+      color: var(--text);
+      &:hover {
+        border-bottom-color: var(--border);
+      }
+      &.active {
+        border-bottom-color: var(--active);
+        color: var(--active);
+      }
+    }
   }
   // Keep the grip above Toast UI's scrolling content (z-index: 20), but below its popups
   &.resize-handle:before {
@@ -52,19 +321,14 @@ app-wysiwyg {
         min-width: 60px;
         height: 40px;
         padding: 0 8px;
-        border: none;
-        border-bottom: 1px solid #dadde6;
+        border-style: solid;
+        border-width: 0 0 1px;
         background: none;
-        color: #333;
         font-size: 13px;
         font-weight: 600;
         cursor: pointer;
-        &:hover {
-          border-bottom-color: #cbcfdb;
-        }
         &.active {
-          color: #00a9ff;
-          border-bottom: 2px solid #00a9ff;
+          border-bottom-width: 2px;
         }
       }
     }
@@ -91,14 +355,16 @@ app-wysiwyg {
       height: 32px;
       margin: 0;
       padding: 0 12px;
-      border: 1px solid #e1e3e9;
+      border: 1px solid var(--border-accent);
       border-radius: 2px;
+      background-color: transparent;
+      color: var(--text);
       &:focus {
-        outline: 1px solid #00a9ff;
+        outline: 1px solid var(--active);
         border-color: transparent;
       }
       &.wrong, &.is-invalid.ng-touched {
-        border-color: #fa2828;
+        border-color: var(--error);
       }
     }
     .wysiwyg-link-target .breadcrumbs {
@@ -128,28 +394,6 @@ app-wysiwyg {
         display: inline-flex;
         gap: 12px;
       }
-    }
-  }
-  .toastui-editor-dark .wysiwyg-link-popup {
-    .wysiwyg-link-target input:not([type=checkbox], [type=radio]),
-    .wysiwyg-link-text {
-      background-color: transparent;
-      color: #eee;
-      border-color: #303238;
-      &:focus {
-        outline-color: #67ccff;
-      }
-    }
-  }
-  .toastui-editor-dark .wysiwyg-link-popup .tab-item {
-    border-bottom-color: #292e37;
-    color: #eee;
-    &:hover {
-      border-bottom-color: #3c424d;
-    }
-    &.active {
-      color: #67ccff;
-      border-bottom-color: #67ccff;
     }
   }
   // Live rendered LaTeX and diagrams, see live-render.ts
