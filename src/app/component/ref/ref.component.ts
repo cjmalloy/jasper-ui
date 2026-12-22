@@ -1405,7 +1405,13 @@ export class RefComponent implements HasChanges {
   saveForLater() {
     const edited = this.editedValue();
     if (!edited) return;
-    const edit = writeEdit({ ...edited, url: this.ref().url, tags: edited.tags?.filter(t => t && !draftTag(t)) });
+    const edit = writeEdit({
+      ...edited,
+      title: edited.title ?? '',
+      comment: edited.comment ?? '',
+      url: this.ref().url,
+      tags: edited.tags?.filter(t => t && !draftTag(t)),
+    });
     this.updateEdited(this.ts.patchResponse(['plugin/editing'], this.ref().url, [{
       op: 'add',
       path: '/' + escapePath('plugin/editing'),
