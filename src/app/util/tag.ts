@@ -259,6 +259,19 @@ export function userResponse(tag?: string) {
   return 'tag:/' + setPublic(localTag(tag));
 }
 
+/** URL of a user's response to a Ref. */
+export function userResponseUrl(tag: string | undefined, url: string) {
+  if (!tag) return '';
+  return userResponse(tag) + '?url=' + url;
+}
+
+/** URL of the Ref a user response responds to, if this is a user response URL. */
+export function respondingTo(url?: string) {
+  const match = url?.match(/^tag:\/[_+]?user(?:\/[^?]*)?\?url=/);
+  if (!match) return undefined;
+  return url!.substring(match[0].length) || undefined;
+}
+
 export function tagOrigin(tag?: string) {
   if (!tag) return '';
   if (!tag.includes('@')) return '';

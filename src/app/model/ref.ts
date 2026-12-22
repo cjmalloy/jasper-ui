@@ -192,6 +192,7 @@ export function writeRef(ref: Ref): Ref {
 export function writeEdit(ref: Ref): Ref {
   const result = writeRef(ref);
   delete result.origin;
+  delete result.created;
   delete result.modified;
   // Empty form inputs are null, which the plugin schema rejects
   if (result.tags) result.tags = result.tags.filter(t => !!t);

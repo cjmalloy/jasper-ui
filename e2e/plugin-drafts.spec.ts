@@ -263,5 +263,55 @@ test.describe.serial('Drafts Plugin', () => {
     await expect(page).toHaveURL(/\/submit\/web/);
     await expect(page.locator('[name=title]')).toHaveValue(webTitle);
   });
+
+  test('saves edits to an existing Ref for later', async () => {
+    const url = 'https://www.jasper.example/edit-draft-' + Date.now();
+    const original = 'Original ' + Date.now();
+    const edited = 'Edited ' + Date.now();
+    await page.goto('/submit/web?debug=USER&url=' + encodeURIComponent(url), { waitUntil: 'networkidle' });
+    await page.locator('[name=title]').fill(original);
+    const published = page.waitForResponse(res =>
+      res.url().includes('/api/v1/ref') && ['POST', 'PUT'].includes(res.request().method()));
+    await page.locator('button[type=submit]', { hasText: 'Submit' }).click();
+    expect((await published).ok()).toBe(true);
+    await expect(page).toHaveURL(/\/ref\//);
+
+    const ref = page.locator('.full-page.ref');
+    await ref.locator('.actions .fake-link', { hasText: 'edit' }).first().click();
+    await ref.locator('[name=title]').fill(edited);
+    const saved = page.waitForRequest(req =>
+      req.url().includes('/api/v1/tags/response') && req.method() === 'PATCH');
+    await ref.locator('form.form button.save-for-later').click();
+    const request = await saved;
+    const params = new URL(request.url()).searchParams;
+    expect(params.get('url')).toBe(url);
+    expect(params.getAll('tags')).toContain('plugin/editing');
+    const ops = request.postDataJSON();
+    expect(ops[0].path).toBe('/plugin~1editing');
+    expect(ops[0].value.title).toBe(edited);
+    await expect(ref.locator('form.form')).toHaveCount(0);
+    await expect(ref.locator('.link a', { hasText: original })).toBeVisible();
+
+    await page.goto('/inbox/ref/plugin/editing?debug=USER', { waitUntil: 'networkidle' });
+    await page.locator('.ref .link a', { hasText: edited }).click();
+    await expect(ref.locator('.link a', { hasText: original })).toBeVisible();
+
+    await ref.locator('.actions .fake-link', { hasText: 'edit' }).first().click();
+    await expect(ref.locator('[name=title]')).toHaveValue(edited);
+    const committed = page.waitForRequest(req =>
+      req.url().includes('/api/v1/ref') && req.method() === 'PUT');
+    const cleared = page.waitForRequest(req =>
+      req.url().includes('/api/v1/tags/response') && req.method() === 'DELETE');
+    await ref.locator('form.form button[type=submit]', { hasText: 'save' }).click();
+    const commit = (await committed).postDataJSON();
+    expect(commit.title).toBe(edited);
+    expect(commit.tags).not.toContain('plugin/editing');
+    expect(new URL((await cleared).url()).searchParams.get('tag')).toBe('plugin/editing');
+    await expect(ref.locator('.link a', { hasText: edited })).toBeVisible();
+
+    await ref.locator('.actions .fake-link', { hasText: 'edit' }).first().click();
+    await expect(ref.locator('[name=title]')).toHaveValue(edited);
+    await expect(ref.locator('form.form button.revert-saved-edit')).toHaveCount(0);
+  });
 });
 
