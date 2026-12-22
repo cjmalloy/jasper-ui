@@ -286,8 +286,12 @@ app-wysiwyg {
         border-color: var(--border-accent);
         background-color: var(--bg);
         &.header {
-          background-color: var(--bg-accent);
+          background-color: var(--toggle);
         }
+      }
+      .toastui-editor-table-selection-layer {
+        border-color: var(--border);
+        background-color: var(--bg-hover);
       }
       .toastui-editor-table-description {
         color: var(--text);
@@ -319,13 +323,14 @@ app-wysiwyg {
   // Images and embeds are blocks in the viewer
   .toastui-editor-contents .image-link {
     // Shrink to the image to keep the link badge on it
-    &:has(> img) {
-      display: table;
-      table-layout: fixed;
+    &:has(> img, > .wysiwyg-embed:not(.wysiwyg-toggle)) {
+      display: block;
+      width: fit-content;
       max-width: 100%;
     }
-    &:has(> .wysiwyg-embed:not(.wysiwyg-toggle)) {
-      display: block;
+    // Above the resizable image
+    &::before {
+      z-index: 2;
     }
   }
   .wysiwyg-embed {
@@ -337,6 +342,10 @@ app-wysiwyg {
       &:empty {
         display: none;
       }
+    }
+    // Loading images default to 600px wide
+    .image-expand:not(.resized) {
+      max-width: 100%;
     }
     // Toggles stay inline until opened, like in the viewer
     &.wysiwyg-toggle {

@@ -322,7 +322,9 @@ export class EditorComponent {
    */
   readonly wysiwygEmbed = (el: HTMLElement, alt: string, url: string) => {
     const special = ['=', '+', '-'].includes(alt) || this.editorService.getUrlType(url) === 'tag';
-    if (!special && this.wysiwygImage(url) && this.admin.getEmbedPluginsForUrl(url).every(p => p.tag === 'plugin/image')) return undefined;
+    // Images are embedded like the viewer, so they are sized and resized the same,
+    // except local previews the viewer can't load and URLs no embed plugin handles
+    if (!special && (/^(data|blob):/.test(url) || !url.startsWith('cache:') && this.wysiwygImage(url) && !this.admin.getEmbedPluginsForUrl(url).length)) return undefined;
     const markdown = `![${alt.replace(/[\\\[\]]/g, '\\$&')}](<${url.replace(/[<>\s]/g, encodeURIComponent)}>)`;
     // Destroy the cards and lenses when the image node is removed, not just the hydrator subscriptions
     const views = trackViews(this.vc);

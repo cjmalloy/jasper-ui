@@ -381,7 +381,14 @@ export class WysiwygComponent implements ControlValueAccessor {
 
   /** Only selections the user makes count, not scrolling, clicks on embeds or programmatic changes. */
   private caretTracker(context: PluginContext) {
+    const placed = () => {
+      this.caretPlaced = true;
+      return false;
+    };
     return new context.pmState.Plugin({
+      // Clicks and keys that leave the selection where it was, such as at the start of the document
+      // Embeds stop their events, and scrolling is not a click
+      props: { handleClick: placed, handleKeyDown: placed },
       view: () => ({
         update: (view: EditorView, prev: EditorState) => {
           if (this.writing || !view.hasFocus() || prev.selection.eq(view.state.selection)) return;

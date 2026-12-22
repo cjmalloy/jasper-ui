@@ -143,8 +143,8 @@ test.describe.serial('WYSIWYG Editor', () => {
       buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64'),
     });
     await wysiwyg.locator('.toastui-editor-popup .toastui-editor-ok-button').click();
-    // cache: URLs are displayed through the proxy
-    await expect(content.locator('img[src]')).toHaveAttribute('src', /\/api\/v1\/proxy.*url=cache%3A/);
+    // Images are embedded like the viewer, and cache: URLs are displayed through the proxy
+    await expect(content.locator('.wysiwyg-embed .image-expand')).toHaveAttribute('style', /\/api\/v1\/proxy.*url=cache%3A/);
     await expect(wysiwyg.locator('.toastui-editor-popup')).toBeHidden();
     await editor.locator('.editor-toggle label[title="WYSIWYG Editor"]').click();
     const textarea = editor.locator('.text-wrapper > textarea');
@@ -229,12 +229,12 @@ test.describe.serial('WYSIWYG Editor', () => {
       '<picture><source srcset="https://example.com/source.png"><img src="https://example.com/picture.png"></picture>',
       '<pre><img src="https://example.com/pre.png"></pre>',
     ].join('\n\n'));
+    const proxied = page.waitForRequest(/\/api\/v1\/proxy.*url=https%3A%2F%2Fexample\.com%2Fexternal\.png/);
     await editor.locator('.editor-toggle label[title="WYSIWYG Editor"]').click();
     const wysiwyg = editor.locator('.text-wrapper > app-wysiwyg');
-    await expect(wysiwyg.locator('.toastui-editor-ww-container img[src]').first())
-      .toHaveAttribute('src', /\/api\/v1\/proxy.*url=https%3A%2F%2Fexample\.com%2Fexternal\.png/);
-    await expect(wysiwyg.locator('.toastui-editor-ww-container img[src*="block.png"]'))
-      .toHaveAttribute('src', /\/api\/v1\/proxy/);
+    // Images are embedded like the viewer, which loads them through the proxy
+    await expect(wysiwyg.locator('.toastui-editor-ww-container .wysiwyg-embed .image-expand').first()).toBeVisible();
+    await proxied;
     // The hidden markdown preview is not rendered
     await expect(wysiwyg.locator('.toastui-editor-md-preview .toastui-editor-contents')).toBeEmpty();
     await page.waitForLoadState('networkidle');
@@ -347,8 +347,9 @@ test.describe.serial('WYSIWYG Editor', () => {
     await editor.locator('.text-wrapper > textarea').fill('[![alt](https://example.com/linked.png)](https://example.com/page)');
     await editor.locator('.editor-toggle label[title="WYSIWYG Editor"]').click();
     const link = editor.locator('.text-wrapper > app-wysiwyg .toastui-editor-ww-container .image-link');
-    await expect(link.locator('img')).toHaveAttribute('src', /\/api\/v1\/proxy.*url=https%3A%2F%2Fexample\.com%2Flinked\.png/);
-    await link.hover();
+    await expect(link.locator('.image-expand')).toBeVisible();
+    await link.evaluate(el => el.scrollIntoView({ block: 'start' }));
+    await link.hover({ position: { x: 5, y: 5 } });
     const box = (await link.boundingBox())!;
     // Click the link badge Toast UI draws in the top right corner
     await page.mouse.click(box.x + box.width - 15, box.y + 15);
