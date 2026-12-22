@@ -32,9 +32,9 @@
       color: inherit;
     }
     // Toast UI writes adjacent paragraphs as lines of one markdown paragraph, and an empty paragraph as the break between them
+    // Unlike the viewer, justified text jumps around while typing
     p {
       margin: 0;
-      text-align: justify;
     }
     > :not(p) + p,
     blockquote > :not(p) + p {
@@ -141,6 +141,18 @@
       font-weight: bold;
       text-align: center;
     }
+    // Images are blocks in the viewer, centered
+    img:not(.ProseMirror-separator) {
+      display: block;
+      margin: 0 auto;
+    }
+    // ProseMirror's caret helpers would add empty lines around block images and embeds
+    p:has(> img:not(.ProseMirror-separator), > .image-link, > .wysiwyg-embed:not(.wysiwyg-toggle)) {
+      > img.ProseMirror-separator,
+      > br.ProseMirror-trailingBreak:last-child {
+        display: none !important;
+      }
+    }
     hr {
       margin: revert;
       height: 0;
@@ -198,6 +210,9 @@ app-wysiwyg {
     }
     .toastui-editor-defaultUI-toolbar {
       border-bottom-color: var(--border-accent);
+      // Inside the 4px rounded border, or its background covers the corners
+      border-top-left-radius: 3px;
+      border-top-right-radius: 3px;
     }
     .toastui-editor-toolbar-icons {
       border-color: transparent;
@@ -259,6 +274,15 @@ app-wysiwyg {
         color: var(--text);
       }
     }
+    // The global button style would shrink them to their text
+    .toastui-editor-popup .toastui-editor-close-button,
+    .toastui-editor-popup .toastui-editor-ok-button {
+      min-width: 63px !important;
+      padding: 0 12px;
+    }
+    .toastui-editor-popup-body .toastui-editor-file-select-button {
+      padding: 0 12px;
+    }
     .toastui-editor-popup .toastui-editor-ok-button {
       font-weight: bold;
     }
@@ -297,17 +321,37 @@ app-wysiwyg {
     border-radius: 4px;
     opacity: 0.7;
   }
+  // Images and embeds are blocks in the viewer, with images centered
+  .toastui-editor-contents .image-link {
+    &:has(> img) {
+      display: table;
+      margin: 0 auto;
+    }
+    &:has(> .wysiwyg-embed:not(.wysiwyg-toggle)) {
+      display: block;
+    }
+  }
   .wysiwyg-embed {
-    display: inline-block;
+    display: block;
     max-width: 100%;
-    vertical-align: top;
     white-space: normal;
     > p {
       margin: 0;
+      &:empty {
+        display: none;
+      }
     }
-    // Lenses and ref embeds size to their container, like in the viewer
-    &:has(app-lens, app-viewer) {
-      width: 100%;
+    .embed > * {
+      margin: 0 auto;
+    }
+    // Toggles stay inline until opened, like in the viewer
+    &.wysiwyg-toggle {
+      display: inline-block;
+      vertical-align: top;
+      // Lenses and ref embeds size to their container, like in the viewer
+      &:has(app-lens, app-viewer) {
+        width: 100%;
+      }
     }
   }
   .wysiwyg-link-popup {

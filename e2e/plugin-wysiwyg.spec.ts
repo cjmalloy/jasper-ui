@@ -12,6 +12,14 @@ async function toolbarButton(wysiwyg: Locator, name: string) {
   return button;
 }
 
+function dropFile(el: Locator, clientX = 0, clientY = 0) {
+  return el.evaluate((el, [clientX, clientY]) => {
+    const dataTransfer = new DataTransfer();
+    dataTransfer.items.add(new File(['dropped text'], 'dropped.txt', { type: 'text/plain' }));
+    el.dispatchEvent(new DragEvent('drop', { dataTransfer, bubbles: true, cancelable: true, clientX, clientY }));
+  }, [clientX, clientY]);
+}
+
 test.describe.serial('WYSIWYG Editor', () => {
 
   test('enable mods', async ({ page }) => {
@@ -110,11 +118,7 @@ test.describe.serial('WYSIWYG Editor', () => {
       el.dispatchEvent(new DragEvent('dragenter', { dataTransfer, bubbles: true, cancelable: true }));
     });
     await expect(wysiwyg).toHaveClass(/dropping/);
-    await wysiwyg.locator('.toastui-editor-ww-container [contenteditable]').evaluate(el => {
-      const dataTransfer = new DataTransfer();
-      dataTransfer.items.add(new File(['dropped text'], 'dropped.txt', { type: 'text/plain' }));
-      el.dispatchEvent(new DragEvent('drop', { dataTransfer, bubbles: true, cancelable: true }));
-    });
+    await dropFile(wysiwyg.locator('.toastui-editor-ww-container [contenteditable]'));
     await expect(wysiwyg).not.toHaveClass(/dropping/);
     await editor.locator('.editor-toggle label[title="WYSIWYG Editor"]').click();
     await expect(editor.locator('.text-wrapper > textarea')).toHaveValue(/!\[=\]\(internal:/);
@@ -157,16 +161,43 @@ test.describe.serial('WYSIWYG Editor', () => {
     await editor.locator('.editor-toggle label[title="WYSIWYG Editor"]').click();
     const wysiwyg = editor.locator('.text-wrapper > app-wysiwyg');
     await expect(wysiwyg.locator('.toastui-editor-ww-container h1')).toHaveText('Title');
-    // Focusing and leaving without editing keeps the markdown as written
-    await wysiwyg.locator('.toastui-editor-ww-container h1').click();
-    await page.locator('label', { hasText: 'Title:' }).click();
-    await wysiwyg.locator('.toastui-editor-ww-container [contenteditable]').evaluate(el => {
-      const dataTransfer = new DataTransfer();
-      dataTransfer.items.add(new File(['dropped text'], 'dropped.txt', { type: 'text/plain' }));
-      el.dispatchEvent(new DragEvent('drop', { dataTransfer, bubbles: true, cancelable: true }));
-    });
+    // Without a caret placed by the user, uploads go on a new line at the end
+    await dropFile(wysiwyg.locator('.toastui-editor-ww-container [contenteditable]'));
+    await expect(wysiwyg.locator('.wysiwyg-embed')).toHaveCount(1);
     await editor.locator('.editor-toggle label[title="WYSIWYG Editor"]').click();
-    await expect(textarea).toHaveValue(/^Title\n=====\n\nBody text!\[=\]\(internal:[^)]+\)\n/);
+    await expect(textarea).toHaveValue(/^Title\n=====\n\nBody text\n!\[=\]\(internal:[^)]+\)\n?$/);
+  });
+
+  test('inserts uploads at the caret', async ({ page }) => {
+    await page.goto('/submit/text?debug=ADMIN', { waitUntil: 'networkidle' });
+    const editor = page.locator('.fill-editor .editor');
+    const textarea = editor.locator('.text-wrapper > textarea');
+    await textarea.fill('First line\n\nSecond line');
+    await editor.locator('.editor-toggle label[title="WYSIWYG Editor"]').click();
+    const wysiwyg = editor.locator('.text-wrapper > app-wysiwyg');
+    const first = wysiwyg.locator('.toastui-editor-ww-container p', { hasText: 'First' });
+    await first.click({ position: { x: 1, y: 5 } });
+    for (let i = 0; i < 5; i++) await page.keyboard.press('ArrowRight');
+    // Focus moving elsewhere keeps the caret position
+    await page.locator('label', { hasText: 'Title:' }).click();
+    await dropFile(wysiwyg.locator('.toastui-editor-ww-container [contenteditable]'));
+    await expect(wysiwyg.locator('.wysiwyg-embed')).toHaveCount(1);
+    await editor.locator('.editor-toggle label[title="WYSIWYG Editor"]').click();
+    await expect(textarea).toHaveValue(/^First!\[=\]\(internal:[^)]+\) line\n+Second line$/);
+  });
+
+  test('inserts dropped uploads at the drop point', async ({ page }) => {
+    await page.goto('/submit/text?debug=ADMIN', { waitUntil: 'networkidle' });
+    const editor = page.locator('.fill-editor .editor');
+    const textarea = editor.locator('.text-wrapper > textarea');
+    await textarea.fill('First line\n\nSecond line');
+    await editor.locator('.editor-toggle label[title="WYSIWYG Editor"]').click();
+    const wysiwyg = editor.locator('.text-wrapper > app-wysiwyg');
+    const second = await wysiwyg.locator('.toastui-editor-ww-container p', { hasText: 'Second' }).boundingBox();
+    await dropFile(wysiwyg.locator('.toastui-editor-ww-container [contenteditable]'), second!.x + 1, second!.y + second!.height / 2);
+    await expect(wysiwyg.locator('.wysiwyg-embed')).toHaveCount(1);
+    await editor.locator('.editor-toggle label[title="WYSIWYG Editor"]').click();
+    await expect(textarea).toHaveValue(/^First line\n+!\[=\]\(internal:[^)]+\)Second line$/);
   });
 
   test('restores the textarea caret after text Toast UI normalizes', async ({ page }) => {

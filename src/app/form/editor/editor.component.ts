@@ -128,6 +128,7 @@ export class EditorComponent {
   /** monaco.editor.IStandaloneCodeEditor when the plugin/monaco toggle is on. */
   readonly monacoEditor = signal<any>(undefined);
   readonly wysiwygRef = viewChild<string, ElementRef<HTMLElement>>('wysiwyg', { read: ElementRef });
+  private readonly wysiwygComponent = viewChild(WysiwygComponent);
 
   readonly helpTemplate = viewChild.required<TemplateRef<any>>('help');
   readonly refTemplate = viewChild.required<TemplateRef<any>>('ref');
@@ -190,7 +191,7 @@ export class EditorComponent {
   /** Monaco was shown, so a new textarea should keep the selection instead of autofocusing. */
   readonly editorSwitched = signal(false);
   private selectionEnd = 0;
-  /** The WYSIWYG caret can't be mapped to a markdown offset, so uploads are appended. */
+  /** The caret was not placed in the textarea, or Toast's markdown may differ in length, so uploads are appended. */
   private appendUploads = false;
   /** A pointer is dragging a selection in the editor. */
   private selecting = false;
@@ -349,7 +350,8 @@ export class EditorComponent {
     this.setText(markdown);
   }
 
-  // Markdown offsets can't be mapped into the WYSIWYG document, so uploads and the textarea caret go to the end
+  // Markdown offsets can't be mapped into the WYSIWYG document, so the textarea caret goes to the end
+  // Uploads are inserted at the WYSIWYG caret once the user places it, otherwise appended to the markdown
   // The textarea keeps the form value, which may differ from Toast's normalized markdown until edited
   private wysiwygCaretToEnd() {
     this.appendUploads = true;
@@ -384,7 +386,10 @@ export class EditorComponent {
       // Popup inputs, such as the link URL, handle their own files
       const inPopup = (event: Event) => !!(event.target as Element | null)?.closest?.('.toastui-editor-popup');
       dom.addEventListener('paste', (event: ClipboardEvent) => inPopup(event) || this.drop(event, event.clipboardData?.items), { capture: true, signal });
-      dom.addEventListener('drop', (event: DragEvent) => inPopup(event) || this.drop(event, event.dataTransfer?.items), { capture: true, signal });
+      dom.addEventListener('drop', (event: DragEvent) => {
+        if (inPopup(event)) return;
+        if (this.dropFiles(event, event.dataTransfer?.items)) this.wysiwygComponent()?.selectAt(event.clientX, event.clientY);
+      }, { capture: true, signal });
       // The contenteditable is not labelable, so external labels focus it and name it
       const label = document.querySelector<HTMLLabelElement>(`label[for="${CSS.escape(this.id())}"]`);
       if (label) {
@@ -870,10 +875,16 @@ export class EditorComponent {
   }
 
   drop(event: Event, items?: DataTransferItemList) {
+    // Returning false from a template handler would prevent the default
+    this.dropFiles(event, items);
+  }
+
+  /** @return true if files are being uploaded */
+  private dropFiles(event: Event, items?: DataTransferItemList) {
     this.dropping.set(false);
-    if (this.control().disabled) return;
-    if (!this.admin.getPlugin('plugin/code') && !this.admin.getPlugin('plugin/file')) return;
-    if (!items) return;
+    if (this.control().disabled) return false;
+    if (!this.admin.getPlugin('plugin/code') && !this.admin.getPlugin('plugin/file')) return false;
+    if (!items) return false;
     const files = [] as any;
     for (let i = 0; i < items.length; i++) {
       const d = items[i];
@@ -881,10 +892,11 @@ export class EditorComponent {
         files.push(d.getAsFile());
       }
     }
-    if (!files.length) return;
+    if (!files.length) return false;
     event.preventDefault();
     event.stopPropagation();
     this.upload(files);
+    return true;
   }
 
   upload(files?: FileList | File[] | null) {
@@ -996,10 +1008,18 @@ export class EditorComponent {
     refs = refs.filter(u => !!u);
     if (!refs.length) return;
     for (const ref of refs) this.addSource.emit(ref!.url);
-    const text = this.currentText();
-    // Toast's normalized markdown may differ in length from the current text
-    if (this.appendUploads) this.selectionStart = this.selectionEnd = text.length;
+    let text = this.currentText();
     const embed = (ref: Ref) => hasTag('plugin/audio', ref) || hasTag('plugin/video', ref) || hasTag('plugin/image', ref) || hasTag('plugin/pdf', ref);
+    const wysiwyg = this.wysiwygEditor() && this.wysiwygComponent();
+    if (wysiwyg?.insertUploads(refs.map(ref => ({ url: ref!.url, alt: embed(ref!) ? '' : '=' })))) {
+      if (this.focused() !== false) this.focusEditor();
+      return;
+    }
+    if (this.appendUploads) {
+      // Toast's normalized markdown may differ in length from the current text
+      if (wysiwyg && text && !text.endsWith('\n')) text += '\n';
+      this.selectionStart = this.selectionEnd = text.length;
+    }
     if (refs.length === 1) {
       if (!refs[0]) return;
       const encodedUrl = (this.selectionStart !== this.selectionEnd ? '[' + text.substring(this.selectionStart, this.selectionEnd) + ']'
