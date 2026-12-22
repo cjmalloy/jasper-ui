@@ -79,7 +79,7 @@ describe('RSS feed function', () => {
 
   it('renders escaped RSS items', async () => {
     const { response } = await run({ query: 'science', base: 'https://ui.test' }, { refs: [{
-      url: 'https://example.com/a?b=1&c=2', origin: '@home', title: 'A <b>', comment: 'x < y\nz',
+      url: 'https://example.com/a?b=1&c=2', origin: '@home', title: 'A <b>', comment: 'x < y & <b>z</b>\nw',
       tags: ['public', 'science', '+user/alice', 'plugin/comment'], published: '2024-01-02T03:04:05Z',
     }, {
       url: 'comment:1', tags: [], published: '2024-01-01T00:00:00Z',
@@ -93,7 +93,7 @@ describe('RSS feed function', () => {
     expect(body).toContain('<link>https://example.com/a?b=1&amp;c=2</link>');
     expect(body).toContain('<guid isPermaLink="false">[&quot;https://example.com/a?b=1&amp;c=2&quot;,&quot;@home&quot;]</guid>');
     expect(body).toContain('<pubDate>Tue, 02 Jan 2024 03:04:05 GMT</pubDate>');
-    expect(body).toContain('<description>x &amp;lt; y&lt;br&gt;\nz</description>');
+    expect(body).toContain('<description>x &lt; y &amp; &lt;b&gt;z&lt;/b&gt;\nw</description>');
     expect(body).toContain('<dc:creator>+user/alice</dc:creator>');
     expect(body).toContain('<category>science</category>');
     expect(body).not.toContain('<category>plugin/comment</category>');

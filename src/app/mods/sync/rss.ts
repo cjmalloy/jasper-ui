@@ -130,13 +130,12 @@ const date = s => s && !isNaN(new Date(s).getTime()) ? new Date(s).toUTCString()
 const items = refs.map(ref => {
   const url = /^https?:\/\//i.test(ref.url) ? ref.url : base ? base + 'ref/e/' + encodeURIComponent(ref.url) + '?origin=' + encodeURIComponent(ref.origin || '') : '';
   const tags = ref.tags || [];
-  const comment = xml(ref.comment).replace(/\r?\n/g, '<br>\n');
   return '    <item>\n'
     + '      <title>' + xml(ref.title || ref.url) + '</title>\n'
     + (url ? '      <link>' + xml(url) + '</link>\n' : '')
     + '      <guid isPermaLink="false">' + xml(JSON.stringify([ref.url, ref.origin || ''])) + '</guid>\n'
     + (date(ref.published || ref.created) ? '      <pubDate>' + date(ref.published || ref.created) + '</pubDate>\n' : '')
-    + (comment ? '      <description>' + xml(comment) + '</description>\n' : '')
+    + (ref.comment ? '      <description>' + xml(ref.comment) + '</description>\n' : '')
     + tags.filter(isUser).map(t => '      <dc:creator>' + xml(t) + '</dc:creator>\n').join('')
     + tags.filter(t => !isUser(t) && !hasPrefix(t, 'plugin')).map(t => '      <category>' + xml(t) + '</category>\n').join('')
     + '    </item>\n';
