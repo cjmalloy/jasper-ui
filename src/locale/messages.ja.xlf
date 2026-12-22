@@ -9777,6 +9777,20 @@ Each response contains the converted Markdown from a specific source format.</so
         <source>Enable finding feeds of webpages with /api/v1/fn/scrape/rss.</source>
         <target>/api/v1/fn/scrape/rss でウェブページのフィード検出を有効にします。</target>
       </trans-unit>
+      <trans-unit id="4835378580287019845" datatype="html">
+        <source>🗞️ RSS Feed Function</source>
+        <target>🗞️ RSSフィード関数</target>
+      </trans-unit>
+      <trans-unit id="5333226601309271477" datatype="html">
+        <source>Publish any bookmark as an RSS feed with /api/v1/fn/rss?query={bookmark}.
+      The bookmark is a query with optional filter, sort and search params, like science?filter=query/funny&amp;sort=published.
+      Separate query, filter, sort and search params are also accepted.
+      Only public Refs are included.</source>
+        <target>/api/v1/fn/rss?query={bookmark} で任意のブックマークをRSSフィードとして公開します。
+      ブックマークは、science?filter=query/funny&amp;sort=published のように、filter、sort、search パラメータを任意で付けたクエリです。
+      query、filter、sort、search を個別のパラメータで指定することもできます。
+      公開Refのみが含まれます。</target>
+      </trans-unit>
       <trans-unit id="2293779059854588528" datatype="html">
         <source>🪝 Scrape Function</source>
         <target>🪝 スクレイプ関数</target>

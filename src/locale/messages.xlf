@@ -16550,6 +16550,23 @@ F: Fullscreen toggle
           <context context-type="linenumber">233</context>
         </context-group>
       </trans-unit>
+      <trans-unit id="4835378580287019845" datatype="html">
+        <source>🗞️ RSS Feed Function</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mods/sync/feed.ts</context>
+          <context context-type="linenumber">239</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="5333226601309271477" datatype="html">
+        <source>Publish any bookmark as an RSS feed with /api/v1/fn/rss?query={bookmark}.
+      The bookmark is a query with optional filter, sort and search params, like science?filter=query/funny&amp;sort=published.
+      Separate query, filter, sort and search params are also accepted.
+      Only public Refs are included.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mods/sync/feed.ts</context>
+          <context context-type="linenumber">244,247</context>
+        </context-group>
+      </trans-unit>
       <trans-unit id="3985883090174589199" datatype="html">
         <source>🏛️ Remote Origin</source>
         <context-group purpose="location">
