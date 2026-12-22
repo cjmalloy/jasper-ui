@@ -313,6 +313,120 @@ describe('RefComponent', () => {
     expect(component.sent()).toBe(true);
   });
 
+  it('saves edits to an existing Ref for later in your response', () => {
+    const ts = (component as any).ts;
+    const patch = vi.spyOn(ts, 'patchResponse').mockReturnValue(of(undefined));
+    const update = vi.spyOn((component as any).refs, 'update');
+    fixture.componentRef.setInput('ref', {
+      url: 'https://example.com',
+      origin: '',
+      title: 'First',
+      tags: ['public', '+user/chris'],
+      modifiedString: 'cursor1',
+    });
+    fixture.detectChanges();
+    component.setEditing(true);
+    component.editForm.get('title')!.setValue('Edited');
+    component.saveForLater();
+
+    expect(update).not.toHaveBeenCalled();
+    const [tags, url, ops] = patch.mock.calls[0] as any;
+    expect(tags).toEqual(['plugin/editing']);
+    expect(url).toBe('https://example.com');
+    expect(ops[0].op).toBe('add');
+    expect(ops[0].path).toBe('/plugin~1editing');
+    expect(ops[0].value.title).toBe('Edited');
+    expect(ops[0].value.tags).toEqual(['public', '+user/chris']);
+    expect(ops[0].value.origin).toBeUndefined();
+  });
+
+  it('edits and then clears the edits saved in your response', () => {
+    vi.spyOn(component.admin, 'editing').mockReturnValue({ tag: 'plugin/editing' } as any);
+    const refs = (component as any).refs;
+    vi.spyOn(refs, 'getSavedEdit').mockReturnValue(of({
+      url: 'tag:/user/chris?url=https://example.com',
+      tags: ['internal', '+user/chris', 'plugin/editing'],
+      plugins: { 'plugin/editing': { url: 'https://example.com', title: 'Edited', tags: ['public', '+user/chris'] } },
+    }));
+    const update = vi.spyOn(refs, 'update').mockReturnValue(of('2026-01-01T00:00:00Z'));
+    const clear = vi.spyOn((component as any).ts, 'deleteResponse').mockReturnValue(of(undefined));
+    fixture.componentRef.setInput('ref', {
+      url: 'https://example.com',
+      origin: '',
+      title: 'First',
+      tags: ['public', '+user/chris'],
+    });
+    fixture.detectChanges();
+    expect(component.editingLink()).toBeUndefined();
+    component.setEditing(true);
+    expect(component.editForm.get('title')!.value).toBe('Edited');
+    expect(component.editForm.get('tags')!.value).toEqual(['public', '+user/chris']);
+
+    component.save();
+    expect((update.mock.calls[0][0] as any).title).toBe('Edited');
+    expect(clear).toHaveBeenCalledWith('plugin/editing', 'https://example.com');
+    expect(component.savedEdit()).toBeUndefined();
+  });
+
+  it('keeps fields omitted from partial saved edits and clears them on revert', () => {
+    vi.spyOn(component.admin, 'editing').mockReturnValue({ tag: 'plugin/editing' } as any);
+    vi.spyOn((component as any).refs, 'getSavedEdit').mockReturnValue(of({
+      url: 'tag:/user/chris?url=https://example.com',
+      tags: ['internal', '+user/chris', 'plugin/editing'],
+      plugins: { 'plugin/editing': { comment: 'Draft comment', tags: ['public', null, 'plugin/editing'] } },
+    }));
+    vi.spyOn((component as any).ts, 'deleteResponse').mockReturnValue(of(undefined));
+    fixture.componentRef.setInput('ref', {
+      url: 'https://example.com',
+      origin: '',
+      title: 'First',
+      tags: ['public', '+user/chris'],
+      sources: ['https://source.com'],
+    });
+    fixture.detectChanges();
+    component.setEditing(true);
+    expect(component.editForm.get('title')!.value).toBe('First');
+    expect(component.editForm.get('comment')!.value).toBe('Draft comment');
+    expect(component.editForm.get('sources')!.value).toEqual(['https://source.com']);
+    expect(component.editForm.get('tags')!.value).toEqual(['public']);
+
+    component.revertSavedEdit();
+    expect(component.savedEdit()).toBeUndefined();
+    expect(component.editForm.get('comment')!.value).toBeFalsy();
+    expect(component.editForm.get('tags')!.value).toEqual(['public', '+user/chris']);
+  });
+
+  it('saves edits for later with empty tag rows', () => {
+    const patch = vi.spyOn((component as any).ts, 'patchResponse').mockReturnValue(of(undefined));
+    fixture.componentRef.setInput('ref', { url: 'https://example.com', origin: '', title: 'First', tags: ['public'] });
+    fixture.detectChanges();
+    component.setEditing(true);
+    (component.editForm.get('tags') as any).push(new FormControl(null));
+    component.saveForLater();
+    expect((patch.mock.calls[0] as any)[2][0].value.tags).toEqual(['public']);
+  });
+
+  it('links edits saved in a response to the edited Ref', () => {
+    fixture.componentRef.setInput('ref', {
+      url: 'tag:/user/chris?url=https://example.com',
+      origin: '',
+      tags: ['internal', '+user/chris', 'plugin/editing'],
+      plugins: { 'plugin/editing': { url: 'https://example.com', title: 'Edited' } },
+    });
+    expect(component.tagLink()).toBe(false);
+    expect(component.editingLink()?.routerLink).toEqual(['/ref', 'https://example.com']);
+  });
+
+  it('links drafts of new Refs to the submit page', () => {
+    fixture.componentRef.setInput('ref', {
+      url: 'comment:1',
+      origin: '',
+      tags: ['public', '+user/chris', 'plugin/editing'],
+      plugins: { 'plugin/editing': { url: 'comment:1', title: 'Draft' } },
+    });
+    expect(component.editingLink()?.routerLink).toEqual(['/submit/text']);
+  });
+
   it('updates ref when copied event is fired', () => {
     const remote = { url: 'https://example.com', origin: '@remote', title: 'Remote' };
     const local = { url: 'https://example.com', origin: '', title: 'Remote' };

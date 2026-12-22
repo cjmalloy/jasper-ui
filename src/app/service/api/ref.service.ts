@@ -8,6 +8,7 @@ import { mapRef, Ref, RefFilter, RefPageArgs, writeEdit, writeRef } from '../../
 import { Store } from '../../store/store';
 import { params } from '../../util/http';
 import { escapePath, OpPatch } from '../../util/json-patch';
+import { userResponseUrl } from '../../util/tag';
 import { ConfigService } from '../config.service';
 import { LoginService } from '../login.service';
 import { BusService } from '../bus.service';
@@ -144,6 +145,19 @@ export class RefService {
       switchMap(local => local ? of(local) : draft(query).pipe(
         map(remote => remote && { ...remote, modified: undefined, modifiedString: undefined }),
       )),
+      catchError(() => of(undefined)),
+    );
+  }
+
+  /**
+   * Your edits to an existing Ref, saved for later in your response to it.
+   * Returns the response, which holds the edits in its plugin/editing plugin.
+   */
+  getSavedEdit(url: string): Observable<Ref | undefined> {
+    const response = userResponseUrl(this.store.account.localTag(), url);
+    if (!response) return of(undefined);
+    return this.page({ url: response, query: 'plugin/editing:' + (this.store.account.origin() || '@'), size: 1, obsolete: null }).pipe(
+      map(page => page.content[0]),
       catchError(() => of(undefined)),
     );
   }
