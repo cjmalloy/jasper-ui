@@ -80,7 +80,8 @@ const header = name => Object.entries(request.headers || {}).find(([k]) => k.toL
 const localOrigin = header('local-origin');
 const origin = params.origin ?? (localOrigin === 'default' ? '' : localOrigin || '');
 // The server decodes a '+' in the query string as a space, but tags use '+' for protected
-const query = (params.query || '').replace(/ /g, '+');
+// Commas are or operators, as in the UI's tag URLs
+const query = (params.query || '').replace(/ /g, '+').replace(/,/g, '|');
 const url = params.url || '';
 const headers = { 'Local-Origin': origin || 'default', 'User-Role': 'ROLE_ANONYMOUS' };
 let config = ${JSON.stringify(rssDefaults)};
@@ -129,7 +130,6 @@ const items = refs.map(ref => {
   return '    <item>\n'
     + '      <title>' + xml(ref.title || ref.url) + '</title>\n'
     + (url ? '      <link>' + xml(url) + '</link>\n' : '')
-    + '      <guid isPermaLink="false">' + xml(JSON.stringify([ref.url, ref.origin || ''])) + '</guid>\n'
     + (date(ref.published || ref.created) ? '      <pubDate>' + date(ref.published || ref.created) + '</pubDate>\n' : '')
     + (ref.comment ? '      <description>' + xml(ref.comment) + '</description>\n' : '')
     + tags.filter(isUser).map(t => '      <dc:creator>' + xml(t) + '</dc:creator>\n').join('')

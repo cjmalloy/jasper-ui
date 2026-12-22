@@ -32,10 +32,10 @@ describe('RSS feed function', () => {
     return { response, params, template: calls.find(c => c[0].endsWith('/template'))?.[1], headers: page?.[1].headers };
   };
 
-  it('passes the query as is with the template filter, sort and size', async () => {
+  it('passes the query with the template filter, sort and size', async () => {
     const { params, headers, template } = await run({
       // The server decodes '+' as a space
-      query: ' news|science:!(funny|silly)',
+      query: ' news,science:!(funny|silly)',
     }, {
       headers: { 'local-origin': '@home' },
       config: { filter: ['tags->rating/after/3', 'published/after/2024-01-01T00:00:00Z'], sort: ['modified,DESC', 'title'], size: 5 },
@@ -89,7 +89,6 @@ describe('RSS feed function', () => {
     expect(body).toContain('<atom:link href="http://jasper.test/api/v1/fn/rss?query=science"');
     expect(body).toContain('<title>A &lt;b&gt;</title>');
     expect(body).toContain('<link>https://example.com/a?b=1&amp;c=2</link>');
-    expect(body).toContain('<guid isPermaLink="false">[&quot;https://example.com/a?b=1&amp;c=2&quot;,&quot;@home&quot;]</guid>');
     expect(body).toContain('<pubDate>Tue, 02 Jan 2024 03:04:05 GMT</pubDate>');
     expect(body).toContain('<description>x &lt; y &amp; &lt;b&gt;z&lt;/b&gt;\nw</description>');
     expect(body).toContain('<dc:creator>+user/alice</dc:creator>');
