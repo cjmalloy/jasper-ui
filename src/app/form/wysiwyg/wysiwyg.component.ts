@@ -16,6 +16,7 @@ import { ControlValueAccessor, NG_VALUE_ACCESSOR } from '@angular/forms';
 import Editor, { type ImageNode, type NodeView, type PluginContext } from '@toast-ui/editor';
 import type Katex from 'katex';
 import type { EditorView } from 'prosemirror-view';
+import type { EditorState } from 'prosemirror-state';
 import { unescapeWikiLinks } from '../../mods/org/wiki';
 import { liveRender, markLiteralDollars, rawMathRenderer, refreshLiveRender, withRawMath } from './live-render';
 import { protectMath } from './math';
@@ -132,7 +133,7 @@ export class WysiwygComponent implements ControlValueAccessor {
             wysiwygPlugins: [liveRender(context, {
               katex: () => this.katex() ? this.katexLib : undefined,
               view: view => this.view = view,
-            })],
+            }), () => this.caretTracker(context)],
             toMarkdownRenderers: {
               text: rawMathRenderer,
               // Toast UI writes * bullets, but todo lists and most markdown here use -
@@ -152,9 +153,6 @@ export class WysiwygComponent implements ControlValueAccessor {
         this.edited.emit(this.value);
       });
       editor.on('blur', () => this.onTouched());
-      const contents = this.container().nativeElement.querySelector('.toastui-editor-ww-container');
-      const placed = () => this.caretPlaced = true;
-      for (const type of ['mousedown', 'keydown', 'touchstart']) contents?.addEventListener(type, placed);
       this.fixLanguageEditorPosition();
       this.resetLinkOnOpen(editor);
       this.markLiteralDollars();
@@ -379,6 +377,18 @@ export class WysiwygComponent implements ControlValueAccessor {
     const editor = this.editor();
     if (!editor || editor.getMarkdown() === this.value) return;
     this.setMarkdown(this.value);
+  }
+
+  /** Only selections the user makes count, not scrolling, clicks on embeds or programmatic changes. */
+  private caretTracker(context: PluginContext) {
+    return new context.pmState.Plugin({
+      view: () => ({
+        update: (view: EditorView, prev: EditorState) => {
+          if (this.writing || !view.hasFocus() || prev.selection.eq(view.state.selection)) return;
+          this.caretPlaced = true;
+        },
+      }),
+    });
   }
 
   /** Normalizing the markdown should not mark the form as changed. */
