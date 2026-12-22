@@ -9784,15 +9784,21 @@ Each response contains the converted Markdown from a specific source format.</so
       <trans-unit id="470162283054040211" datatype="html">
         <source>📡 RSS</source>
       </trans-unit>
-      <trans-unit id="5333226601309271477" datatype="html">
-        <source>Publish any bookmark as an RSS feed with /api/v1/fn/rss?query={bookmark}.
-      The bookmark is a query with optional filter, sort and search params, like science?filter=query/funny&amp;sort=published.
-      Separate query, filter, sort and search params are also accepted.
+      <trans-unit id="6968431888589947633" datatype="html">
+        <source>Publish a query as an RSS feed with /api/v1/fn/rss?query={query}.
+      Set the filter, sort and size of the feed in this Template.
       Only public Refs are included.</source>
-        <target>/api/v1/fn/rss?query={bookmark} で任意のブックマークをRSSフィードとして公開します。
-      ブックマークは、science?filter=query/funny&amp;sort=published のように、filter、sort、search パラメータを任意で付けたクエリです。
-      query、filter、sort、search を個別のパラメータで指定することもできます。
+        <target>/api/v1/fn/rss?query={query} でクエリをRSSフィードとして公開します。
+      フィードのフィルター、並び順、件数はこのテンプレートで設定します。
       公開Refのみが含まれます。</target>
+      </trans-unit>
+      <trans-unit id="9181624376281143869" datatype="html">
+        <source>+ Add another filter</source>
+        <target>+ フィルターを追加</target>
+      </trans-unit>
+      <trans-unit id="2957614501673079633" datatype="html">
+        <source>Sort:</source>
+        <target>並び順:</target>
       </trans-unit>
       <trans-unit id="2293779059854588528" datatype="html">
         <source>🪝 Scrape Function</source>

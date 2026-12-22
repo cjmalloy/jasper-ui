@@ -2,8 +2,15 @@
 import { rssFeedFnTemplate } from './rss';
 
 describe('RSS feed function', () => {
-  const run = async (query: Record<string, string>, { refs = [] as object[], method = 'GET', headers = {}, error = undefined as any } = {}) => {
-    const get = vi.fn(async () => {
+  const run = async (query: Record<string, string>, {
+    refs = [] as object[],
+    config = rssFeedFnTemplate.config as object,
+    method = 'GET',
+    headers = {},
+    error = undefined as any,
+  } = {}) => {
+    const get = vi.fn(async (url: string) => {
+      if (url.endsWith('/template')) return { data: { config } };
       if (error) throw error;
       return { data: { content: refs } };
     });
@@ -16,57 +23,33 @@ describe('RSS feed function', () => {
     await new Function('require', 'process', 'console', `return (async () => {${rssFeedFnTemplate.config!.script}})()`)(
       require, { env: { JASPER_API: 'http://api.test' } }, { log, error: vi.fn() });
     const response = JSON.parse(log.mock.calls[0][0]).response;
-    const call = get.mock.calls[0] as any[] | undefined;
-    const params: URLSearchParams | undefined = call?.[1].params;
-    return { response, params, headers: call?.[1].headers };
+    const calls = get.mock.calls as any[][];
+    const page = calls.find(c => c[0].endsWith('/ref/page'));
+    const params: URLSearchParams | undefined = page?.[1].params;
+    return { response, params, template: calls.find(c => c[0].endsWith('/template'))?.[1], headers: page?.[1].headers };
   };
 
-  it('converts a bookmark to an anonymous page request in the request origin', async () => {
-    const { params, headers } = await run({
+  it('passes the query as is with the template filter, sort and size', async () => {
+    const { params, headers, template } = await run({
       // The server decodes '+' as a space
-      query: ' news,science?filter=query/!(funny|silly)&filter=plugin/comment&filter=!obsolete&filter=tags->rating/after/3&sort=published',
-    }, { headers: { 'local-origin': '@home' } });
-    expect(headers).toEqual({ 'Local-Origin': '@home', 'User-Role': 'ROLE_ANONYMOUS' });
-    expect(params!.get('query')).toBe('(+news|science):!internal:!plugin/delete:!(funny|silly)');
-    expect(params!.getAll('filter')).toEqual(['metadata->plugins->plugin/comment/after/0', 'tags->rating/after/3']);
-    expect(params!.getAll('sort')).toEqual(['published,DESC']);
-    expect(params!.has('obsolete')).toBe(false);
-    expect(params!.get('size')).toBe('20');
-  });
-
-  it('accepts separate params and converts relative dates', async () => {
-    const { params } = await run({ query: 'science', filter: 'modified/after/P1D', sort: 'title,ASC', search: 'a b', origin: '' },
-      { headers: { 'local-origin': '@home' } });
-    expect(params!.get('query')).toBe('science:!internal:!plugin/delete');
-    expect(params!.get('search')).toBe('a b');
-    expect(params!.getAll('sort')).toEqual(['title,ASC']);
-    expect(params!.get('obsolete')).toBe('false');
-    const after = Date.parse(params!.get('filter')!.substring('modified/after/'.length));
-    expect(Math.abs(Date.now() - 24 * 60 * 60 * 1000 - after)).toBeLessThan(60_000);
-  });
-
-  it('hides internal and deleted Refs like the tag page', async () => {
-    expect((await run({ query: 'plugin/comment' })).params!.get('query')).toBe('plugin/comment:!plugin/delete');
-    expect((await run({ query: 'science?filter=query/internal&filter=query/plugin/delete' })).params!.get('query'))
-      .toBe('science:plugin/delete');
-  });
-
-  it('converts value filter shorthand', async () => {
-    const { params } = await run({
-      query: 'science?filter=tags->plugin/duration:dur/before/1h30m&filter=plugins->plugin/file->size:num/after/10mb&filter=tag:len/after/3&filter=tags->x/equals/a,b',
+      query: ' news|science:!(funny|silly)',
+    }, {
+      headers: { 'local-origin': '@home' },
+      config: { filter: ['tags->rating/after/3', 'published/after/2024-01-01T00:00:00Z'], sort: ['modified,DESC', 'title'], size: 5 },
     });
-    expect(params!.getAll('filter')).toEqual([
-      'tags->plugin/duration:dur/before/pt5400s',
-      'plugins->plugin/file->size:num/after/10485760',
-      'tags:len/after/3',
-    ]);
+    expect(template).toEqual({ headers: { 'Local-Origin': '@home', 'User-Role': 'ROLE_ANONYMOUS' }, params: { tag: 'fn/rss@home' } });
+    expect(headers).toEqual({ 'Local-Origin': '@home', 'User-Role': 'ROLE_ANONYMOUS' });
+    expect(params!.get('query')).toBe('+news|science:!(funny|silly)');
+    expect(params!.getAll('filter')).toEqual(['tags->rating/after/3', 'published/after/2024-01-01T00:00:00Z']);
+    expect(params!.getAll('sort')).toEqual(['modified,DESC', 'title']);
+    expect(params!.get('size')).toBe('5');
   });
 
-  it('returns an empty feed for user response filters', async () => {
-    const { response, params } = await run({ query: 'science?filter=user/plugin/user/read' });
-    expect(params).toBeUndefined();
-    expect(response.statusCode).toBe(200);
-    expect(response.body).not.toContain('<item>');
+  it('uses the template defaults', async () => {
+    const { params } = await run({ query: 'science', filter: 'modified/after/P1D', sort: 'title', size: '3', search: 'x' });
+    expect([...params!.keys()]).toEqual(['query', 'sort', 'size']);
+    expect(params!.getAll('sort')).toEqual(['published,DESC']);
+    expect(params!.get('size')).toBe('20');
   });
 
   it('renders escaped RSS items', async () => {
@@ -93,9 +76,9 @@ describe('RSS feed function', () => {
   });
 
   it('passes through client errors', async () => {
-    const { response } = await run({ query: 'science', sort: 'bad' }, { error: { response: { status: 400, data: { detail: 'Bad sort' } } } });
+    const { response } = await run({ query: 'science' }, { error: { response: { status: 400, data: { detail: 'Bad query' } } } });
     expect(response.statusCode).toBe(400);
-    expect(response.body).toBe('Bad sort');
+    expect(response.body).toBe('Bad query');
   });
 
   it('only allows GET', async () => {
