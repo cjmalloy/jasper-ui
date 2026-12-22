@@ -55,7 +55,7 @@
     "katex": "^0.19.1",
     "lodash-es": "^4.18.1",
     "luxon": "^3.7.2",
-    "maplibre-gl": "^6.23.0",
+    "maplibre-gl": "^6.23.1",
     "marked": "^18.4.2",
     "marked-katex-extension": "^5.1.13",
     "monaco-editor": "^0.58.0",
