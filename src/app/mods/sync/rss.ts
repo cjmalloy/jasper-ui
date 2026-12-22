@@ -3,7 +3,7 @@ import { Mod } from '../../model/tag';
 import { Template } from '../../model/template';
 
 export const rssDefaults = {
-  filter: [] as string[],
+  filter: ['published/before/now'],
   sort: ['published,DESC'],
   size: 20,
 };
@@ -18,6 +18,7 @@ export const rssFeedTemplate: Template = {
     description: $localize`Publish a query as an RSS feed with /pub/api/v1/webhook/rss?query={query}.
       Add url={url} to only include responses to that Ref.
       Set the filter, sort and size of the feed in this Template.
+      A filter value of now is replaced with the current time.
       Only public Refs are included.`,
     ...rssDefaults,
     adminForm: [{
@@ -94,7 +95,8 @@ try {
 const args = new URLSearchParams();
 if (query) args.set('query', query);
 if (url) args.set('responses', url);
-for (const f of config.filter || []) args.append('filter', f);
+const now = new Date().toISOString();
+for (const f of config.filter || []) args.append('filter', f.replace(/\/now$/i, '/' + now));
 for (const s of config.sort || []) args.append('sort', s);
 if (config.size) args.set('size', String(config.size));
 

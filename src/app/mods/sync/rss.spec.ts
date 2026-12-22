@@ -56,7 +56,9 @@ describe('RSS feed function', () => {
 
   it('uses the template defaults', async () => {
     const { params } = await run({ query: 'science', filter: 'modified/after/P1D', sort: 'title', size: '3', search: 'x' });
-    expect([...params!.keys()]).toEqual(['query', 'sort', 'size']);
+    expect([...params!.keys()]).toEqual(['query', 'filter', 'sort', 'size']);
+    const [, before] = params!.get('filter')!.match(/^published\/before\/(.*)$/)!;
+    expect(Math.abs(Date.parse(before) - Date.now())).toBeLessThan(5000);
     expect(params!.getAll('sort')).toEqual(['published,DESC']);
     expect(params!.get('size')).toBe('20');
   });
