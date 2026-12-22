@@ -22,7 +22,7 @@ test.describe.serial('RSS Template', () => {
     await expect(link).toHaveText('rss');
     const href = await link.getAttribute('href');
     const url = new URL(href!);
-    expect(url.pathname).toBe('/pub/api/v1/webhook/rss');
+    expect(url.pathname).toBe('/api/v1/fn/rss');
     expect(url.searchParams.get('query')).toBe('rssfeed');
     expect(url.searchParams.get('origin')).toBe(origin);
 

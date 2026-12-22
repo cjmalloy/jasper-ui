@@ -9784,27 +9784,27 @@ Each response contains the converted Markdown from a specific source format.</so
       <trans-unit id="470162283054040211" datatype="html">
         <source>📡 RSS</source>
       </trans-unit>
-      <trans-unit id="6867287128914454320" datatype="html">
-        <source>Publish a query as an RSS feed with /pub/api/v1/webhook/rss?query={query}.
+      <trans-unit id="1191541675520030250" datatype="html">
+        <source>Publish a query as an RSS feed with /api/v1/fn/rss?query={query}.
       Add url={url} to only include responses to that Ref.
       Set the filter, sort and size of the feed in this Template.
       A filter value of now is replaced with the current time.
       Only public Refs are included.</source>
-        <target>/pub/api/v1/webhook/rss?query={query} でクエリをRSSフィードとして公開します。
+        <target>/api/v1/fn/rss?query={query} でクエリをRSSフィードとして公開します。
       url={url} を追加すると、そのRefへの返信のみが含まれます。
       フィードのフィルター、並び順、件数はこのテンプレートで設定します。
       フィルターの値 now は現在時刻に置き換えられます。
       公開Refのみが含まれます。</target>
       </trans-unit>
-      <trans-unit id="3100431430059747233" datatype="html">
-        <source>🗞️ RSS Feed Webhook</source>
-        <target>🗞️ RSSフィードWebhook</target>
+      <trans-unit id="4835378580287019845" datatype="html">
+        <source>🗞️ RSS Feed Function</source>
+        <target>🗞️ RSSフィード関数</target>
       </trans-unit>
-      <trans-unit id="9146013120491805729" datatype="html">
-        <source>Run the RSS feed script for /pub/api/v1/webhook/rss.
-      The feed settings are read from the public webhook/rss Template.</source>
-        <target>/pub/api/v1/webhook/rss のRSSフィードスクリプトを実行します。
-      フィードの設定は公開の webhook/rss テンプレートから読み込まれます。</target>
+      <trans-unit id="163648950985234193" datatype="html">
+        <source>Run the RSS feed script for /api/v1/fn/rss.
+      The feed settings are read from the public fn/rss Template.</source>
+        <target>/api/v1/fn/rss のRSSフィードスクリプトを実行します。
+      フィードの設定は公開の fn/rss テンプレートから読み込まれます。</target>
       </trans-unit>
       <trans-unit id="9181624376281143869" datatype="html">
         <source>+ Add another filter</source>

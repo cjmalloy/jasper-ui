@@ -16565,47 +16565,47 @@ F: Fullscreen toggle
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mods/sync/rss.ts</context>
-          <context context-type="linenumber">53</context>
+          <context context-type="linenumber">54</context>
         </context-group>
       </trans-unit>
-      <trans-unit id="6867287128914454320" datatype="html">
-        <source>Publish a query as an RSS feed with /pub/api/v1/webhook/rss?query={query}.
+      <trans-unit id="1191541675520030250" datatype="html">
+        <source>Publish a query as an RSS feed with /api/v1/fn/rss?query={query}.
       Add url={url} to only include responses to that Ref.
       Set the filter, sort and size of the feed in this Template.
       A filter value of now is replaced with the current time.
       Only public Refs are included.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mods/sync/rss.ts</context>
-          <context context-type="linenumber">18,21</context>
+          <context context-type="linenumber">18,22</context>
         </context-group>
       </trans-unit>
-      <trans-unit id="3100431430059747233" datatype="html">
-        <source>🗞️ RSS Feed Webhook</source>
+      <trans-unit id="4835378580287019845" datatype="html">
+        <source>🗞️ RSS Feed Function</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mods/sync/rss.ts</context>
-          <context context-type="linenumber">51</context>
+          <context context-type="linenumber">52</context>
         </context-group>
       </trans-unit>
-      <trans-unit id="9146013120491805729" datatype="html">
-        <source>Run the RSS feed script for /pub/api/v1/webhook/rss.
-      The feed settings are read from the public webhook/rss Template.</source>
+      <trans-unit id="163648950985234193" datatype="html">
+        <source>Run the RSS feed script for /api/v1/fn/rss.
+      The feed settings are read from the public fn/rss Template.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mods/sync/rss.ts</context>
-          <context context-type="linenumber">56,57</context>
+          <context context-type="linenumber">57,58</context>
         </context-group>
       </trans-unit>
       <trans-unit id="9181624376281143869" datatype="html">
         <source>+ Add another filter</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mods/sync/rss.ts</context>
-          <context context-type="linenumber">28</context>
+          <context context-type="linenumber">29</context>
         </context-group>
       </trans-unit>
       <trans-unit id="2957614501673079633" datatype="html">
         <source>Sort:</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/mods/sync/rss.ts</context>
-          <context context-type="linenumber">37</context>
+          <context context-type="linenumber">38</context>
         </context-group>
       </trans-unit>
       <trans-unit id="4124974730981857267" datatype="html">
