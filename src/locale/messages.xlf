@@ -16553,8 +16553,15 @@ F: Fullscreen toggle
       <trans-unit id="4835378580287019845" datatype="html">
         <source>🗞️ RSS Feed Function</source>
         <context-group purpose="location">
-          <context context-type="sourcefile">src/app/mods/sync/feed.ts</context>
-          <context context-type="linenumber">239</context>
+          <context context-type="sourcefile">src/app/mods/sync/rss.ts</context>
+          <context context-type="linenumber">7</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="470162283054040211" datatype="html">
+        <source>📡 RSS</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/mods/sync/rss.ts</context>
+          <context context-type="linenumber">9</context>
         </context-group>
       </trans-unit>
       <trans-unit id="5333226601309271477" datatype="html">
@@ -16563,8 +16570,8 @@ F: Fullscreen toggle
       Separate query, filter, sort and search params are also accepted.
       Only public Refs are included.</source>
         <context-group purpose="location">
-          <context context-type="sourcefile">src/app/mods/sync/feed.ts</context>
-          <context context-type="linenumber">244,247</context>
+          <context context-type="sourcefile">src/app/mods/sync/rss.ts</context>
+          <context context-type="linenumber">12,15</context>
         </context-group>
       </trans-unit>
       <trans-unit id="3985883090174589199" datatype="html">

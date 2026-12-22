@@ -58,6 +58,7 @@ import { rootMod } from './root';
 import { emailMod } from './sync/email';
 import { feedMod } from './sync/feed';
 import { remoteOriginMod } from './sync/origin';
+import { rssMod } from './sync/rss';
 import { scrapeMod } from './sync/scrape';
 import { banlistMod } from './system/banlist';
 import { cacheMod } from './system/cache';
@@ -134,6 +135,7 @@ export const mods: Mod[] = [
   remoteOriginMod,
   scriptMod,
   feedMod,
+  rssMod,
   deleteMod,
   mailboxMod,
   modlistMod,

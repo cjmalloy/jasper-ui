@@ -1,5 +1,5 @@
 /// <reference types="vitest/globals" />
-import { rssFeedFnTemplate } from './feed';
+import { rssFeedFnTemplate } from './rss';
 
 describe('RSS feed function', () => {
   const run = async (query: Record<string, string>, { refs = [] as object[], method = 'GET', headers = {}, error = undefined as any } = {}) => {
