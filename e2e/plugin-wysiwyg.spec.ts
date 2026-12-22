@@ -12,6 +12,14 @@ async function toolbarButton(wysiwyg: Locator, name: string) {
   return button;
 }
 
+function dropFile(el: Locator, clientX = 0, clientY = 0) {
+  return el.evaluate((el, [clientX, clientY]) => {
+    const dataTransfer = new DataTransfer();
+    dataTransfer.items.add(new File(['dropped text'], 'dropped.txt', { type: 'text/plain' }));
+    el.dispatchEvent(new DragEvent('drop', { dataTransfer, bubbles: true, cancelable: true, clientX, clientY }));
+  }, [clientX, clientY]);
+}
+
 test.describe.serial('WYSIWYG Editor', () => {
 
   test('enable mods', async ({ page }) => {
@@ -110,11 +118,7 @@ test.describe.serial('WYSIWYG Editor', () => {
       el.dispatchEvent(new DragEvent('dragenter', { dataTransfer, bubbles: true, cancelable: true }));
     });
     await expect(wysiwyg).toHaveClass(/dropping/);
-    await wysiwyg.locator('.toastui-editor-ww-container [contenteditable]').evaluate(el => {
-      const dataTransfer = new DataTransfer();
-      dataTransfer.items.add(new File(['dropped text'], 'dropped.txt', { type: 'text/plain' }));
-      el.dispatchEvent(new DragEvent('drop', { dataTransfer, bubbles: true, cancelable: true }));
-    });
+    await dropFile(wysiwyg.locator('.toastui-editor-ww-container [contenteditable]'));
     await expect(wysiwyg).not.toHaveClass(/dropping/);
     await editor.locator('.editor-toggle label[title="WYSIWYG Editor"]').click();
     await expect(editor.locator('.text-wrapper > textarea')).toHaveValue(/!\[=\]\(internal:/);
@@ -139,8 +143,8 @@ test.describe.serial('WYSIWYG Editor', () => {
       buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64'),
     });
     await wysiwyg.locator('.toastui-editor-popup .toastui-editor-ok-button').click();
-    // cache: URLs are displayed through the proxy
-    await expect(content.locator('img[src]')).toHaveAttribute('src', /\/api\/v1\/proxy.*url=cache%3A/);
+    // Images are embedded like the viewer, and cache: URLs are displayed through the proxy
+    await expect(content.locator('.wysiwyg-embed .image-expand')).toHaveAttribute('style', /\/api\/v1\/proxy.*url=cache%3A/);
     await expect(wysiwyg.locator('.toastui-editor-popup')).toBeHidden();
     await editor.locator('.editor-toggle label[title="WYSIWYG Editor"]').click();
     const textarea = editor.locator('.text-wrapper > textarea');
@@ -157,16 +161,43 @@ test.describe.serial('WYSIWYG Editor', () => {
     await editor.locator('.editor-toggle label[title="WYSIWYG Editor"]').click();
     const wysiwyg = editor.locator('.text-wrapper > app-wysiwyg');
     await expect(wysiwyg.locator('.toastui-editor-ww-container h1')).toHaveText('Title');
-    // Focusing and leaving without editing keeps the markdown as written
-    await wysiwyg.locator('.toastui-editor-ww-container h1').click();
-    await page.locator('label', { hasText: 'Title:' }).click();
-    await wysiwyg.locator('.toastui-editor-ww-container [contenteditable]').evaluate(el => {
-      const dataTransfer = new DataTransfer();
-      dataTransfer.items.add(new File(['dropped text'], 'dropped.txt', { type: 'text/plain' }));
-      el.dispatchEvent(new DragEvent('drop', { dataTransfer, bubbles: true, cancelable: true }));
-    });
+    // Without a caret placed by the user, uploads go on a new line at the end
+    await dropFile(wysiwyg.locator('.toastui-editor-ww-container [contenteditable]'));
+    await expect(wysiwyg.locator('.wysiwyg-embed')).toHaveCount(1);
     await editor.locator('.editor-toggle label[title="WYSIWYG Editor"]').click();
-    await expect(textarea).toHaveValue(/^Title\n=====\n\nBody text!\[=\]\(internal:[^)]+\)\n/);
+    await expect(textarea).toHaveValue(/^Title\n=====\n\nBody text\n!\[=\]\(internal:[^)]+\)\n?$/);
+  });
+
+  test('inserts uploads at the caret', async ({ page }) => {
+    await page.goto('/submit/text?debug=ADMIN', { waitUntil: 'networkidle' });
+    const editor = page.locator('.fill-editor .editor');
+    const textarea = editor.locator('.text-wrapper > textarea');
+    await textarea.fill('First line\n\nSecond line');
+    await editor.locator('.editor-toggle label[title="WYSIWYG Editor"]').click();
+    const wysiwyg = editor.locator('.text-wrapper > app-wysiwyg');
+    const first = wysiwyg.locator('.toastui-editor-ww-container p', { hasText: 'First' });
+    await first.click({ position: { x: 1, y: 5 } });
+    for (let i = 0; i < 5; i++) await page.keyboard.press('ArrowRight');
+    // Focus moving elsewhere keeps the caret position
+    await page.locator('label', { hasText: 'Title:' }).click();
+    await dropFile(wysiwyg.locator('.toastui-editor-ww-container [contenteditable]'));
+    await expect(wysiwyg.locator('.wysiwyg-embed')).toHaveCount(1);
+    await editor.locator('.editor-toggle label[title="WYSIWYG Editor"]').click();
+    await expect(textarea).toHaveValue(/^First!\[=\]\(internal:[^)]+\) line\n+Second line$/);
+  });
+
+  test('inserts dropped uploads at the drop point', async ({ page }) => {
+    await page.goto('/submit/text?debug=ADMIN', { waitUntil: 'networkidle' });
+    const editor = page.locator('.fill-editor .editor');
+    const textarea = editor.locator('.text-wrapper > textarea');
+    await textarea.fill('First line\n\nSecond line');
+    await editor.locator('.editor-toggle label[title="WYSIWYG Editor"]').click();
+    const wysiwyg = editor.locator('.text-wrapper > app-wysiwyg');
+    const second = await wysiwyg.locator('.toastui-editor-ww-container p', { hasText: 'Second' }).boundingBox();
+    await dropFile(wysiwyg.locator('.toastui-editor-ww-container [contenteditable]'), second!.x + 1, second!.y + second!.height / 2);
+    await expect(wysiwyg.locator('.wysiwyg-embed')).toHaveCount(1);
+    await editor.locator('.editor-toggle label[title="WYSIWYG Editor"]').click();
+    await expect(textarea).toHaveValue(/^First line\n+!\[=\]\(internal:[^)]+\)Second line$/);
   });
 
   test('restores the textarea caret after text Toast UI normalizes', async ({ page }) => {
@@ -198,12 +229,12 @@ test.describe.serial('WYSIWYG Editor', () => {
       '<picture><source srcset="https://example.com/source.png"><img src="https://example.com/picture.png"></picture>',
       '<pre><img src="https://example.com/pre.png"></pre>',
     ].join('\n\n'));
+    const proxied = page.waitForRequest(/\/api\/v1\/proxy.*url=https%3A%2F%2Fexample\.com%2Fexternal\.png/);
     await editor.locator('.editor-toggle label[title="WYSIWYG Editor"]').click();
     const wysiwyg = editor.locator('.text-wrapper > app-wysiwyg');
-    await expect(wysiwyg.locator('.toastui-editor-ww-container img[src]').first())
-      .toHaveAttribute('src', /\/api\/v1\/proxy.*url=https%3A%2F%2Fexample\.com%2Fexternal\.png/);
-    await expect(wysiwyg.locator('.toastui-editor-ww-container img[src*="block.png"]'))
-      .toHaveAttribute('src', /\/api\/v1\/proxy/);
+    // Images are embedded like the viewer, which loads them through the proxy
+    await expect(wysiwyg.locator('.toastui-editor-ww-container .wysiwyg-embed .image-expand').first()).toBeVisible();
+    await proxied;
     // The hidden markdown preview is not rendered
     await expect(wysiwyg.locator('.toastui-editor-md-preview .toastui-editor-contents')).toBeEmpty();
     await page.waitForLoadState('networkidle');
@@ -316,8 +347,9 @@ test.describe.serial('WYSIWYG Editor', () => {
     await editor.locator('.text-wrapper > textarea').fill('[![alt](https://example.com/linked.png)](https://example.com/page)');
     await editor.locator('.editor-toggle label[title="WYSIWYG Editor"]').click();
     const link = editor.locator('.text-wrapper > app-wysiwyg .toastui-editor-ww-container .image-link');
-    await expect(link.locator('img')).toHaveAttribute('src', /\/api\/v1\/proxy.*url=https%3A%2F%2Fexample\.com%2Flinked\.png/);
-    await link.hover();
+    await expect(link.locator('.image-expand')).toBeVisible();
+    await link.evaluate(el => el.scrollIntoView({ block: 'start' }));
+    await link.hover({ position: { x: 5, y: 5 } });
     const box = (await link.boundingBox())!;
     // Click the link badge Toast UI draws in the top right corner
     await page.mouse.click(box.x + box.width - 15, box.y + 15);

@@ -13,9 +13,10 @@ import {
   ViewEncapsulation
 } from '@angular/core';
 import { ControlValueAccessor, NG_VALUE_ACCESSOR } from '@angular/forms';
-import Editor, { type ImageNode, type NodeView } from '@toast-ui/editor';
+import Editor, { type ImageNode, type NodeView, type PluginContext } from '@toast-ui/editor';
 import type Katex from 'katex';
 import type { EditorView } from 'prosemirror-view';
+import type { EditorState } from 'prosemirror-state';
 import { unescapeWikiLinks } from '../../mods/org/wiki';
 import { liveRender, markLiteralDollars, rawMathRenderer, refreshLiveRender, withRawMath } from './live-render';
 import { protectMath } from './math';
@@ -82,6 +83,9 @@ export class WysiwygComponent implements ControlValueAccessor {
   readonly disabled = signal(false);
   private readonly editor = signal<Editor | undefined>(undefined);
   private view?: EditorView;
+  private pmState?: PluginContext['pmState'];
+  /** The user placed the caret, so uploads go there instead of the end. */
+  private caretPlaced = false;
   private katexLib?: typeof Katex;
   private value = '';
   private writing = false;
@@ -121,6 +125,7 @@ export class WysiwygComponent implements ControlValueAccessor {
         ],
         // Only changes how images are displayed, the markdown keeps the original URL
         plugins: [context => {
+          this.pmState = context.pmState;
           // The markdown preview is never shown, but would still load every image and raw HTML source
           context.eventEmitter.listen('beforePreviewRender', () => '');
           return {
@@ -128,7 +133,7 @@ export class WysiwygComponent implements ControlValueAccessor {
             wysiwygPlugins: [liveRender(context, {
               katex: () => this.katex() ? this.katexLib : undefined,
               view: view => this.view = view,
-            })],
+            }), () => this.caretTracker(context)],
             toMarkdownRenderers: {
               text: rawMathRenderer,
               // Toast UI writes * bullets, but todo lists and most markdown here use -
@@ -222,6 +227,41 @@ export class WysiwygComponent implements ControlValueAccessor {
     this.closePopup();
   }
 
+  /**
+   * Insert uploaded files at the caret, or at the end if the user hasn't placed it.
+   * Links the selected text to a single file, otherwise each file is an image on its own line.
+   * @param uploads alt text is '=' for refs that are not images
+   */
+  /** @return false if the user has not placed the caret, so the uploads should be appended to the markdown instead */
+  insertUploads(uploads: { url: string, alt: string }[]) {
+    const view = this.view;
+    const editor = this.editor();
+    if (!view || !editor || !this.caretPlaced) return false;
+    if (!uploads.length) return true;
+    const tr = view.state.tr;
+    if (uploads.length === 1 && !tr.selection.empty) {
+      editor.exec('addLink', { linkUrl: uploads[0].url });
+      return true;
+    }
+    const { image } = view.state.schema.nodes;
+    uploads.forEach(({ url, alt }, i) => {
+      if (i) tr.split(tr.selection.from);
+      tr.replaceSelectionWith(image.createAndFill({ imageUrl: url, ...(alt && { altText: alt }) })!);
+    });
+    view.dispatch(tr.scrollIntoView());
+    return true;
+  }
+
+  /** Put the caret where files were dropped. */
+  selectAt(x: number, y: number) {
+    const view = this.view;
+    if (!view || !this.pmState) return;
+    const pos = view.posAtCoords({ left: x, top: y });
+    if (!pos) return;
+    view.dispatch(view.state.tr.setSelection(this.pmState.TextSelection.near(view.state.doc.resolve(pos.pos))));
+    this.caretPlaced = true;
+  }
+
   closePopup() {
     this.editor()?.eventEmitter.emit('closePopup');
     this.editor()?.focus();
@@ -308,6 +348,8 @@ export class WysiwygComponent implements ControlValueAccessor {
     if (renderEmbed) {
       const embed = document.createElement('span');
       embed.className = 'wysiwyg-embed';
+      // Toggles are inline until opened, other embeds are blocks
+      if (TOGGLE_EMBEDS.includes(attrs.altText || '')) embed.classList.add('wysiwyg-toggle');
       embed.contentEditable = 'false';
       embed.title = attrs.imageUrl;
       const destroy = renderEmbed(embed, attrs.altText || '', attrs.imageUrl);
@@ -337,9 +379,29 @@ export class WysiwygComponent implements ControlValueAccessor {
     this.setMarkdown(this.value);
   }
 
+  /** Only selections the user makes count, not scrolling, clicks on embeds or programmatic changes. */
+  private caretTracker(context: PluginContext) {
+    const placed = () => {
+      this.caretPlaced = true;
+      return false;
+    };
+    return new context.pmState.Plugin({
+      // Clicks and keys that leave the selection where it was, such as at the start of the document
+      // Embeds stop their events, and scrolling is not a click
+      props: { handleClick: placed, handleKeyDown: placed },
+      view: () => ({
+        update: (view: EditorView, prev: EditorState) => {
+          if (this.writing || !view.hasFocus() || prev.selection.eq(view.state.selection)) return;
+          this.caretPlaced = true;
+        },
+      }),
+    });
+  }
+
   /** Normalizing the markdown should not mark the form as changed. */
   private setMarkdown(value: string) {
     this.writing = true;
+    this.caretPlaced = false;
     try {
       this.editor()?.setMarkdown(this.parseable(value), false);
       this.markLiteralDollars();
