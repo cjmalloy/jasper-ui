@@ -4,7 +4,10 @@ import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { forwardRef } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
+import { AdminService } from '../../service/admin.service';
 import { AuthzService } from '../../service/authz.service';
+import { ConfigService } from '../../service/config.service';
+import { QueryStore } from '../../store/query';
 import { Store } from '../../store/store';
 
 import { SidebarComponent } from './sidebar.component';
@@ -106,6 +109,37 @@ describe('SidebarComponent', () => {
 
     store.view.route.url.set('/tag/@*?filter=query/science&pageSize=20');
     expect(component.bookmark()).toBe('@*?filter=query/science');
+  });
+
+  it('should link to the RSS feed of the query or ref responses', () => {
+    const store = TestBed.inject(Store);
+    const query = TestBed.inject(QueryStore);
+    const config = TestBed.inject(ConfigService);
+    const getTemplate = vi.spyOn(TestBed.inject(AdminService), 'getTemplate').mockReturnValue({ tag: 'fn/rss' });
+    config.api = '//api.test';
+    vi.spyOn(config, 'base', 'get').mockReturnValue('https://ui.test/');
+    const args = vi.spyOn(query, 'args').mockReturnValue({ query: '+news|science:!internal' });
+    const current = vi.spyOn(store.view, 'current').mockReturnValue('query');
+    store.account.origin.set('@home');
+    // The mocks are not signals, so use a new component for each case
+    const rss = () => TestBed.createComponent(SidebarComponent).componentInstance.rss();
+    expect(rss()).toBe('https://api.test/api/v1/fn/rss?query=%2Bnews%7Cscience%3A%21internal&origin=%40home');
+
+    // Kanban and chat views load the query as related args
+    args.mockReturnValue(undefined);
+    vi.spyOn(query, 'relatedArgs').mockReturnValue({ query: 'science:!internal' });
+    expect(rss()).toBe('https://api.test/api/v1/fn/rss?query=science%3A%21internal&origin=%40home');
+
+    current.mockReturnValue('ref/summary');
+    expect(rss()).toBe('');
+
+    store.view.ref.set({ url: 'https://example.com/a', title: 'A' });
+    expect(rss()).toBe('https://api.test/api/v1/fn/rss?url=https%3A%2F%2Fexample.com%2Fa&title=A&origin=%40home');
+    store.view.ref.set(undefined);
+
+    current.mockReturnValue('query');
+    getTemplate.mockReturnValue(undefined);
+    expect(rss()).toBe('');
   });
 
   it('should not split the submit button for a single plugin', () => {

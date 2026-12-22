@@ -441,6 +441,27 @@ export class SidebarComponent {
 
   readonly allTag = computed(() => this.tag() === '*' || this.tag() === '@*');
 
+  readonly rss = computed(() => {
+    if (!this.admin.getTemplate('fn/rss')) return '';
+    const view = this.store.view.current();
+    const ref = this.store.view.ref();
+    let params: URLSearchParams;
+    if (view?.startsWith('ref/') && ref) {
+      params = new URLSearchParams({ url: ref.url });
+      if (ref.title) params.set('title', ref.title);
+    } else if (view && ['tag', 'query', 'local', 'all'].includes(view)) {
+      // Use the same query the page loads, including filters such as !internal
+      const query = (this.query.args() ?? this.query.relatedArgs())?.query;
+      if (!query) return '';
+      params = new URLSearchParams({ query });
+    } else {
+      return '';
+    }
+    const origin = this.store.account.origin();
+    if (origin) params.set('origin', origin);
+    return new URL(this.config.api + '/api/v1/fn/rss?' + params, this.config.base).href;
+  });
+
   readonly inBookmarks = linkedSignal<{ saving: boolean, value: boolean }, boolean>({
     source: () => ({ saving: this.savingBookmark(), value: this.store.account.bookmarks().includes(this.bookmark()) }),
     computation: (src, prev) => src.saving && prev ? prev.value : src.value,
