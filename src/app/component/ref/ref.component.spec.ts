@@ -313,10 +313,10 @@ describe('RefComponent', () => {
     expect(component.sent()).toBe(true);
   });
 
-  it('saves edits for later in plugin/editing on the Ref', () => {
-    vi.spyOn(component.admin, 'getPlugin').mockReturnValue(undefined);
-    const refs = (component as any).refs;
-    const update = vi.spyOn(refs, 'update').mockReturnValue(of('2026-01-01T00:00:00Z'));
+  it('saves edits to an existing Ref for later in your response', () => {
+    const ts = (component as any).ts;
+    const patch = vi.spyOn(ts, 'patchResponse').mockReturnValue(of(undefined));
+    const update = vi.spyOn((component as any).refs, 'update');
     fixture.componentRef.setInput('ref', {
       url: 'https://example.com',
       origin: '',
@@ -329,35 +329,60 @@ describe('RefComponent', () => {
     component.editForm.get('title')!.setValue('Edited');
     component.saveForLater();
 
-    const saved = update.mock.calls[0][0] as any;
-    expect(saved.title).toBe('First');
-    expect(saved.modifiedString).toBe('cursor1');
-    expect(saved.tags).toEqual(['public', '+user/chris', 'plugin/editing']);
-    expect(saved.plugins['plugin/editing'].title).toBe('Edited');
-    expect(saved.plugins['plugin/editing'].tags).toEqual(['public', '+user/chris']);
-    expect(saved.plugins['plugin/editing'].origin).toBeUndefined();
+    expect(update).not.toHaveBeenCalled();
+    const [tags, url, ops] = patch.mock.calls[0] as any;
+    expect(tags).toEqual(['plugin/editing']);
+    expect(url).toBe('https://example.com');
+    expect(ops[0].op).toBe('add');
+    expect(ops[0].path).toBe('/plugin~1editing');
+    expect(ops[0].value.title).toBe('Edited');
+    expect(ops[0].value.tags).toEqual(['public', '+user/chris']);
+    expect(ops[0].value.origin).toBeUndefined();
   });
 
-  it('edits the pending edits of an edited Ref', () => {
+  it('edits and then clears the edits saved in your response', () => {
+    vi.spyOn(component.admin, 'editing').mockReturnValue({ tag: 'plugin/editing' } as any);
+    const refs = (component as any).refs;
+    vi.spyOn(refs, 'getSavedEdit').mockReturnValue(of({
+      url: 'tag:/user/chris?url=https://example.com',
+      tags: ['internal', '+user/chris', 'plugin/editing'],
+      plugins: { 'plugin/editing': { url: 'https://example.com', title: 'Edited', tags: ['public', '+user/chris'] } },
+    }));
+    const update = vi.spyOn(refs, 'update').mockReturnValue(of('2026-01-01T00:00:00Z'));
+    const clear = vi.spyOn((component as any).ts, 'deleteResponse').mockReturnValue(of(undefined));
     fixture.componentRef.setInput('ref', {
       url: 'https://example.com',
       origin: '',
       title: 'First',
-      tags: ['public', '+user/chris', 'plugin/editing'],
-      plugins: { 'plugin/editing': { url: 'https://example.com', title: 'Edited', tags: ['public', '+user/chris'] } },
+      tags: ['public', '+user/chris'],
     });
     fixture.detectChanges();
     expect(component.editingLink()).toBeUndefined();
     component.setEditing(true);
     expect(component.editForm.get('title')!.value).toBe('Edited');
     expect(component.editForm.get('tags')!.value).toEqual(['public', '+user/chris']);
+
+    component.save();
+    expect((update.mock.calls[0][0] as any).title).toBe('Edited');
+    expect(clear).toHaveBeenCalledWith('plugin/editing', 'https://example.com');
+  });
+
+  it('links edits saved in a response to the edited Ref', () => {
+    fixture.componentRef.setInput('ref', {
+      url: 'tag:/user/chris?url=https://example.com',
+      origin: '',
+      tags: ['internal', '+user/chris', 'plugin/editing'],
+      plugins: { 'plugin/editing': { url: 'https://example.com', title: 'Edited' } },
+    });
+    expect(component.tagLink()).toBe(false);
+    expect(component.editingLink()?.routerLink).toEqual(['/ref', 'https://example.com']);
   });
 
   it('links drafts of new Refs to the submit page', () => {
     fixture.componentRef.setInput('ref', {
       url: 'comment:1',
       origin: '',
-      tags: ['+user/chris', 'plugin/editing'],
+      tags: ['public', '+user/chris', 'plugin/editing'],
       plugins: { 'plugin/editing': { url: 'comment:1', title: 'Draft' } },
     });
     expect(component.editingLink()?.routerLink).toEqual(['/submit/text']);

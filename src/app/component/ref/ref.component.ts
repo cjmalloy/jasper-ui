@@ -66,6 +66,7 @@ import {
   urlSummary
 } from '../../util/format';
 import { emptyObject, getExtension, getScheme } from '../../util/http';
+import { escapePath } from '../../util/json-patch';
 import { printElement } from '../../util/print';
 import { markRead, readRef } from '../../util/response';
 import {
@@ -88,6 +89,7 @@ import {
   pluginResponses,
   remotePlugins,
   removeTag,
+  respondingTo,
   subOrigin,
   top
 } from '../../util/tag';
@@ -284,6 +286,8 @@ export class RefComponent implements HasChanges {
   private submittingSubscription?: Subscription;
   private refreshTap?: () => void;
   readonly editing = linkedSignal(() => { this.refKey(); return false; });
+  /** Your edits to this Ref saved for later, loaded when editing. */
+  readonly savedEdit = linkedSignal<Ref | undefined>(() => { this.refKey(); return undefined; });
   readonly viewSource = linkedSignal(() => { this.refKey(); return false; });
   readonly diffing = signal(false);
   private overwrittenModified? = '';
@@ -611,6 +615,7 @@ export class RefComponent implements HasChanges {
     this.editing.set(value);
     if (value) {
       this.syncEditor();
+      this.loadSavedEdit();
     } else {
       if (this.expanded()) this.focusViewer = true;
       defer(() => {
@@ -623,7 +628,7 @@ export class RefComponent implements HasChanges {
   syncEditor() {
     if (!this.editing() && !this.viewSource()) return;
     if (this.draft()) return;
-    const ref = this.editing() && this.pendingEdit() || this.ref();
+    const ref = this.editing() && this.savedEdit() || this.ref();
     setRefForm(this.fb, this.admin, this.editForm, ref);
     if (this.editing()) this.editor.syncEditor(this.fb, this.editForm, ref.comment);
     this.editForm.markAsPristine();
@@ -983,23 +988,16 @@ export class RefComponent implements HasChanges {
   });
 
   readonly tagLink = computed(() => {
+    if (this.editedUrl()) return false;
     return this.url().toLowerCase().startsWith('tag:/');
   });
 
-  /** Draft of a new Ref, which has only author and draft tags. An edited Ref keeps its own tags. */
-  readonly newDraft = computed(() => hasTag('plugin/editing', this.ref())
-    && !this.ref().tags!.some(t => !draftTag(t) && !/^[_+]?user(\/|$)/.test(t)));
-
-  /** Pending edits saved for later, as a Ref. */
-  readonly pendingEdit = computed((): Ref | undefined => {
-    if (!hasTag('plugin/editing', this.ref())) return undefined;
-    const edit = this.ref().plugins?.['plugin/editing'];
-    if (!edit) return undefined;
-    return { ...mapRef({ ...edit }), url: this.ref().url, origin: this.ref().origin };
-  });
+  /** Edits to an existing Ref, saved for later in a user response to it. */
+  readonly editedUrl = computed(() => hasTag('plugin/editing', this.ref()) ? respondingTo(this.url()) : undefined);
 
   readonly editingLink = computed(() => {
-    if (!this.newDraft()) return undefined;
+    if (!hasTag('plugin/editing', this.ref())) return undefined;
+    if (this.editedUrl()) return { routerLink: ['/ref', this.editedUrl()], queryParams: {} };
     const edit = this.ref().plugins?.['plugin/editing'];
     if (this.url().startsWith('comment:')) {
       if (hasTag('dm', edit) || hasTag('notes', edit)) {
@@ -1319,6 +1317,8 @@ export class RefComponent implements HasChanges {
       if (a.scheme !== getScheme(this.repostRef()?.url || this.ref().url)) return false;
     }
     if ('tag' in a) {
+      // Saved edits are committed from the Ref editor
+      if (a.tag === 'plugin/delta/commit' && this.editedUrl()) return false;
       if (a.tag === 'locked' && !this.writeAccess()) return false;
       if (a.tag && !this.taggingAccess()) return false;
       if (a.tag && !hasTag(a.tag, this.ref()) && !this.auth.canAddTag(a.tag)) return false;
@@ -1383,20 +1383,54 @@ export class RefComponent implements HasChanges {
       this.init();
     } else {
       this.refreshTap = () => this.publishChanged.set(+ref.published! !== +this.ref().published!);
-      this.updateEdited(ref);
+      const savedEdit = !!this.savedEdit();
+      this.updateEdited(this.refs.update(ref).pipe(
+        switchMap(cursor => !savedEdit ? of(cursor) : this.ts.deleteResponse('plugin/editing', ref.url).pipe(
+          map(() => cursor),
+          catchError(() => of(cursor)),
+        )),
+      ), ref);
     }
   }
 
-  /** Saves the edits to plugin/editing on this Ref, so they can be committed later. */
+  /**
+   * Saves the edits to plugin/editing in your response to this Ref, leaving the Ref unchanged.
+   * Editing the Ref again continues from the saved edits.
+   */
   saveForLater() {
     const edited = this.editedValue();
     if (!edited) return;
-    const edit = writeEdit({ ...edited, tags: edited.tags?.filter(t => !draftTag(t)) });
-    this.updateEdited({
-      ...this.ref(),
-      tags: uniq([...this.ref().tags || [], 'plugin/editing']),
-      plugins: { ...this.ref().plugins, 'plugin/editing': edit },
-      modifiedString: edited.modifiedString,
+    const edit = writeEdit({ ...edited, url: this.ref().url, tags: edited.tags?.filter(t => !draftTag(t)) });
+    this.updateEdited(this.ts.patchResponse(['plugin/editing'], this.ref().url, [{
+      op: 'add',
+      path: '/' + escapePath('plugin/editing'),
+      value: edit,
+    }]).pipe(map(() => this.ref().modifiedString!)), this.ref());
+  }
+
+  /** Deletes the edits saved for later and edits the Ref as it is. */
+  revertSavedEdit() {
+    this.submitting.set(true);
+    this.ts.deleteResponse('plugin/editing', this.ref().url).subscribe({
+      next: () => {
+        this.submitting.set(false);
+        this.savedEdit.set(undefined);
+        this.editForm.markAsPristine();
+        this.syncEditor();
+      },
+      error: () => this.submitting.set(false),
+    });
+  }
+
+  /** Loads your edits saved for later in your response to this Ref. */
+  private loadSavedEdit() {
+    if (!this.admin.editing() || this.ref().upload || this.editedUrl()) return;
+    const key = this.refKey();
+    this.refs.getSavedEdit(this.ref().url).subscribe(response => {
+      const edit = response?.plugins?.['plugin/editing'];
+      if (!edit || !this.editing() || key !== this.refKey()) return;
+      this.savedEdit.set({ ...mapRef({ ...edit }), url: this.ref().url, origin: this.ref().origin });
+      this.syncEditor();
     });
   }
 
@@ -1425,9 +1459,9 @@ export class RefComponent implements HasChanges {
     };
   }
 
-  private updateEdited(ref: Ref) {
+  private updateEdited(update$: Observable<string>, ref: Ref) {
     this.submitting.set(true);
-    this.submittingSubscription = this.bus.runAndReload(this.refs.update(ref).pipe(
+    this.submittingSubscription = this.bus.runAndReload(update$.pipe(
       tap(cursor => {
         this.accounts.clearNotificationsIfNone(DateTime.fromISO(cursor), ref.origin);
         this.editForm.reset();

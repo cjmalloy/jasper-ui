@@ -51,7 +51,7 @@ export const commitPlugin: Plugin = {
   name: $localize`🐢️ Commit`,
   config: {
     mod: $localize`🎬️ Drafts`,
-    version: 3,
+    version: 4,
     type: 'plugin',
     default: true,
     actions: [
@@ -72,6 +72,8 @@ export const commitPlugin: Plugin = {
     script: `
 const axios = require('axios');
 const ref = JSON.parse(require('fs').readFileSync(0, 'utf-8'));
+// Edits to an existing Ref saved in a user response are committed from the Ref editor
+if (/^tag:[/][_+]?user([/][^?]*)?[?]url=/.test(ref?.url)) throw new Error('Cannot commit edits saved in a response');
 if (ref?.tags?.find(t => t === 'plugin/editing' || t?.startsWith('plugin/editing/'))) {
   const editPlugin = ref.plugins['plugin/editing'];
   delete ref.plugins['plugin/editing'];

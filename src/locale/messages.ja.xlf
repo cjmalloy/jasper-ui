@@ -329,6 +329,10 @@ Please Reload.</source>
         <source>save for later</source>
         <target>後で保存</target>
       </trans-unit>
+      <trans-unit id="4315446660178215841" datatype="html">
+        <source>Delete the edits saved for later</source>
+        <target>後で保存した編集を削除</target>
+      </trans-unit>
       <trans-unit id="8640257554156088424" datatype="html">
         <source>save</source>
         <target>保存</target>
