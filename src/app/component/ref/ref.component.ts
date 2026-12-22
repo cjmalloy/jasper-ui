@@ -21,7 +21,7 @@ import {
 import { takeUntilDestroyed, toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { ReactiveFormsModule, UntypedFormBuilder, UntypedFormGroup } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
-import { defer, delay, groupBy, uniq, without } from 'lodash-es';
+import { defer, delay, groupBy, isUndefined, omitBy, uniq, without } from 'lodash-es';
 import { DateTime } from 'luxon';
 import { catchError, map, Observable, of, startWith, Subscription, switchMap, throwError } from 'rxjs';
 import { tap } from 'rxjs/operators';
@@ -288,6 +288,8 @@ export class RefComponent implements HasChanges {
   readonly editing = linkedSignal(() => { this.refKey(); return false; });
   /** Your edits to this Ref saved for later, loaded when editing. */
   readonly savedEdit = linkedSignal<Ref | undefined>(() => { this.refKey(); return undefined; });
+  /** The Ref the edit form is filled from. */
+  readonly editSource = computed(() => this.savedEdit() || this.ref());
   readonly viewSource = linkedSignal(() => { this.refKey(); return false; });
   readonly diffing = signal(false);
   private overwrittenModified? = '';
@@ -628,7 +630,7 @@ export class RefComponent implements HasChanges {
   syncEditor() {
     if (!this.editing() && !this.viewSource()) return;
     if (this.draft()) return;
-    const ref = this.editing() && this.savedEdit() || this.ref();
+    const ref = this.editing() ? this.editSource() : this.ref();
     setRefForm(this.fb, this.admin, this.editForm, ref);
     if (this.editing()) this.editor.syncEditor(this.fb, this.editForm, ref.comment);
     this.editForm.markAsPristine();
@@ -1386,7 +1388,10 @@ export class RefComponent implements HasChanges {
       const savedEdit = !!this.savedEdit();
       this.updateEdited(this.refs.update(ref).pipe(
         switchMap(cursor => !savedEdit ? of(cursor) : this.ts.deleteResponse('plugin/editing', ref.url).pipe(
-          map(() => cursor),
+          map(() => {
+            this.savedEdit.set(undefined);
+            return cursor;
+          }),
           catchError(() => of(cursor)),
         )),
       ), ref);
@@ -1400,7 +1405,7 @@ export class RefComponent implements HasChanges {
   saveForLater() {
     const edited = this.editedValue();
     if (!edited) return;
-    const edit = writeEdit({ ...edited, url: this.ref().url, tags: edited.tags?.filter(t => !draftTag(t)) });
+    const edit = writeEdit({ ...edited, url: this.ref().url, tags: edited.tags?.filter(t => t && !draftTag(t)) });
     this.updateEdited(this.ts.patchResponse(['plugin/editing'], this.ref().url, [{
       op: 'add',
       path: '/' + escapePath('plugin/editing'),
@@ -1415,7 +1420,8 @@ export class RefComponent implements HasChanges {
       next: () => {
         this.submitting.set(false);
         this.savedEdit.set(undefined);
-        this.editForm.markAsPristine();
+        // Reset so fields only the saved edits had are cleared
+        this.editForm.reset();
         this.syncEditor();
       },
       error: () => this.submitting.set(false),
@@ -1429,7 +1435,16 @@ export class RefComponent implements HasChanges {
     this.refs.getSavedEdit(this.ref().url).subscribe(response => {
       const edit = response?.plugins?.['plugin/editing'];
       if (!edit || !this.editing() || key !== this.refKey()) return;
-      this.savedEdit.set({ ...mapRef({ ...edit }), url: this.ref().url, origin: this.ref().origin });
+      const ref = this.ref();
+      const saved: Ref = mapRef({ ...edit });
+      for (const k of ['origin', 'created', 'modified', 'modifiedString'] as const) delete saved[k];
+      // Saved edits may be partial, so fields they omit keep the Ref's values
+      this.savedEdit.set({
+        ...ref,
+        ...omitBy(saved, isUndefined),
+        tags: (saved.tags || ref.tags)?.filter(t => t && !draftTag(t)),
+        url: ref.url,
+      });
       this.syncEditor();
     });
   }
@@ -1453,7 +1468,8 @@ export class RefComponent implements HasChanges {
       ...this.ref(),
       ...ref,
       plugins: writePlugins(this.editForm.value.tags, {
-        ...this.ref().plugins,
+        // Plugins without form fields keep their saved edits
+        ...this.editSource().plugins,
         ...ref.plugins,
       }),
     };

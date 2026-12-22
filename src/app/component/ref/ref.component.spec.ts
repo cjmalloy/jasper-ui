@@ -365,6 +365,45 @@ describe('RefComponent', () => {
     component.save();
     expect((update.mock.calls[0][0] as any).title).toBe('Edited');
     expect(clear).toHaveBeenCalledWith('plugin/editing', 'https://example.com');
+    expect(component.savedEdit()).toBeUndefined();
+  });
+
+  it('keeps fields omitted from partial saved edits and clears them on revert', () => {
+    vi.spyOn(component.admin, 'editing').mockReturnValue({ tag: 'plugin/editing' } as any);
+    vi.spyOn((component as any).refs, 'getSavedEdit').mockReturnValue(of({
+      url: 'tag:/user/chris?url=https://example.com',
+      tags: ['internal', '+user/chris', 'plugin/editing'],
+      plugins: { 'plugin/editing': { comment: 'Draft comment', tags: ['public', null, 'plugin/editing'] } },
+    }));
+    vi.spyOn((component as any).ts, 'deleteResponse').mockReturnValue(of(undefined));
+    fixture.componentRef.setInput('ref', {
+      url: 'https://example.com',
+      origin: '',
+      title: 'First',
+      tags: ['public', '+user/chris'],
+      sources: ['https://source.com'],
+    });
+    fixture.detectChanges();
+    component.setEditing(true);
+    expect(component.editForm.get('title')!.value).toBe('First');
+    expect(component.editForm.get('comment')!.value).toBe('Draft comment');
+    expect(component.editForm.get('sources')!.value).toEqual(['https://source.com']);
+    expect(component.editForm.get('tags')!.value).toEqual(['public']);
+
+    component.revertSavedEdit();
+    expect(component.savedEdit()).toBeUndefined();
+    expect(component.editForm.get('comment')!.value).toBeFalsy();
+    expect(component.editForm.get('tags')!.value).toEqual(['public', '+user/chris']);
+  });
+
+  it('saves edits for later with empty tag rows', () => {
+    const patch = vi.spyOn((component as any).ts, 'patchResponse').mockReturnValue(of(undefined));
+    fixture.componentRef.setInput('ref', { url: 'https://example.com', origin: '', title: 'First', tags: ['public'] });
+    fixture.detectChanges();
+    component.setEditing(true);
+    (component.editForm.get('tags') as any).push(new FormControl(null));
+    component.saveForLater();
+    expect((patch.mock.calls[0] as any)[2][0].value.tags).toEqual(['public']);
   });
 
   it('links edits saved in a response to the edited Ref', () => {

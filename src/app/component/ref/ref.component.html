@@ -327,7 +327,7 @@
 @if (editing()) {
   <form class="form" [formGroup]="editForm" (ngSubmit)="save()">
 
-    <app-ref-form [group]="editForm" [ref]="ref()" />
+    <app-ref-form [group]="editForm" [ref]="editSource()" />
 
     @for (e of serverError(); track e) {
       <span><!-- Unexpected Error --></span>
