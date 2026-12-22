@@ -42,7 +42,7 @@ test.describe.serial('Ref Actions', () => {
     await page.locator('.full-page.ref .actions .fake-link', { hasText: 'edit' }).first().click();
     await page.locator('button', { hasText: '+ Add abstract' }).click();
     await page.locator('.full-page.ref .editor textarea').fill('Comment field');
-    await page.locator('button', { hasText: 'save' }).click();
+    await page.locator('.full-page.ref form.form button[type=submit]', { hasText: 'save' }).click();
     await expect(page.locator('.full-page.ref')).toContainText('Comment field');
     await page.locator('.full-page.ref .toggle-x').click();
     await expect(page.locator('.full-page.ref')).not.toContainText('Comment field');
@@ -106,7 +106,7 @@ test.describe.serial('Ref Actions', () => {
         response.url().includes('/api/v1/ref')
         && response.request().method() === 'PUT'
         && response.ok());
-      await updater.locator('.full-page.ref form.form button', { hasText: 'save' }).click();
+      await updater.locator('.full-page.ref form.form button[type=submit]', { hasText: 'save' }).click();
       await refUpdate;
 
       await expect(page.locator('.full-page.ref .info .icon', { hasText: '⚠️' })).toBeVisible();
