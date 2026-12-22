@@ -4,7 +4,9 @@ import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { forwardRef } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
+import { AdminService } from '../../service/admin.service';
 import { AuthzService } from '../../service/authz.service';
+import { ConfigService } from '../../service/config.service';
 import { Store } from '../../store/store';
 
 import { SidebarComponent } from './sidebar.component';
@@ -106,6 +108,27 @@ describe('SidebarComponent', () => {
 
     store.view.route.url.set('/tag/@*?filter=query/science&pageSize=20');
     expect(component.bookmark()).toBe('@*?filter=query/science');
+  });
+
+  it('should link to the RSS feed of the query', () => {
+    const store = TestBed.inject(Store);
+    const config = TestBed.inject(ConfigService);
+    const getTemplate = vi.spyOn(TestBed.inject(AdminService), 'getTemplate').mockReturnValue({ tag: 'fn/rss' });
+    config.api = '//api.test';
+    vi.spyOn(config, 'base', 'get').mockReturnValue('https://ui.test/');
+    vi.spyOn(store.view, 'tag').mockReturnValue('+News|science');
+    const current = vi.spyOn(store.view, 'current').mockReturnValue('query');
+    store.account.origin.set('@home');
+    // The mocks are not signals, so use a new component for each case
+    const rss = () => TestBed.createComponent(SidebarComponent).componentInstance.rss();
+    expect(rss()).toBe('https://api.test/api/v1/fn/rss?query=%2Bnews%7Cscience&base=https%3A%2F%2Fui.test%2F&origin=%40home');
+
+    current.mockReturnValue('ref/summary');
+    expect(rss()).toBe('');
+
+    current.mockReturnValue('query');
+    getTemplate.mockReturnValue(undefined);
+    expect(rss()).toBe('');
   });
 
   it('should not split the submit button for a single plugin', () => {

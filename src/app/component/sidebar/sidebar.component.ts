@@ -44,7 +44,7 @@ import { formatMapView } from '../../util/geo';
 import { encodeBookmarkParams, printError } from '../../util/http';
 import { getModels, getZipOrTextFile } from '../../util/zip';
 import { parseInputTag } from '../../util/input-tag';
-import { hasPrefix, hasTag, isQuery, localTag, setProtected, setPublic } from '../../util/tag';
+import { fixClientQuery, hasPrefix, hasTag, isQuery, localTag, setProtected, setPublic } from '../../util/tag';
 import { BulkComponent } from '../bulk/bulk.component';
 import { LoadingComponent } from '../loading/loading.component';
 import { ChatVideoComponent } from '../chat/chat-video/chat-video.component';
@@ -440,6 +440,16 @@ export class SidebarComponent {
   });
 
   readonly allTag = computed(() => this.tag() === '*' || this.tag() === '@*');
+
+  readonly rss = computed(() => {
+    const view = this.store.view.current();
+    if (!view || !['tag', 'query', 'local', 'all'].includes(view)) return '';
+    if (!this.admin.getTemplate('fn/rss')) return '';
+    const origin = this.store.account.origin();
+    const params = new URLSearchParams({ query: fixClientQuery(this.store.view.tag()), base: this.config.base });
+    if (origin) params.set('origin', origin);
+    return new URL(this.config.api + '/api/v1/fn/rss?' + params, this.config.base).href;
+  });
 
   readonly inBookmarks = linkedSignal<{ saving: boolean, value: boolean }, boolean>({
     source: () => ({ saving: this.savingBookmark(), value: this.store.account.bookmarks().includes(this.bookmark()) }),

@@ -9800,6 +9800,13 @@ Each response contains the converted Markdown from a specific source format.</so
         <source>Sort:</source>
         <target>並び順:</target>
       </trans-unit>
+      <trans-unit id="1429348999718748173" datatype="html">
+        <source>RSS feed of this query</source>
+        <target>このクエリのRSSフィード</target>
+      </trans-unit>
+      <trans-unit id="2397936724959902557" datatype="html">
+        <source>rss</source>
+      </trans-unit>
       <trans-unit id="2293779059854588528" datatype="html">
         <source>🪝 Scrape Function</source>
         <target>🪝 スクレイプ関数</target>
