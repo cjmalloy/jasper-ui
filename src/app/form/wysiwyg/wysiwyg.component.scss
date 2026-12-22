@@ -1,7 +1,8 @@
 @use 'sass:meta';
 
 // Embeds are rendered like the viewer, so keep Toast UI's content styles out of them
-@scope (:root) to (.wysiwyg-embed) {
+// Popup buttons look like the app's buttons
+@scope (:root) to (.wysiwyg-embed, .toastui-editor-ok-button, .toastui-editor-close-button) {
   @include meta.load-css('@toast-ui/editor/dist/toastui-editor.css');
   @include meta.load-css('@toast-ui/editor/dist/theme/toastui-editor-dark.css');
 }
@@ -141,10 +142,12 @@
       font-weight: bold;
       text-align: center;
     }
-    // Images are blocks in the viewer, centered
+    // Images are blocks in the viewer
     img:not(.ProseMirror-separator) {
       display: block;
-      margin: 0 auto;
+      max-width: 100%;
+      height: auto;
+      margin: 0;
     }
     // ProseMirror's caret helpers would add empty lines around block images and embeds
     p:has(> img:not(.ProseMirror-separator), > .image-link, > .wysiwyg-embed:not(.wysiwyg-toggle)) {
@@ -210,9 +213,8 @@ app-wysiwyg {
     }
     .toastui-editor-defaultUI-toolbar {
       border-bottom-color: var(--border-accent);
-      // Inside the 4px rounded border, or its background covers the corners
-      border-top-left-radius: 3px;
-      border-top-right-radius: 3px;
+      // Toast UI squares the top left corner inline for the markdown tabs, which are not shown
+      border-top-left-radius: 3px !important;
     }
     .toastui-editor-toolbar-icons {
       border-color: transparent;
@@ -254,7 +256,8 @@ app-wysiwyg {
       background-color: transparent;
       color: var(--text);
       &:focus {
-        outline-color: var(--active);
+        outline: revert;
+        border-color: var(--border-accent);
       }
       &.disabled {
         border-color: var(--border-accent);
@@ -262,9 +265,7 @@ app-wysiwyg {
         color: var(--info);
       }
     }
-    .toastui-editor-popup-body .toastui-editor-file-select-button,
-    .toastui-editor-popup .toastui-editor-close-button,
-    .toastui-editor-popup .toastui-editor-ok-button {
+    .toastui-editor-popup-body .toastui-editor-file-select-button {
       border: 1px solid var(--border-accent);
       background-color: var(--toggle);
       color: var(--text);
@@ -274,17 +275,11 @@ app-wysiwyg {
         color: var(--text);
       }
     }
-    // The global button style would shrink them to their text
-    .toastui-editor-popup .toastui-editor-close-button,
-    .toastui-editor-popup .toastui-editor-ok-button {
-      min-width: 63px !important;
-      padding: 0 12px;
-    }
     .toastui-editor-popup-body .toastui-editor-file-select-button {
       padding: 0 12px;
     }
-    .toastui-editor-popup .toastui-editor-ok-button {
-      font-weight: bold;
+    .toastui-editor-popup .toastui-editor-close-button {
+      margin-right: 5px;
     }
     .toastui-editor-popup-add-table {
       .toastui-editor-table-cell {
@@ -299,14 +294,14 @@ app-wysiwyg {
       }
     }
     .toastui-editor-tabs .tab-item {
-      border-bottom-color: var(--border-accent);
-      color: var(--text);
+      border-bottom-color: var(--border-light);
+      color: var(--info);
       &:hover {
-        border-bottom-color: var(--border);
+        border-bottom-color: var(--border-accent);
       }
       &.active {
-        border-bottom-color: var(--active);
-        color: var(--active);
+        border-bottom-color: var(--border);
+        color: var(--text);
       }
     }
   }
@@ -321,11 +316,13 @@ app-wysiwyg {
     border-radius: 4px;
     opacity: 0.7;
   }
-  // Images and embeds are blocks in the viewer, with images centered
+  // Images and embeds are blocks in the viewer
   .toastui-editor-contents .image-link {
+    // Shrink to the image to keep the link badge on it
     &:has(> img) {
       display: table;
-      margin: 0 auto;
+      table-layout: fixed;
+      max-width: 100%;
     }
     &:has(> .wysiwyg-embed:not(.wysiwyg-toggle)) {
       display: block;
@@ -340,9 +337,6 @@ app-wysiwyg {
       &:empty {
         display: none;
       }
-    }
-    .embed > * {
-      margin: 0 auto;
     }
     // Toggles stay inline until opened, like in the viewer
     &.wysiwyg-toggle {
@@ -404,8 +398,7 @@ app-wysiwyg {
       background-color: transparent;
       color: var(--text);
       &:focus {
-        outline: 1px solid var(--active);
-        border-color: transparent;
+        outline: revert;
       }
       &.wrong, &.is-invalid.ng-touched {
         border-color: var(--error);
