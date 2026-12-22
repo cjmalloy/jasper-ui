@@ -1167,6 +1167,7 @@ const sources = (await axios.get(process.env.JASPER_API + '/api/v1/ref/page', {
 if (paused && paused.sources !== sourcesFingerprint()) {
   paused = undefined;
   previousResponseId = undefined;
+  toolUsage.length = 0;
 }
 // Sources already in the saved conversation are not resent when resuming.
 const resumed = new Map();
@@ -1431,7 +1432,7 @@ response.plugins['plugin/llm'] = {
     cacheCreationTokens: usage.cache_creation_tokens,
     cacheReadTokens: usage.cache_read_tokens,
   },
-  ...toolUsage.length ? { tools: toolUsage } : {},
+  tools: toolUsage,
 };
 if (config.search) {
   response.tags.push('plugin/llm/search');
