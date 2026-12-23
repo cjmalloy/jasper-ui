@@ -1167,6 +1167,7 @@ const sources = (await axios.get(process.env.JASPER_API + '/api/v1/ref/page', {
 if (paused && paused.sources !== sourcesFingerprint()) {
   paused = undefined;
   previousResponseId = undefined;
+  toolUsage.length = 0;
 }
 // Sources already in the saved conversation are not resent when resuming.
 const resumed = new Map();
@@ -1431,6 +1432,7 @@ response.plugins['plugin/llm'] = {
     cacheCreationTokens: usage.cache_creation_tokens,
     cacheReadTokens: usage.cache_read_tokens,
   },
+  tools: toolUsage,
 };
 if (config.search) {
   response.tags.push('plugin/llm/search');
@@ -1724,7 +1726,7 @@ export const llmPlugin: Plugin = {
   name: $localize`✨️ LLM Config`,
   config: {
     mod: $localize`✨️ AI Generation`,
-    version: 12,
+    version: 13,
     type: 'tool',
     default: false,
     inherit: true,
@@ -1737,7 +1739,7 @@ export const llmPlugin: Plugin = {
       { tag: '+plugin/placeholder', label: $localize`⏳️`, title: $localize`Responding...` },
     ],
     // language=Handlebars
-    infoUi: `{{#if usage}}<span style="user-select:none;cursor:zoom-in" title="{{model}} ({{usage.totalTokens}})\nInput: {{usage.promptTokens}}{{#if usage.cacheReadTokens}} + {{usage.cacheReadTokens}} cached{{/if}}{{#if usage.cacheCreationTokens}} + {{usage.cacheCreationTokens}} written{{/if}}\nOutput: {{usage.completionTokens}}">ℹ️</span>{{/if}}{{#if (or role tagRead.length tagWrite.length read.length write.length)}}<span style="user-select:none" title="Extra permissions{{#if role}}\nRole: {{role}}{{/if}}{{#if tagRead.length}}\nTag Read: {{tagRead}}{{/if}}{{#if tagWrite.length}}\nTag Write: {{tagWrite}}{{/if}}{{#if read.length}}\nRead: {{read}}{{/if}}{{#if write.length}}\nWrite: {{write}}{{/if}}">🛡️</span>{{/if}}`,
+    infoUi: `{{#if usage}}<span style="user-select:none;cursor:zoom-in" title="{{model}} ({{usage.totalTokens}})\nInput: {{usage.promptTokens}}{{#if usage.cacheReadTokens}} + {{usage.cacheReadTokens}} cached{{/if}}{{#if usage.cacheCreationTokens}} + {{usage.cacheCreationTokens}} written{{/if}}\nOutput: {{usage.completionTokens}}{{#if tools.length}}\nTools ({{tools.length}}):{{#each tools}}\n{{this}}{{/each}}{{/if}}">ℹ️</span>{{/if}}{{#if (or role tagRead.length tagWrite.length read.length write.length)}}<span style="user-select:none" title="Extra permissions{{#if role}}\nRole: {{role}}{{/if}}{{#if tagRead.length}}\nTag Read: {{tagRead}}{{/if}}{{#if tagWrite.length}}\nTag Write: {{tagWrite}}{{/if}}{{#if read.length}}\nRead: {{read}}{{/if}}{{#if write.length}}\nWrite: {{write}}{{/if}}">🛡️</span>{{/if}}`,
     form: [{
       key: 'provider',
       type: 'select',
@@ -1930,7 +1932,8 @@ export const llmPlugin: Plugin = {
           cacheCreationTokens: { type: 'uint32' },
           cacheReadTokens: { type: 'uint32' },
         }
-      }
+      },
+      tools: { elements: { type: 'string' } },
     },
   },
 };
@@ -2036,10 +2039,11 @@ export const aiMod: Mod = {
     {
       tag: '_plugin/ai',
       name: $localize`AI conversation`,
-      config: { mod: llmPlugin.config?.mod, version: 2, type: 'tool', inherit: false },
+      config: { mod: llmPlugin.config?.mod, version: 3, type: 'tool', inherit: false },
       schema: {
         properties: { previousResponseId: { type: 'string' }, scope: { type: 'string' } },
-        optionalProperties: { content: { type: 'string' }, sources: { type: 'string' }, images: { elements: { type: 'string' } }, pending: { elements: {
+        optionalProperties: { content: { type: 'string' }, sources: { type: 'string' }, images: { elements: { type: 'string' } },
+          tools: { elements: { type: 'string' } }, pending: { elements: {
           properties: { callId: { type: 'string' } },
           optionalProperties: { output: { type: 'string' } },
         } }, sig: { type: 'string' } },

@@ -137,6 +137,26 @@ describe('Navi Jasper tools', () => {
     expect(refs.some((r: { title?: string }) => r.title === 'Jasper tool calls')).toBe(false);
   });
 
+  it('lists every tool call in the usage data', async () => {
+    const { refs } = await run({});
+    const tools = refs[0].plugins['plugin/llm'].tools;
+    expect(tools).toHaveLength(7);
+    expect(tools[0]).toBe('GET /api/v1/ref/page?query=_notes');
+    expect(tools[3]).toBe('HEAD https://outside.test/');
+  });
+
+  it('keeps tool calls from before a pause in the usage data', async () => {
+    const paused = (await run({}, {}, { request: { read: ['_notes'] } })).refs[0].plugins['_plugin/ai'];
+    expect(paused.tools).toHaveLength(8);
+    const { refs } = await run({ read: ['_notes'] }, {}, {
+      requestFirst: true, tags: ['_plugin/ai'], plugins: { '_plugin/ai': paused },
+      calls: [{ name: 'jasper_docs', args: { section: 'repl' } }],
+    });
+    const tools = refs[0].plugins['plugin/llm'].tools;
+    expect(tools).toEqual([...paused.tools, 'jasper_docs repl']);
+    expect(tools[7]).toBe('request_auth');
+  });
+
   it('does not modify the prompt when the model skips asking', async () => {
     const skipped = await run({});
     expect(skipped.refs).toHaveLength(1);

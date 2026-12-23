@@ -231,7 +231,7 @@ const sourcesFingerprint = () => require('crypto').createHash('sha256')
 // Signed with the provider key so a prompt author cannot point the run at someone else's conversation.
 const signPause = state => require('crypto').createHmac('sha256', String(apiKey))
   .update(JSON.stringify([state.previousResponseId, state.scope, state.pending.map(p => [p.callId, p.output ?? null]),
-    state.sources ?? null, state.images ?? null]))
+    state.sources ?? null, state.images ?? null, ...state.tools ? [state.tools] : []]))
   .digest('hex');
 const pausedState = ref.plugins?.['_plugin/ai'];
 let paused = canResume && pausedState?.pending && pausedState.scope === pauseScope &&
@@ -405,7 +405,20 @@ const toolCallLog = (source, userTags) => toolLog.length ? {
   comment: '${'```'}json\n' + JSON.stringify(toolLog, null, 2) + '\n${'```'}',
   tags: ['internal', '+plugin/log', ...userTags].filter(uniq),
 } : undefined;
+// Shown in the usage tooltip, kept across a paused turn.
+const toolUsage = [...paused?.tools || []];
+const toolSummary = (name, args) => {
+  let summary = name;
+  try {
+    const request = typeof args === 'string' ? JSON.parse(args) : args;
+    if (name === jasper.name) summary = request.method + ' ' + request.path;
+    else if (name === jasperDocs.name && request?.section) summary = name + ' ' + request.section;
+  } catch { /* Invalid arguments only show the tool name. */ }
+  summary = String(summary);
+  return summary.length > 200 ? summary.slice(0, 200) + '…' : summary;
+};
 const callJasper = async (name, args) => {
+  toolUsage.push(toolSummary(name, args));
   const output = await runJasper(name, args);
   if (debugTools) {
     const entry = { name, args, output: output.length > 4000 ? output.slice(0, 4000) + '…' : output };
@@ -559,7 +572,7 @@ const responses = async (client, options) => {
     });
     if (permissionRequest && canResume && options.store !== false && res.id) {
       pause = {
-        previousResponseId: res.id, scope: pauseScope, sources: sourcesFingerprint(), images: imageResponses,
+        previousResponseId: res.id, scope: pauseScope, sources: sourcesFingerprint(), images: imageResponses, tools: toolUsage,
         pending: outputs.map(o => calls.find(c => c.call_id === o.call_id).name === requestAuth.name
           ? { callId: o.call_id } : { callId: o.call_id, output: o.output }),
       };
