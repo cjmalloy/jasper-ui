@@ -4,7 +4,9 @@ import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { forwardRef } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
+import { of } from 'rxjs';
 import { AdminService } from '../../service/admin.service';
+import { ExtService } from '../../service/api/ext.service';
 import { AuthzService } from '../../service/authz.service';
 import { ConfigService } from '../../service/config.service';
 import { QueryStore } from '../../store/query';
@@ -35,6 +37,34 @@ describe('SidebarComponent', () => {
 
   it('should create', () => {
     expect(component).toBeTruthy();
+  });
+
+  it.each([
+    { origin: '', apiTag: 'config/home' },
+    { origin: '@home', apiTag: 'config/home@home' },
+  ])('should save and reload defaults using API tag $apiTag', ({ origin, apiTag }) => {
+    const store = TestBed.inject(Store);
+    const ext = { tag: 'config/home', origin, modifiedString: '2027-01-02T00:00:00Z' };
+    store.account.origin.set(origin);
+    store.view.exts.set([ext]);
+    vi.spyOn(store.view, 'current').mockReturnValue('home');
+    vi.spyOn(store.view, 'type').mockReturnValue('ref');
+    vi.spyOn(store.view, 'sort').mockReturnValue(['title']);
+    vi.spyOn(TestBed.inject(AuthzService), 'tagWriteAccess').mockReturnValue(true);
+    const exts = TestBed.inject(ExtService);
+    const merge = vi.spyOn(exts, 'merge').mockReturnValue(of(''));
+    const get = vi.spyOn(exts, 'get').mockReturnValue(of({
+      ...ext,
+      modifiedString: '2027-01-02T00:00:01Z',
+      config: { defaultSort: ['title'] },
+    }));
+    const sidebar = TestBed.createComponent(SidebarComponent);
+    sidebar.componentRef.setInput('expanded', true);
+    sidebar.detectChanges();
+    (sidebar.nativeElement.querySelector('.save-view-defaults') as HTMLButtonElement).click();
+
+    expect(merge).toHaveBeenCalledWith(apiTag, ext.modifiedString, { config: { defaultSort: ['title'] } });
+    expect(get).toHaveBeenCalledWith(apiTag);
   });
 
   it('should show one submit per plugin in a merged settings tab', () => {

@@ -151,7 +151,7 @@ export class SidebarComponent {
   });
   private readonly defaultsExtKey = computed(() => {
     const ext = this.defaultsExt();
-    return ext ? ext.tag + (ext.origin || '@') : undefined;
+    return ext ? ext.tag + (ext.origin || '') : undefined;
   });
   protected readonly defaultsChanges = computed(() => {
     const ext = this.defaultsExt();
