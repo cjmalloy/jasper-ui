@@ -40,6 +40,24 @@ describe('BookmarkService signals', () => {
       expect(service.filters()).toEqual(['query/public']);
     });
 
+    it('writes an explicit empty filter only when overriding default filters', () => {
+      const viewExtFilter = signal<string[]>(['obsolete']);
+      const navigate = vi.fn();
+      TestBed.configureTestingModule({
+        providers: [
+          BookmarkService,
+          { provide: Store, useValue: { view: { viewExtFilter } } },
+          { provide: Router, useValue: { navigate } },
+        ],
+      });
+      const service = TestBed.inject(BookmarkService);
+      service.setFilters([]);
+      expect(navigate).toHaveBeenLastCalledWith([], expect.objectContaining({ queryParams: { filter: '', pageNumber: null } }));
+      viewExtFilter.set([]);
+      service.setFilters([]);
+      expect(navigate).toHaveBeenLastCalledWith([], expect.objectContaining({ queryParams: { filter: null, pageNumber: null } }));
+    });
+
     it('toggles tags without mutating the submit store snapshot', () => {
       const original = ['alpha', 'alpha/child', 'beta'];
       const tags = signal(original);

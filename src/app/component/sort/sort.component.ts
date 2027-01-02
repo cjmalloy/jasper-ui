@@ -1,3 +1,4 @@
+import { CdkDrag, CdkDragDrop, CdkDragHandle, CdkDropList, moveItemInArray } from '@angular/cdk/drag-drop';
 import { Component, computed, ElementRef, inject, input, linkedSignal, viewChild } from '@angular/core';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { FormsModule, ReactiveFormsModule } from '@angular/forms';
@@ -26,7 +27,7 @@ import { GeoValueComponent } from '../geo-value/geo-value.component';
   templateUrl: './sort.component.html',
   styleUrls: ['./sort.component.scss'],
   host: { 'class': 'sort form-group' },
-  imports: [ReactiveFormsModule, FormsModule, GeoValueComponent]
+  imports: [ReactiveFormsModule, FormsModule, GeoValueComponent, CdkDropList, CdkDrag, CdkDragHandle]
 })
 export class SortComponent {
   router = inject(Router);
@@ -143,6 +144,20 @@ export class SortComponent {
     }
     this.replace = false;
     this.sorts.update(sorts => sorts.filter((s, i) => i !== index));
+    this.setSort();
+  }
+
+  dropSort({ previousIndex, currentIndex, isPointerOverContainer }: Pick<CdkDragDrop<unknown>, 'previousIndex' | 'currentIndex' | 'isPointerOverContainer'>) {
+    if (!isPointerOverContainer || previousIndex === currentIndex) return;
+    const sorts = [...this.sorts()];
+    moveItemInArray(sorts, previousIndex, currentIndex);
+    for (const row of this.locating) {
+      if (row.index === previousIndex) row.index = currentIndex;
+      else if (previousIndex < row.index && row.index <= currentIndex) row.index--;
+      else if (currentIndex <= row.index && row.index < previousIndex) row.index++;
+    }
+    this.replace = false;
+    this.sorts.set(sorts);
     this.setSort();
   }
 

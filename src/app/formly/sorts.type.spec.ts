@@ -1,7 +1,9 @@
 /// <reference types="vitest/globals" />
+import { CdkDropList } from '@angular/cdk/drag-drop';
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { FormGroup } from '@angular/forms';
+import { By } from '@angular/platform-browser';
 import { FormlyFieldConfig, FormlyForm } from '@ngx-formly/core';
 import { AdminService } from '../service/admin.service';
 import { provideJasperFormly } from './formly.config';
@@ -60,5 +62,20 @@ describe('sorts type', () => {
     expect([...sorts].map(s => s.value)).toEqual(['published', 'modified']);
     expect(el.querySelectorAll('.default-sort-row button')[0].getAttribute('title')).toBe('Descending');
     expect(el.querySelectorAll('.default-sort-row button')[2].getAttribute('title')).toBe('Ascending');
+  });
+
+  it('does not reorder a disabled sort field', async () => {
+    const defaultSort = ['published,DESC', 'modified,ASC'];
+    const { fixture, el, form } = await setup({ defaultSort });
+    expect(el.querySelectorAll('.sort-drag-handle')).toHaveLength(2);
+    form.get('defaultSort')!.disable();
+    await fixture.whenStable();
+
+    expect(el.querySelectorAll('.sort-drag-handle')).toHaveLength(0);
+    fixture.debugElement.query(By.directive(CdkDropList)).triggerEventHandler('cdkDropListDropped', {
+      previousIndex: 1, currentIndex: 0, isPointerOverContainer: true,
+    });
+    expect(form.getRawValue().defaultSort).toEqual(defaultSort);
+    expect(form.pristine).toBe(true);
   });
 });

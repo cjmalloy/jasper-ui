@@ -42,11 +42,12 @@ export class HomePage implements HasChanges {
     mod.setTitle($localize`Home`);
     store.view.clear([!!admin.getPlugin('plugin/user/vote/up') ? 'plugins->plugin/user/vote:decay' : 'published']);
     if (admin.home()) {
-      exts.getCachedExt('config/home' + (store.account.origin() || '@')).subscribe(x => {
+      const origin = store.account.origin() || '@';
+      exts.getCachedExt('config/home' + origin).subscribe(x => {
         if (x.modified) {
           store.view.exts.set([x]);
         } else {
-          store.view.exts.set([ { ...this.exts.defaultExt('config/home'), config: admin.getDefaults('config/home') }]);
+          store.view.exts.set([{ ...x, config: admin.getDefaults('config/home') }]);
         }
       });
     }

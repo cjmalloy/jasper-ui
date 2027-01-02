@@ -41,7 +41,7 @@ export class BookmarkService {
 
   setFilters(filters: string[]) {
     this.router.navigate([], {
-      queryParams: { filter: filters.length ? filters : null, pageNumber: null },
+      queryParams: { filter: filters.length ? filters : this.store.view.viewExtFilter()?.length ? '' : null, pageNumber: null },
       queryParamsHandling: 'merge',
       replaceUrl: true,
     });

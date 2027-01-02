@@ -35,6 +35,26 @@
   }
 }
 
+.view-defaults {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+
+  .hidden-defaults {
+    visibility: hidden;
+  }
+
+  .saving-wrapper {
+    flex-shrink: 0;
+  }
+
+  .defaults-error {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
 .fake-link, .rss {
   display: block;
   text-align: center;

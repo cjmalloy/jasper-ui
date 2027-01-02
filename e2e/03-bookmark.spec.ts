@@ -1,5 +1,5 @@
 import { expect, type Page } from '@playwright/test';
-import { mod, openSidebar, test } from './setup';
+import { dragSecondSortFirst, mod, openSidebar, test } from './setup';
 
 test.describe.serial('Bookmark Formly Type', () => {
 
@@ -207,6 +207,23 @@ test.describe.serial('Bookmark Formly Type', () => {
     await expect(popup.locator('.controls')).toHaveCount(1);
     await popup.locator('.controls button', { hasText: '–' }).first().click();
     await expect(popup.locator('.controls')).toHaveCount(0);
+  });
+
+  test('updates bookmark sort priorities after dragging a sort', async ({ page }) => {
+    await page.goto('/settings/me?debug=ADMIN', { waitUntil: 'networkidle' });
+    const bookmarkField = await addBookmark(page);
+    await bookmarkField.locator('.filter-toggle').click();
+    const popup = page.locator('.params-panel');
+    const addSort = popup.getByTitle('Sort', { exact: true });
+    await addSort.selectOption('published');
+    await expect(popup.locator('.sort-drag-handle')).toHaveCount(0);
+    await addSort.selectOption('title');
+    await dragSecondSortFirst(popup);
+    await expect(popup.locator('.sort-row select').first()).toHaveValue('title');
+    await page.locator('label', { hasText: 'Bookmarks' }).first().click();
+    await bookmarkField.locator('.crumbs-left').click();
+    const value = await bookmarkField.locator('input.grow:not(.preview)').inputValue();
+    expect(new URLSearchParams(value.split('?')[1]).getAll('sort')).toEqual(['title,ASC', 'published,DESC']);
   });
 
   test('sort remove button is visible even for a single sort', async ({ page }) => {

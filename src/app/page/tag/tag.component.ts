@@ -70,12 +70,12 @@ export class TagPage implements HasChanges {
     hasPrefix(this.store.view.viewExt()?.tag, 'chat'));
 
   private readonly args = computed(() => {
-    const filters = this.store.view.filter().length ? this.store.view.filter() : this.store.view.viewExtFilter();
+    const filters = this.store.view.filter();
     const hideInternal = !this.admin.getPlugins(this.store.view.queryTags().map(localTag)).length;
     return getArgs(
       this.store.view.tag(),
       this.store.view.sort(),
-      uniq([...hideInternal ? ['query/!internal', 'query/!plugin/delete', 'user/!plugin/user/hide'] : ['query/!plugin/delete', 'user/!plugin/user/hide'], ...filters || []]) as UrlFilter[],
+      uniq([...hideInternal ? ['query/!internal', 'query/!plugin/delete', 'user/!plugin/user/hide'] : ['query/!plugin/delete', 'user/!plugin/user/hide'], ...filters]) as UrlFilter[],
       this.store.view.search(),
       this.store.view.pageNumber(),
       this.store.view.pageSize(),
