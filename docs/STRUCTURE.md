@@ -176,6 +176,7 @@ Quick lookup of the reusable classes defined in `src/theme/*.scss`.
 | `.form`, `.full-page-form` | Edit form on a row, full page submit form |
 | `.form-group`, `.form-array`, `.field` | Form layout and a single field |
 | `.buttons`, `.controls` | Button rows in forms |
+| `.sort-row`, `.default-sort-row`, `.sort-drag-handle` | Sort rows and their reorder handle; the first row is the primary sort |
 | `.plugins-form` | Plugin fields in a form |
 | `.editor` | Markdown editor |
 | `.bubble` | Rounded panel (inline plugins, default sort and filter) |

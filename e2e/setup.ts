@@ -1,4 +1,4 @@
-import { test as base, type BrowserContext, type ConsoleMessage, expect, type Page, type WebError } from '@playwright/test';
+import { test as base, type BrowserContext, type ConsoleMessage, expect, type Locator, type Page, type WebError } from '@playwright/test';
 import { Client, type IMessage } from '@stomp/stompjs';
 import { createHmac } from 'node:crypto';
 import { basename } from 'node:path';
@@ -346,6 +346,19 @@ export async function modRemote(page: Page, base = '', ...mods: string[]) {
   for (const mod of mods) {
     await expect(page.locator(mod)).toBeChecked();
   }
+}
+
+export async function dragSecondSortFirst(list: Locator) {
+  const handles = list.locator('.sort-drag-handle');
+  await handles.nth(1).scrollIntoViewIfNeeded();
+  await handles.first().scrollIntoViewIfNeeded();
+  const from = (await handles.nth(1).boundingBox())!;
+  const to = (await handles.first().boundingBox())!;
+  const mouse = list.page().mouse;
+  await mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+  await mouse.down();
+  await mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 15 });
+  await mouse.up();
 }
 
 export async function openSidebar(page: Page) {

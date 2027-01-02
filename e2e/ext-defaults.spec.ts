@@ -1,5 +1,5 @@
 import { expect } from '@playwright/test';
-import { mod, test } from './setup';
+import { dragSecondSortFirst, mod, test } from './setup';
 
 test.describe.serial('Ext defaults', () => {
   test('enable Ext default mods', async ({ page }) => {
@@ -43,6 +43,11 @@ test.describe.serial('Ext defaults', () => {
     await expect(page.locator('.default-sort-row select')).toHaveValue('published');
     await sortCreate.selectOption('modified');
     await expect(page.locator('.default-sort-row')).toHaveCount(2);
+    const defaultSort = page.locator('.default-sort');
+    await defaultSort.locator('.default-sort-row').first().getByTitle('Descending').click();
+    await dragSecondSortFirst(defaultSort);
+    await expect(defaultSort.locator('.default-sort-row select').first()).toHaveValue('modified');
+    await expect(defaultSort.locator('.default-sort-row').nth(1).getByTitle('Ascending')).toBeVisible();
 
     const filterCreate = page.locator('.default-filter-create');
     await filterCreate.selectOption({ label: '📅️ published before' });
@@ -81,11 +86,12 @@ test.describe.serial('Ext defaults', () => {
     ));
     await page.locator('button', { hasText: 'Save' }).click();
     const saveResponse = await save;
+    expect(saveResponse.request().postDataJSON().config.defaultSort).toEqual(['modified,DESC', 'published,ASC']);
     expect(saveResponse.request().postDataJSON().config.defaultFilter).toContain('query/!(public)');
 
     await page.goto('/ext/config/home?debug=ADMIN', { waitUntil: 'networkidle' });
-    await expect(page.locator('.default-sort-row select').first()).toHaveValue('published');
-    await expect(page.locator('.default-sort-row select').nth(1)).toHaveValue('modified');
+    await expect(page.locator('.default-sort-row select').first()).toHaveValue('modified');
+    await expect(page.locator('.default-sort-row select').nth(1)).toHaveValue('published');
     await expect(page.locator('.default-filter-row select').first()).toHaveValue(/^published\/before\//);
     await expect(page.locator('.default-filter-row select').nth(1)).toHaveValue(/^created\/after\//);
     await expect(page.locator('.default-filter-row select').nth(2)).toHaveValue('query/!(public)');
@@ -93,6 +99,21 @@ test.describe.serial('Ext defaults', () => {
     await page.goto('/home?debug=ADMIN', { waitUntil: 'networkidle' });
     await expect(page.locator('.sort .controls')).toHaveCount(2);
     await expect(page.locator('.filter .controls')).toHaveCount(3);
+  });
+
+  test('changes page sort priority without changing the saved defaults', async ({ page }) => {
+    await page.goto('/home?debug=ADMIN&pageNumber=1', { waitUntil: 'networkidle' });
+    const sort = page.locator('.sort');
+    const columns = sort.locator('.sort-row select');
+    await expect(columns.first()).toHaveValue('modified');
+    await dragSecondSortFirst(sort);
+    await expect.poll(() => new URL(page.url()).searchParams.getAll('sort')).toEqual(['published,ASC', 'modified,DESC']);
+    expect(new URL(page.url()).searchParams.has('pageNumber')).toBe(false);
+    await page.reload({ waitUntil: 'networkidle' });
+    await expect(columns.first()).toHaveValue('published');
+    await expect(columns.nth(1)).toHaveValue('modified');
+    await page.goto('/home?debug=ADMIN', { waitUntil: 'networkidle' });
+    await expect(columns.first()).toHaveValue('modified');
   });
 
   test('configures and loads a default value filter', async ({ page }) => {

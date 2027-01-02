@@ -1,3 +1,4 @@
+import { CDK_DROP_LIST_GROUP, CdkDrag, CdkDragDrop, CdkDragHandle, CdkDropList, moveItemInArray } from '@angular/cdk/drag-drop';
 import { Overlay, OverlayRef } from '@angular/cdk/overlay';
 import { TemplatePortal } from '@angular/cdk/portal';
 import {
@@ -67,6 +68,7 @@ import { getErrorMessage } from './errors';
 @Component({
   selector: 'formly-field-bookmark-input',
   host: { 'class': 'field bookmark-field' },
+  viewProviders: [{ provide: CDK_DROP_LIST_GROUP, useValue: null }],
   styles: `
     .form-array {
       position: relative;
@@ -224,21 +226,26 @@ import { getErrorMessage } from './errors';
             <option [value]="s.value" [title]="s.title || ''">{{ s.label }}</option>
           }
         </select>
-        @for (sort of sorts(); track sort; let i = $index) {
-          <span class="controls">
-            <select [ngModel]="sortCol(sort)" (ngModelChange)="setSortCol(i, $event)">
-              @for (s of allSorts(); track s.value) {
-                <option [value]="s.value">{{ s.label }}</option>
+        <div class="sort-items form-group" cdkDropList (cdkDropListDropped)="dropSort($event)">
+          @for (sort of sorts(); track $index; let i = $index) {
+            <span class="controls sort-row" cdkDrag cdkDragLockAxis="y" [cdkDragDisabled]="sorts().length < 2">
+              @if (sorts().length > 1) {
+                <span class="sort-drag-handle" cdkDragHandle i18n-title title="Drag to reorder sorts">⠿</span>
               }
-            </select>
-            @if (sortDir(sort) === 'DESC') {
-              <button type="button" (click)="setSortDir(i, 'ASC')" i18n-title title="Descending" i18n>🔽️</button>
-            } @else {
-              <button type="button" (click)="setSortDir(i, 'DESC')" i18n-title title="Ascending" i18n>🔼️</button>
-            }
-            <button type="button" (click)="removeSort(i)" i18n>&ndash;</button>
-          </span>
-        }
+              <select [ngModel]="sortCol(sort)" (ngModelChange)="setSortCol(i, $event)">
+                @for (s of allSorts(); track s.value) {
+                  <option [value]="s.value">{{ s.label }}</option>
+                }
+              </select>
+              @if (sortDir(sort) === 'DESC') {
+                <button type="button" (click)="setSortDir(i, 'ASC')" i18n-title title="Descending" i18n>🔽️</button>
+              } @else {
+                <button type="button" (click)="setSortDir(i, 'DESC')" i18n-title title="Ascending" i18n>🔼️</button>
+              }
+              <button type="button" (click)="removeSort(i)" i18n>&ndash;</button>
+            </span>
+          }
+        </div>
         <select class="big"
                 [ngModel]="viewParam()"
                 (ngModelChange)="setView($event)"
@@ -294,6 +301,9 @@ import { getErrorMessage } from './errors';
     FormsModule,
     FormlyAttributes,
     ValueFilterComponent,
+    CdkDropList,
+    CdkDrag,
+    CdkDragHandle,
   ],
 })
 export class FormlyFieldBookmarkInput extends FieldType<FieldTypeConfig> {
@@ -824,6 +834,14 @@ export class FormlyFieldBookmarkInput extends FieldType<FieldTypeConfig> {
   removeSort(index: number) {
     const sorts = [...this.sorts()];
     sorts.splice(index, 1);
+    this.sorts.set(sorts);
+    this.updateFormValue();
+  }
+
+  dropSort({ previousIndex, currentIndex, isPointerOverContainer }: CdkDragDrop<unknown>) {
+    if (!isPointerOverContainer || previousIndex === currentIndex) return;
+    const sorts = [...this.sorts()];
+    moveItemInArray(sorts, previousIndex, currentIndex);
     this.sorts.set(sorts);
     this.updateFormValue();
   }

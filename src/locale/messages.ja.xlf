@@ -1227,6 +1227,10 @@ Please Reload.</source>
         <source>🔼️ sort</source>
         <target>🔼️ 並べ替え</target>
       </trans-unit>
+      <trans-unit id="7063633029828866791" datatype="html">
+        <source>Drag to reorder sorts</source>
+        <target>ドラッグして並べ替えの優先順位を変更</target>
+      </trans-unit>
       <trans-unit id="2382330284069784226" datatype="html">
         <source>Descending</source>
         <target>降順</target>

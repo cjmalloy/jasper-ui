@@ -1599,6 +1599,24 @@ formly-field-geometries .geometry-item > formly-field > formly-group {
   }
 }
 
+.sort-items:empty {
+  display: none;
+}
+
+.sort-drag-handle {
+  align-self: center;
+  flex-shrink: 0;
+  padding-inline: 4px;
+  cursor: grab;
+  user-select: none;
+  touch-action: none;
+}
+
+.sort-row.cdk-drag-placeholder,
+.default-sort-row.cdk-drag-placeholder {
+  opacity: 0.5;
+}
+
 .drag-handle {
   &:after {
     content: '≡';

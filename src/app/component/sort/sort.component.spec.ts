@@ -132,6 +132,26 @@ describe('SortComponent', () => {
     }
   });
 
+  it('should apply a pending location to the distance sort after it is moved', async () => {
+    let locate!: PositionCallback;
+    vi.stubGlobal('navigator', { ...navigator, geolocation: { getCurrentPosition: (cb: PositionCallback) => locate = cb } });
+    try {
+      component.addSort('plugins->plugin/geo/point:geo(-64;45)');
+      const navigate = vi.spyOn(component.router, 'navigate');
+      component.dropSort({ previousIndex: 1, currentIndex: 0, isPointerOverContainer: false });
+      expect(navigate).not.toHaveBeenCalled();
+
+      component.dropSort({ previousIndex: 1, currentIndex: 0, isPointerOverContainer: true });
+      expect(navigate).toHaveBeenLastCalledWith([], expect.objectContaining({
+        queryParams: { sort: ['plugins->plugin/geo/point:geo(-64;45),ASC', 'modified'], pageNumber: null },
+      }));
+      locate({ coords: { longitude: -63.5, latitude: 44.6 } } as GeolocationPosition);
+      await vi.waitFor(() => expect(component.sorts()).toEqual(['plugins->plugin/geo/point:geo(-63.5;44.6),ASC', 'modified']));
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('should not name a tag after an Object property', () => {
     component.sorts.set(['tags->constructor']);
     expect(component.allSorts().find(s => s.value === 'tags->constructor')?.label).toBe('#constructor');
