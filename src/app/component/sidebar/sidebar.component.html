@@ -50,6 +50,18 @@
         <app-filter [type]="store.view.type()!" [activeExts]="activeExts()" />
         <app-sort [type]="store.view.type()!" />
       </div>
+      @if (defaultsExt()) {
+        <div class="view-defaults">
+          <span class="saving-wrapper" [class.hidden-defaults]="!defaultsChanges() && !savingDefaults()">
+            <button type="button" class="save-view-defaults" [disabled]="savingDefaults()" [class.saving]="savingDefaults()"
+                    (click)="saveDefaults()" i18n>Save as defaults</button>
+            @if (savingDefaults()) {
+              <app-loading class="saving-placeholder" />
+            }
+          </span>
+          <span class="error defaults-error" role="alert" [title]="defaultsError()">{{ defaultsError() }}</span>
+        </div>
+      }
     }
     <app-debug />
     @if (store.view.type() === 'ref') {

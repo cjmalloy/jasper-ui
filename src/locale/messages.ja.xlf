@@ -1145,6 +1145,10 @@ Please Reload.</source>
         <source>Copy Tag</source>
         <target>タグをコピー</target>
       </trans-unit>
+      <trans-unit id="1610989871864591935" datatype="html">
+        <source>Save as defaults</source>
+        <target>既定値として保存</target>
+      </trans-unit>
       <trans-unit id="5231220499914318772" datatype="html">
         <source>For You</source>
         <target>おすすめ</target>

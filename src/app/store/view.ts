@@ -509,16 +509,15 @@ export class ViewStore {
     return this.sort()[0]?.startsWith('plugins->plugin/user/vote');
   });
 
-  readonly urlFilters = computed((): UrlFilter[] => {
+  private readonly filterOverride = computed((): UrlFilter[] | undefined => {
     const filter = this.route.routeSnapshot()?.queryParams['filter'];
-    if (!filter) return [];
-    if (!Array.isArray(filter)) return [filter];
-    return filter;
+    if (filter === undefined) return undefined;
+    return (Array.isArray(filter) ? filter : [filter]).filter(Boolean);
   }, { equal: isEqual });
 
-  readonly filter = computed((): UrlFilter[] => {
-    return this.urlFilters().length ? this.urlFilters() : this.viewExtFilter() || [];
-  }, { equal: isEqual });
+  readonly urlFilters = computed(() => this.filterOverride() ?? [], { equal: isEqual });
+
+  readonly filter = computed((): UrlFilter[] => this.filterOverride() ?? this.viewExtFilter() ?? [], { equal: isEqual });
 
   readonly queryFilters = computed((): string[] => {
     return this.filter()

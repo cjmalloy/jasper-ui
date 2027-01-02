@@ -57,6 +57,12 @@ describe('ViewStore defaults', () => {
     expect(store.queryTags()).toEqual(['science', 'public']);
   });
 
+  it('allows the URL to override all saved filters with an empty list', () => {
+    const store = createStore({ filter: '' });
+    expect(store.viewExtFilter()).toHaveLength(2);
+    expect(store.filter()).toEqual([]);
+  });
+
   it('copies sort defaults and publishes new mod collections without mutating snapshots', () => {
     const store = createStore();
     const sorts = ['published' as const];

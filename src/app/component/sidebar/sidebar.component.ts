@@ -13,9 +13,9 @@ import {
   signal,
   untracked
 } from '@angular/core';
-import { toObservable, toSignal } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive } from '@angular/router';
-import { uniq, uniqBy } from 'lodash-es';
+import { isEqual, uniq, uniqBy } from 'lodash-es';
 import { catchError, filter, finalize, forkJoin, map, of, Subject, switchMap, throwError } from 'rxjs';
 import { v4 as uuid } from 'uuid';
 import { FakeLinkDirective } from '../../directive/fake-link.directive';
@@ -42,6 +42,7 @@ import { TemplateStore } from '../../store/template';
 import { getAddTags } from '../../util/add-tags';
 import { formatMapView } from '../../util/geo';
 import { encodeBookmarkParams, printError } from '../../util/http';
+import { defaultDesc } from '../../util/query';
 import { getModels, getZipOrTextFile } from '../../util/zip';
 import { parseInputTag } from '../../util/input-tag';
 import { hasPrefix, hasTag, isQuery, localTag, setProtected, setPublic } from '../../util/tag';
@@ -103,6 +104,7 @@ export class SidebarComponent {
   private templateStore = inject(TemplateStore);
   private el = inject(ElementRef);
   private help = inject(HelpService);
+  private destroyRef = inject(DestroyRef);
 
   private destroy$ = new Subject<void>();
 
@@ -140,6 +142,40 @@ export class SidebarComponent {
     catchError(() => of(undefined)),
   ) : of(undefined))), { initialValue: undefined });
   readonly writeAccess = computed(() => !!this.tag() && this.auth.tagWriteAccess(this.tag()));
+  protected readonly defaultsExt = computed(() => {
+    const view = this.store.view;
+    const ext = view.current() === 'home' ? view.ext() : view.current() === 'tag' && view.noQuery() ? view.viewExt() : undefined;
+    if (!ext || (ext.origin || '') !== (this.store.account.origin() || '')) return;
+    if (view.current() === 'home' ? ext.tag !== 'config/home' : !ext.modifiedString || ext.tag !== view.localTag()) return;
+    return this.auth.tagWriteAccess(ext.tag) ? ext : undefined;
+  });
+  private readonly defaultsExtKey = computed(() => {
+    const ext = this.defaultsExt();
+    return ext ? ext.tag + (ext.origin || '@') : undefined;
+  });
+  protected readonly defaultsChanges = computed(() => {
+    const ext = this.defaultsExt();
+    if (!ext) return;
+    const view = this.store.view;
+    const config: RootConfig | undefined = ext.config;
+    const sort = view.sort();
+    const filter = view.filter();
+    const sortKey = (value: string) => {
+      const [column, direction] = value.split(',');
+      return `${column},${direction?.toUpperCase() ?? (defaultDesc(column) ? 'DESC' : 'ASC')}`;
+    };
+    const sortKeys = sort.map(sortKey);
+    const changes: Pick<RootConfig, 'defaultSort' | 'defaultFilter'> = {};
+    if (!isEqual(sortKeys, (config?.defaultSort ?? view.defaultSort()).map(sortKey)) &&
+        !(view.search() && isEqual(sortKeys, view.defaultSearchSort().map(sortKey)))) changes.defaultSort = sort;
+    if (!isEqual(filter, config?.defaultFilter ?? [])) changes.defaultFilter = filter;
+    return Object.keys(changes).length ? changes : undefined;
+  });
+  protected readonly savingDefaults = signal(false);
+  protected readonly defaultsError = linkedSignal(() => {
+    this.defaultsExtKey();
+    return '';
+  });
   readonly ui = computed(() => this.tag() ? this.admin.getTemplateSidebarUi(this.tag()) : []);
   genUrl = 'internal:' + uuid();
   readonly submitInputTags = computed(() => [...this.inputTags(this.plugin()), ...this.hierarchicalTags()]);
@@ -277,6 +313,31 @@ export class SidebarComponent {
   readonly existing = computed(() => {
     return this.ext()?.modified;
   });
+
+  protected saveDefaults() {
+    const ext = this.defaultsExt();
+    const tag = this.defaultsExtKey();
+    const changes = this.defaultsChanges();
+    if (!ext || !tag || !changes || this.savingDefaults()) return;
+    this.savingDefaults.set(true);
+    this.defaultsError.set('');
+    const save = ext.modifiedString
+      ? this.exts.merge(tag, ext.modifiedString, { config: changes })
+      : this.exts.create({ tag: ext.tag, origin: ext.origin, config: { ...ext.config, ...changes } });
+    save.pipe(
+      switchMap(() => this.exts.get(tag)),
+      catchError((err: HttpErrorResponse) => {
+        if (tag === this.defaultsExtKey()) this.defaultsError.set(printError(err).join(' '));
+        return of(undefined);
+      }),
+      takeUntilDestroyed(this.destroyRef),
+      finalize(() => this.savingDefaults.set(false)),
+    ).subscribe(saved => {
+      if (saved && tag === this.defaultsExtKey()) {
+        this.store.view.exts.update(exts => exts.map(e => e.tag === saved.tag && (e.origin || '') === saved.origin ? saved : e));
+      }
+    });
+  }
 
   readonly location = computed(() => {
     if (!this.addTags().includes('plugin/geo/point')) return undefined;

@@ -197,4 +197,53 @@ test.describe.serial('Ext defaults', () => {
     await expect(panel.locator('.theme-field select')).toBeVisible();
     await expect(panel.locator('.themes-field details')).toBeVisible();
   });
+
+  test('saves reordered sorts and cleared filters from home without changing other settings', async ({ page }) => {
+    await page.goto('/home?debug=ADMIN', { waitUntil: 'networkidle' });
+    const save = page.getByRole('button', { name: 'Save as defaults' });
+    await expect(save).toBeHidden();
+
+    await dragSecondSortFirst(page.locator('.sort'));
+    await expect(save).toBeVisible();
+    const filters = page.locator('.filter .controls');
+    for (let count = await filters.count(); count > 0; count--) {
+      await filters.first().getByRole('button', { name: '–' }).click();
+      await expect(filters).toHaveCount(count - 1);
+    }
+
+    const saved = page.waitForResponse(res => res.request().method() === 'PATCH' && res.url().includes('/api/v1/ext'));
+    await save.click();
+    const response = await saved;
+    expect(response.ok(), await response.text()).toBeTruthy();
+    expect(response.request().postDataJSON()).toEqual({ config: { defaultSort: ['published,ASC', 'modified,DESC'], defaultFilter: [] } });
+    await expect(save).toBeHidden();
+    await page.goto('/home?debug=ADMIN', { waitUntil: 'networkidle' });
+    await expect(page.locator('.sort-row select').first()).toHaveValue('published');
+    await expect(filters).toHaveCount(0);
+    await expect(page.locator('.lens-header h1')).toHaveText('Home header');
+  });
+
+  test('saves tag page defaults only when the current user can edit the Ext', async ({ page }) => {
+    await page.goto('/ext/sortdefaults?debug=ADMIN', { waitUntil: 'networkidle' });
+    await page.getByRole('button', { name: 'Extend', exact: true }).click();
+    await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeVisible();
+
+    await page.goto('/tag/sortdefaults?debug=VIEWER&sort=title&filter=obsolete', { waitUntil: 'networkidle' });
+    const save = page.getByRole('button', { name: 'Save as defaults' });
+    await expect(page.locator('.sort-row select')).toHaveValue('title');
+    await expect(save).toHaveCount(0);
+
+    await page.goto('/tag/sortdefaults?debug=ADMIN', { waitUntil: 'networkidle' });
+    await expect(save).toBeHidden();
+    await page.locator('.filter select.big').selectOption('obsolete');
+    await expect(save).toBeVisible();
+    const saved = page.waitForResponse(res => res.request().method() === 'PATCH' && res.url().includes('/api/v1/ext'));
+    await save.click();
+    const response = await saved;
+    expect(response.ok(), await response.text()).toBeTruthy();
+    expect(response.request().postDataJSON()).toEqual({ config: { defaultFilter: ['obsolete'] } });
+    await expect(save).toBeHidden();
+    await page.goto('/tag/sortdefaults?debug=ADMIN', { waitUntil: 'networkidle' });
+    await expect(page.locator('.filter .controls select')).toHaveValue('obsolete');
+  });
 });
